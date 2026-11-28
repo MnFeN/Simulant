@@ -344,7 +344,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
         private static (Character Target, List<ActionEffect> Effects)[] AddAreaDamage(Character player,
             ActionRequest request, Character primaryTarget = null)
-            => PlayerActionRules.AddAreaDamage(player, request, WeaponAttackType, primaryTarget);
+            => PlayerActionRules.AddAreaDamage(player, request, WeaponAttackType, areaOrigin: primaryTarget?.Pos,
+                firstTarget: primaryTarget);
 
         private static void ConsumeHolySpellProc(Character player, ActionRequest request)
         {

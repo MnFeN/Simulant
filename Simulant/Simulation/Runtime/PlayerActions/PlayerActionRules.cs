@@ -43,6 +43,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
     internal static class PlayerActionRules
     {
         internal const ushort ComboDurationMilliseconds = 30000;
+        private const ushort DefaultDamage = 10000;
 
         /// <summary>按结算技能编号保存特殊瞬发动画锁，单位为秒。</summary>
         private static readonly Dictionary<uint, float> SpecialAnimationLocks = new Dictionary<uint, float>();
@@ -83,15 +84,15 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         }
 
         /// <summary>提交本机技能的单目标或范围结算。范围打空时传入空的目标列表。</summary>
-        internal static void ResolvePlayerAction(Character player, ActionRequest request, Character target,
+        internal static void ResolvePlayerAction(Character player, ActionRequest request, Character animationTarget,
             List<ActionEffect> effects, IReadOnlyList<(Character Target, List<ActionEffect> Effects)> areaHits = null,
             uint? actionId = null)
         {
             var resolvedActionId = actionId ?? request.ActionId;
             if (areaHits == null)
-                Entities.ResolveAction(player, request, target, resolvedActionId, effects.ToArray());
+                Entities.ResolveAction(player, request, animationTarget, resolvedActionId, effects.ToArray());
             else
-                Entities.ResolveActionResults(player, request, target, resolvedActionId, areaHits);
+                Entities.ResolveActionResults(player, request, animationTarget, resolvedActionId, areaHits);
         }
 
         internal static ActionRow GetAction(ActionRequest request)
@@ -100,7 +101,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         internal static void AddDamage(List<ActionEffect> effects, ActionRequest request, byte weaponAttackType)
             => AddDamage(effects, request.ActionId, weaponAttackType);
 
-        internal static void AddDamage(List<ActionEffect> effects, uint actionId, byte weaponAttackType)
+        internal static void AddDamage(List<ActionEffect> effects, uint actionId, byte weaponAttackType,
+            ushort amount = DefaultDamage)
         {
             var action = GameDataService.Instance.GetSheet<ActionRow>().GetRow(actionId);
             var attackType = unchecked((sbyte)action.AttackType.RowId);
@@ -110,7 +112,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             {
                 Type = 0x03,
                 Param1 = (byte)(((action.Aspect & 0x0F) << 4) | (damageType & 0x0F)),
-                Value = 10000
+                Value = amount
             });
         }
 
@@ -154,27 +156,27 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         internal static bool IsEnemy(Character target)
             => target != null && target.IsAlive && target.HP != 0 && target.Native.IsHostile && target.IsTargetable;
 
-        /// <summary>优先使用请求落点，其次使用指定的范围中心，默认以施法者为中心。</summary>
+        /// <summary>按指定原点判定敌人。省略原点时使用请求落点或施法者位置。</summary>
         internal static IEnumerable<Character> GetAreaEnemies(Character player, ActionRequest request,
-            Character center = null, ActionArea? shape = null)
+            Vector2? areaOrigin = null, ActionArea? shape = null)
         {
             var area = shape ?? ActionArea.FromAction(request.ActionId, player.HitboxRadius);
-            var origin = GetAreaOrigin(player, request, center);
+            var origin = areaOrigin ?? GetAreaOrigin(player, request);
             return PluginHost.Instance.EntityProvider.GetCharacters().Where(character =>
                 IsEnemy(character) && area.IntersectsCircle(character.Pos, character.HitboxRadius, origin, request.Facing));
         }
 
         internal static IEnumerable<Character> GetPartyInRange(Character player, ActionRequest request,
-            Character center = null, ActionArea? shape = null)
+            Vector2? areaOrigin = null, ActionArea? shape = null)
         {
             var area = shape ?? ActionArea.FromAction(request.ActionId, player.HitboxRadius);
-            var origin = GetAreaOrigin(player, request, center);
+            var origin = areaOrigin ?? GetAreaOrigin(player, request);
             return GetPartyCandidates(player)
                 .Where(member => area.Contains(member.Pos, origin, request.Facing));
         }
 
-        private static Vector2 GetAreaOrigin(Character player, ActionRequest request, Character center)
-            => request.GroundPosition is Vector3 point ? new Vector2(point.X, point.Y) : center?.Pos ?? player.Pos;
+        private static Vector2 GetAreaOrigin(Character player, ActionRequest request)
+            => request.GroundPosition is Vector3 point ? new Vector2(point.X, point.Y) : player.Pos;
 
         private static IEnumerable<Character> GetPartyCandidates(Character player, bool includeDead = false)
         {
@@ -207,17 +209,30 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         internal static (Character Target, List<ActionEffect> Effects)[] CreateHits(IEnumerable<Character> targets)
             => targets.Take(ActionEffectHandler.MaxTargets).Select(target => (target, new List<ActionEffect>())).ToArray();
 
-        /// <summary>对范围内的敌人添加伤害。指定已判定命中的主目标时，以它为中心并将它放在首位。</summary>
+        /// <summary>对范围内的敌人添加伤害。请求目标获得全量伤害。</summary>
+        /// <param name="player">施法者。</param>
+        /// <param name="request">提供技能编号、朝向、选中目标和可选的地面落点。</param>
+        /// <param name="weaponAttackType">技能采用武器伤害类型时使用的类型。</param>
+        /// <param name="areaOrigin">范围判定的原点，使用 ACT 平面坐标。</param>
+        /// <param name="shape">技能范围形状，省略时从技能表读取。</param>
+        /// <param name="decayPercent">指定目标的技能对其余命中目标降低的伤害百分比，范围为 0 到 100。</param>
+        /// <param name="firstTarget">需要排在命中列表首位的已有命中目标。</param>
         internal static (Character Target, List<ActionEffect> Effects)[] AddAreaDamage(Character player,
-            ActionRequest request, byte weaponAttackType, Character primaryTarget = null, ActionArea? shape = null)
+            ActionRequest request, byte weaponAttackType, Vector2? areaOrigin = null, ActionArea? shape = null,
+            byte decayPercent = 0, Character firstTarget = null)
         {
-            var targets = GetAreaEnemies(player, request, primaryTarget, shape);
-            if (primaryTarget != null)
-                targets = new[] { primaryTarget }.Concat(targets.Where(target => target.Identity != primaryTarget.Identity));
+            var targets = GetAreaEnemies(player, request, areaOrigin, shape);
+            if (firstTarget != null)
+                targets = targets.OrderBy(target => target.Identity != firstTarget.Identity);
 
             var hits = CreateHits(targets);
+            var secondaryDamage = checked((ushort)(DefaultDamage * (100 - decayPercent) / 100));
             foreach (var hit in hits)
-                AddDamage(hit.Effects, request, weaponAttackType);
+            {
+                // 国服回放中的回转飞锯和流星舞可在较近的敌人之后列出选中目标。
+                var damage = request.TargetId == hit.Target.Id ? DefaultDamage : secondaryDamage;
+                AddDamage(hit.Effects, request.ActionId, weaponAttackType, damage);
+            }
             return hits;
         }
 

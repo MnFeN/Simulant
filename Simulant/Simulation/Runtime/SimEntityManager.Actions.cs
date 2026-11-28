@@ -152,12 +152,13 @@ namespace Simulant.Simulation.Runtime
                 source.ExecuteActionEffect(actionId, target);
             else
             {
-                source.ReceiveActionResult(request, actionId, target, target?.Pos3D ?? source.Pos3D, animationLock, requestEffects);
+                var position = request.GroundPosition ?? target?.Pos3D ?? source.Pos3D;
+                source.ReceiveActionResult(request, actionId, target, position, animationLock, requestEffects);
                 ConsumeSharedCastProc(source, request);
             }
 
             var missed = target == null && request?.Kind == ActionRequestKind.Normal;
-            CombatLog?.Ability(source, actionId, missed ? source : target, null, request?.Facing, animationLock,
+            CombatLog?.Ability(source, actionId, missed ? source : target, request?.GroundPosition, request?.Facing, animationLock,
                 missed ? Array.Empty<SimActor>() : null, null, request == null ? null : requestEffects);
 
             if (request?.ActionType == ActionType.Action && source.Identity.Slot == 0)
