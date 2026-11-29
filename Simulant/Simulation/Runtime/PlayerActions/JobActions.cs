@@ -15,7 +15,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         private static readonly Dictionary<Job, JobActions> ByJob = new JobActions[]
         {
             PaladinActions.Instance,
-            WhiteMageActions.Instance
+            WhiteMageActions.Instance,
+            SummonerActions.Instance
         }.ToDictionary(actions => actions.ClassJob);
 
         protected Job ClassJob { get; }

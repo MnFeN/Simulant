@@ -1,0 +1,635 @@
+using Simulant.Core;
+using Simulant.Core.Entity;
+using Simulant.Game;
+using Simulant.Game.FFCS.Client.Game.Gauge;
+using Simulant.Simulation.Geometry;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandler.Effect;
+using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
+using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
+
+namespace Simulant.Simulation.Runtime.PlayerActions
+{
+    internal sealed class SummonerActions : JobActions<SummonerActions, SummonerGauge, SummonerActions.StatusId>
+    {
+        private enum ActionId : uint
+        {
+            复生 = 173,
+            痛苦核爆 = 3578,
+            毁荡 = 3579,
+            死星核爆 = 3582,
+            毁绝 = 7426,
+            龙神召唤 = 7427,
+            真龙波 = 7428,
+            龙神迸发 = 7429,
+            死亡轮回 = 7449,
+            医术 = 16230,
+            能量吸收 = 16508,
+            能量抽取 = 16510,
+            灵泉之炎 = 16514,
+            炼狱之炎 = 16515,
+            不死鸟迸发 = 16516,
+            不死鸟之翼 = 16517,
+            天启 = 16518,
+            赤焰 = 16519,
+            宝石兽召唤 = 25798,
+            守护之光 = 25799,
+            灼热之光 = 25801,
+            星极脉冲 = 25820,
+            星极核爆 = 25821,
+            红宝石之仪 = 25823,
+            黄宝石之仪 = 25824,
+            绿宝石之仪 = 25825,
+            三重灾祸 = 25826,
+            苏生之炎 = 25830,
+            不死鸟召唤 = 25831,
+            红宝石灾变 = 25832,
+            黄宝石灾变 = 25833,
+            绿宝石灾变 = 25834,
+            深红旋风 = 25835,
+            山崩 = 25836,
+            螺旋气流 = 25837,
+            火神召唤II = 25838,
+            土神召唤II = 25839,
+            风神召唤II = 25840,
+            宝石兽守护之光 = 25841,
+            地狱之火炎 = 25852,
+            大地之怒 = 25853,
+            大气爆发 = 25854,
+            深红强袭 = 25885,
+            坏死爆发 = 36990,
+            灼热之闪 = 36991,
+            烈日龙神召唤 = 36992,
+            光芒 = 36993,
+            灵极脉冲 = 36994,
+            灵极核爆 = 36995,
+            烈日核爆 = 36996,
+            日光普照 = 36997,
+            烈日龙神迸发 = 36998,
+            众生离绝 = 36999
+        }
+
+        internal enum StatusId : ushort
+        {
+            不死鸟之翼 = 1868,
+            毁绝预备 = 2701,
+            守护之光 = 2702,
+            灼热之光 = 2703,
+            苏生之炎 = 2704,
+            苏生之炎持续 = 2705,
+            螺旋气流 = 2706,
+            深红旋风预备 = 2724,
+            螺旋气流预备 = 2725,
+            山崩预备 = 2853,
+            灼热之闪预备 = 3873,
+            日光普照预备 = 3874,
+            深红强袭预备 = 4403
+        }
+
+        private enum Attunement : byte
+        {
+            火 = 1,
+            土 = 2,
+            风 = 3
+        }
+
+        private const byte WeaponAttackType = 3;
+        private const byte 宝石兽PetSheetId = 23;
+        private const AetherFlags 亚灵神CycleMask = AetherFlags.SolarBahamutSecondPrimed;
+        private const AetherFlags ElementalArcanum = AetherFlags.IfritReady | AetherFlags.TitanReady | AetherFlags.GarudaReady;
+
+        private ActionId? _亚灵神Action;
+        private Character _lastEnemy;
+        private (ActionId Action, Character Target)? _pending迸发;
+        private int _summonSequence;
+
+        private SummonerActions() : base(Job.SMN)
+        {
+            AddSpecialAnimationLock(ActionId.深红旋风, 0.75f);
+        }
+
+        internal override void OnSimStart()
+        {
+            var provider = PluginHost.Instance.EntityProvider;
+            var player = provider.GetMyself();
+            ResetGauge(player.Level);
+            Entities.Scheduler.ScheduleAfter(0, () =>
+            {
+                if (Entities.GetOrAdoptPlayerPet(player, provider, 宝石兽PetSheetId) == null)
+                    Summon宝石兽(player);
+                else
+                    GetGauge().ReturnSummon.Set(宝石兽PetSheetId);
+            }, "初始化宝石兽");
+        }
+
+        internal override void OnSimEnd(bool canWritePlayerState)
+        {
+            ClearSummon();
+            _lastEnemy = null;
+            if (canWritePlayerState)
+                ResetGauge(PluginHost.Instance.EntityProvider.GetMyself().Level);
+        }
+
+        internal override void OnPetDismissed()
+        {
+            ClearSummon();
+            GetGauge().ReturnSummon.Set(0);
+        }
+
+        private void ClearSummon()
+        {
+            _亚灵神Action = null;
+            _pending迸发 = null;
+            ++_summonSequence;
+        }
+
+        internal override bool TryHandleAction(ActionRequest request)
+        {
+            var player = PluginHost.Instance.EntityProvider.GetMyself();
+            var action = (ActionId)request.ActionId;
+            var target = player;
+            var effects = new List<ActionEffect>();
+            (Character Target, List<ActionEffect> Effects)[] hits = null;
+            var mpCost = 0;
+
+            switch (action)
+            {
+                case ActionId.宝石兽召唤:
+                    if (!TryGetMpCost(player, request, out mpCost))
+                        return true;
+                    AddGaugeEffect(effects, 157, 0);
+                    AddWeaponCombo(effects, action);
+                    Summon宝石兽(player);
+                    break;
+                case ActionId.守护之光:
+                    if (!Require宝石兽(player, request, out var carbuncle))
+                        return true;
+                    effects.Add(new ActionEffect { Type = 0x3D });
+                    ResolvePlayerAction(player, request, player, effects);
+                    var shield = Entities.SetActionStatus(carbuncle, Entities.Attach(player),
+                        (ushort)StatusId.守护之光, 30, 0, 0, breaksOnDamage: true);
+                    Entities.ResolvePetAction(carbuncle, (uint)ActionId.宝石兽守护之光, player,
+                        new[] { (player, new List<ActionEffect> { shield }) });
+                    return true;
+                case ActionId.灼热之光:
+                    hits = CreateHits(GetPartyInRange(player, request));
+                    foreach (var hit in hits)
+                        AddTargetStatus(player, hit.Target, hit.Effects, StatusId.灼热之光, 20);
+                    AddSourceStatus(player, hits[0].Effects, StatusId.灼热之闪预备, 30);
+                    break;
+                case ActionId.灼热之闪:
+                    if (!RequireStatus(player, request, StatusId.灼热之闪预备) ||
+                        !TryGetEnemy(player, request, out target))
+                        return true;
+                    hits = AddAreaDamage(player, request, WeaponAttackType, target.Pos, firstTarget: target);
+                    RemoveStatus(player, StatusId.灼热之闪预备);
+                    break;
+                case ActionId.毁荡:
+                case ActionId.星极脉冲:
+                case ActionId.灵泉之炎:
+                case ActionId.灵极脉冲:
+                    if (!TryGetEnemySpell(player, request, out target, out mpCost))
+                        return true;
+                    AddDamage(effects, request, WeaponAttackType);
+                    AddWeaponCombo(effects, action);
+                    break;
+                case ActionId.三重灾祸:
+                case ActionId.星极核爆:
+                case ActionId.炼狱之炎:
+                case ActionId.灵极核爆:
+                    if (!TryGetEnemySpell(player, request, out target, out mpCost))
+                        return true;
+                    hits = AddAreaDamage(player, request, WeaponAttackType, target.Pos, firstTarget: target);
+                    foreach (var hit in hits)
+                        AddWeaponCombo(hit.Effects, action);
+                    break;
+                case ActionId.毁绝:
+                    if (!RequireStatus(player, request, StatusId.毁绝预备) ||
+                        !TryGetEnemySpell(player, request, out target, out mpCost))
+                        return true;
+                    hits = AddAreaDamage(player, request, WeaponAttackType, target.Pos, decayPercent: 60, firstTarget: target);
+                    AddWeaponCombo(hits[0].Effects, action);
+                    RemoveStatus(player, StatusId.毁绝预备);
+                    break;
+                case ActionId.能量吸收:
+                    if (!TryGetEnemy(player, request, out target))
+                        return true;
+                    AddDamage(effects, request, WeaponAttackType);
+                    Set以太超流(2);
+                    AddSourceStatus(player, effects, StatusId.毁绝预备, 60);
+                    break;
+                case ActionId.能量抽取:
+                    if (!TryGetEnemy(player, request, out target))
+                        return true;
+                    hits = AddAreaDamage(player, request, WeaponAttackType, target.Pos, firstTarget: target);
+                    Set以太超流(2);
+                    AddSourceStatus(player, hits[0].Effects, StatusId.毁绝预备, 60);
+                    break;
+                case ActionId.坏死爆发:
+                    if (!TryGetEnemy(player, request, out target) || !Spend以太超流(player, request))
+                        return true;
+                    AddDamage(effects, request, WeaponAttackType);
+                    break;
+                case ActionId.痛苦核爆:
+                    if (!TryGetEnemy(player, request, out target) || !Spend以太超流(player, request))
+                        return true;
+                    hits = AddAreaDamage(player, request, WeaponAttackType, target.Pos, firstTarget: target);
+                    break;
+                case ActionId.龙神召唤:
+                case ActionId.不死鸟召唤:
+                case ActionId.烈日龙神召唤:
+                    if (!Require宝石兽(player, request, out _) || !TryGetEnemy(player, request, out target))
+                        return true;
+                    ClearAttunement(player);
+                    Summon亚灵神(player, target, action);
+                    if (action == ActionId.龙神召唤)
+                        AddGaugeEffect(effects, 202, 0);
+                    AddGaugeEffect(effects, 157, 0);
+                    AddGaugeEffect(effects, 265, 0);
+                    if (action == ActionId.烈日龙神召唤)
+                        AddSourceStatus(player, effects, StatusId.日光普照预备, 30);
+                    break;
+                case ActionId.死星核爆:
+                case ActionId.烈日核爆:
+                    if (!TryGetEnemy(player, request, out target))
+                        return true;
+                    hits = AddAreaDamage(player, request, WeaponAttackType, target.Pos, decayPercent: 50, firstTarget: target);
+                    AddWeaponCombo(hits[0].Effects, action);
+                    break;
+                case ActionId.龙神迸发:
+                case ActionId.不死鸟迸发:
+                case ActionId.烈日龙神迸发:
+                    if (!TryGetEnemy(player, request, out target))
+                        return true;
+                    var 迸发Attack = action == ActionId.龙神迸发 ? ActionId.死亡轮回 :
+                        action == ActionId.不死鸟迸发 ? ActionId.天启 : ActionId.众生离绝;
+                    effects.Add(new ActionEffect { Type = 0x3D });
+                    AddWeaponCombo(effects, action);
+                    ResolvePlayerAction(player, request, target, effects);
+                    if (_亚灵神Action.HasValue)
+                    {
+                        var summon = Entities.GetPlayerPet(player).Actor;
+                        if (summon != null)
+                            ResolvePetAttack(summon, target, 迸发Attack, WeaponAttackType, 50);
+                        else
+                            _pending迸发 = (迸发Attack, target);
+                    }
+                    return true;
+                case ActionId.火神召唤II:
+                case ActionId.土神召唤II:
+                case ActionId.风神召唤II:
+                    if (!Require宝石兽(player, request, out _) || !TryGetEnemy(player, request, out target))
+                        return true;
+                    var element = (Attunement)(request.ActionId - (uint)ActionId.火神召唤II + 1);
+                    var arcanum = GetArcanum(element);
+                    var gauge = GetGauge();
+                    if ((gauge.AetherFlags.Get() & arcanum) == 0)
+                    {
+                        player.RejectActionResult(request, 572);
+                        return true;
+                    }
+
+                    ClearAttunement(player);
+                    gauge.AetherFlags.Set(gauge.AetherFlags.Get() & ~arcanum);
+                    gauge.SetAttunement((byte)element, element == Attunement.火 ? (byte)2 : (byte)4);
+                    gauge.AttunementTimer.Set(30000);
+                    AddGaugeEffect(effects, 157, 0);
+                    AddGaugeEffect(effects, 266, (byte)element);
+                    if (element == Attunement.火)
+                        AddSourceStatus(player, effects, StatusId.深红旋风预备, 0);
+                    else if (element == Attunement.风)
+                        AddSourceStatus(player, effects, StatusId.螺旋气流预备, 0);
+                    SummonElement(player, target, element);
+                    AddWeaponCombo(effects, action);
+                    break;
+                case ActionId.红宝石之仪:
+                case ActionId.黄宝石之仪:
+                case ActionId.绿宝石之仪:
+                case ActionId.红宝石灾变:
+                case ActionId.黄宝石灾变:
+                case ActionId.绿宝石灾变:
+                    if (!TryGetEnemy(player, request, out target))
+                        return true;
+                    var areaGem = action >= ActionId.红宝石灾变;
+                    var attunement = (Attunement)(request.ActionId -
+                        (uint)(areaGem ? ActionId.红宝石灾变 : ActionId.红宝石之仪) + 1);
+                    if (!SpendAttunement(player, request, attunement))
+                        return true;
+                    if (areaGem)
+                        hits = AddAreaDamage(player, request, WeaponAttackType, target.Pos, firstTarget: target);
+                    else
+                        AddDamage(effects, request, WeaponAttackType);
+                    var gemEffects = areaGem ? hits[0].Effects : effects;
+                    if (attunement == Attunement.土)
+                        AddSourceStatus(player, gemEffects, StatusId.山崩预备, 0);
+                    AddWeaponCombo(gemEffects, action);
+                    break;
+                case ActionId.深红旋风:
+                    if (!RequireStatus(player, request, StatusId.深红旋风预备) ||
+                        !TryGetEnemy(player, request, out target))
+                        return true;
+                    hits = AddAreaDamage(player, request, WeaponAttackType, target.Pos, decayPercent: 60, firstTarget: target);
+                    RemoveStatus(player, StatusId.深红旋风预备);
+                    AddSourceStatus(player, hits[0].Effects, StatusId.深红强袭预备, 0);
+                    AddWeaponCombo(hits[0].Effects, action);
+                    break;
+                case ActionId.深红强袭:
+                case ActionId.山崩:
+                case ActionId.螺旋气流:
+                    var ready = action == ActionId.深红强袭 ? StatusId.深红强袭预备 :
+                        action == ActionId.山崩 ? StatusId.山崩预备 : StatusId.螺旋气流预备;
+                    if (!RequireStatus(player, request, ready) || !TryGetEnemy(player, request, out target))
+                        return true;
+                    hits = AddAreaDamage(player, request, WeaponAttackType, target.Pos, decayPercent: 60, firstTarget: target);
+                    RemoveStatus(player, ready);
+                    if (action == ActionId.螺旋气流)
+                    {
+                        AddSourceStatus(player, hits[0].Effects, StatusId.螺旋气流, 15);
+                        // 国服回放在目标落点生成 AreaObject 691，半径 5 米。
+                        Entities.PlaceGroundAreaEffect(player, request, 15, 691, 5, onTick: area =>
+                        {
+                            var origin = new Vector2(area.Position.X, area.Position.Y);
+                            foreach (var enemy in GetAreaEnemies(area.Area, origin))
+                                ApplyPeriodicEffect(player, enemy, (ushort)StatusId.螺旋气流, 10000, isHealing: false);
+                        }, position: target.Pos3D);
+                    }
+                    if (action != ActionId.山崩)
+                        AddWeaponCombo(hits[0].Effects, action);
+                    break;
+                case ActionId.日光普照:
+                    if (!RequireStatus(player, request, StatusId.日光普照预备))
+                        return true;
+                    hits = CreateHits(GetPartyInRange(player, request));
+                    foreach (var hit in hits)
+                        AddHealing(hit.Target, hit.Effects, 12500);
+                    RemoveStatus(player, StatusId.日光普照预备);
+                    break;
+                case ActionId.苏生之炎:
+                    if (!TryGetPartyTarget(player, request, out target, allowSelf: true))
+                        return true;
+                    AddHealing(target, effects, 10000);
+                    AddTargetStatus(player, target, effects, StatusId.苏生之炎, 30, effectParam: 75);
+                    AddWeaponCombo(effects, action);
+                    ObserveStatus(player, target, StatusId.苏生之炎,
+                        onExpire: member => Start苏生之炎Regen(player, member), onTick: member =>
+                        {
+                            if (member.HP * 4L >= member.MaxHP * 3L)
+                                return;
+
+                            Entities.RemoveStatus(Entities.Attach(member), (ushort)StatusId.苏生之炎);
+                            Start苏生之炎Regen(player, member);
+                        });
+                    break;
+                case ActionId.医术:
+                    if (!TryGetPartyTarget(player, request, out target, allowSelf: true) ||
+                        !TryGetMpCost(player, request, out mpCost))
+                        return true;
+                    AddHealing(target, effects, 10000);
+                    AddWeaponCombo(effects, action);
+                    break;
+                case ActionId.复生:
+                    if (!TryGetPartyTarget(player, request, out target, dead: true) ||
+                        !TryGetMpCost(player, request, out mpCost))
+                        return true;
+                    OfferRaise(player, target, effects, action);
+                    break;
+                default:
+                    return false;
+            }
+
+            if (IsEnemy(target))
+                _lastEnemy = target;
+            ChangeMp(player, -mpCost);
+            ResolvePlayerAction(player, request, target, effects, hits);
+            return true;
+        }
+
+        private void ResetGauge(byte level)
+        {
+            var gauge = GetGauge();
+            gauge.SummonTimer.Set(0);
+            gauge.AttunementTimer.Set(0);
+            gauge.SetAttunement(0, 0);
+            gauge.AetherFlags.Set(level >= 100 ? AetherFlags.SolarBahamutFirstPrimed : AetherFlags.None);
+            gauge.ReturnSummon.Set(0);
+        }
+
+        private static bool Require宝石兽(Character player, ActionRequest request, out SimActor pet)
+        {
+            var current = Entities.GetPlayerPet(player);
+            pet = current.PetId == 宝石兽PetSheetId ? current.Actor : null;
+            if (pet != null)
+                return true;
+
+            player.RejectActionResult(request, 572);
+            return false;
+        }
+
+        private void Summon宝石兽(Character player, AetherFlags? next亚灵神 = null)
+        {
+            _亚灵神Action = null;
+            _pending迸发 = null;
+            var gauge = GetGauge();
+            gauge.SummonTimer.Set(0);
+            if (next亚灵神.HasValue)
+                gauge.AetherFlags.Set((gauge.AetherFlags.Get() & ~亚灵神CycleMask) | next亚灵神.Value);
+            gauge.ReturnSummon.Set(宝石兽PetSheetId);
+            ReplacePet(player, 13498, 10261, 宝石兽PetSheetId);
+        }
+
+        private void Summon亚灵神(Character player, Character target, ActionId action)
+        {
+            var gauge = GetGauge();
+            var flags = gauge.AetherFlags.Get();
+            var hasSolarBahamut = player.Level >= 100;
+            AetherFlags current;
+            AetherFlags next;
+            switch (action)
+            {
+                case ActionId.龙神召唤:
+                    current = AetherFlags.None;
+                    next = hasSolarBahamut ? AetherFlags.SolarBahamutSecondPrimed :
+                        player.Level >= 80 ? AetherFlags.PhoenixPrimed : AetherFlags.None;
+                    break;
+                case ActionId.不死鸟召唤:
+                    current = AetherFlags.PhoenixPrimed;
+                    next = hasSolarBahamut ? AetherFlags.SolarBahamutFirstPrimed : AetherFlags.None;
+                    break;
+                default:
+                    var second = (flags & 亚灵神CycleMask) == AetherFlags.SolarBahamutSecondPrimed;
+                    current = second ? AetherFlags.SolarBahamutSecondPrimed : AetherFlags.SolarBahamutFirstPrimed;
+                    next = second ? AetherFlags.PhoenixPrimed : AetherFlags.None;
+                    break;
+            }
+
+            // 国服 7.58 从 GetAdjustedActionId 的召唤师替换分支可见，毁荡在召唤计时期间
+            // 读取当前宠物类型和量谱阶段。下一轮阶段在宝石兽返回时写入。
+            gauge.AetherFlags.Set((flags & ~亚灵神CycleMask) | current | ElementalArcanum);
+            gauge.SummonTimer.Set(15000);
+            _亚灵神Action = action;
+            var baseId = action == ActionId.龙神召唤 ? 6982u : action == ActionId.不死鸟召唤 ? 10488u : 16926u;
+            var nameId = action == ActionId.龙神召唤 ? 6566u : action == ActionId.不死鸟召唤 ? 8228u : 13159u;
+            var auto = action == ActionId.龙神召唤 ? ActionId.真龙波 :
+                action == ActionId.不死鸟召唤 ? ActionId.赤焰 : ActionId.光芒;
+            var petId = action == ActionId.龙神召唤 ? (byte)10 : action == ActionId.不死鸟召唤 ? (byte)14 : (byte)46;
+            const double duration = 15;
+            ReplacePet(player, baseId, nameId, petId, pet =>
+            {
+                if (action == ActionId.不死鸟召唤)
+                    Apply不死鸟之翼(player, pet);
+
+                var pending = _pending迸发;
+                if (pending.HasValue)
+                {
+                    _pending迸发 = null;
+                    ResolvePetAttack(pet, pending.Value.Target, pending.Value.Action, WeaponAttackType, 50);
+                }
+
+                for (var delay = 1.5; delay < duration; delay += 3)
+                {
+                    Entities.Scheduler.ScheduleAfter(delay, () =>
+                    {
+                        var enemy = IsEnemy(_lastEnemy) ? _lastEnemy : target;
+                        ResolvePetAttack(pet, enemy, auto, WeaponAttackType);
+                    }, "亚灵神自动攻击");
+                }
+            }, duration, next);
+        }
+
+        private void SummonElement(Character player, Character target, Attunement element)
+        {
+            var baseId = element == Attunement.火 ? 13505u : element == Attunement.土 ? 13507u : 13506u;
+            var nameId = element == Attunement.火 ? 10262u : element == Attunement.土 ? 10264u : 10263u;
+            var attack = element == Attunement.火 ? ActionId.地狱之火炎 :
+                element == Attunement.土 ? ActionId.大地之怒 : ActionId.大气爆发;
+            var petId = (byte)(29 + (byte)element);
+            ReplacePet(player, baseId, nameId, petId, pet =>
+                Entities.Scheduler.ScheduleAfter(1.9, () => ResolvePetAttack(pet, target, attack, WeaponAttackType, 50),
+                    "宝石召唤物攻击"), duration: 3);
+        }
+
+        private void ReplacePet(Character player, uint baseId, uint nameId, byte petId,
+            Action<SimActor> onReady = null, double duration = 0, AetherFlags? next亚灵神 = null)
+        {
+            var current = Entities.GetPlayerPet(player).Actor;
+            if (current != null)
+                Entities.DismissPet(current);
+
+            // 生成回调可能尚未就绪。后一次召唤取得归属后，前一次回调只回收自己的实体。
+            var sequence = ++_summonSequence;
+            if (duration > 0)
+            {
+                Entities.Scheduler.ScheduleAfter(duration, () =>
+                {
+                    if (sequence == _summonSequence)
+                        Summon宝石兽(player, next亚灵神);
+                }, "召回宝石兽");
+            }
+
+            SpawnActionPet(player, baseId, nameId, petId, pet =>
+            {
+                if (sequence != _summonSequence)
+                {
+                    Entities.Delete(pet);
+                    return;
+                }
+
+                Entities.RegisterPlayerPet(player, pet, petId);
+                // 国服回放中召唤兽以隐藏标志 0x20 生成，约 0.75 秒后渐显并播放 specialpop（142）。
+                Entities.Scheduler.ScheduleAfter(0.75, () =>
+                {
+                    if (sequence == _summonSequence && pet.IsActive)
+                        pet.Entity.ActorControl(ActorControlCategory.PlayEntranceTimeline, a1: 1, a2: 142);
+                }, "播放召唤兽入场动画");
+                onReady?.Invoke(pet);
+            }, displayFlags: petId == 宝石兽PetSheetId ? 0x40028u : 0x4002Bu);
+        }
+
+        private static void Apply不死鸟之翼(Character player, SimActor pet)
+        {
+            var area = ActionArea.Circle(15);
+            var hits = CreateHits(GetPartyCandidates(player).Where(member => area.Contains(member.Pos, pet.Pos, 0)));
+            foreach (var hit in hits)
+            {
+                // 亚灵神在治疗持续时间结束前退场，持续效果由召唤者维持。
+                AddHoTDoT(player, hit.Target, hit.Effects, StatusId.不死鸟之翼, 21, 2500, isHealing: true);
+            }
+            Entities.ResolvePetAction(pet, (uint)ActionId.不死鸟之翼, player, hits);
+        }
+
+        private static void Start苏生之炎Regen(Character player, Character target)
+        {
+            ApplyStatus(player, target, StatusId.苏生之炎持续, 15);
+            ObserveStatus(player, target, StatusId.苏生之炎持续,
+                onTick: member => ApplyPeriodicEffect(player, member, (ushort)StatusId.苏生之炎持续, 5000, isHealing: true));
+        }
+
+        private void Set以太超流(byte stacks)
+        {
+            var flags = GetGauge().AetherFlags;
+            flags.Set((flags.Get() & ~AetherFlags.Aetherflow) | (AetherFlags)stacks);
+        }
+
+        private bool Spend以太超流(Character player, ActionRequest request)
+        {
+            var stacks = (byte)(GetGauge().AetherFlags.Get() & AetherFlags.Aetherflow);
+            if (stacks == 0)
+            {
+                player.RejectActionResult(request, 572);
+                return false;
+            }
+
+            Set以太超流((byte)(stacks - 1));
+            return true;
+        }
+
+        private bool SpendAttunement(Character player, ActionRequest request, Attunement element)
+        {
+            var gauge = GetGauge();
+            var count = gauge.AttunementCount;
+            if (gauge.AttunementTimer.Get() == 0 || gauge.AttunementType != (byte)element || count == 0)
+            {
+                player.RejectActionResult(request, 572);
+                return false;
+            }
+
+            gauge.SetAttunement((byte)element, (byte)(count - 1));
+            if (count == 1)
+                gauge.AttunementTimer.Set(0);
+            return true;
+        }
+
+        private void ClearAttunement(Character player)
+        {
+            var gauge = GetGauge();
+            gauge.AttunementTimer.Set(0);
+            gauge.SetAttunement(0, 0);
+            ClearReadyStatus(player, StatusId.深红旋风预备);
+            ClearReadyStatus(player, StatusId.深红强袭预备);
+            ClearReadyStatus(player, StatusId.山崩预备);
+            ClearReadyStatus(player, StatusId.螺旋气流预备);
+        }
+
+        private static void ClearReadyStatus(Character player, StatusId status)
+        {
+            if (HasStatus(player, status))
+                RemoveStatus(player, status);
+        }
+
+        private static AetherFlags GetArcanum(Attunement element)
+        {
+            switch (element)
+            {
+                case Attunement.火:
+                    return AetherFlags.IfritReady;
+                case Attunement.土:
+                    return AetherFlags.TitanReady;
+                default:
+                    return AetherFlags.GarudaReady;
+            }
+        }
+    }
+}

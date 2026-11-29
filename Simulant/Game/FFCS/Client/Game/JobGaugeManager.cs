@@ -18,6 +18,7 @@ namespace Simulant.Game.FFCS.Client.Game
         // 从实时 IPC 分发的 ActorGauge 分支找到传入 JobGaugeManager 和负载的调用。
         // 职业相同时调用 CurrentGauge 的第 3 个虚槽更新量谱（从 0 起）。
         // 职业变化时走另一分支，按新职业重建量谱并更新 ClassJobId。
+
         // 白魔回放的自然发花记录将计时写为 0，增加蓝花层数并保留血百合层数。
         [SigPattern("48 8D 57 10 48 8D 0D ? ? ? ? E8 * * * * E9 ? ? ? ? 4C 8D 47 10 8B D6")]
         internal static IntPtr ApplyGaugePacketFuncPtr { get; set; }
