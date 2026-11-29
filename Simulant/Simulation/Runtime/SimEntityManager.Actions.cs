@@ -1,5 +1,6 @@
 using Simulant.Core;
 using Simulant.Core.Entity;
+using Simulant.Game;
 using Simulant.Game.Data;
 using Simulant.Game.FFCS.Client.Game;
 using Simulant.Game.FFCS.Client.Game.Object;
@@ -552,6 +553,29 @@ namespace Simulant.Simulation.Runtime
                 foreach (var owned in _statuses.Where(s => s.Actor.Identity == actor.Entity.Identity && s.StatusId == statusId).ToArray())
                     RemoveOwnedStatus(owned);
 
+                RefreshMovementLocks();
+            }
+        }
+
+        /// <summary>清除本机角色身上指定编号的状态，包括会话开始前已经存在的状态。</summary>
+        internal void ClearPlayerStatuses(Character player, HashSet<ushort> statusIds)
+        {
+            lock (_gate)
+            {
+                foreach (var owned in _statuses.Where(s => s.Actor.Identity == player.Identity && statusIds.Contains(s.StatusId)).ToArray())
+                    RemoveOwnedStatus(owned);
+
+                GameInterop.Connection.RunInFrame(() =>
+                {
+                    var manager = player.Native.StatusManager;
+                    var table = manager.ReadStatusTable();
+                    for (var slot = 0; slot < StatusManager.StatusCount; slot++)
+                    {
+                        var statusId = StatusManager.ReadStatusId(table, slot * StatusManager.StatusSize);
+                        if (statusIds.Contains(statusId))
+                            manager.RemoveStatus(slot);
+                    }
+                });
                 RefreshMovementLocks();
             }
         }

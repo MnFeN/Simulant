@@ -12,7 +12,7 @@ using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 
 namespace Simulant.Simulation.Runtime.PlayerActions
 {
-    internal sealed class PaladinActions : JobActions<PaladinActions, PaladinGauge>
+    internal sealed class PaladinActions : JobActions<PaladinActions, PaladinGauge, PaladinActions.StatusId>
     {
         private enum ActionId : uint
         {
@@ -47,10 +47,11 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             荣耀之剑 = 36922
         }
 
-        private enum StatusId : ushort
+        internal enum StatusId : ushort
         {
             战逃反应 = 76,
             壁垒 = 77,
+            [KeepOnSimStart]
             钢铁信念 = 79,
             保护 = 80,
             被保护 = 81,

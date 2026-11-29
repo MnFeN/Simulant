@@ -13,7 +13,7 @@ using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 
 namespace Simulant.Simulation.Runtime.PlayerActions
 {
-    internal sealed class WhiteMageActions : JobActions<WhiteMageActions, WhiteMageGauge>
+    internal sealed class WhiteMageActions : JobActions<WhiteMageActions, WhiteMageGauge, WhiteMageActions.StatusId>
     {
         private enum ActionId : uint
         {
@@ -48,7 +48,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             神爱抚 = 37011
         }
 
-        private enum StatusId : ushort
+        internal enum StatusId : ushort
         {
             眩晕 = 2,
             神速咏唱 = 157,

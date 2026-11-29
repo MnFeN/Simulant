@@ -31,12 +31,14 @@ namespace Simulant.Core
 
         private void PrepareSimPlayer(byte level)
         {
+            var player = _host.EntityProvider.GetMyself();
+            var actions = SelectJobActions(player.Job);
+            actions?.ClearStatusesOnSimStart(_entities, player);
+
             GameInterop.Connection.RunInFrame(() =>
             {
-                var player = _host.EntityProvider.GetMyself();
                 SetSimLevel(player, level, player.MaxHP, checked((ushort)player.MaxMp));
-
-                SelectJobActions(player.Job)?.OnSimStart();
+                actions?.OnSimStart();
             });
         }
 
