@@ -35,11 +35,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         /// <summary>开始模拟时，当前职业的重置，如某些职业满量谱。</summary>
         internal abstract void OnSimStart();
 
-        /// <summary>在原生帧锁外应用需要访问模拟实体的起始资源。</summary>
-        internal virtual void ApplyStartResources()
-        {
-        }
-
         /// <summary>本机技能服务结束时清理职业状态，包括停止模拟、换图和断线。</summary>
         /// <param name="canWritePlayerState">是否仍可写入本次模拟玩家的客户端状态。</param>
         internal abstract void OnSimEnd(bool canWritePlayerState);

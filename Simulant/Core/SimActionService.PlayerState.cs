@@ -38,19 +38,8 @@ namespace Simulant.Core
             GameInterop.Connection.RunInFrame(() =>
             {
                 SetSimLevel(player, level, player.MaxHP, checked((ushort)player.MaxMp));
-                ResetCooldowns();
                 actions?.OnSimStart();
             });
-            try
-            {
-                actions?.ApplyStartResources();
-            }
-            catch
-            {
-                // 开场未完成时不会进入正常停战流程，先清除可能只写入了一部分的冷却。
-                ResetCooldowns();
-                throw;
-            }
         }
 
         internal void RestoreSimPlayer()

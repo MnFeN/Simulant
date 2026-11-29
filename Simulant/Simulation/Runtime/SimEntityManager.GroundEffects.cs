@@ -47,18 +47,6 @@ namespace Simulant.Simulation.Runtime
         internal GroundEffect PlaceGroundEffect(Character source, ActionRequest request, double duration, ActionArea? area = null,
             string vfxPath = null, Action<GroundEffect> onTick = null, Action<GroundEffect> onExpire = null, Vector3? position = null)
         {
-            Action<GroundEffect> showVisual = null;
-            if (vfxPath != null)
-                showVisual = effect => VfxManager.ShowGroundEffect(vfxPath, effect.Position, effect.Heading, effect);
-
-            return PlaceGroundEffect(source, request.ActionId, position ?? request.GroundPosition ?? source.Pos3D,
-                request.Facing, duration, area, onTick, onExpire, showVisual);
-        }
-
-        internal GroundEffect PlaceGroundEffect(Character source, uint actionId, Vector3 position, float heading, double duration,
-            ActionArea? area = null, Action<GroundEffect> onTick = null, Action<GroundEffect> onExpire = null,
-            Action<GroundEffect> showVisual = null)
-        {
             SimTimeline.ValidateSeconds(duration, nameof(duration));
             if (duration == 0)
                 throw new ArgumentOutOfRangeException(nameof(duration), "地面效果的持续时间必须大于零。");
@@ -66,17 +54,18 @@ namespace Simulant.Simulation.Runtime
             lock (_gate)
             {
                 EnsureAcceptingEntities();
-                var shape = area ?? ActionArea.FromAction(actionId, source.HitboxRadius);
-                var effect = new GroundEffect(source, actionId, position, heading,
+                var origin = position ?? request.GroundPosition ?? source.Pos3D;
+                var shape = area ?? ActionArea.FromAction(request.ActionId, source.HitboxRadius);
+                var effect = new GroundEffect(source, request.ActionId, origin, request.Facing,
                     shape, _scheduler.ElapsedSeconds + duration, onTick);
-                RemoveGroundEffect(source, actionId);
-                _groundEffects.Add((source.Identity, actionId), effect);
+                RemoveGroundEffect(source, request.ActionId);
+                _groundEffects.Add((source.Identity, request.ActionId), effect);
 
                 effect.Expiry = _scheduler.Schedule(effect.ExpiresAt, () =>
                 {
                     lock (_gate)
                     {
-                        if (!_groundEffects.TryGetValue((source.Identity, actionId), out var current) ||
+                        if (!_groundEffects.TryGetValue((source.Identity, request.ActionId), out var current) ||
                             !ReferenceEquals(current, effect))
                             return;
 
@@ -87,14 +76,14 @@ namespace Simulant.Simulation.Runtime
                         }
                         finally
                         {
-                            RemoveGroundEffect(source, actionId);
+                            RemoveGroundEffect(source, request.ActionId);
                         }
                     }
                 }, "移除地面效果");
-                if (showVisual != null)
+                if (vfxPath != null)
                 {
                     effect.HasVfx = true;
-                    showVisual(effect);
+                    VfxManager.ShowGroundEffect(vfxPath, effect.Position, effect.Heading, effect);
                 }
                 return effect;
             }

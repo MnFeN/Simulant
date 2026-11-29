@@ -15,34 +15,58 @@ using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 
 namespace Simulant.Simulation.Runtime.PlayerActions
 {
-    internal sealed partial class PictomancerActions : JobActions<PictomancerActions, PictomancerGauge, PictomancerActions.StatusId>
+    internal sealed class PictomancerActions : JobActions<PictomancerActions, PictomancerGauge, PictomancerActions.StatusId>
     {
         private enum ActionId : uint
         {
             昏乱 = 7560,
-            醒梦 = 7562,
             催眠 = 25880,
-            火炎之红 = 34650, 疾风之绿, 流水之蓝,
-            冰结之蓝青, 飞石之纯黄, 闪雷之品红,
-            烈炎之红, 烈风之绿, 激水之蓝,
-            冰冻之蓝青, 坚石之纯黄, 震雷之品红,
-            神圣之白, 彗星之黑,
-            绒球彩绘, 翅膀彩绘, 兽爪彩绘, 尖牙彩绘, 重锤彩绘, 星空彩绘,
-            绒球构想, 翅膀构想, 兽爪构想, 尖牙构想, 重锤构想, 星空构想,
-            莫古力激流, 马蒂恩惩罚,
-            重锤敲章, 重锤掠刷, 重锤抛光,
-            天星棱光, 天星棱光治疗, 减色混合, 速涂, 坦培拉涂层, 油性坦培拉涂层,
+            火炎之红 = 34650,
+            疾风之绿 = 34651,
+            流水之蓝 = 34652,
+            冰结之蓝青 = 34653,
+            飞石之纯黄 = 34654,
+            闪雷之品红 = 34655,
+            烈炎之红 = 34656,
+            烈风之绿 = 34657,
+            激水之蓝 = 34658,
+            冰冻之蓝青 = 34659,
+            坚石之纯黄 = 34660,
+            震雷之品红 = 34661,
+            神圣之白 = 34662,
+            彗星之黑 = 34663,
+            绒球彩绘 = 34664,
+            翅膀彩绘 = 34665,
+            兽爪彩绘 = 34666,
+            尖牙彩绘 = 34667,
+            重锤彩绘 = 34668,
+            星空彩绘 = 34669,
+            绒球构想 = 34670,
+            翅膀构想 = 34671,
+            兽爪构想 = 34672,
+            尖牙构想 = 34673,
+            重锤构想 = 34674,
+            星空构想 = 34675,
+            莫古力激流 = 34676,
+            马蒂恩惩罚 = 34677,
+            重锤敲章 = 34678,
+            重锤掠刷 = 34679,
+            重锤抛光 = 34680,
+            天星棱光 = 34681,
+            天星棱光治疗 = 34682,
+            减色混合 = 34683,
+            速涂 = 34684,
+            坦培拉涂层 = 34685,
+            油性坦培拉涂层 = 34686,
             彩虹点滴 = 34688
         }
 
         internal enum StatusId : ushort
         {
             [KeepOnSimStart]
-            昏乱 = 1203,
-            [KeepOnSimStart]
-            醒梦 = 1204,
-            [KeepOnSimStart]
             睡眠 = 3,
+            [KeepOnSimStart]
+            昏乱 = 1203,
             减色混合 = 3674,
             以太色调 = 3675,
             以太色调II = 3676,
@@ -70,22 +94,40 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         private const string StarryFieldCircle = "s5p5_general_blue_01e1";
         private const byte MagicAttack = 5;
 
-        private Character _gaugeOwner;
-        private (byte Palette, byte Paint, byte Canvases, byte Depictions) _originalGauge, _lastGauge;
-        private PictomancerActions() : base(Job.PCT) => AddSpecialAnimationLock(ActionId.速涂, 0.8f);
+        private PictomancerActions() : base(Job.PCT)
+        {
+            AddSpecialAnimationLock(ActionId.速涂, 0.8f);
+        }
+
+        internal override void OnSimStart() => ResetGauge();
+
+        internal override void OnSimEnd(bool canWritePlayerState)
+        {
+            if (canWritePlayerState)
+                GameInterop.Connection.RunInFrame(ResetGauge);
+        }
+
+        internal override void OnUpdate(Character player)
+        {
+            if (Entities.TryGetGroundEffect(player, (uint)ActionId.星空构想, out var field))
+                UpdateInspirationForPlayer(player, field.Contains(player));
+        }
+
+        private void ResetGauge()
+        {
+            var gauge = GetGauge();
+            SetGauge(gauge, ReadGauge(gauge), default);
+        }
+
+        private static byte HammerCapacity(byte level) => level >= 86 ? (byte)3 : (byte)1;
 
         internal override bool TryHandleAction(ActionRequest request)
         {
             var action = (ActionId)request.ActionId;
-            if (!IsSupported(action))
+            if (action == ActionId.天星棱光治疗 || !Enum.IsDefined(typeof(ActionId), action))
                 return false;
 
             var player = PluginHost.Instance.EntityProvider.GetMyself();
-            return player?.Job == Job.PCT && Resolve(player, request, action);
-        }
-
-        private bool Resolve(Character player, ActionRequest request, ActionId action)
-        {
             var row = GetAction(request);
             var target = player;
             if (row.Range > 0 && !TryGetEnemy(player, request, out target))
@@ -231,7 +273,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                         if ((before.Canvases & LandscapeCanvas) == 0 || !player.Native.InCombat.Get())
                             return Reject(player, request, 572);
                         after.Canvases = (byte)(before.Canvases & ~LandscapeCanvas);
-                        ConferStarryMuse(player, request, hits);
+                        ConferStarryMuse(player, hits);
                         break;
                     case ActionId.天星棱光:
                         if (!RequireStatus(player, request, StatusId.天星棱光预备))
@@ -261,14 +303,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     case ActionId.昏乱:
                         AddTargetStatus(player, target, effects, StatusId.昏乱, player.Level >= 98 ? 15 : 10);
                         break;
-                    case ActionId.醒梦:
-                        AddSourceStatus(player, effects, StatusId.醒梦, 21);
-                        ObserveStatus(player, player, StatusId.醒梦, onTick: targetWithLucid =>
-                        {
-                            if (targetWithLucid.HP != 0)
-                                ChangeMp(targetWithLucid, 550);
-                        });
-                        break;
                     case ActionId.催眠:
                         foreach (var hit in hits)
                             hit.Effects.Add(new ActionEffect { Type = 0x37, Value = (ushort)StatusId.睡眠 });
@@ -276,19 +310,15 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 }
             }
 
-            WriteGauge(player, gauge, before, after);
+            SetGauge(gauge, before, after);
             ChangeMp(player, -mpCost);
-            Entities.ResolveActionResults(player, request, target, request.ActionId, hits);
-            if (row.Range > 0 && action != ActionId.催眠 && action != ActionId.昏乱)
-                EnterCombatOnAttack(player, target);
+            ResolvePlayerAction(player, request, target, effects, hits);
+            if (action == ActionId.星空构想)
+                PlaceStarryField(player, request);
             if (action == ActionId.天星棱光)
                 HealWithStarPrism(player, request, target);
             return true;
         }
-
-        private static bool IsSupported(ActionId action) =>
-            (action >= ActionId.火炎之红 && action <= ActionId.油性坦培拉涂层 && action != ActionId.天星棱光治疗) ||
-            action == ActionId.彩虹点滴 || action == ActionId.昏乱 || action == ActionId.醒梦 || action == ActionId.催眠;
 
         private static (Character Target, List<ActionEffect> Effects)[] GetHits(
             Character player, ActionRequest request, Character target, ActionRow row)
@@ -327,7 +357,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             return hits;
         }
 
-        private static void ConferStarryMuse(Character player, ActionRequest request,
+        private static void ConferStarryMuse(Character player,
             (Character Target, List<ActionEffect> Effects)[] hits)
         {
             foreach (var hit in hits)
@@ -338,39 +368,23 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 AddSourceStatus(player, sourceEffects, StatusId.绘灵幻景, 30, param: 5);
             if (player.Level >= 100)
                 AddSourceStatus(player, sourceEffects, StatusId.天星棱光预备, 20);
-            PlaceStarryField(player, request.GroundPosition ?? player.Pos3D, request.Facing, StarryFieldDuration);
         }
 
-        private static void PlaceStarryField(Character player, Vector3 position, float heading, float duration)
+        private static void PlaceStarryField(Character player, ActionRequest request)
         {
-            const uint starry = (uint)ActionId.星空构想;
-            var entities = Entities;
-            entities.PlaceGroundEffect(player, starry, position, heading, duration, ActionArea.Circle(StarryFieldRadius),
-                onExpire: effect => RemoveInspiration(effect.Source), showVisual: effect =>
-                {
-                    try
-                    {
-                        VfxManager.ShowOmen(StarryFieldCircle, effect.Position, effect.Heading,
-                            new Vector3(StarryFieldRadius, StarryFieldRadius, 1), duration, effect);
-                    }
-                    catch (InvalidOperationException error)
-                    {
-                        PluginHost.Instance?.LogWarning("星空构想范围特效未能播放：" + error.Message);
-                    }
-                });
-            if (!entities.TryGetGroundEffect(player, starry, out var field))
-                return;
-
-            // 星空进出范围会切换咏唱加速，使用独立于三秒周期效果的检查。
-            void UpdateInspiration()
+            var field = Entities.PlaceGroundEffect(player, request, StarryFieldDuration, ActionArea.Circle(StarryFieldRadius),
+                onExpire: effect => RemoveInspiration(effect.Source));
+            field.HasVfx = true;
+            try
             {
-                if (!entities.TryGetGroundEffect(player, starry, out var current) || !ReferenceEquals(current, field))
-                    return;
-                UpdateInspirationForPlayer(player, player.Job == Job.PCT && player.HP > 0 && field.Contains(player));
-                entities.Scheduler.ScheduleAfter(0.25, UpdateInspiration, "检查星空构想范围");
+                VfxManager.ShowOmen(StarryFieldCircle, field.Position, field.Heading,
+                    new Vector3(StarryFieldRadius, StarryFieldRadius, 1), StarryFieldDuration, field);
             }
-
-            UpdateInspiration();
+            catch (InvalidOperationException error)
+            {
+                PluginHost.Instance.LogWarning("星空构想范围特效未能播放：" + error.Message);
+            }
+            UpdateInspirationForPlayer(player, field.Contains(player));
         }
 
         private static void UpdateInspirationForPlayer(Character player, bool inside)
@@ -425,21 +439,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
         private static (byte Palette, byte Paint, byte Canvases, byte Depictions) ReadGauge(PictomancerGauge gauge)
             => (gauge.Palette.Get(), gauge.Paint.Get(), gauge.Canvases.Get(), gauge.Depictions.Get());
-
-        private void WriteGauge(Character player, PictomancerGauge gauge,
-            (byte Palette, byte Paint, byte Canvases, byte Depictions) before,
-            (byte Palette, byte Paint, byte Canvases, byte Depictions) after)
-        {
-            if (before == after)
-                return;
-            if (_gaugeOwner?.Identity != player.Identity || before != _lastGauge)
-            {
-                _gaugeOwner = player;
-                _originalGauge = before;
-            }
-            _lastGauge = after;
-            SetGauge(gauge, before, after);
-        }
 
         private static void SetGauge(PictomancerGauge gauge,
             (byte Palette, byte Paint, byte Canvases, byte Depictions) before,
