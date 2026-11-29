@@ -80,6 +80,7 @@ namespace Simulant.Core.Firewall
                 InteractionHookEnableCore();
                 ReceiveHookEnableCore();
                 SendHookEnableCore();
+                _host.PlayerActions?.UnlockJobActions();
             });
         }
 

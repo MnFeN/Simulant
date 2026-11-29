@@ -15,6 +15,8 @@ namespace Simulant.Game.FFCS.Client.Game.UI
         internal MemoryField<short> CurrentLevel => Ptr.Field<short>(0x88);
 
         internal MemoryArray<int> _attributes => Ptr.ArrayField<int>(0x1A8, 74);
+        internal MemoryField<bool> TrackedTraitUnlocksDirty => Ptr.Field<bool>(0x910);
+        internal MemoryField<bool> TrackedActionUnlocksDirty => Ptr.Field<bool>(0x911);
 
         // 项目便捷访问器，按属性枚举读写数组元素。
         public MemoryField<int> GetAttribute(PlayerAttribute attribute) => _attributes[(int)attribute];
