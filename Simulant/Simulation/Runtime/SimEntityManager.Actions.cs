@@ -8,6 +8,7 @@ using Simulant.Simulation.Runtime.PlayerActions;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandler.Effect;
 using GeneralActionId = Simulant.Simulation.Runtime.PlayerActions.GeneralActions.ActionId;
 using GeneralStatusId = Simulant.Simulation.Runtime.PlayerActions.GeneralActions.StatusId;
@@ -176,13 +177,15 @@ namespace Simulant.Simulation.Runtime
         }
 
         internal void ResolveActionResults(Character source, ActionRequest request, Character animationTarget, uint actionId,
-            IReadOnlyList<(Character Target, List<ActionEffect> Effects)> hits, float? animationLockOverride = null)
+            IReadOnlyList<(Character Target, List<ActionEffect> Effects)> hits, float? animationLockOverride = null,
+            Vector3? positionOverride = null)
         {
-            var position = request?.GroundPosition ?? animationTarget?.Pos3D ?? source.Pos3D;
+            var groundPosition = positionOverride ?? request?.GroundPosition;
+            var position = groundPosition ?? animationTarget?.Pos3D ?? source.Pos3D;
             var animationLock = animationLockOverride ?? PlayerActionRules.GetAnimationLock(request, actionId);
             source.ReceiveActionResults(request, actionId, animationTarget, position, animationLock, hits);
             ConsumeSharedCastProc(source, request);
-            CombatLog?.AbilityResults(source, actionId, animationTarget, request?.GroundPosition, request?.Facing ?? source.Heading, animationLock, hits);
+            CombatLog?.AbilityResults(source, actionId, animationTarget, groundPosition, request?.Facing ?? source.Heading, animationLock, hits);
             if (request?.ActionType == ActionType.Action && source.Identity.Slot == 0)
             {
                 var targets = hits.Select(hit => hit.Target).ToArray();

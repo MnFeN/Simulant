@@ -188,7 +188,7 @@ namespace Simulant.Core.Entity
         private EntityBase Register(ushort slot, EntityObservation observation)
         {
             var identity = new EntityIdentity(_worldEpoch, ++_generation, slot);
-            EntityBase entity = observation.ObjectKind == ObjectKind.EventObj
+            EntityBase entity = observation.ObjectKind == ObjectKind.EventObj || observation.ObjectKind == ObjectKind.AreaObject
                 ? (EntityBase)new EventObject(this, identity, observation)
                 : new Character(this, identity, observation);
             _entries[slot] = new Entry
@@ -214,7 +214,7 @@ namespace Simulant.Core.Entity
             var value = observation.Value;
             return value.Address != IntPtr.Zero
                 && (value.ObjectKind == ObjectKind.Pc || value.ObjectKind == ObjectKind.BattleNpc
-                    || value.ObjectKind == ObjectKind.EventObj);
+                    || value.ObjectKind == ObjectKind.EventObj || value.ObjectKind == ObjectKind.AreaObject);
         }
 
         private static EntityObservation? ObserveNative(ushort slot)

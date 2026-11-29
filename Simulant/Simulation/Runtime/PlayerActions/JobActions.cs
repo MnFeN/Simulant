@@ -32,6 +32,11 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         /// <param name="canWritePlayerState">是否仍可写入本次模拟玩家的客户端状态。</param>
         internal abstract void OnSimEnd(bool canWritePlayerState);
 
+        /// <summary>在本机动作调度器上检查由客户端推进的职业状态。</summary>
+        internal virtual void OnUpdate(Character player)
+        {
+        }
+
         internal virtual void OnAutoAttack()
         {
         }

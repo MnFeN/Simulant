@@ -1,4 +1,6 @@
 using Simulant.Core.Entity;
+using Simulant.Game;
+using Simulant.Game.FFCS.Client.Network;
 using System.Linq;
 using Simulant.Simulation.Timeline;
 using System;
@@ -24,6 +26,7 @@ namespace Simulant.Simulation.Runtime
         private readonly List<PendingNetworkSpawn> _networkSpawns = new List<PendingNetworkSpawn>();
         private SimScheduledAction _networkPoll;
         private long _networkGeneration;
+        private (Character Owner, EntityIdentity Pet)? _playerPet;
 
         /// <summary>
         /// 通过网络包生成战斗实体。实体进入战斗列表后，在本会话调度线程执行一次回调。
@@ -70,6 +73,38 @@ namespace Simulant.Simulation.Runtime
                     actor.Entity.Native.IsHostile.Set(false);
                     CombatLog?.SpawnNpc(actor.Id, spec.TetherTargetId, spec.TetherId, spec.AnimationState);
                 });
+        }
+
+        /// <summary>为需要命令或派生技能的本机宠物同步实体与宠物栏。</summary>
+        internal void RegisterPlayerPet(Character owner, SimActor actor, byte petId)
+        {
+            lock (_gate)
+            {
+                _playerPet = (owner, actor.Entity.Identity);
+                SetPlayerPetState(owner, petId, actor.Id);
+            }
+        }
+
+        private void ClearPlayerPet(EntityIdentity? pet = null)
+        {
+            lock (_gate)
+            {
+                if (!_playerPet.HasValue || (pet.HasValue && _playerPet.Value.Pet != pet.Value))
+                    return;
+
+                var owner = _playerPet.Value.Owner;
+                if (owner.IsAlive)
+                    SetPlayerPetState(owner, 0, 0xE0000000);
+                _playerPet = null;
+            }
+        }
+
+        private static void SetPlayerPetState(Character owner, byte petId, uint entityId)
+        {
+            // SetCompanionEntity 的 a5=1 更新小队的 PetEntityId；ShowPetHotbar 同步本机 PetInfo 的类型。
+            PacketDispatcher.HandleActorControl(owner.Id, ActorControlCategory.SetCompanionEntity,
+                owner.Id, petId, entityId, 1, 1, 0, 0, 0, 0xE0000000, 0);
+            owner.ActorControl(ActorControlCategory.ShowPetHotbar, a1: petId, a2: 2);
         }
 
         internal SimActor[] GetPets(Character owner)

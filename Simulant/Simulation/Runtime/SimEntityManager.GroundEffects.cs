@@ -20,6 +20,7 @@ namespace Simulant.Simulation.Runtime
             internal ActionArea Area { get; }
             internal double ExpiresAt { get; }
             internal Action<GroundEffect> OnTick { get; }
+            internal EntityBase Visual;
             internal bool HasVfx;
             internal SimScheduledAction Expiry;
 
@@ -43,8 +44,8 @@ namespace Simulant.Simulation.Runtime
             new Dictionary<(EntityIdentity, uint), GroundEffect>();
 
         /// <summary>以请求落点创建地面效果。重复施放替换同一来源的旧效果，onTick 随统一三秒刻度结算。</summary>
-        internal void PlaceGroundEffect(Character source, ActionRequest request, double duration, ActionArea? area = null,
-            string vfxPath = null, Action<GroundEffect> onTick = null, Action<GroundEffect> onExpire = null)
+        internal GroundEffect PlaceGroundEffect(Character source, ActionRequest request, double duration, ActionArea? area = null,
+            string vfxPath = null, Action<GroundEffect> onTick = null, Action<GroundEffect> onExpire = null, Vector3? position = null)
         {
             SimTimeline.ValidateSeconds(duration, nameof(duration));
             if (duration == 0)
@@ -53,9 +54,9 @@ namespace Simulant.Simulation.Runtime
             lock (_gate)
             {
                 EnsureAcceptingEntities();
-                var position = request.GroundPosition ?? source.Pos3D;
+                var origin = position ?? request.GroundPosition ?? source.Pos3D;
                 var shape = area ?? ActionArea.FromAction(request.ActionId, source.HitboxRadius);
-                var effect = new GroundEffect(source, request.ActionId, position, request.Facing,
+                var effect = new GroundEffect(source, request.ActionId, origin, request.Facing,
                     shape, _scheduler.ElapsedSeconds + duration, onTick);
                 RemoveGroundEffect(source, request.ActionId);
                 _groundEffects.Add((source.Identity, request.ActionId), effect);
@@ -68,9 +69,15 @@ namespace Simulant.Simulation.Runtime
                             !ReferenceEquals(current, effect))
                             return;
 
-                        RemoveGroundEffect(source, request.ActionId);
-                        if (_acceptingEntities && source.IsAlive)
-                            onExpire?.Invoke(effect);
+                        try
+                        {
+                            if (_acceptingEntities && source.IsAlive)
+                                onExpire?.Invoke(effect);
+                        }
+                        finally
+                        {
+                            RemoveGroundEffect(source, request.ActionId);
+                        }
                     }
                 }, "移除地面效果");
                 if (vfxPath != null)
@@ -78,6 +85,22 @@ namespace Simulant.Simulation.Runtime
                     effect.HasVfx = true;
                     VfxManager.ShowGroundEffect(vfxPath, effect.Position, effect.Heading, effect);
                 }
+                return effect;
+            }
+        }
+
+        /// <summary>创建原生可见的圆形技能区域。区域对象随地面效果一同回收。</summary>
+        internal GroundEffect PlaceGroundAreaEffect(Character source, ActionRequest request, double duration, uint baseId,
+            float radius, Action<GroundEffect> onTick, Action<GroundEffect> onExpire = null, Vector3? position = null)
+        {
+            lock (_gate)
+            {
+                var effect = PlaceGroundEffect(source, request, duration, ActionArea.Circle(radius),
+                    onTick: onTick, onExpire: onExpire, position: position);
+                var entity = _spawner.SpawnAreaObject(source, baseId, effect.Position, radius);
+                _owned.Add(entity);
+                effect.Visual = entity;
+                return effect;
             }
         }
 
@@ -97,6 +120,7 @@ namespace Simulant.Simulation.Runtime
                     return;
 
                 effect.Expiry?.Cancel();
+                Delete(effect.Visual);
                 if (effect.HasVfx)
                     VfxManager.Remove(effect);
                 _groundEffects.Remove(key);

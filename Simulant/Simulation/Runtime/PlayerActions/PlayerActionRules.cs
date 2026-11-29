@@ -3,6 +3,7 @@ using Simulant.Core.Entity;
 using Simulant.Game;
 using Simulant.Game.Data;
 using Simulant.Game.FFCS.Client.Game;
+using Simulant.Game.FFCS.Client.Game.UI;
 using Simulant.Simulation.Geometry;
 using System;
 using System.Collections.Generic;
@@ -71,6 +72,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
         internal static SimEntityManager Entities => PluginHost.Instance.PlayerActions.Entities;
 
+        /// <summary>本机玩家的加速倍率，以百分比表示。</summary>
+        internal static MemoryField<int> Haste => PlayerState.Instance().GetAttribute(PlayerAttribute.Haste);
+
         /// <summary>读取本机当前职业的量谱。职业与量谱类型由调用方对应。</summary>
         internal static TGauge GetGauge<TGauge>(Job job) where TGauge : struct, IMemoryObject
         {
@@ -116,14 +120,15 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             });
         }
 
-        internal static void AddHealing(Character recipient, List<ActionEffect> effects, ushort amount, bool atSource = false)
+        internal static void AddHealing(Character recipient, List<ActionEffect> effects, uint amount, bool atSource = false)
         {
             RestoreHp(recipient, amount);
             effects.Add(new ActionEffect
             {
                 Type = 0x04,
-                Param4 = atSource ? (byte)0x80 : (byte)0,
-                Value = amount
+                Param3 = (byte)(amount >> 16),
+                Param4 = (byte)((atSource ? 0x80 : 0) | (amount > ushort.MaxValue ? 0x40 : 0)),
+                Value = (ushort)amount
             });
         }
 
@@ -131,7 +136,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         internal static void AddSourceHealing(Character player, List<ActionEffect> effects, ushort amount)
             => AddHealing(player, effects, amount, atSource: true);
 
-        internal static void RestoreHp(Character recipient, ushort amount)
+        internal static void RestoreHp(Character recipient, uint amount)
         {
             var current = recipient.HP;
             var next = (uint)Math.Min(recipient.MaxHP, (ulong)current + amount);
@@ -162,9 +167,12 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         {
             var area = shape ?? ActionArea.FromAction(request.ActionId, player.HitboxRadius);
             var origin = areaOrigin ?? GetAreaOrigin(player, request);
-            return PluginHost.Instance.EntityProvider.GetCharacters().Where(character =>
-                IsEnemy(character) && area.IntersectsCircle(character.Pos, character.HitboxRadius, origin, request.Facing));
+            return GetAreaEnemies(area, origin, request.Facing);
         }
+
+        internal static IEnumerable<Character> GetAreaEnemies(ActionArea area, Vector2 origin, float facing = 0)
+            => PluginHost.Instance.EntityProvider.GetCharacters().Where(character =>
+                IsEnemy(character) && area.IntersectsCircle(character.Pos, character.HitboxRadius, origin, facing));
 
         internal static IEnumerable<Character> GetPartyInRange(Character player, ActionRequest request,
             Vector2? areaOrigin = null, ActionArea? shape = null)
@@ -178,7 +186,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         private static Vector2 GetAreaOrigin(Character player, ActionRequest request)
             => request.GroundPosition is Vector3 point ? new Vector2(point.X, point.Y) : player.Pos;
 
-        private static IEnumerable<Character> GetPartyCandidates(Character player, bool includeDead = false)
+        internal static IEnumerable<Character> GetPartyCandidates(Character player, bool includeDead = false)
         {
             yield return player;
 
@@ -217,23 +225,74 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         /// <param name="shape">技能范围形状，省略时从技能表读取。</param>
         /// <param name="decayPercent">指定目标的技能对其余命中目标降低的伤害百分比，范围为 0 到 100。</param>
         /// <param name="firstTarget">需要排在命中列表首位的已有命中目标。</param>
+        /// <param name="useNearestTarget">无指定目标的衰减技能以距离原点最近的敌人为全伤害目标。</param>
+        /// <param name="damageActionId">与请求编号不同的独立伤害结算技能。</param>
         internal static (Character Target, List<ActionEffect> Effects)[] AddAreaDamage(Character player,
             ActionRequest request, byte weaponAttackType, Vector2? areaOrigin = null, ActionArea? shape = null,
-            byte decayPercent = 0, Character firstTarget = null)
+            byte decayPercent = 0, Character firstTarget = null, bool useNearestTarget = false, uint? damageActionId = null)
         {
             var targets = GetAreaEnemies(player, request, areaOrigin, shape);
-            if (firstTarget != null)
+            if (useNearestTarget)
+            {
+                var origin = areaOrigin ?? GetAreaOrigin(player, request);
+                targets = targets.OrderBy(target => Vector2.DistanceSquared(target.Pos, origin));
+            }
+            else if (firstTarget != null)
                 targets = targets.OrderBy(target => target.Identity != firstTarget.Identity);
 
             var hits = CreateHits(targets);
             var secondaryDamage = checked((ushort)(DefaultDamage * (100 - decayPercent) / 100));
+            var fullDamageTarget = useNearestTarget ? hits.FirstOrDefault().Target?.Id : request.TargetId;
             foreach (var hit in hits)
             {
                 // 国服回放中的回转飞锯和流星舞可在较近的敌人之后列出选中目标。
-                var damage = request.TargetId == hit.Target.Id ? DefaultDamage : secondaryDamage;
-                AddDamage(hit.Effects, request.ActionId, weaponAttackType, damage);
+                var damage = fullDamageTarget == hit.Target.Id ? DefaultDamage : secondaryDamage;
+                AddDamage(hit.Effects, damageActionId ?? request.ActionId, weaponAttackType, damage);
             }
             return hits;
+        }
+
+        internal static void SpawnActionPet(Character owner, uint baseId, uint nameId, byte petId,
+            Action<SimActor> onReady, double duration = 0, uint displayFlags = 0x4000B)
+        {
+            Entities.SpawnPet(owner, new NetworkNpcSpawnSpec
+            {
+                BNpcBaseId = baseId,
+                BNpcNameId = nameId,
+                PetId = petId,
+                Pos = owner.Pos3D,
+                Heading = owner.Heading,
+                Level = owner.Level,
+                Targetable = false,
+                DisplayFlags = displayFlags,
+                CharacterDataFlags = 1
+            }, onReady, duration);
+        }
+
+        internal static void ResolvePetAttack<TActionEnum>(SimActor pet, Character target, TActionEnum action,
+            byte weaponAttackType, byte falloffPercent = 0) where TActionEnum : struct, Enum
+        {
+            if (!pet.IsActive || !IsEnemy(target))
+                return;
+
+            var actionId = Convert.ToUInt32(action);
+            var row = GameDataService.Instance.GetSheet<ActionRow>().GetRow(actionId);
+            IEnumerable<Character> targets = new[] { target };
+            if (row.EffectRange > 0)
+            {
+                var directional = row.CastType == 3 || row.CastType == 4 || row.CastType == 12 || row.CastType == 13;
+                var origin = directional ? pet.Pos : target.Pos;
+                var delta = target.Pos - pet.Pos;
+                var facing = (float)Math.Atan2(delta.X, delta.Y);
+                var area = ActionArea.FromAction(actionId, pet.Entity.HitboxRadius);
+                targets = targets.Concat(GetAreaEnemies(area, origin, facing).Where(enemy => enemy.Identity != target.Identity));
+            }
+
+            var hits = CreateHits(targets);
+            var secondaryDamage = (ushort)(DefaultDamage * (100 - falloffPercent) / 100);
+            foreach (var hit in hits)
+                AddDamage(hit.Effects, actionId, weaponAttackType, hit.Target == target ? DefaultDamage : secondaryDamage);
+            Entities.ResolvePetAction(pet, actionId, target, hits);
         }
 
         internal static bool TryGetEnemySpell(Character player, ActionRequest request, out Character target, out int mpCost)
@@ -321,6 +380,48 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             });
         }
 
+        internal static bool TrySpendGauge(Character player, ActionRequest request, MemoryField<byte> gauge, byte cost)
+        {
+            var value = gauge.Get();
+            if (value < cost)
+            {
+                player.RejectActionResult(request, 572);
+                return false;
+            }
+
+            gauge.Set((byte)(value - cost));
+            return true;
+        }
+
+        internal static void GainGauge(MemoryField<byte> gauge, int amount, int maximum = 100)
+            => gauge.Set((byte)Math.Min(maximum, gauge.Get() + amount));
+
+        internal static void ApplyStatus<TStatusEnum>(Character source, Character target, TStatusEnum status, float seconds,
+            ushort param = 0) where TStatusEnum : struct, Enum
+            => Entities.SetStatus(Entities.Attach(target), Convert.ToUInt16(status), seconds, param, Entities.Attach(source));
+
+        internal static bool TryGetStatus<TStatusEnum>(Character source, Character target, TStatusEnum status,
+            out Status native) where TStatusEnum : struct, Enum
+        {
+            var manager = target.Native.StatusManager;
+            var index = manager.GetStatusIndex(Convert.ToUInt16(status), source.Id);
+            native = index < 0 ? default : manager.GetStatus(index);
+            return index >= 0;
+        }
+
+        /// <summary>按国服回放的 0x3E 效果项记录量谱变化。调用方负责写入职业量谱字段。</summary>
+        internal static void AddGaugeEffect(List<ActionEffect> effects, ushort resource, byte amount,
+            bool atSource = true)
+        {
+            effects.Add(new ActionEffect
+            {
+                Type = 0x3E,
+                Param0 = amount,
+                Param4 = atSource ? (byte)0x80 : (byte)0,
+                Value = resource
+            });
+        }
+
         internal static bool HasStatus<TStatusEnum>(Character player, TStatusEnum status)
             where TStatusEnum : struct, Enum
             => player.HasStatus(Convert.ToUInt16(status));
@@ -367,17 +468,19 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 player.ActorControl(ActorControlCategory.UpdateEffect, (uint)slot, statusId, next);
         }
 
+        /// <summary>附加施法者状态。状态表保留完整的 16 位参数，结算效果的 Param2 携带其低字节。</summary>
         internal static void AddSourceStatus<TStatusEnum>(Character player, List<ActionEffect> effects, TStatusEnum status,
-            float seconds, byte param = 0, byte effectParam = 0) where TStatusEnum : struct, Enum
+            float seconds, ushort param = 0, ushort effectParam = 0, bool breaksOnDamage = false) where TStatusEnum : struct, Enum
         {
             var statusId = Convert.ToUInt16(status);
             var actor = Entities.Attach(player);
-            Entities.SetStatus(actor, statusId, seconds, param, actor);
+            Entities.SetStatus(actor, statusId, seconds, param, actor, lockMovement: null, breaksOnDamage: breaksOnDamage);
             effects.Add(new ActionEffect
             {
                 Type = 0x0F,
-                Param0 = effectParam,
-                Param2 = param,
+                Param0 = (byte)effectParam,
+                Param1 = (byte)(effectParam >> 8),
+                Param2 = unchecked((byte)param),
                 Param4 = 0x80,
                 Value = statusId
             });

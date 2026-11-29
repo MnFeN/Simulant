@@ -77,7 +77,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         private const byte WeaponAttackType = 1;
         private const ushort SpellHealing = 10000;
 
-        private SimScheduledAction _spellComboExpiry;
+        private SimScheduledAction _悔罪ComboExpiry;
 
         private PaladinActions() : base(Job.PLD)
         {
@@ -87,9 +87,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
         internal override void OnSimEnd(bool canWritePlayerState)
         {
-            _spellComboExpiry = null;
+            _悔罪ComboExpiry = null;
             if (canWritePlayerState)
-                ClearSpellCombo(GetGauge());
+                Clear悔罪Combo(GetGauge());
         }
 
         internal override bool TryHandleAction(ActionRequest request)
@@ -234,33 +234,33 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     ChangeMp(player, -mpCost);
                     ConsumeStatusStack(player, StatusId.安魂祈祷);
                     RemoveStatus(player, StatusId.悔罪预备);
-                    AdvanceSpellCombo(player, 1);
+                    Advance悔罪Combo(player, 1);
                     break;
                 case ActionId.信念之剑:
                     if (!TryGetEnemySpell(player, request, out target, out mpCost) ||
-                        !RequireSpellComboStep(player, request, 1))
+                        !Require悔罪ComboStep(player, request, 1))
                         return true;
 
                     areaHits = AddAreaDamage(player, request, target);
                     AddSourceHealing(player, areaHits[0].Effects, SpellHealing);
                     ChangeMp(player, -mpCost);
                     ConsumeStatusStack(player, StatusId.安魂祈祷);
-                    AdvanceSpellCombo(player, 2);
+                    Advance悔罪Combo(player, 2);
                     break;
                 case ActionId.真理之剑:
                     if (!TryGetEnemySpell(player, request, out target, out mpCost) ||
-                        !RequireSpellComboStep(player, request, 2))
+                        !Require悔罪ComboStep(player, request, 2))
                         return true;
 
                     areaHits = AddAreaDamage(player, request, target);
                     AddSourceHealing(player, areaHits[0].Effects, SpellHealing);
                     ChangeMp(player, -mpCost);
                     ConsumeStatusStack(player, StatusId.安魂祈祷);
-                    AdvanceSpellCombo(player, 3);
+                    Advance悔罪Combo(player, 3);
                     break;
                 case ActionId.英勇之剑:
                     if (!TryGetEnemySpell(player, request, out target, out mpCost) ||
-                        !RequireSpellComboStep(player, request, 3))
+                        !Require悔罪ComboStep(player, request, 3))
                         return true;
 
                     areaHits = AddAreaDamage(player, request, target);
@@ -268,7 +268,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     ChangeMp(player, -mpCost);
                     ConsumeStatusStack(player, StatusId.安魂祈祷);
                     AddSourceStatus(player, areaHits[0].Effects, StatusId.荣耀之剑预备, 30);
-                    AdvanceSpellCombo(player, 0);
+                    Advance悔罪Combo(player, 0);
                     break;
                 case ActionId.荣耀之剑:
                     if (!TryGetEnemy(player, request, out target) || !RequireStatus(player, request, StatusId.荣耀之剑预备))
@@ -360,7 +360,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             }
         }
 
-        private bool RequireSpellComboStep(Character player, ActionRequest request, byte expectedStep)
+        private bool Require悔罪ComboStep(Character player, ActionRequest request, byte expectedStep)
         {
             if (GetGauge().ConfiteorComboStep.Get() == expectedStep)
                 return true;
@@ -369,16 +369,16 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             return false;
         }
 
-        private void AdvanceSpellCombo(Character player, byte next)
+        private void Advance悔罪Combo(Character player, byte next)
         {
             var gauge = GetGauge();
             // 国服回放中，悔罪、信念之剑、真理之剑各同步 30 秒及阶段 1、2、3，英勇之剑归零。
             // 从 JobGaugeManager 的骑士对象沿技能可用性虚函数可见只比较连段阶段，忠义值无需修改。
             gauge.ConfiteorComboTimer.Set(next == 0 ? (ushort)0 : ComboDurationMilliseconds);
             gauge.ConfiteorComboStep.Set(next);
-            _spellComboExpiry?.Cancel();
+            _悔罪ComboExpiry?.Cancel();
             var connection = GameInterop.Connection;
-            _spellComboExpiry = next == 0 ? null : Entities.Scheduler.ScheduleAfter(ComboDurationMilliseconds / 1000d, () =>
+            _悔罪ComboExpiry = next == 0 ? null : Entities.Scheduler.ScheduleAfter(ComboDurationMilliseconds / 1000d, () =>
             {
                 if (!ReferenceEquals(connection, GameInterop.Connection) || !player.IsAlive)
                     return;
@@ -386,11 +386,11 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 var activeGauge = GetGauge();
                 if (activeGauge.ConfiteorComboStep.Get() != next)
                     return;
-                ClearSpellCombo(activeGauge);
+                Clear悔罪Combo(activeGauge);
             }, "结束悔罪连段");
         }
 
-        private static void ClearSpellCombo(PaladinGauge gauge)
+        private static void Clear悔罪Combo(PaladinGauge gauge)
         {
             gauge.ConfiteorComboStep.Set(0);
             gauge.ConfiteorComboTimer.Set(0);

@@ -83,7 +83,7 @@ namespace Simulant.Simulation.Runtime
             get
             {
                 lock (_gate)
-                    return _isClearing || _movementLockPlayer != null || _limitBreakPlayer != null || _owned.Count != 0 || _networkSpawns.Count != 0 || _groundEffects.Count != 0 || _statuses.Count != 0 || _mechanics.Count != 0 || _names.Count != 0 ||
+                    return _isClearing || _movementLockPlayer != null || _limitBreakPlayer != null || _owned.Count != 0 || _playerPet.HasValue || _networkSpawns.Count != 0 || _groundEffects.Count != 0 || _statuses.Count != 0 || _mechanics.Count != 0 || _names.Count != 0 ||
                         _spawner.HasPendingCreationCleanup || _movement?.HasPendingCleanup == true ||
                         _partyService?.IsOwnedBy(this) == true || EnemyList?.HasPendingCleanup == true;
             }
@@ -506,6 +506,7 @@ namespace Simulant.Simulation.Runtime
                 if (!_isClearing && _mechanics.Any(mechanic => mechanic.HasFailedCleanup))
                     throw new InvalidOperationException("仍有机制尚未清理，不能提前回收实体，请重试停止模拟。");
 
+                ClearPlayerPet(entity.Identity);
                 ClearStatuses(entity);
                 RestoreNames(entity);
                 // 列表移除失败时保留实体，避免界面仍引用已回收的队员。
@@ -571,7 +572,8 @@ namespace Simulant.Simulation.Runtime
                 TryCleanup(ClearMovementLocks);
                 var limitBreakCleared = TryCleanup(ClearLimitBreakGauge);
                 var groundEffectsCleared = ClearGroundEffects();
-                if (!limitBreakCleared || !groundEffectsCleared)
+                var playerPetCleared = TryCleanup(() => ClearPlayerPet());
+                if (!limitBreakCleared || !groundEffectsCleared || !playerPetCleared)
                     return;
                 _behaviors?.Dispose();
 
