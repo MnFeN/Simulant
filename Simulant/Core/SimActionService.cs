@@ -39,9 +39,12 @@ namespace Simulant.Core
                 if (!Enabled)
                     return;
 
-                if (level.HasValue)
-                    PrepareSimPlayer(level.Value);
                 Volatile.Write(ref _encounterEntities, encounterEntities);
+                if (level.HasValue)
+                {
+                    EnsureScheduler();
+                    PrepareSimPlayer(level.Value);
+                }
             }
         }
 

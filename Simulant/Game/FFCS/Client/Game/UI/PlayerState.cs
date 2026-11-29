@@ -14,6 +14,9 @@ namespace Simulant.Game.FFCS.Client.Game.UI
 
         internal MemoryField<short> CurrentLevel => Ptr.Field<short>(0x88);
 
+        /// <remarks> Index is ExpArrayIndex from the ClassJob sheet. </remarks>
+        internal MemoryArray<short> _classJobLevels => Ptr.ArrayField<short>(0x8A, 35);
+
         internal MemoryArray<int> _attributes => Ptr.ArrayField<int>(0x1A8, 74);
         internal MemoryField<bool> TrackedTraitUnlocksDirty => Ptr.Field<bool>(0x910);
         internal MemoryField<bool> TrackedActionUnlocksDirty => Ptr.Field<bool>(0x911);
