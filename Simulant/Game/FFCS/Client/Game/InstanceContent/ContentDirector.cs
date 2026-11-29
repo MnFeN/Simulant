@@ -69,6 +69,8 @@ namespace Simulant.Game.FFCS.Client.Game.InstanceContent
         {
             // 本机客户端 2026.11.03.0000.0000：待应用槽位播放成功后置位（RVA 0xB71077、0xB731E6）。
             internal const byte TimelineAppliedFlag = 0x02;
+            // 同一版本 RVA 0xB733D0：EnvironmentControl 包立即播放失败时置位，地图组就绪后由原生补播。
+            internal const byte PendingFlag = 0x01;
 
             public IntPtr Ptr { get; set; }
 

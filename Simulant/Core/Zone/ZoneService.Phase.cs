@@ -146,7 +146,7 @@ namespace Simulant.Core.Zone
                 await _phaseApplication.ApplyMapEffectsAsync(mapEffectFlags, (slot, mask) =>
                 {
                     CheckCurrent(token);
-                    return _host.EnvironmentService.PlayMapEffect(slot, mask, logFailure: false);
+                    return _host.EnvironmentService.PlayMapEffectDirect(slot, mask, logFailure: false);
                 }, token);
 
                 CheckCurrent(token);

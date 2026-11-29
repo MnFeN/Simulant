@@ -16,6 +16,8 @@ namespace Simulant.Simulation.Runtime
             public double EndsAt;
             public string OmenTag;
             public bool OmenVisible;
+            /// <summary>预兆由原生读条生成，结束时需清除附着特效槽。</summary>
+            public bool NativeOmen;
             public SimScheduledAction Completion;
             public SimScheduledAction CastCompletion;
             public SimScheduledAction DisplayCompletion;
@@ -85,10 +87,21 @@ namespace Simulant.Simulation.Runtime
 
                 try
                 {
-                    actor.Entity.SetCastInfo(actionId, duration, extraCastTime: extraCastTime);
+                    var useNativeOmen = action.Omen.RowId > 0 && omenDelay.HasValue && Math.Max(0, omenDelay.Value) == 0;
+                    var nativeCast = TryStartNativeCast(actor, action, duration, target, omenPosition, omenHeading);
 
-                    if (target != null)
-                        actor.Entity.SetCastTarget(target.Entity);
+                    if (action.Omen.RowId > 0 && (!nativeCast || !useNativeOmen))
+                        actor.Entity.ClearNativeOmen();
+
+                    if (!nativeCast)
+                    {
+                        actor.Entity.SetCastInfo(actionId, duration, extraCastTime: extraCastTime);
+
+                        if (target != null)
+                            actor.Entity.SetCastTarget(target.Entity);
+                    }
+                    else if (useNativeOmen)
+                        state.NativeOmen = true;
 
                     if (duration > 0 && executeOnFinish)
                         state.CastCompletion = _scheduler.ScheduleAfter(duration,
@@ -99,7 +112,7 @@ namespace Simulant.Simulation.Runtime
                         state.DisplayCompletion = _scheduler.ScheduleAfter(duration + extraCastTime,
                             () => FinishExtendedDisplay(actor, state), "技能 " + actionId + " 读条显示结束");
 
-                    if (action.Omen.RowId > 0 && omenDelay.HasValue)
+                    if (action.Omen.RowId > 0 && omenDelay.HasValue && !state.NativeOmen)
                     {
                         var delay = Math.Max(0, omenDelay.Value);
 
@@ -197,6 +210,24 @@ namespace Simulant.Simulation.Runtime
                 state.OmenVisible = _omens.Show(actor, action, state.EndsAt - _scheduler.ElapsedSeconds,
                     state.OmenTag, state.OmenPosition, state.OmenHeading);
             }
+        }
+
+        /// <summary>
+        /// 优先通过原生 ActorCast 开始读条，与实战收包一致，其他插件能收到读条与预兆事件。<br />
+        /// 原生不接管本机角色与本地 ClientObjectManager 对象的 CastInfo，此时返回 false，由调用方退回直接写入。
+        /// </summary>
+        private bool TryStartNativeCast(SimActor actor, ActionRow action, float duration, SimActor target,
+            Vector3? omenPosition, float? omenHeading)
+        {
+            var entity = actor.Entity;
+
+            // 读条包携带落点与朝向；未指定时与原有预兆一致，取施法者当前位置与朝向。
+            if (entity.TryStartNetworkCast(action.RowId, duration, target?.Entity,
+                    omenPosition ?? entity.Pos3D, omenHeading ?? entity.Heading))
+                return true;
+
+            _log?.Invoke(FormattableString.Invariant($"技能 {action.RowId} 未被原生读条接管（本机或本地实体），改为直接写入 CastInfo。"));
+            return false;
         }
 
         /// <summary>技能表包含结算前的 0.3 秒间隔；显式传入的网络咏唱时长不再扣除。</summary>
@@ -333,6 +364,7 @@ namespace Simulant.Simulation.Runtime
         private void FinishCastCore(SimActor actor, CastState state, bool stopDisplay = false)
         {
             var removeOmen = !state.CastFinished && state.OmenVisible;
+            var removeNativeOmen = !state.CastFinished && state.NativeOmen;
             var finalizeDisplay = !state.CastFinished && state.DisplayCompletion == null;
             state.CastFinished = true;
             state.PendingOmen?.Cancel();
@@ -353,6 +385,15 @@ namespace Simulant.Simulation.Runtime
             {
                 if (removeOmen)
                     _omens.Remove(state.OmenTag);
+
+                // 结算包与 ClearCastAnimationAndState 会原生清除预兆；不结算的读条自然结束时需手动清除。
+                // 已被其他读条接管时不清除，避免移除新读条的预兆。
+                if (removeNativeOmen && actor.Entity.IsAlive)
+                {
+                    var current = actor.Entity.CastingActionId;
+                    if (current == 0 || current == state.ActionId)
+                        actor.Entity.ClearNativeOmen();
+                }
             }
         }
 

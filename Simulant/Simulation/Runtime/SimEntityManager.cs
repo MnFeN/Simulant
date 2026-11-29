@@ -51,9 +51,9 @@ namespace Simulant.Simulation.Runtime
         {
             lock (_gate)
             {
-                GameMarkers.Mark(marker, entityId);
-
                 var source = _actors.Values.FirstOrDefault(actor => actor.Entity.Identity.Slot == 0)?.Entity;
+                GameMarkers.Mark(marker, entityId, source == null ? MarkingController.NoTarget : (uint)source.Native.EntityId);
+
                 if (_simMarkers.TryGetValue(marker, out var previous) && previous != entityId)
                     CombatLog?.Mark(false, (int)marker, source, previous, FindLogActor(previous));
 

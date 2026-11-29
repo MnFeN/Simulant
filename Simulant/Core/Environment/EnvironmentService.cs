@@ -2,8 +2,10 @@ using Simulant.Game;
 using Simulant.Game.FFCS.Client.Game;
 using Simulant.Game.FFCS.Client.Game.Event;
 using Simulant.Game.FFCS.Client.Game.InstanceContent;
+using Simulant.Game.FFCS.Client.Game.Network;
 using Simulant.Game.FFCS.Client.Graphics.Environment;
 using Simulant.Game.FFCS.Client.LayoutEngine;
+using Simulant.Game.FFCS.Client.Network;
 using Simulant.Game.FFCS.Client.System.Framework;
 using System;
 
@@ -145,8 +147,34 @@ namespace Simulant.Core.Environment
             return true;
         }
 
-        /// <summary>播放指定场地效果槽位的动画，并返回是否成功。</summary>
-        public bool PlayMapEffect(uint slot, ushort timelineIndex, bool logFailure = true)
+        /// <summary>
+        /// 按实战的 EnvironmentControl 收包流程播放场地效果，其他插件可观察到与实战相同的事件。<br />
+        /// · timelineIndex 为包旗标高 16 位（优先播放的掩码）；lowFlags 为低 16 位（写入槽位的状态）。<br />
+        /// · 未指定 lowFlags 时按常见的相邻位组合取 timelineIndex >> 1（至少为 1），例如 00020001、00080004。<br />
+        /// · 地图组尚未就绪时由原生延后播放，仍视为成功。
+        /// </summary>
+        public bool PlayMapEffect(uint slot, ushort timelineIndex, bool logFailure = true, ushort? lowFlags = null)
+        {
+            var contentDirector = EventFramework.Instance.ContentDirector;
+
+            if (contentDirector.IsNull())
+            {
+                if (logFailure)
+                    _host.LogWarning($"当前地图中不存在 ContentDirector，无法播放场地动画（槽位 {slot}，动画 {timelineIndex}）。");
+                return false;
+            }
+
+            var directorId = _host.ZoneService.ContentDirectorId;
+
+            if (directorId == 0 || PacketDispatcher.HandleEnvironmentControlPacketFuncPtr == IntPtr.Zero)
+                return PlayMapEffect(contentDirector, slot, timelineIndex, logFailure);
+
+            return PlayMapEffectPacket(contentDirector, directorId, slot, timelineIndex,
+                lowFlags ?? DefaultLowFlags(timelineIndex), logFailure);
+        }
+
+        /// <summary>直接播放场地动画，不经过收包流程；用于恢复阶段初始状态（实战由状态快照包而非 EnvironmentControl 下发）。</summary>
+        internal bool PlayMapEffectDirect(uint slot, ushort timelineIndex, bool logFailure = true)
         {
             var contentDirector = EventFramework.Instance.ContentDirector;
 
@@ -158,6 +186,45 @@ namespace Simulant.Core.Environment
             }
 
             return PlayMapEffect(contentDirector, slot, timelineIndex, logFailure);
+        }
+
+        /// <summary>未提供低 16 位时的默认值，与战斗日志 257 行一致。</summary>
+        internal static ushort DefaultLowFlags(ushort timelineIndex) => (ushort)Math.Max(1, timelineIndex >> 1);
+
+        private bool PlayMapEffectPacket(ContentDirector director, uint directorId, uint slot, ushort timelineIndex,
+            ushort lowFlags, bool logFailure)
+        {
+            var effects = director.MapEffects;
+
+            if (slot >= ContentDirector.MapEffectList.Capacity || effects.IsNull() || slot >= effects.ItemCount.Get() ||
+                effects.GetItem((int)slot).LayoutId.Get() == 0)
+            {
+                if (logFailure)
+                    _host.LogWarning($"场地效果槽位无效（槽位 {slot}，动画 {timelineIndex}）。");
+                return false;
+            }
+
+            PacketDispatcher.HandleEnvironmentControlPacket(new EnvironmentControlPacket
+            {
+                DirectorId = directorId,
+                LowFlags = lowFlags,
+                HighFlags = timelineIndex,
+                Index = (byte)slot
+            });
+
+            // 原生收包会无条件写入槽位状态；未写入说明 Director 编号不匹配，包被丢弃。
+            var item = effects.GetItem((int)slot);
+            if (item.State.Get() != lowFlags)
+            {
+                if (logFailure)
+                    _host.LogWarning($"场地效果包未被接受（Director {directorId:X8}，槽位 {slot}，旗标 {timelineIndex:X4}{lowFlags:X4}）。");
+                return false;
+            }
+
+            if ((item.Flags.Get() & ContentDirector.MapEffectItem.PendingFlag) != 0)
+                _host.LogVerbose($"场地效果已登记，待地图组就绪后由原生播放（槽位 {slot}，旗标 {timelineIndex:X4}{lowFlags:X4}）。");
+
+            return true;
         }
 
         private bool PlayMapEffect(ContentDirector director, uint slot, ushort timelineIndex, bool logFailure = true)

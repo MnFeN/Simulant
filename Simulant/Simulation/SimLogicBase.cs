@@ -1,6 +1,7 @@
 ﻿using Simulant.ACT;
 using Simulant.Core;
 using Simulant.Core.Entity;
+using Simulant.Core.Environment;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Mechanics;
 using Simulant.Simulation.Timeline;
@@ -34,13 +35,13 @@ namespace Simulant.Simulation
         /// <summary>播放当前模拟的场地动画；复现已有日志时可显式提供旗标低 16 位。</summary>
         protected bool PlayMapEffect(uint slot, ushort timeline, ushort? lowFlags = null)
         {
-            if (!_host.EnvironmentService.PlayMapEffect(slot, timeline))
+            // 常用地图效果用相邻位组成包标志，例如 00020001、00080004；低位不是上一条动画。
+            var low = lowFlags ?? EnvironmentService.DefaultLowFlags(timeline);
+            if (!_host.EnvironmentService.PlayMapEffect(slot, timeline, lowFlags: low))
                 return false;
 
-            // 常用地图效果用相邻位组成包标志，例如 00020001、00080004；低位不是上一条动画。
             if (EntityManager.CombatLog?.Enabled == true)
-                EntityManager.CombatLog.MapEffect(_host.ZoneService.ContentDirectorId, slot,
-                    lowFlags ?? (ushort)Math.Max(1, timeline >> 1), timeline);
+                EntityManager.CombatLog.MapEffect(_host.ZoneService.ContentDirectorId, slot, low, timeline);
             return true;
         }
 

@@ -236,6 +236,44 @@ namespace Simulant.Core.Entity
             castInfo.TotalCastTime.Set(castTime + extraCastTime);
         }
 
+        /// <summary>
+        /// 通过原生 ActorCast 收包函数开始读条，由客户端写入 CastInfo 并生成预兆，其他插件可观察到读条事件。<br />
+        /// 原生只处理网络角色槽中的非本机角色；返回 false 时 CastInfo 未被原生接管，调用方应退回 <see cref="SetCastInfo"/>。
+        /// 位置使用 ACT 坐标。
+        /// </summary>
+        internal bool TryStartNetworkCast(uint actionId, float castTime, Character target, Vector3 omenPosition, float omenHeading,
+            byte actionType = 1, bool interruptible = false)
+        {
+            if (PacketDispatcher.HandleActorCastPacketFuncPtr == IntPtr.Zero)
+                return false;
+
+            var native = Native;
+            PacketDispatcher.HandleActorCastPacket(native.EntityId, new ActorCastPacket
+            {
+                ActionIdShort = (ushort)actionId,
+                ActionType = actionType,
+                ActionId = actionId,
+                CastTime = castTime,
+                TargetId = target == null ? 0xE0000000u : (uint)target.Native.EntityId,
+                Rotation = PacketCodec.EncodeUShortHeading(omenHeading),
+                Interruptible = interruptible ? (ushort)1 : (ushort)0,
+                PositionX = PacketCodec.EncodeUShortCoord(omenPosition.X),
+                PositionY = PacketCodec.EncodeUShortCoord(omenPosition.Z),
+                PositionZ = PacketCodec.EncodeUShortCoord(omenPosition.Y)
+            });
+
+            var castInfo = native.CastInfo;
+            return castInfo.IsCasting && castInfo.ActionId == actionId;
+        }
+
+        /// <summary>移除原生读条生成的预兆（附着特效槽 6、7，后者为十字预兆的第二段）。</summary>
+        internal void ClearNativeOmen()
+        {
+            var vfx = Native.Vfx;
+            vfx.SetVfxData(6, IntPtr.Zero);
+            vfx.SetVfxData(7, IntPtr.Zero);
+        }
+
         /// <summary>只结束调用者开始的技能，避免旧完成节点打断另一条读条。</summary>
         public bool FinalizeCast(uint expectedActionId)
         {

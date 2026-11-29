@@ -1,4 +1,6 @@
+using Simulant.Game;
 using Simulant.Game.FFCS.Client.Game.UI;
+using Simulant.Game.FFCS.Client.Network;
 using System;
 using System.Numerics;
 
@@ -6,10 +8,25 @@ namespace Simulant.Core.Environment
 {
     internal static class GameMarkers
     {
-        internal static void Mark(MarkerType marker, uint entityId)
-            => MarkingController.Instance.SetLocalMarker(marker, entityId);
+        /// <summary>
+        /// 设置目标标记。提供标记者时按实战的 ActorControl SetTargetSign 收包流程下发，其他插件可观察到标记事件；
+        /// 该分支在原生中同样调用 SetLocalMarker（国服 2026.11.03 RVA 0xB3F1A3）。
+        /// </summary>
+        internal static void Mark(MarkerType marker, uint entityId, uint sourceEntityId = MarkingController.NoTarget)
+        {
+            if (sourceEntityId != MarkingController.NoTarget && sourceEntityId != 0 &&
+                PacketDispatcher.HandleActorControlFuncPtr != IntPtr.Zero)
+            {
+                PacketDispatcher.HandleActorControl(sourceEntityId, ActorControlCategory.SetTargetSign,
+                    (uint)marker, 0, 0, 0, 0, 0, 0, 0, entityId, 0);
+                return;
+            }
 
-        internal static void ClearMarker(MarkerType marker) => Mark(marker, MarkingController.NoTarget);
+            MarkingController.Instance.SetLocalMarker(marker, entityId);
+        }
+
+        internal static void ClearMarker(MarkerType marker, uint sourceEntityId = MarkingController.NoTarget)
+            => Mark(marker, MarkingController.NoTarget, sourceEntityId);
 
         public static void PlaceWaymarks(WaymarkLayout layout)
         {
