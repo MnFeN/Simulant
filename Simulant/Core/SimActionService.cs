@@ -290,8 +290,8 @@ namespace Simulant.Core
                 ReferenceEquals(PluginHost.Instance, _host) &&
                 GeneralActions.TryHandleAction(request))
                 return;
-            if (player.Level == 100 && request.ActionType == ActionType.Action &&
-                ReferenceEquals(PluginHost.Instance, _host) && jobActions?.TryHandleAction(request) == true)
+            if (request.ActionType == ActionType.Action && ReferenceEquals(PluginHost.Instance, _host) &&
+                jobActions?.TryHandleAction(request) == true)
                 return;
             if (request.ActionType != ActionType.Action)
                 return;
