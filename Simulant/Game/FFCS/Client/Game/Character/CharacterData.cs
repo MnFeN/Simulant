@@ -2,6 +2,8 @@
 
 namespace Simulant.Game.FFCS.Client.Game.Character
 {
+    // 原生 Client::Game::Character::CharacterData，无基类，大小 0x50。
+    // https://github.com/aers/FFXIVClientStructs/blob/80cb4a7b7e11a6702e2eb8839afd301a918c638e/FFXIVClientStructs/FFXIV/Client/Game/Character/CharacterData.cs
     public struct CharacterData : IMemoryObject
     {
         public IntPtr Ptr { get; set; }
@@ -30,6 +32,14 @@ namespace Simulant.Game.FFCS.Client.Game.Character
         public MemoryField<byte> Flags => Ptr.Field<byte>(0x34);
         public MemoryBitField IsHostile => Ptr.BitField(0x34, 0);
         public MemoryBitField InCombat => Ptr.BitField(0x34, 1);
+
+        // FFCS 未声明。国服 7.58（2026.11.03.0000.0000）：从 PacketDispatcher.HandleStatusEffectListDoublePacket
+        // 进入共用的角色状态更新函数，跟踪负载中的 ClassJob。该入口写入 CharacterData.ClassJob，
+        // 职业变化时调用 FFCS 声明的 ClassJobChanged(from, to) 虚函数。
+        [SigPattern("44 0F B6 49 2A 88 51 2A 44 3B CA 74 ? 48 8B 01 44 0F B6 C2")]
+        internal static IntPtr SetClassJobFuncPtr { get; set; }
+
+        internal void SetClassJob(byte classJob) => SetClassJobFuncPtr.Call(Ptr, classJob);
     }
 
 }

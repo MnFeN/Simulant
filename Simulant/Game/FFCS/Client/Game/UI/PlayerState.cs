@@ -25,6 +25,14 @@ namespace Simulant.Game.FFCS.Client.Game.UI
         public MemoryField<int> GetAttribute(PlayerAttribute attribute) => _attributes[(int)attribute];
 
         // FFCS 未声明。国服 7.58（2026.11.03.0000.0000）：从处理本机职业和等级更新的收包函数出发，
+        // 沿同步等级更新后读取负载职业字节的调用定位。该入口更新 CurrentClassJobId、缓存的 ClassJob 表行
+        // 和界面职业数值。常规转职收包也会调用此入口，随后独立发出界面 ClassJobChange 通知。
+        [SigPattern("0F B6 13 48 8D 0D ?? ?? ?? ?? E8 * * * * 0F B7 53 02")]
+        internal static IntPtr SetCurrentClassJobFuncPtr { get; set; }
+
+        internal void SetCurrentClassJob(byte classJob) => SetCurrentClassJobFuncPtr.Call(Ptr, classJob);
+
+        // FFCS 未声明。国服 7.58（2026.11.03.0000.0000）：从处理本机职业和等级更新的收包函数出发，
         // 沿 PlayerState.GetClassJobLevel 的同步等级比较分支找到接收该等级的调用。
         // 函数写入 SyncedLevel、按真实职业等级更新 IsLevelSynced，并通知界面刷新。
         [SigPattern("0F B7 53 06 48 8D 0D ?? ?? ?? ?? E8 * * * * 0F B6 13 48 8D 0D ?? ?? ?? ?? 44 8B 43 08")]

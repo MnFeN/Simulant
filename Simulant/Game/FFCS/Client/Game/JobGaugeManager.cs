@@ -16,10 +16,23 @@ namespace Simulant.Game.FFCS.Client.Game
 
         // FFCS 未声明，已在国服 2026.11.03.0000.0000 核对。
         // 从实时 IPC 分发的 ActorGauge 分支找到传入 JobGaugeManager 和负载的调用。
-        // 该入口比较负载职业与 ClassJobId，再调用 CurrentGauge 的第 3 个虚槽（从 0 起）。
+        // 职业相同时调用 CurrentGauge 的第 3 个虚槽更新量谱（从 0 起）。
+        // 职业变化时走另一分支，按新职业重建量谱并更新 ClassJobId。
         // 白魔回放的自然发花记录将计时写为 0，增加蓝花层数并保留血百合层数。
         [SigPattern("48 8D 57 10 48 8D 0D ? ? ? ? E8 * * * * E9 ? ? ? ? 4C 8D 47 10 8B D6")]
         internal static IntPtr ApplyGaugePacketFuncPtr { get; set; }
+
+        // FFCS 未声明。国服 2026.11.03.0000.0000 的 16 字节 ActorGauge 负载。
+        // 跟踪上述入口用来比较 ClassJobId 的首字节，后续量谱数据按职业解释。
+        [StructLayout(LayoutKind.Explicit, Size = 0x10)]
+        private struct GaugePacket
+        {
+            [FieldOffset(0x00)] internal byte ClassJob;
+        }
+
+        /// <summary>以指定职业发出初始量谱更新，复用原生职业切换分支。</summary>
+        internal void InitializeGauge(Character.Job job)
+            => ApplyGaugePacketFuncPtr.Call(Ptr, RemoteInput.Struct(new GaugePacket { ClassJob = (byte)job }));
 
         // FFCS 未声明。国服 2026.11.03.0000.0000 的 ActorGauge 负载，与实时分发和回放共用。
         // 白魔分支可从上述入口进入 CurrentGauge 的虚槽，结合回放的 16 字节负载核对字段。

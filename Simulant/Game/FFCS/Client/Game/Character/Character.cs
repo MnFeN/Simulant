@@ -50,7 +50,7 @@ namespace Simulant.Game.FFCS.Client.Game.Character
 
         #endregion
         // Inherits<CharacterData>
-        private CharacterData CharacterData => Ptr.As<CharacterData>(0x1A0);
+        internal CharacterData CharacterData => Ptr.As<CharacterData>(0x1A0);
         #region CharacterData
         public MemoryField<float> ModelScale => CharacterData.ModelScale;
         public MemoryField<uint> Health => CharacterData.Health;
