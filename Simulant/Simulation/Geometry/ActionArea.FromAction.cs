@@ -13,7 +13,7 @@ namespace Simulant.Simulation.Geometry
 
         /// <summary>
         /// 从技能表创建范围。扇形完整张角和圆环内半径优先使用显式参数，缺省时只识别标准预兆命名。
-        /// 原点由调用方提供；目标型技能应传入目标位置，不能一律使用施法者位置。
+        /// 原点由调用方提供。目标中心范围取目标位置，施法者起始的直线和扇形取施法者位置。
         /// </summary>
         public static ActionArea FromAction(uint actionId, float casterHitboxRadius = 0,
             float? coneAngleDegrees = null, float? innerRadius = null)

@@ -84,8 +84,8 @@ Encounters run entirely on the client, with no need to set up or connect to a pr
 ### 职业技能怎么接入
 
 - `SimActionService` 处理技能请求、读条、打断和滑步，按当前职业把成功进入结算的请求交给 `JobActions`。公共结算负责把结果交回游戏客户端，播放原生演出。
-- `PictomancerActions` 校验技能条件，更新量谱、连段和增益。客户端根据这些状态更新热栏。`OnSimStart` 应用开场资源，`OnSimEnd` 清理本轮职业状态。
-- 新职业在 `Simulation/Runtime/PlayerActions` 实现 `JobActions`，有量谱时使用 `JobActions<TJob, TGauge>`。把实现注册到 `JobActions` 的职业表，复用 `PlayerActionRules` 的目标、状态、伤害和冷却方法，再用木人验证完整循环与重开清理。
+- `PictomancerActions` 校验技能条件，更新量谱、连段和增益。客户端根据这些状态更新热栏。`ApplyStartResources` 在同步等级和重置冷却后应用开场资源，`OnSimEnd` 清理本轮职业状态。
+- 新职业在 `Simulation/Runtime/PlayerActions` 实现 `JobActions<TJob, TGauge, TStatus>` 并注册到职业表。复用 `PlayerActionRules` 的目标、状态、伤害和冷却方法，再用木人验证完整循环与重开清理。
 
 ## 致谢 · Acknowledgements
 

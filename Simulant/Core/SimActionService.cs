@@ -115,7 +115,7 @@ namespace Simulant.Core
                 _host.LogVerbose(request.ToString());
                 if (request.Kind == ActionRequestKind.CancelCast)
                     cancelSequence = _lastActionRequest?.SourceSequence ?? 0;
-                else
+                else if (request.Kind != ActionRequestKind.PetCommand)
                     _lastActionRequest = request;
             }
 
@@ -243,9 +243,14 @@ namespace Simulant.Core
         {
             foreach (var request in requests)
             {
+                if (request.Kind == ActionRequestKind.PetCommand)
+                {
+                    QueueCapturedResult(player, request);
+                    continue;
+                }
+
                 if (request.Kind == ActionRequestKind.CancelCast || request.SourceSequence == 0 ||
-                    (request.ActionType != ActionType.Action && request.ActionType != ActionType.GeneralAction &&
-                        request.ActionType != ActionType.PetAction))
+                    (request.ActionType != ActionType.Action && request.ActionType != ActionType.GeneralAction))
                     continue;
 
                 if (RejectLockedAction(player, request))
@@ -277,6 +282,14 @@ namespace Simulant.Core
             if (!Enabled || !player.IsAlive || _host.EntityProvider.GetMyself()?.Identity != player.Identity || player.HP == 0)
                 return;
 
+            if (request.Kind == ActionRequestKind.PetCommand)
+            {
+                var command = (PetCommand)request.ActionId;
+                if (_entities.TryHandlePetCommand(player, command, request.GroundPosition) && command == PetCommand.回收)
+                    SelectJobActions(player.Job)?.OnPetDismissed();
+                return;
+            }
+
             // 技能请求入队后可能受到眩晕，结算前再核对一次。
             if (RejectLockedAction(player, request))
                 return;
@@ -286,12 +299,11 @@ namespace Simulant.Core
             var encounter = EncounterEntities;
             if (encounter?.TryUseLimitBreak(player, request) == true)
                 return;
-            if (request.Kind == ActionRequestKind.Normal && request.ActionType != ActionType.PetAction &&
-                ReferenceEquals(PluginHost.Instance, _host) &&
+            if (request.Kind == ActionRequestKind.Normal && ReferenceEquals(PluginHost.Instance, _host) &&
                 GeneralActions.TryHandleAction(request))
                 return;
             if (request.ActionType == ActionType.Action && ReferenceEquals(PluginHost.Instance, _host) &&
-                jobActions != null && jobActions.SupportsLevel(player.Level) && jobActions.TryHandleAction(request))
+                jobActions?.TryHandleAction(request) == true)
                 return;
             if (request.ActionType != ActionType.Action)
                 return;

@@ -51,6 +51,8 @@ namespace Simulant.Core.Entity
         public ulong TargetId = NoTarget;
         public ulong CombatTaggerId;
         public uint OwnerId = NoTarget;
+        /// <summary>宠物生成时在 CommonSpawnData.ObjectType 中携带的 Pet 行号。</summary>
+        internal byte PetId;
         public uint TetherTargetId = NoTarget;
         public ushort TetherId;
 
@@ -124,6 +126,7 @@ namespace Simulant.Core.Entity
                     TargetId = TargetId,
                     CombatTaggerId = CombatTaggerId,
                     OwnerId = petOwnerId ?? OwnerId,
+                    ObjectType = petOwnerId.HasValue ? PetId : 0u,
                     TetherTargetId = TetherTargetId,
                     TetherId = TetherId,
                     MaxHealthPoints = MaxHealthPoints,

@@ -23,7 +23,7 @@ namespace Simulant.Core
             double nextAttack = 0;
             EntityIdentity? attacker = null;
 
-            void AutoAttack()
+            void UpdatePlayerActions()
             {
                 var player = Enabled ? _host.EntityProvider.GetMyself() : null;
                 var now = scheduler.ElapsedSeconds;
@@ -33,11 +33,16 @@ namespace Simulant.Core
                     nextAttack = now;
                 }
 
-                if (player != null && player.HP != 0 && now >= nextAttack && TryAutoAttack(entities, player))
-                    nextAttack = now + AutoAttackInterval;
+                if (player != null && player.HP != 0)
+                {
+                    if (ReferenceEquals(PluginHost.Instance, _host))
+                        JobActions.For(player.Job)?.OnUpdate(player);
+                    if (now >= nextAttack && TryAutoAttack(entities, player))
+                        nextAttack = now + AutoAttackInterval;
+                }
 
                 if (scheduler.IsRunning)
-                    scheduler.ScheduleAfter(AutoAttackPollInterval, AutoAttack, "检查本机自动攻击");
+                    scheduler.ScheduleAfter(AutoAttackPollInterval, UpdatePlayerActions, "更新本机技能状态");
             }
 
             void Tick()
@@ -60,7 +65,7 @@ namespace Simulant.Core
                 }
             }
 
-            scheduler.ScheduleAfter(AutoAttackPollInterval, AutoAttack, "检查本机自动攻击");
+            scheduler.ScheduleAfter(AutoAttackPollInterval, UpdatePlayerActions, "更新本机技能状态");
             scheduler.Schedule(PeriodicTickInterval, Tick, "自然回复与持续效果");
         }
 

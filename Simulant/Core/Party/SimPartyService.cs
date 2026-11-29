@@ -441,16 +441,32 @@ namespace Simulant.Core.Party
                     return;
 
                 // 掉线或原角色消失后，旧小队和战斗状态已没有可恢复的对象。
-                if (_host.EntityProvider.GetMyself() == null || (_combatPlayer != null && !_combatPlayer.IsAlive))
+                var player = _host.EntityProvider.GetMyself();
+                if (player == null || (_combatPlayer != null && !_combatPlayer.IsAlive))
                 {
                     Forget();
                     return;
                 }
 
                 EnsureContext();
-                PacketDispatcher.HandleUpdatePartyPacket(_original);
+                var original = _original;
+                for (var i = 0; i < original.MemberCount; i++)
+                {
+                    var member = original.GetMember(i);
+                    if (member.EntityId != player.Id || member.PetEntityId == 0 || member.PetEntityId == 0xE0000000)
+                        continue;
+
+                    // 本机宠物可能已随模拟回收，恢复小队时只保留仍在场的宠物引用。
+                    if (!_host.EntityProvider.GetCharacters().Any(character => character.Id == member.PetEntityId))
+                    {
+                        member.PetEntityId = 0xE0000000;
+                        original.SetMember(i, member);
+                    }
+                    break;
+                }
+                PacketDispatcher.HandleUpdatePartyPacket(original);
                 EnsureContext();
-                VerifyRoster(_original);
+                VerifyRoster(original);
                 var group = GroupManager.Instance().MainGroup;
 
                 for (var i = 0; i < _original.MemberCount; i++)

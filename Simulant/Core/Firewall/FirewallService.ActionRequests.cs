@@ -14,13 +14,16 @@ namespace Simulant.Core.Firewall
         private const byte ActionRequestLength = 0x30;
         private const byte GroundActionRequestLength = 0x28;
         private const byte TargetedGroundActionRequestLength = 0x38;
-        private const byte ExecuteCommandLength = 0x30;
-        private const byte CancelCastCommand = 0x69;
+        
+        /// <summary> ExecuteCommand 和 ExecuteLocationCommand 包的长度。 </summary>
+        private const byte ExecuteCommandRequestsLength = 0x30;
+        private const uint CancelCastCommand = 105;
+        private const uint PetOrderCommand = 1800;
 
         // 仿生石定义的共享内存布局。远程分配开头是跳板和采集代码，后面是队列头与 64 个槽位。
         // 游标和计数都是 32 位。头部 +0x00 为已提交的写游标，其余字段见下列常量。
         // 槽位前两个 DWORD 保存 opcode、描述符长度，随后保存对应长度的请求正文。
-        private const int ActionRequestQueueOffset = 0x100;
+        private const int ActionRequestQueueOffset = 0x140;
         private const int QueueReadOffset = 4;
         private const int QueueWriterLockOffset = 8;
         private const int QueueDroppedOffset = 12;
@@ -32,15 +35,19 @@ namespace Simulant.Core.Firewall
 
         private void AppendActionRequestCapture(List<byte> code, HookState state, ushort heartbeatOpcode)
         {
-            var matches = new List<int>(4);
+            var matches = new List<int>();
             AppendScannedRequestMatch(code, state, AddressStore.ActionRequestOpcodeLocatePtr,
                 ActionRequestLength, heartbeatOpcode, "普通技能请求", matches);
             AppendScannedRequestMatch(code, state, AddressStore.GroundActionRequestOpcodeLocatePtr,
                 GroundActionRequestLength, heartbeatOpcode, "地面技能请求", matches);
             AppendScannedRequestMatch(code, state, AddressStore.TargetedGroundActionRequestOpcodeLocatePtr,
                 TargetedGroundActionRequestLength, heartbeatOpcode, "带目标地面技能请求", matches);
-            state.CancelCastOpcode = AppendScannedRequestMatch(code, state, AddressStore.ExecuteCommandOpcodeLocatePtr,
-                ExecuteCommandLength, heartbeatOpcode, "取消咏唱请求", matches, CancelCastCommand);
+            // UseAction 的 PetAction 分支发出命令 1800。回收、跟随和待命的目标构包与 ExecuteCommand 共用 opcode。
+            // 只有地面移动确认后走 ExecuteLocationCommand，因位置参数而使用另一个 opcode。
+            state.ExecuteCommandOpcode = AppendScannedRequestMatch(code, state, AddressStore.ExecuteCommandOpcodeLocatePtr,
+                ExecuteCommandRequestsLength, heartbeatOpcode, "取消咏唱或宠物指令", matches, CancelCastCommand, PetOrderCommand);
+            state.ExecuteLocationCommandOpcode = AppendScannedRequestMatch(code, state, AddressStore.ExecuteLocationCommandOpcodeLocatePtr,
+                ExecuteCommandRequestsLength, heartbeatOpcode, "宠物移动指令", matches, PetOrderCommand);
             code.AddRange(new byte[] { 0x31, 0xC0, 0xC3 }); // xor eax,eax; ret
             if (matches.Count == 0)
                 return;
@@ -126,7 +133,7 @@ namespace Simulant.Core.Firewall
         }
 
         private ushort AppendScannedRequestMatch(List<byte> code, HookState state, IntPtr instruction,
-            byte length, ushort heartbeatOpcode, string name, List<int> matches, byte? command = null)
+            byte length, ushort heartbeatOpcode, string name, List<int> matches, params uint[] commands)
         {
             ushort opcode;
             try
@@ -146,31 +153,34 @@ namespace Simulant.Core.Firewall
                 return 0;
             }
 
-            matches.Add(AppendRequestMatch(code, opcode, length, command));
+            AppendRequestMatch(code, opcode, length, matches, commands);
             LogSafely(() => _host.LogVerbose($"{name} opcode 为 0x{opcode:X4}。"));
             return opcode;
         }
 
-        private static int AppendRequestMatch(List<byte> code, ushort opcode, byte length, byte? command)
+        private static void AppendRequestMatch(List<byte> code, ushort opcode, byte length, List<int> matches, uint[] commands)
         {
             // opcode 决定请求族，描述符长度保护读取范围。每个匹配分支跳到同一段队列写入代码。
             code.AddRange(new byte[] { 0x66, 0x81, 0x3A }); // cmp word ptr [rdx],opcode
             code.AddRange(BitConverter.GetBytes(opcode));
             var next = AppendShortJump(code, 0x75); // jne 下一个请求类型
             code.AddRange(new byte[] { 0x48, 0x83, 0x7A, 0x08, length }); // cmp qword ptr [rdx+8],长度
-            var wrongLength = -1;
-            if (command.HasValue)
+            if (commands.Length == 0)
+                matches.Add(AppendShortJump(code, 0x74)); // je 采集
+            else
             {
-                wrongLength = AppendShortJump(code, 0x75); // jne 下一个请求类型
-                // 沿 Hotbar.CancelCast 到 GameMain.ExecuteCommand，首个正文 DWORD 保存命令号。
-                // 0x69 可由 imm8 符号扩展成 DWORD，因此这里可以直接比较完整的命令字段。
-                code.AddRange(new byte[] { 0x83, 0x7A, 0x20, command.Value }); // cmp dword ptr [rdx+20h],命令
-            }
-            var match = AppendShortJump(code, 0x74); // je 采集
-            PatchShortJump(code, next);
-            if (wrongLength >= 0)
+                var wrongLength = AppendShortJump(code, 0x75); // jne 下一个请求类型
+                // Hotbar.CancelCast 与 ActionManager.UseAction 的命令构包都把命令号放在首个正文 DWORD。
+                // 比较完整 imm32，覆盖不能用带符号 imm8 表示的宠物命令号 1800。
+                foreach (var command in commands)
+                {
+                    code.AddRange(new byte[] { 0x81, 0x7A, 0x20 }); // cmp dword ptr [rdx+20h],imm32
+                    code.AddRange(BitConverter.GetBytes(command));
+                    matches.Add(AppendShortJump(code, 0x74)); // je 采集
+                }
                 PatchShortJump(code, wrongLength);
-            return match;
+            }
+            PatchShortJump(code, next);
         }
 
         private static void AppendRequestQwordCopy(List<byte> code, byte offset)
@@ -237,16 +247,34 @@ namespace Simulant.Core.Firewall
         {
             var slots = state.Memory.ReadBytes(queue + QueueHeaderSize + index * QueueSlotSize, count * QueueSlotSize);
             for (var i = 0; i < count; ++i)
-                requests[start + i] = ReadActionRequest(slots, i * QueueSlotSize, state.CancelCastOpcode);
+                requests[start + i] = ReadActionRequest(slots, i * QueueSlotSize, state.ExecuteCommandOpcode,
+                    state.ExecuteLocationCommandOpcode);
         }
 
-        private static ActionRequest ReadActionRequest(byte[] data, int slot, ushort cancelCastOpcode)
+        private static ActionRequest ReadActionRequest(byte[] data, int slot, ushort executeCommandOpcode,
+            ushort executeLocationCommandOpcode)
         {
             var opcode = BitConverter.ToUInt16(data, slot);
             var length = BitConverter.ToUInt32(data, slot + 4);
             var body = slot + 8;
-            if (opcode == cancelCastOpcode && length == ExecuteCommandLength && BitConverter.ToUInt32(data, body) == CancelCastCommand)
-                return new ActionRequest(opcode, length);
+            if (length == ExecuteCommandRequestsLength)
+            {
+                var command = BitConverter.ToUInt32(data, body);
+                if (opcode == executeCommandOpcode && command == CancelCastCommand)
+                    return new ActionRequest(opcode, length);
+
+                // 从 UseAction 的 PetAction 分支和选点确认一路跟到各自构包入口。
+                // 两种正文 +4 都是 PetAction 行号。目标命令 +0x18 携带 64 位目标，坐标命令 +0x14 起携带位置。
+                if (command == PetOrderCommand && (opcode == executeCommandOpcode || opcode == executeLocationCommandOpcode))
+                {
+                    var hasPosition = opcode == executeLocationCommandOpcode;
+                    var petAction = BitConverter.ToUInt32(data, body + 4);
+                    var target = hasPosition ? (ulong?)null : BitConverter.ToUInt64(data, body + 24);
+                    var position = hasPosition ? ReadRequestPosition(data, body + 20) : (Vector3?)null;
+                    return new ActionRequest(ActionRequestKind.PetCommand, opcode, length, petAction, ActionType.PetAction,
+                        0, 0, 0, 0, target, position, null);
+                }
+            }
 
             // 国服 2026.11.03.0000.0000：
             // 从 ActionManager.UseActionLocation 跟踪 GetAdjustedCastTime 的 outOptProc，

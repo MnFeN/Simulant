@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 
 namespace Simulant.Game
 {
-    /// <summary>Reads a fixed-length inline array from game memory.</summary>
+    /// <summary>访问游戏内存中的定长内嵌数组。</summary>
     public readonly struct MemoryArray<T> where T : unmanaged
     {
         private readonly IntPtr _basePtr;
@@ -25,6 +25,17 @@ namespace Simulant.Game
         public IntPtr Ptr => _basePtr + _offset;
 
         public int Length { get; }
+
+        internal unsafe MemoryField<T> this[int index]
+        {
+            get
+            {
+                if ((uint)index >= (uint)Length)
+                    throw new ArgumentOutOfRangeException(nameof(index));
+
+                return _basePtr.Field<T>(_offset + index * sizeof(T));
+            }
+        }
 
         public T[] Get() => Decode(_basePtr.ReadBytes(_byteCount, _offset))
             ?? throw new InvalidOperationException("读取定长数组不完整。");

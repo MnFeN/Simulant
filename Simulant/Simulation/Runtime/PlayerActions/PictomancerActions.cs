@@ -15,7 +15,7 @@ using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 
 namespace Simulant.Simulation.Runtime.PlayerActions
 {
-    internal sealed partial class PictomancerActions : JobActions<PictomancerActions, PictomancerGauge>
+    internal sealed partial class PictomancerActions : JobActions<PictomancerActions, PictomancerGauge, PictomancerActions.StatusId>
     {
         private enum ActionId : uint
         {
@@ -35,10 +35,13 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             彩虹点滴 = 34688
         }
 
-        private enum StatusId : ushort
+        internal enum StatusId : ushort
         {
+            [KeepOnSimStart]
             昏乱 = 1203,
+            [KeepOnSimStart]
             醒梦 = 1204,
+            [KeepOnSimStart]
             睡眠 = 3,
             减色混合 = 3674,
             以太色调 = 3675,
@@ -70,8 +73,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         private Character _gaugeOwner;
         private (byte Palette, byte Paint, byte Canvases, byte Depictions) _originalGauge, _lastGauge;
         private PictomancerActions() : base(Job.PCT) => AddSpecialAnimationLock(ActionId.速涂, 0.8f);
-
-        internal override bool SupportsLevel(byte level) => true;
 
         internal override bool TryHandleAction(ActionRequest request)
         {
@@ -304,7 +305,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             if (row.EffectRange > 0)
             {
                 // 直线技能以施法者为原点。目标圆形技能以主目标为圆心。
-                var center = row.CastType == 4 ? player : target;
+                var center = row.CastType == 4 ? player.Pos : target.Pos;
                 targets = targets.Concat(GetAreaEnemies(player, request, center).Where(enemy => enemy.Identity != target.Identity));
             }
 
@@ -407,7 +408,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
         private static void HealWithStarPrism(Character player, ActionRequest request, Character target)
         {
-            var hits = CreateHits(GetPartyInRange(player, request, target, ActionArea.Circle(30)));
+            var hits = CreateHits(GetPartyInRange(player, request, target.Pos, ActionArea.Circle(30)));
             if (hits.Length == 0)
                 return;
             foreach (var hit in hits)

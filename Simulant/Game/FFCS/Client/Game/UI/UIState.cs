@@ -16,5 +16,6 @@ namespace Simulant.Game.FFCS.Client.Game.UI
         public Hate Hate => Ptr.As<Hate>(0x8);
         public Hater Hater => Ptr.As<Hater>(0x110);
         internal WeaponState WeaponState => Ptr.As<WeaponState>(0xA20);
+        internal Buddy Buddy => Ptr.As<Buddy>(0x1EF0);
     }
 }

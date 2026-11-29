@@ -25,7 +25,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         public int Palette { get; set; }
         public int WhitePaint { get; set; }
         public bool BlackPaint { get; set; }
-        internal bool Monochrome { get; set; }
         public int SubtractiveStacks { get; set; }
         public int HueStep { get; set; }
         public int HueSeconds { get; set; } = 30;

@@ -1,6 +1,7 @@
 using Simulant.Game;
 using Simulant.Game.FFCS.Client.Game.Character;
 using Simulant.Game.FFCS.Client.Game.Object;
+using Simulant.Game.FFCS.Client.Game.Network;
 using Simulant.Game.FFCS.Client.Network;
 using System;
 using System.Collections.Generic;
@@ -198,13 +199,45 @@ namespace Simulant.Core.Entity
             if (spec.Index >= 40)
                 throw new ArgumentOutOfRangeException(nameof(spec), "EventObject 索引必须为 0-39。");
 
+            // 构包校验失败时保留原槽位及其回收责任。
+            return SpawnEventObject(spec.ToPacket(0));
+        }
+
+        /// <summary>占用一个空闲场地对象槽位，通过原生收包生成指定角色的区域对象。</summary>
+        internal EventObject SpawnAreaObject(Character owner, uint baseId, Vector3 position, float radius)
+        {
             lock (_gate)
             {
                 EnsureWorldReady();
+                var objects = GameObjectManager.Instance().Objects.IndexSorted;
+                for (byte index = 0; index < 40; index++)
+                {
+                    if (!objects[EventObjectSlotStart + index].IsNull())
+                        continue;
 
-                // 构包校验失败时保留原槽位及其回收责任。
-                var packet = spec.ToPacket(0);
+                    return SpawnEventObject(new SpawnObjectPacket
+                    {
+                        ObjectIndex = index,
+                        ObjectKind = (byte)ObjectKind.AreaObject,
+                        TargetableStatus = (byte)ObjectTargetableFlags.Unk1,
+                        BaseId = baseId,
+                        OwnerId = owner.Id,
+                        Radius = radius,
+                        Rotation = PacketCodec.EncodeUShortHeading(0),
+                        PositionX = position.X,
+                        PositionY = position.Z,
+                        PositionZ = position.Y
+                    });
+                }
+                throw new InvalidOperationException("没有空闲的场地对象槽位可用于生成技能区域。");
+            }
+        }
 
+        private EventObject SpawnEventObject(SpawnObjectPacket packet)
+        {
+            lock (_gate)
+            {
+                EnsureWorldReady();
                 packet.EntityId = NextAvailableId(CharacterManager.Instance(),
                     GameObjectManager.Instance().Objects.IndexSorted, false);
                 var slot = (ushort)(EventObjectSlotStart + packet.ObjectIndex);
@@ -222,8 +255,8 @@ namespace Simulant.Core.Entity
                     entity = _registry.RegisterCreated(slot) as EventObject
                         ?? throw new InvalidOperationException($"生成实体失败：槽位 {slot} 中不是 EObj。");
 
-                    if (entity.Id != packet.EntityId)
-                        throw new InvalidOperationException($"生成实体失败：槽位 {slot} 的 EObj ID 不匹配。");
+                    if (entity.Id != packet.EntityId || (byte)entity.ObjectKind != packet.ObjectKind)
+                        throw new InvalidOperationException($"生成实体失败：槽位 {slot} 的场地对象身份不匹配。");
 
                     _owned.Add(entity.Identity, new OwnedEntity
                     {

@@ -1055,7 +1055,6 @@ namespace Simulant.Core
 
                 _entityProcess = identity;
                 PluginReady = false;
-                PlayerActions?.ForgetSimPlayer();
                 lock (_subscriptionGate)
                     Commands?.Stop();
 

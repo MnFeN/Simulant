@@ -102,6 +102,7 @@ namespace Simulant.Core.Zone
                 _initialTerritoryId = null;
                 _initialPosition = null;
                 _returnLoadRequested = false;
+                _isBaseClassPromoted = false;
                 _loadedContentDirectorId = 0;
                 _spawnData = null;
                 greenScreen = _greenScreen;
@@ -260,6 +261,7 @@ namespace Simulant.Core.Zone
                 }
 
                 WaitForInitialTerritory(initialTerritoryId.Value, worldVersion);
+                RestorePlayerClass(worldVersion);
                 RestoreInitialPosition(initialPosition.Value, worldVersion);
 
                 EnsureWorld(worldVersion);
@@ -395,13 +397,15 @@ namespace Simulant.Core.Zone
                 _spawnData = null;
 
             _host.PrepareEntityWorldChange((uint)territoryId, exitingSimulation);
-            GameInterop.Connection.RunInFrame(() => SwitchTerritoryInFrame(territoryId, territory, worldVersion, storyProgress));
+            GameInterop.Connection.RunInFrame(() => SwitchTerritoryInFrame(territoryId, territory, worldVersion, storyProgress,
+                exitingSimulation));
             EnsureWorld(worldVersion);
             _host.CompleteEntityWorldChange();
             _host.PlayerActions.ResetCooldowns();
         }
 
-        private void SwitchTerritoryInFrame(int territoryId, TerritoryType? territory, int worldVersion, int storyProgress)
+        private void SwitchTerritoryInFrame(int territoryId, TerritoryType? territory, int worldVersion, int storyProgress,
+            bool exitingSimulation)
         {
             EnsureWorld(worldVersion);
             var player = _host.EntityProvider.GetMyself()
@@ -426,6 +430,9 @@ namespace Simulant.Core.Zone
                     _loadedContentDirectorId = 0;
                 }
             }
+
+            if (!exitingSimulation)
+                PromotePlayerClass(player, worldVersion);
 
             // 同一帧内按原生入口回收旧区域对象，再卸载布局。客户端的整区清理会同时销毁本机角色。
             _host.LogVerbose("回收旧区域对象");

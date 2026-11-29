@@ -36,9 +36,17 @@ namespace Simulant.Game
 
         // 从 GameMain.ExecuteCommand 找到写入区域发送描述符的 opcode。
         // 紧接着写入长度和正文，依次保存 command 与四个参数，可与 Hotbar.CancelCast 的调用参数互证。
+        // 参数存储指令的 ModR/M 字节通配，允许编译器换用源寄存器。签名末条存储的栈位移为 0x4C，坐标命令为 0x50。
         //                       ↓ ↓ ↓  ↓
-        [SigPattern("C7 44 24 20 ? ? 00 00 48 C7 44 24 28 30 00 00 00 89 6C 24 40 89 74 24 44 89 7C 24 48 89 5C 24 4C 48 C7 44 24 58 00 00 00 00")]
+        [SigPattern("C7 44 24 20 ? ? 00 00 48 C7 44 24 28 30 00 00 00 89 ? 24 40 89 ? 24 44 89 ? 24 48 89 ? 24 4C")]
         internal static IntPtr ExecuteCommandOpcodeLocatePtr { get; set; }
+
+        // 从 ActionManager.UseAction 的 PetAction 选点分支出发，沿地面选点确认进入 GameMain.ExecuteLocationCommand。
+        // 确认命令 1800 的 PetAction 行号在正文 +0x04，location 的三个原生 float 从正文 +0x14 开始。
+        // 和 ExecuteCommand 一样从描述符 opcode 的写入指令定位，后续长度和参数存储用于区分构包函数。
+        //                       ↓ ↓ ↓  ↓
+        [SigPattern("C7 44 24 20 ? ? 00 00 48 C7 44 24 28 30 00 00 00 89 ? 24 40 89 ? 24 44 89 ? 24 48 89 ? 24 50")]
+        internal static IntPtr ExecuteLocationCommandOpcodeLocatePtr { get; set; }
 
     }
 

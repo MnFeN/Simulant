@@ -162,6 +162,28 @@ namespace Simulant.Core.Entity
                 throw new InvalidOperationException("角色控制函数尚未定位，无法初始化网络角色的可选中状态。");
         }
 
+        /// <summary>将已在场的网络角色登记到现有的回收流程。</summary>
+        // 注：这会将已有的召唤兽当做模拟召唤兽，如果召唤兽被收回或替换，退出模拟时不会恢复。
+        internal void OwnNetworkCharacter(Character entity)
+        {
+            lock (_gate)
+            {
+                EnsureWorldReady();
+                EnsureNetworkDespawnFunction();
+                var slot = entity.Identity.Slot;
+                if (slot == 0 || slot >= NetworkCharacterCapacity * 2 || (slot & 1) != 0 ||
+                    CharacterManager.Instance().GetBattleCharaPtr(slot / 2) != entity.Address ||
+                    GameObjectManager.Instance().Objects.IndexSorted[slot].Ptr != entity.Address)
+                    throw new InvalidOperationException("接管的角色在战斗角色表和对象表中的槽位不一致。");
+
+                var index = (byte)(slot / 2);
+                var request = new NetworkCharacterSpawnRequest(this, _networkWorldGeneration, index, entity.Id,
+                    entity.ObjectKind, targetable: false);
+                _networkSpawns.Add(index, request);
+                RegisterNetworkCharacter(request, entity);
+            }
+        }
+
         internal Character TryCompleteNetworkCharacter(NetworkCharacterSpawnRequest request)
         {
             if (request == null)
@@ -211,12 +233,7 @@ namespace Simulant.Core.Entity
                 if (entity == null || entity.Address != pointer || entity.Id != request.EntityId)
                     throw new InvalidOperationException("网络角色登记失败：对象表中的角色与生成请求不匹配。");
 
-                request.Entity = entity;
-                _owned.Add(entity.Identity, new OwnedEntity
-                {
-                    Entity = entity,
-                    NetworkRequest = request
-                });
+                RegisterNetworkCharacter(request, entity);
 
                 // 先登记回收责任，再初始化；控制调用失败时，取消请求仍能回收本次实体。
                 try
@@ -235,6 +252,16 @@ namespace Simulant.Core.Entity
 
                 return entity;
             }
+        }
+
+        private void RegisterNetworkCharacter(NetworkCharacterSpawnRequest request, Character entity)
+        {
+            request.Entity = entity;
+            _owned.Add(entity.Identity, new OwnedEntity
+            {
+                Entity = entity,
+                NetworkRequest = request
+            });
         }
 
         internal void CancelNetworkCharacter(NetworkCharacterSpawnRequest request)

@@ -19,17 +19,22 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
         internal override void OnSimStart()
         {
-            var options = PluginHost.Instance.Configuration.PictomancerResources?.Copy();
             var player = PluginHost.Instance.EntityProvider.GetMyself();
-            var manager = ActionManager.Instance.ThrowIfNull();
-            var combo = manager.Combo;
-            _opening = (player, options?.Enabled == true ? (uint?)player.MP : null,
-                combo.Action.Get(), combo.Timer.Get(), Stopwatch.GetTimestamp());
+            var combo = ActionManager.Instance.ThrowIfNull().Combo;
+            _opening = (player, null, combo.Action.Get(), combo.Timer.Get(), Stopwatch.GetTimestamp());
+        }
+
+        internal override void ApplyStartResources()
+        {
+            var options = PluginHost.Instance.Configuration.PictomancerResources?.Copy();
             if (options?.Enabled != true)
                 return;
 
+            var opening = _opening.Value;
+            var player = opening.Player;
+            _opening = (player, player.MP, opening.ComboAction, opening.ComboSeconds, opening.StartedAt);
+            var manager = ActionManager.Instance.ThrowIfNull();
             var gauge = GetGauge();
-            var before = ReadGauge(gauge);
             var actor = Entities.Attach(player);
 
             var level = player.Level;
@@ -53,7 +58,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 ? Math.Min(options.HammerStacks, HammerCapacity(level)) : 0;
             if (level >= 60 && options.SubtractiveStacks > 0)
                 SetOpeningStatus(actor, StatusId.减色混合, 9999, (ushort)options.SubtractiveStacks);
-            if (level >= 90 && (blackPaint || options.Monochrome))
+            if (blackPaint)
                 SetOpeningStatus(actor, StatusId.色调反转, 9999);
             if (options.HueStep != 0)
                 SetOpeningStatus(actor, options.HueStep == 1 ? StatusId.以太色调 : StatusId.以太色调II, options.HueSeconds);
@@ -87,7 +92,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             var lucid = cooldowns.GetRow((uint)ActionId.醒梦);
             GameInterop.Connection.RunInFrame(() =>
             {
-                WriteGauge(player, gauge, before, nextGauge);
+                WriteGauge(player, gauge, ReadGauge(gauge), nextGauge);
                 SetHammerCombo(manager.Combo, level, hammerStacks, options.HammerSeconds);
                 if (level >= 30)
                 {

@@ -9,7 +9,7 @@ namespace Simulant.Game.FFCS.Client.Game.Gauge
         public IntPtr Ptr { get; set; }
 
         internal MemoryField<short> LilyTimer => Ptr.Field<short>(0x0A);
-        internal MemoryField<byte> Lily => Ptr.Field<byte>(0x0C);
+        internal MemoryField<byte> BlueLily => Ptr.Field<byte>(0x0C);
         internal MemoryField<byte> BloodLily => Ptr.Field<byte>(0x0D);
     }
 }

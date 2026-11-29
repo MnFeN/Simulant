@@ -10,13 +10,25 @@ namespace Simulant.Core
         Normal,
         Ground,
         TargetedGround,
-        CancelCast
+        CancelCast,
+        PetCommand
     }
 
-    /// <summary>客户端提交的一次技能请求或主动取消。朝向使用弧度，落点使用 ACT 坐标。</summary>
+    // 国服 PetAction 表的指令行号。
+    internal enum PetCommand : uint
+    {
+        回收 = 1,
+        跟随 = 2,
+        移动 = 3,
+        待命 = 4,
+        截击 = 5,
+        等待指示 = 6
+    }
+
+    /// <summary>客户端提交的技能请求、宠物指令或主动取消。朝向使用弧度，落点使用 ACT 坐标。</summary>
     internal sealed class ActionRequest
     {
-        /// <summary>请求的布局类型，分为普通、地面、带目标地面和主动取消。</summary>
+        /// <summary>请求的布局类型，分为普通、地面、带目标地面、主动取消和宠物指令。</summary>
         internal ActionRequestKind Kind { get; }
 
         /// <summary>请求描述符开头记录的 16 位网络 opcode。</summary>
@@ -25,13 +37,13 @@ namespace Simulant.Core
         /// <summary>发送描述符中的包长，单位为字节，包含 16 字节 IPC 头和请求正文。</summary>
         private uint DescriptorLength { get; }
 
-        /// <summary>客户端构包时写入的动作 ID。主动取消请求未携带动作 ID，此时为 0。</summary>
+        /// <summary>客户端构包时写入的动作 ID 或 PetAction 行号。主动取消时为 0。</summary>
         internal uint ActionId { get; }
 
         /// <summary>请求中的动作类型，用于区分技能、道具等动作类别。适用于技能请求。</summary>
         internal ActionType ActionType { get; }
 
-        /// <summary>客户端分配的 16 位技能请求序号。主动取消请求未携带序号，此时为 0。</summary>
+        /// <summary>客户端分配的 16 位技能请求序号。主动取消或宠物指令时为 0。</summary>
         internal ushort SourceSequence { get; }
 
         /// <summary>客户端本次采用的咏唱修正类型，取自请求正文偏移 +4。结算时据此消耗即刻咏唱等状态。</summary>
@@ -46,10 +58,10 @@ namespace Simulant.Core
         /// <summary>客户端为本次动作计算的朝向，单位为弧度。</summary>
         internal float Facing { get; }
 
-        /// <summary>普通及带目标地面请求中的完整 64 位目标身份。纯地面请求为 <see langword="null"/>。</summary>
+        /// <summary>包内完整的 64 位目标身份。仅有坐标或没有目标字段时为 <see langword="null"/>。</summary>
         internal ulong? TargetId { get; }
 
-        /// <summary>地面请求的 ACT 落点，X/Y 为水平面，Z 为高度。普通请求为 <see langword="null"/>。</summary>
+        /// <summary>地面技能或宠物移动的 ACT 落点，X/Y 为水平面，Z 为高度。没有坐标时为 <see langword="null"/>。</summary>
         internal Vector3? GroundPosition { get; }
 
         /// <summary>普通请求携带的原生附加参数，含义随动作类型而异。地面请求为 <see langword="null"/>。</summary>
@@ -84,6 +96,14 @@ namespace Simulant.Core
         {
             if (Kind == ActionRequestKind.CancelCast)
                 return $"[取消咏唱] 0x{Opcode:X4} 长度=0x{DescriptorLength:X}";
+
+            if (Kind == ActionRequestKind.PetCommand)
+            {
+                var order = $"[宠物指令] 0x{Opcode:X4} 长度=0x{DescriptorLength:X} 指令={(PetCommand)ActionId} ({ActionId})";
+                return GroundPosition is Vector3 destination
+                    ? order + FormattableString.Invariant($" ACT 落点=({destination.X:F3}, {destination.Y:F3}, {destination.Z:F3})")
+                    : order;
+            }
 
             string label;
             switch (Kind)

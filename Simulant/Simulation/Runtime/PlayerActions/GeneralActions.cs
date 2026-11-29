@@ -16,7 +16,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             退避 = 7537,
             亲疏自行 = 7548,
             沉稳咏唱 = 7559,
-            即刻咏唱 = 7561
+            即刻咏唱 = 7561,
+            醒梦 = 7562
         }
 
         private enum GeneralActionId : uint
@@ -31,6 +32,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             沉稳咏唱 = 160,
             即刻咏唱 = 167,
             铁壁 = 1191,
+            醒梦 = 1204,
             亲疏自行 = 1209
         }
 
@@ -64,11 +66,15 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 case ActionId.即刻咏唱:
                     AddSelfStatus(player, effects, StatusId.即刻咏唱, 10);
                     break;
+                case ActionId.醒梦:
+                    AddSelfStatus(player, effects, StatusId.醒梦, 21);
+                    ObserveStatus(player, player, StatusId.醒梦, onTick: member => ChangeMp(member, 550));
+                    break;
                 case ActionId.挑衅:
-                    UseEnmityAction(player, request, provoke: true);
+                    UseEnmityAction(player, request, is挑衅: true);
                     return true;
                 case ActionId.退避:
-                    UseEnmityAction(player, request, provoke: false);
+                    UseEnmityAction(player, request, is挑衅: false);
                     return true;
                 default:
                     return false;
@@ -78,9 +84,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             return true;
         }
 
-        private static void UseEnmityAction(Character player, ActionRequest request, bool provoke)
+        private static void UseEnmityAction(Character player, ActionRequest request, bool is挑衅)
         {
-            if (PluginHost.Instance.PlayerActions.EncounterEntities?.TryUseEnmityAction(player, request, provoke) != true)
+            if (PluginHost.Instance.PlayerActions.EncounterEntities?.TryUseEnmityAction(player, request, is挑衅) != true)
                 player.RejectActionResult(request, 582);
         }
     }

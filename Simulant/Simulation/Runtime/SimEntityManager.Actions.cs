@@ -1,5 +1,6 @@
 using Simulant.Core;
 using Simulant.Core.Entity;
+using Simulant.Game;
 using Simulant.Game.Data;
 using Simulant.Game.FFCS.Client.Game;
 using Simulant.Game.FFCS.Client.Game.Object;
@@ -8,6 +9,7 @@ using Simulant.Simulation.Runtime.PlayerActions;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandler.Effect;
 using GeneralActionId = Simulant.Simulation.Runtime.PlayerActions.GeneralActions.ActionId;
 using GeneralStatusId = Simulant.Simulation.Runtime.PlayerActions.GeneralActions.StatusId;
@@ -152,12 +154,13 @@ namespace Simulant.Simulation.Runtime
                 source.ExecuteActionEffect(actionId, target);
             else
             {
-                source.ReceiveActionResult(request, actionId, target, target?.Pos3D ?? source.Pos3D, animationLock, requestEffects);
+                var position = request.GroundPosition ?? target?.Pos3D ?? source.Pos3D;
+                source.ReceiveActionResult(request, actionId, target, position, animationLock, requestEffects);
                 ConsumeSharedCastProc(source, request);
             }
 
             var missed = target == null && request?.Kind == ActionRequestKind.Normal;
-            CombatLog?.Ability(source, actionId, missed ? source : target, null, request?.Facing, animationLock,
+            CombatLog?.Ability(source, actionId, missed ? source : target, request?.GroundPosition, request?.Facing, animationLock,
                 missed ? Array.Empty<SimActor>() : null, null, request == null ? null : requestEffects);
 
             if (request?.ActionType == ActionType.Action && source.Identity.Slot == 0)
@@ -175,13 +178,15 @@ namespace Simulant.Simulation.Runtime
         }
 
         internal void ResolveActionResults(Character source, ActionRequest request, Character animationTarget, uint actionId,
-            IReadOnlyList<(Character Target, List<ActionEffect> Effects)> hits, float? animationLockOverride = null)
+            IReadOnlyList<(Character Target, List<ActionEffect> Effects)> hits, float? animationLockOverride = null,
+            Vector3? positionOverride = null)
         {
-            var position = request?.GroundPosition ?? animationTarget?.Pos3D ?? source.Pos3D;
+            var groundPosition = positionOverride ?? request?.GroundPosition;
+            var position = groundPosition ?? animationTarget?.Pos3D ?? source.Pos3D;
             var animationLock = animationLockOverride ?? PlayerActionRules.GetAnimationLock(request, actionId);
             source.ReceiveActionResults(request, actionId, animationTarget, position, animationLock, hits);
             ConsumeSharedCastProc(source, request);
-            CombatLog?.AbilityResults(source, actionId, animationTarget, request?.GroundPosition, request?.Facing ?? source.Heading, animationLock, hits);
+            CombatLog?.AbilityResults(source, actionId, animationTarget, groundPosition, request?.Facing ?? source.Heading, animationLock, hits);
             if (request?.ActionType == ActionType.Action && source.Identity.Slot == 0)
             {
                 var targets = hits.Select(hit => hit.Target).ToArray();
@@ -548,6 +553,29 @@ namespace Simulant.Simulation.Runtime
                 foreach (var owned in _statuses.Where(s => s.Actor.Identity == actor.Entity.Identity && s.StatusId == statusId).ToArray())
                     RemoveOwnedStatus(owned);
 
+                RefreshMovementLocks();
+            }
+        }
+
+        /// <summary>清除本机角色身上指定编号的状态，包括会话开始前已经存在的状态。</summary>
+        internal void ClearPlayerStatuses(Character player, HashSet<ushort> statusIds)
+        {
+            lock (_gate)
+            {
+                foreach (var owned in _statuses.Where(s => s.Actor.Identity == player.Identity && statusIds.Contains(s.StatusId)).ToArray())
+                    RemoveOwnedStatus(owned);
+
+                GameInterop.Connection.RunInFrame(() =>
+                {
+                    var manager = player.Native.StatusManager;
+                    var table = manager.ReadStatusTable();
+                    for (var slot = 0; slot < StatusManager.StatusCount; slot++)
+                    {
+                        var statusId = StatusManager.ReadStatusId(table, slot * StatusManager.StatusSize);
+                        if (statusIds.Contains(statusId))
+                            manager.RemoveStatus(slot);
+                    }
+                });
                 RefreshMovementLocks();
             }
         }
