@@ -67,17 +67,20 @@ namespace Simulant.Game.FFCS.Client.Game.InstanceContent
         private const int MapEffectItemSize = 0x0C;
         public struct MapEffectItem : IMemoryObject
         {
-            // 本机客户端 2026.11.03.0000.0000：待应用槽位播放成功后置位（RVA 0xB71077、0xB731E6）。
-            internal const byte TimelineAppliedFlag = 0x02;
-            // 同一版本 RVA 0xB733D0：EnvironmentControl 包立即播放失败时置位，地图组就绪后由原生补播。
-            internal const byte PendingFlag = 0x01;
-
             public IntPtr Ptr { get; set; }
 
             public MemoryField<uint> LayoutId => Ptr.Field<uint>(0x00); // ContentDirectorManagedSG.Unknown0
             public MemoryField<byte> Unknown1 => Ptr.Field<byte>(0x05); // ContentDirectorManagedSG.Unknown1
             public MemoryField<ushort> State => Ptr.Field<ushort>(0x08);
             public MemoryField<byte> Flags => Ptr.Field<byte>(0x0A);
+
+            // FFCS 未声明。国服 2026.11.03.0000.0000 从 ContentDirector.ApplyMapEffect 追踪，
+            // 立即播放失败时置位。场地更新读取此位并用 State 补播，成功后清除此位。
+            internal MemoryBitField IsPending => Ptr.BitField(0x0A, 0);
+
+            // FFCS 未声明。国服 2026.11.03.0000.0000 从 ContentDirector.PlayMapEffectTimeline 的调用处追到场地更新，
+            // 遍历 MapEffects 时检查 IsPending 并用 State 补播，成功后清除 IsPending 并置此位。
+            internal MemoryBitField IsTimelineApplied => Ptr.BitField(0x0A, 1);
         }
     }
 }

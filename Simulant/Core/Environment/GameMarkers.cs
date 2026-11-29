@@ -8,22 +8,13 @@ namespace Simulant.Core.Environment
 {
     internal static class GameMarkers
     {
-        /// <summary>
-        /// 设置目标标记。提供标记者时按实战的 ActorControl SetTargetSign 收包流程下发，其他插件可观察到标记事件；
-        /// 该分支在原生中同样调用 SetLocalMarker（国服 2026.11.03 RVA 0xB3F1A3）。
-        /// </summary>
+        /// <summary>通过客户端的 SetTargetSign 收包入口设置或清除目标标记。</summary>
+        /// <param name="marker">目标标记的槽位。</param>
+        /// <param name="entityId">标记目标的实体编号，传入 <see cref="MarkingController.NoTarget"/> 清除标记。</param>
+        /// <param name="sourceEntityId">路由实体编号，缺省时 SetTargetSign 仍会更新标记。</param>
         internal static void Mark(MarkerType marker, uint entityId, uint sourceEntityId = MarkingController.NoTarget)
-        {
-            if (sourceEntityId != MarkingController.NoTarget && sourceEntityId != 0 &&
-                PacketDispatcher.HandleActorControlFuncPtr != IntPtr.Zero)
-            {
-                PacketDispatcher.HandleActorControl(sourceEntityId, ActorControlCategory.SetTargetSign,
-                    (uint)marker, 0, 0, 0, 0, 0, 0, 0, entityId, 0);
-                return;
-            }
-
-            MarkingController.Instance.SetLocalMarker(marker, entityId);
-        }
+            => PacketDispatcher.HandleActorControl(sourceEntityId, ActorControlCategory.SetTargetSign,
+                (uint)marker, 0, 0, 0, 0, 0, 0, 0, entityId, 0);
 
         internal static void ClearMarker(MarkerType marker, uint sourceEntityId = MarkingController.NoTarget)
             => Mark(marker, MarkingController.NoTarget, sourceEntityId);

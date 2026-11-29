@@ -355,10 +355,10 @@ namespace Simulant.Content.U7a.Presets
             Scheduler.ScheduleAfter(0.1, CheckArena, "电网检查");
         }
 
-        protected void Map(uint index, ushort animation, ushort? lowFlags = null)
+        protected void Map(uint index, ushort playTimelineMask, ushort? saveTimelineMask = null)
         {
             _mapChanges.Add(index);
-            PlayMapEffect(index, animation, lowFlags);
+            PlayMapEffect(index, playTimelineMask, saveTimelineMask);
         }
 
         protected override void OnStop()

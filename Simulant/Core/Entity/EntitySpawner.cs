@@ -35,6 +35,8 @@ namespace Simulant.Core.Entity
         private static ushort _playerIdIndex;
         private static ushort _nonPlayerIdIndex;
 
+        internal EntityProvider Provider => _provider;
+
         public EntitySpawner(EntityRegistry registry, EntityProvider provider, Action<string> logError = null,
             Func<bool> networkSpawnAllowed = null)
         {

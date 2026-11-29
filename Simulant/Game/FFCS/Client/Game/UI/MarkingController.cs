@@ -4,6 +4,8 @@ using System.Runtime.InteropServices;
 
 namespace Simulant.Game.FFCS.Client.Game.UI
 {
+    // Client::Game::UI::MarkingController，无基类。
+    // https://github.com/aers/FFXIVClientStructs/blob/80cb4a7b7e11a6702e2eb8839afd301a918c638e/FFXIVClientStructs/FFXIV/Client/Game/UI/MarkingController.cs
     internal struct MarkingController : IMemoryObject
     {
         public const uint NoTarget = 0xE0000000;
@@ -12,20 +14,10 @@ namespace Simulant.Game.FFCS.Client.Game.UI
         [SigPattern("48 8D 0D * * * * 4C 8B 85")]
         public static IntPtr InstancePtr { get; set; }
 
-        [SigPattern("E8 * * * * 4C 8B C5 8B D7 48 8B CB E8")]
-        public static IntPtr SetLocalMarkerFuncPtr { get; set; }
-
         public static MarkingController Instance => InstancePtr.As<MarkingController>();
         public IntPtr Ptr { get; set; }
 
-        // https://github.com/aers/FFXIVClientStructs/blob/main/FFXIVClientStructs/FFXIV/Client/Game/UI/MarkingController.cs
         internal MemoryArray<uint> LetterMarkers => Ptr.ArrayField<uint>(0x98, LetterCount);
-
-        public void SetLocalMarker(MarkerType marker, uint entityId)
-        {
-            GameFunctions.CheckStatus(Ptr, SetLocalMarkerFuncPtr);
-            SetLocalMarkerFuncPtr.Call(Ptr, (uint)marker, entityId, 0u);
-        }
 
         [StructLayout(LayoutKind.Explicit, Size = 0x20)]
         internal struct FieldMarker

@@ -1,14 +1,15 @@
 ﻿using Simulant.Game.FFCS.Client.Game.Network;
-using SimuMagic;
 using System;
 
 namespace Simulant.Game.FFCS.Client.Network
 {
+    // Client::Network::PacketDispatcher
+    //   Client::Network::Protocol::Zone::PacketReceiverCallbackInterface
+    //   Client::Network::Protocol::Chat::PacketReceiverCallbackInterface
+    // https://github.com/aers/FFXIVClientStructs/blob/80cb4a7b7e11a6702e2eb8839afd301a918c638e/FFXIVClientStructs/FFXIV/Client/Network/PacketDispatcher.cs
     public partial struct PacketDispatcher : IMemoryObject
     {
         public IntPtr Ptr { get; set; }
-
-        static ExternalProcessMemory Memory => GameInterop.Connection.Memory;
 
         // 收包函数 SpawnPlayer 分支调用的函数
         [SigPattern(
@@ -17,32 +18,11 @@ namespace Simulant.Game.FFCS.Client.Network
         public static IntPtr HandleSpawnPlayerPacketFuncPtr { get; set; }
 
         public static void HandleSpawnPlayerPacket(uint targetId, IntPtr packetPtr) // SpawnPlayerPacket*
-        {
-            if (HandleSpawnPlayerPacketFuncPtr == IntPtr.Zero)
-                throw new InvalidOperationException("网络玩家生成函数尚未定位。");
+            => HandleSpawnPlayerPacketFuncPtr.ThrowIfZero("网络玩家生成函数尚未定位。").Call(targetId, packetPtr);
 
-            HandleSpawnPlayerPacketFuncPtr.Call(targetId, packetPtr);
-        }
-
-        public static unsafe void HandleSpawnPlayerPacket(uint targetId, SpawnPlayerPacket packet)
-        {
-            if (HandleSpawnPlayerPacketFuncPtr == IntPtr.Zero)
-                throw new InvalidOperationException("网络玩家生成函数尚未定位。");
-
-            var packetPtr = IntPtr.Zero;
-
-            try
-            {
-                packetPtr = Memory.AllocateMemory(sizeof(SpawnPlayerPacket));
-                Memory.Write(packetPtr, packet);
-                HandleSpawnPlayerPacketFuncPtr.Call(targetId, packetPtr);
-            }
-            finally
-            {
-                if (packetPtr != IntPtr.Zero)
-                    Memory.FreeMemory(packetPtr);
-            }
-        }
+        public static void HandleSpawnPlayerPacket(uint targetId, SpawnPlayerPacket packet)
+            => HandleSpawnPlayerPacketFuncPtr.ThrowIfZero("网络玩家生成函数尚未定位。")
+                .Call(targetId, RemoteInput.Struct(packet));
 
         // 收包函数 SpawnNpc 分支调用的函数
         [SigPattern(
@@ -50,49 +30,17 @@ namespace Simulant.Game.FFCS.Client.Network
             "83 E8 ? 3D ? ? ? ? 0F 87 ? ? ? ? 48 8D 15 ? ? ? ? 48 98 0F B6 84 02 ? ? ? ? 8B 8C 82 ? ? ? ? 48 03 CA FF E1 8B 4F ? 48 8B D3 E8 * * * *")]
         public static IntPtr HandleSpawnNpcPacketFuncPtr { get; set; }
 
-        public static unsafe void HandleSpawnNpcPacket(uint targetId, SpawnNpcPacket packet)
-        {
-            if (HandleSpawnNpcPacketFuncPtr == IntPtr.Zero)
-                throw new InvalidOperationException("网络角色生成函数尚未定位。");
-
-            IntPtr packetPtr = default;
-
-            try
-            {
-                packetPtr = Memory.AllocateMemory(sizeof(SpawnNpcPacket));
-                Memory.Write(packetPtr, packet);
-                HandleSpawnNpcPacketFuncPtr.Call(targetId, packetPtr);
-            }
-            finally
-            {
-                if (packetPtr != default)
-                    Memory.FreeMemory(packetPtr);
-            }
-        }
+        public static void HandleSpawnNpcPacket(uint targetId, SpawnNpcPacket packet)
+            => HandleSpawnNpcPacketFuncPtr.ThrowIfZero("网络角色生成函数尚未定位。")
+                .Call(targetId, RemoteInput.Struct(packet));
 
         // AnoMech 1646a706：角色删除包包含 CharacterManager 的索引，也能取消尚未消费的生成包。
         [SigPattern("48 89 5C 24 ?? 57 48 83 EC 40 0F B6 1A")]
         public static IntPtr HandleDespawnCharacterPacketFuncPtr { get; set; }
 
         public static void HandleDespawnCharacterPacket(DespawnCharacterPacket packet)
-        {
-            if (HandleDespawnCharacterPacketFuncPtr == IntPtr.Zero)
-                throw new InvalidOperationException("网络角色回收函数尚未定位。");
-
-            var packetPtr = IntPtr.Zero;
-
-            try
-            {
-                packetPtr = Memory.AllocateMemory(1);
-                Memory.Write(packetPtr, packet);
-                HandleDespawnCharacterPacketFuncPtr.Call(0ul, packetPtr);
-            }
-            finally
-            {
-                if (packetPtr != IntPtr.Zero)
-                    Memory.FreeMemory(packetPtr);
-            }
-        }
+            => HandleDespawnCharacterPacketFuncPtr.ThrowIfZero("网络角色回收函数尚未定位。")
+                .Call(0ul, RemoteInput.Struct(packet));
 
         // AnoMech 1646a706：EObj 专用回收，索引属于 EventObjectManager 的 40 个槽位。
         [SigPattern("40 53 48 83 EC 20 48 8B DA 48 8D 0D ?? ?? ?? ?? 0F")]
@@ -103,22 +51,8 @@ namespace Simulant.Game.FFCS.Client.Network
             if (index >= 40)
                 throw new ArgumentOutOfRangeException(nameof(index), "EObj 索引必须为 0-39。");
 
-            if (HandleDespawnObjectPacketFuncPtr == IntPtr.Zero)
-                throw new InvalidOperationException("EObj 回收函数尚未定位。");
-
-            var packetPtr = IntPtr.Zero;
-
-            try
-            {
-                packetPtr = Memory.AllocateMemory(1);
-                Memory.Write(packetPtr, index);
-                HandleDespawnObjectPacketFuncPtr.Call(0u, packetPtr);
-            }
-            finally
-            {
-                if (packetPtr != IntPtr.Zero)
-                    Memory.FreeMemory(packetPtr);
-            }
+            HandleDespawnObjectPacketFuncPtr.ThrowIfZero("EObj 回收函数尚未定位。")
+                .Call(0u, RemoteInput.Struct(index));
         }
 
         // 收包函数 SpawnObject 分支调用的函数
@@ -127,22 +61,8 @@ namespace Simulant.Game.FFCS.Client.Network
             "E8 * * * * E9 ? ? ? ? 4C 8D 47 10 41 8B D6 48 8D 0D ? ? ? ? E8 ? ? ? ? F6 05 ? ? ? ? 04 0F 85 ? ? ? ? 48 8D 57 10 41 8B CE E8 ? ? ? ? E9 ? ? ? ? 4C 8D 47 10 41 8B D6 48 8D 0D ? ? ? ? E8 ? ? ? ? F6 05 ? ? ? ? 04 0F 85 ? ? ? ? 48 8D 57 10 41 8B CE E8 ? ? ? ? E9 ? ? ? ? 48 8D 57 10 41 8B CE E8 ? ? ? ? E9 ? ? ? ? 4C 8D 47 10")]
         public static IntPtr HandleSpawnObjectPacketFuncPtr { get; set; }
 
-        public static unsafe IntPtr HandleSpawnObjectPacket(uint targetId, SpawnObjectPacket packet)
-        {
-            IntPtr packetPtr = default;
-
-            try
-            {
-                packetPtr = Memory.AllocateMemory(sizeof(SpawnObjectPacket));
-                Memory.Write(packetPtr, packet);
-                return HandleSpawnObjectPacketFuncPtr.Call<IntPtr>(targetId, packetPtr);
-            }
-            finally
-            {
-                if (packetPtr != default)
-                    Memory.FreeMemory(packetPtr);
-            }
-        }
+        public static IntPtr HandleSpawnObjectPacket(uint targetId, SpawnObjectPacket packet)
+            => HandleSpawnObjectPacketFuncPtr.Call<IntPtr>(targetId, RemoteInput.Struct(packet));
 
         // 收包函数 ActorMove 分支调用的函数，
         // 将 ActorMove 包的 payload 整体注册到全局实体移动管理器中，
@@ -151,54 +71,39 @@ namespace Simulant.Game.FFCS.Client.Network
         [SigPattern("48 89 5C 24 ? 57 48 83 EC ? 4C 63 05 ? ? ? ?")]
         public static IntPtr HandleActorMovePacketFuncPtr { get; set; }
 
-        public static unsafe IntPtr HandleActorMovePacket(uint objectId, ActorMovePacket actorMovePayload)
-        {
-            if (HandleActorMovePacketFuncPtr == IntPtr.Zero)
-                throw new InvalidOperationException("网络角色移动函数尚未定位。");
-
-            var memory = GameInterop.Connection.Memory;
-            IntPtr actorMovePayloadPtr = default;
-
-            try
-            {
-                actorMovePayloadPtr = memory.AllocateMemory(sizeof(ActorMovePacket));
-                memory.Write(actorMovePayloadPtr, actorMovePayload);
-                return HandleActorMovePacketFuncPtr.Call<IntPtr>(objectId, actorMovePayloadPtr);
-            }
-            finally
-            {
-                if (actorMovePayloadPtr != default)
-                    memory.FreeMemory(actorMovePayloadPtr);
-            }
-        }
+        public static IntPtr HandleActorMovePacket(uint objectId, ActorMovePacket actorMovePayload)
+            => HandleActorMovePacketFuncPtr.ThrowIfZero("网络角色移动函数尚未定位。")
+                .Call<IntPtr>(objectId, RemoteInput.Struct(actorMovePayload));
 
         // AnoMech 1646a706；已在国服客户端核对入口，瞬移同时清除旧移动并更新本机角色状态。
         [SigPattern("4C 8B C2 8B D1 48 8D 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC 48 89 5C 24 08 57 48 83 EC 20 4C 63 05")]
         public static IntPtr HandleActorSetPosPacketFuncPtr { get; set; }
 
-        public static unsafe void HandleActorSetPosPacket(uint objectId, ActorSetPosPacket packet)
-        {
-            if (HandleActorSetPosPacketFuncPtr == IntPtr.Zero)
-                throw new InvalidOperationException("网络角色瞬移函数尚未定位。");
+        public static void HandleActorSetPosPacket(uint objectId, ActorSetPosPacket packet)
+            => HandleActorSetPosPacketFuncPtr.ThrowIfZero("网络角色瞬移函数尚未定位。")
+                .Call(objectId, RemoteInput.Struct(packet));
 
-            var packetPtr = IntPtr.Zero;
+        // 只在 CharacterManager 的 100 个网络角色槽中按 EntityId 查找角色，本地 ClientObjectManager 对象会被忽略。
+        // 非本机角色：需要写 CastInfo（含技能表追加咏唱）、生成原生预兆、通知 Director。
+        // 本机角色：只生成预兆，读条由 ActionManager 负责。
+        [SigPattern("40 53 57 48 81 EC ?? ?? ?? ?? 48 8B FA 8B")]
+        public static IntPtr HandleActorCastPacketFuncPtr { get; set; }
 
-            try
-            {
-                packetPtr = Memory.AllocateMemory(sizeof(ActorSetPosPacket));
+        /// <summary>通过客户端原生收包函数开始读条，其他插件可观察到与实战相同的 ActorCast。</summary>
+        public static void HandleActorCastPacket(uint entityId, ActorCastPacket packet)
+            => HandleActorCastPacketFuncPtr.ThrowIfZero("原生读条函数尚未定位。")
+                .Call(entityId, RemoteInput.Struct(packet));
 
-                if (packetPtr == IntPtr.Zero)
-                    throw new InvalidOperationException("分配角色瞬移包内存失败。");
+        // 入口取得 EventFramework 实例并转发原包指针，
+        // 转发目标从 EventFramework.ContentDirector 取得当前副本，
+        // 核对包内 EventId 后调用 ContentDirector.ApplyMapEffect。
+        [SigPattern("E8 * * * * B0 ?? 48 8B 5C 24 ?? 48 8B 74 24 ?? 48 83 C4 ?? 5F C3 48 8B CB E8 ?? ?? ?? ?? B0 ?? 48 8B 5C 24 ?? 48 8B 74 24 ?? 48 83 C4 ?? 5F C3 48 8B CB E8 ?? ?? ?? ?? B0 ?? 48 8B 5C 24 ?? 48 8B 74 24 ?? 48 83 C4 ?? 5F C3 48 8B CB E8 ?? ?? ?? ?? B0 ?? 48 8B 5C 24 ?? 48 8B 74 24 ?? 48 83 C4 ?? 5F C3 0F B6 7B")]
+        public static IntPtr HandleMapEffectPacketFuncPtr { get; set; }
 
-                Memory.Write(packetPtr, packet);
-                HandleActorSetPosPacketFuncPtr.Call(objectId, packetPtr);
-            }
-            finally
-            {
-                if (packetPtr != IntPtr.Zero)
-                    Memory.FreeMemory(packetPtr);
-            }
-        }
+        /// <summary>使用收包的子函数调用 MapEffect。</summary>
+        public static void HandleMapEffectPacket(MapEffectPacket packet)
+            => HandleMapEffectPacketFuncPtr.ThrowIfZero("原生场地效果函数尚未定位。")
+                .Call(RemoteInput.Struct(packet));
 
         // 收包函数 ActorControl 等分支调用的函数
         // ActorControl 中 a5 后传参均固定为 0 (targetId 为 0xE0000000)
@@ -206,13 +111,13 @@ namespace Simulant.Game.FFCS.Client.Network
         [SigPattern("44 8B 4F ? 44 8B 47 ? 89 44 24 ? 8B 47 ? 89 44 24 ? E8 * * * *")]
         public static IntPtr HandleActorControlFuncPtr { get; set; }
 
-        public static IntPtr HandleActorControl(uint objectId, ActorControlCategory category, uint a1, uint a2, uint a3, uint a4, uint a5, uint a6, uint a7, uint a8, uint targetId, uint unk)
+        public static IntPtr HandleActorControl(uint objectId, ActorControlCategory category, uint a1, uint a2, uint a3, uint a4,
+            uint a5, uint a6, uint a7, uint a8, ulong targetId, uint unk)
         {
-            if (HandleActorControlFuncPtr == IntPtr.Zero)
-                throw new InvalidOperationException("网络角色控制函数尚未定位。");
-
             // 原生调用边界仍传 ushort，避免把枚举对象交给 GreyMagic 参数转换。
-            return HandleActorControlFuncPtr.Call<IntPtr>(objectId, (ushort)category, a1, a2, a3, a4, a5, a6, a7, a8, targetId, unk);
+            // 独立目标参数按值传入完整的 GameObjectId.Id。
+            return HandleActorControlFuncPtr.ThrowIfZero($"网络角色控制函数尚未定位。")
+                .Call<IntPtr>(objectId, (ushort)category, a1, a2, a3, a4, a5, a6, a7, a8, targetId, unk);
         }
 
     }

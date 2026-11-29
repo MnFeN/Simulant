@@ -250,16 +250,16 @@ namespace Simulant.Core.Entity
             var native = Native;
             PacketDispatcher.HandleActorCastPacket(native.EntityId, new ActorCastPacket
             {
-                ActionIdShort = (ushort)actionId,
+                SpellId = (ushort)actionId,
                 ActionType = actionType,
                 ActionId = actionId,
                 CastTime = castTime,
-                TargetId = target == null ? 0xE0000000u : (uint)target.Native.EntityId,
-                Rotation = PacketCodec.EncodeUShortHeading(omenHeading),
-                Interruptible = interruptible ? (ushort)1 : (ushort)0,
-                PositionX = PacketCodec.EncodeUShortCoord(omenPosition.X),
-                PositionY = PacketCodec.EncodeUShortCoord(omenPosition.Z),
-                PositionZ = PacketCodec.EncodeUShortCoord(omenPosition.Y)
+                TargetEntityId = target == null ? 0xE0000000u : (uint)target.Native.EntityId,
+                RotationInt = PacketCodec.EncodeUShortHeading(omenHeading),
+                Interruptible = interruptible,
+                PosX = PacketCodec.EncodeUShortCoord(omenPosition.X),
+                PosY = PacketCodec.EncodeUShortCoord(omenPosition.Z),
+                PosZ = PacketCodec.EncodeUShortCoord(omenPosition.Y)
             });
 
             var castInfo = native.CastInfo;

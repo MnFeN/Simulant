@@ -191,8 +191,8 @@ namespace Simulant.Simulation.Runtime
         internal void LimitBreak(uint bars, uint units)
             => Record(time => Write(36, time, $"{(ushort)units:X4}|{(byte)bars}"));
 
-        internal void MapEffect(uint instance, uint slot, ushort previous, ushort next)
-            => Record(time => Write(257, time, $"{instance:X8}|{next:X4}{previous:X4}|{slot:X2}||"));
+        internal void MapEffect(uint instance, uint slot, ushort saveTimelineMask, ushort playTimelineMask)
+            => Record(time => Write(257, time, $"{instance:X8}|{playTimelineMask:X4}{saveTimelineMask:X4}|{slot:X2}||"));
 
         internal void NpcYell(uint actor, ushort name, ushort yell)
             => Record(time => Write(266, time, $"{actor:X8}|{name:X4}|{yell:X4}"));

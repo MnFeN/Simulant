@@ -8,6 +8,14 @@ namespace Simulant.Game
     {
         public static bool IsZero(this IntPtr ptr) => ptr == IntPtr.Zero;
 
+        public static IntPtr ThrowIfZero(this IntPtr ptr, string error)
+        {
+            if (ptr == IntPtr.Zero)
+                throw new InvalidOperationException(error);
+
+            return ptr;
+        }
+
         public static IntPtr ThrowIfZero(this IntPtr ptr, string callerName, int offset, string opDesc)
         {
             if (ptr == IntPtr.Zero)
