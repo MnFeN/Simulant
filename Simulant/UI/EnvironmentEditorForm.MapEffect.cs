@@ -389,11 +389,11 @@ namespace Simulant.UI
             {
                 await Task.Run(() =>
                 {
+                    if (!service.TryReadCurrent(out var current) || !shown.IsSameLayout(current))
+                        return;
+
                     for (var i = 0; i < slots.Length; i++)
-                    {
-                        var slot = slots[i];
-                        applied[i] = service.TryPlayCurrentMapEffect(shown, slot.Index, slot.LayoutId, mask);
-                    }
+                        applied[i] = service.PlayMapEffectDirect(current.Director, (uint)slots[i].Index, mask);
                 });
             }
             catch (Exception ex)

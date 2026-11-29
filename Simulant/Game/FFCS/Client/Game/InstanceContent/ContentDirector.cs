@@ -22,27 +22,12 @@ namespace Simulant.Game.FFCS.Client.Game.InstanceContent
         /// <remarks> This might also be a countdown until the content starts (e.g. Frontlines), then the actual time left of the content. </remarks>
         public MemoryField<float> ContentTimeLeft => Ptr.Field<float>(0xCF0);
 
-        // ECommons 的 Hooks/MapEffect.cs 定位的是上层 ApplyMapEffect。
-        // 这里的签名定位它调用的 PlayMapEffectTimeline。
-        [SigPattern("E8 * * * * 3C ? 75 ? 80 64 B3 ? ?",
-                    "48 89 6C 24 ? 56 48 83 EC ? 8B C2 41 0F B7 E8 45 33 C0 48 8D 14 40 48 8B 81 ? ? ? ? B1 ?")]
+        [SigPattern("E8 * * * * 3A C3 74 ?? 44 0F B7 C5")]
         public static IntPtr PlayMapEffectTimelineFuncPtr { get; set; }
 
-        /// <summary>播放场地效果绑定的动画。<br />
-        /// · index 为 MapEffects 中的槽位。<br />
-        /// · timelineIndex 为要播放的 16 位时间轴掩码。
-        /// </summary>
-        public bool PlayMapEffectTimeline(uint index, ushort timelineIndex)
-        {
-            if (Ptr == IntPtr.Zero || index >= MapEffectList.Capacity)
-                return false;
-
-            var effects = MapEffects;
-            if (effects.Ptr == IntPtr.Zero || index >= effects.ItemCount.Get() || effects.GetItem((int)index).LayoutId.Get() == 0)
-                return false;
-
-            return PlayMapEffectTimelineFuncPtr.Call<bool>(Ptr, index, timelineIndex);
-        }
+        /// <summary>按照本项目命名应为 PlayMapEffectDirect，是最底层的播放函数，不包含写入的 maskTimelineIndex。</summary>
+        public bool PlayMapEffectTimeline(uint index, ushort playTimelineIndex)
+            => PlayMapEffectTimelineFuncPtr.Call<bool>(Ptr, index, playTimelineIndex);
 
         public uint GetCurrentLevel() => Ptr.CallVFunc<uint>(304);
 
@@ -74,12 +59,8 @@ namespace Simulant.Game.FFCS.Client.Game.InstanceContent
             public MemoryField<ushort> State => Ptr.Field<ushort>(0x08);
             public MemoryField<byte> Flags => Ptr.Field<byte>(0x0A);
 
-            // FFCS 未声明。国服 2026.11.03.0000.0000 从 ContentDirector.ApplyMapEffect 追踪，
-            // 立即播放失败时置位。场地更新读取此位并用 State 补播，成功后清除此位。
-            internal MemoryBitField IsPending => Ptr.BitField(0x0A, 0);
-
             // FFCS 未声明。国服 2026.11.03.0000.0000 从 ContentDirector.PlayMapEffectTimeline 的调用处追到场地更新，
-            // 遍历 MapEffects 时检查 IsPending 并用 State 补播，成功后清除 IsPending 并置此位。
+            // 遍历 MapEffects 时检查 Flags 的 bit 0 并用 State 补播，成功后清除 bit 0 并置此位。
             internal MemoryBitField IsTimelineApplied => Ptr.BitField(0x0A, 1);
         }
     }

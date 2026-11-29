@@ -218,8 +218,7 @@ namespace Simulant.Content.U7b.Presets
             _environmentChanged = true;
 
             // 原始 101 行在 0x12 的动画 4 使用低位 1（00040001）。
-            if (!PlayMapEffect(index, timeline, index == 0x12 && timeline == 4 ? (ushort?)1 : null))
-                throw new InvalidOperationException($"遗弃末世场地特效调用失败：位置 {index}，动画 {timeline}。");
+            PlayMapEffect(index, timeline, index == 0x12 && timeline == 4 ? (ushort?)1 : null);
         }
 
         protected override void OnStop()

@@ -1,7 +1,6 @@
 ﻿using Simulant.ACT;
 using Simulant.Core;
 using Simulant.Core.Entity;
-using Simulant.Core.Environment;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Mechanics;
 using Simulant.Simulation.Timeline;
@@ -32,16 +31,14 @@ namespace Simulant.Simulation
             _preset = preset ?? throw new ArgumentNullException(nameof(preset));
         }
 
-        /// <summary>播放当前模拟的场地动画，可显式指定写入槽位的掩码。</summary>
-        protected bool PlayMapEffect(uint slot, ushort playTimelineMask, ushort? saveTimelineMask = null)
+        /// <summary>提交当前模拟的场地动画。保存掩码未指定时取播放掩码右移一位，最小为 1。</summary>
+        protected void PlayMapEffect(uint slot, ushort playTimelineMask, ushort? saveTimelineMask = null)
         {
-            var saveMask = saveTimelineMask ?? EnvironmentService.DefaultSaveTimelineMask(playTimelineMask);
-            if (!_host.EnvironmentService.PlayMapEffect(slot, playTimelineMask, saveTimelineMask: saveMask))
-                return false;
+            var directorId = _host.ZoneService.ContentDirectorId;
+            var saveMask = saveTimelineMask ?? (ushort)Math.Max(1, playTimelineMask >> 1);
+            _host.EnvironmentService.PlayMapEffect(directorId, slot, playTimelineMask, saveMask);
 
-            if (EntityManager.CombatLog?.Enabled == true)
-                EntityManager.CombatLog.MapEffect(_host.ZoneService.ContentDirectorId, slot, saveMask, playTimelineMask);
-            return true;
+            EntityManager.CombatLog?.MapEffect(directorId, slot, saveMask, playTimelineMask);
         }
 
         /// <summary>为模拟中已有的 NPC 喊话事件生成 10A 行，使用 BNpcName 和 NpcYell 的编号。</summary>

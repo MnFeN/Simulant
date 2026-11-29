@@ -300,9 +300,7 @@ namespace Simulant.Content.U7a.Presets
         private void Map(uint index, ushort animation)
         {
             _mapChanges.Add(index);
-
-            if (!PlayMapEffect(index, animation))
-                throw new InvalidOperationException($"时间结晶场地特效调用失败：位置 {index}，动画 {animation}。");
+            PlayMapEffect(index, animation);
         }
 
         protected override void OnStop()

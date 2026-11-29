@@ -118,15 +118,6 @@ namespace Simulant.Core.Environment
                 ? result : new (ushort? Recorded, ushort? Playing, ushort? LastStarted)?[slots.Length];
         }
 
-        internal bool TryPlayCurrentMapEffect(LiveEnvironment shown, int slot, uint layoutId, ushort mask)
-        {
-            if (layoutId == 0 || !TryReadCurrent(out var current) || !shown.IsSameLayout(current) ||
-                slot < 0 || slot >= current.SlotCount || current.MapEffects.GetItem(slot).LayoutId.Get() != layoutId)
-                return false;
-
-            return PlayMapEffect(current.Director, (uint)slot, mask);
-        }
-
         internal static bool TryReadDefaultMapEffects(ContentDirector director, int requiredCount, out ushort?[] flags)
         {
             flags = Array.Empty<ushort?>();
@@ -148,64 +139,24 @@ namespace Simulant.Core.Environment
         }
 
         /// <summary>
-        /// 按收包的顶层子函数播放场地效果，以便其他插件检测到事件。
-        /// 地图组尚未就绪时由原生延后播放，仍视为成功。
+        /// 按收包的顶层子函数播放场地效果，以便其他插件检测到事件。地图组尚未就绪时由原生延后播放。<br />
+        /// 仅应用于模拟流程中，不应用于地图或阶段的初始化。
         /// </summary>
         /// <remarks>
-        /// 以 ACT 日志 <c>00020001:0F</c> 为例：<br />
-        /// · <paramref name="slot"/>：从 0 开始的槽位索引 <c>0x0F</c>。<br />
-        /// · <paramref name="playTimelineMask"/>：优先播放的动画掩码 <c>0x0002</c>，为 0 时只更新状态。<br />
-        /// · <paramref name="saveTimelineMask"/>：写入槽位的状态掩码 <c>0x0001</c>，供重试和延后补播使用，未指定时取前者的一半（至少为 1）。
+        /// <paramref name="directorId"/> 为当前副本的完整事件 ID。<br />
+        /// 以 ACT 日志 <c>00020001:0F</c> 为例。<br />
+        /// · <paramref name="slot"/> 为从 0 开始的槽位索引 <c>0x0F</c>。<br />
+        /// · <paramref name="playTimelineMask"/> 为优先播放的动画掩码 <c>0x0002</c>，为 0 时只更新状态。<br />
+        /// · <paramref name="saveTimelineMask"/> 为写入槽位的状态掩码 <c>0x0001</c>，供重试和延后补播使用。
         /// </remarks>
-        public bool PlayMapEffect(uint slot, ushort playTimelineMask, bool logFailure = true, ushort? saveTimelineMask = null)
+        internal void PlayMapEffect(uint directorId, uint slot, ushort playTimelineMask, ushort saveTimelineMask)
         {
-            var contentDirector = EventFramework.Instance.ContentDirector;
+            EventFramework.Instance.ContentDirector
+                .ThrowIfNull($"当前地图中不存在 ContentDirector，无法播放场地动画（槽位 {slot}，动画 {playTimelineMask}）。");
 
-            if (contentDirector.IsNull())
-            {
-                if (logFailure)
-                    _host.LogWarning($"当前地图中不存在 ContentDirector，无法播放场地动画（槽位 {slot}，动画 {playTimelineMask}）。");
-                return false;
-            }
-
-            var directorId = _host.ZoneService.ContentDirectorId;
-
-            if (directorId == 0 || PacketDispatcher.HandleMapEffectPacketFuncPtr == IntPtr.Zero)
-                return PlayMapEffect(contentDirector, slot, playTimelineMask, logFailure);
-
-            return PlayMapEffectPacket(contentDirector, directorId, slot, playTimelineMask,
-                saveTimelineMask ?? DefaultSaveTimelineMask(playTimelineMask), logFailure);
-        }
-
-        /// <summary>直接播放场地动画，不经过收包流程；用于恢复阶段初始状态（实战由状态快照包而非 EnvironmentControl 下发）。</summary>
-        internal bool PlayMapEffectDirect(uint slot, ushort playTimelineMask, bool logFailure = true)
-        {
-            var contentDirector = EventFramework.Instance.ContentDirector;
-
-            if (contentDirector.IsNull())
-            {
-                if (logFailure)
-                    _host.LogWarning($"当前地图中不存在 ContentDirector，无法播放场地动画（槽位 {slot}，动画 {playTimelineMask}）。");
-                return false;
-            }
-
-            return PlayMapEffect(contentDirector, slot, playTimelineMask, logFailure);
-        }
-
-        /// <summary>未提供低 16 位时的默认值，与战斗日志 257 行一致。</summary>
-        internal static ushort DefaultSaveTimelineMask(ushort playTimelineMask) => (ushort)Math.Max(1, playTimelineMask >> 1);
-
-        private bool PlayMapEffectPacket(ContentDirector director, uint directorId, uint slot, ushort playTimelineMask, ushort saveTimelineMask, bool logFailure)
-        {
-            var effects = director.MapEffects;
-
-            if (slot >= ContentDirector.MapEffectList.Capacity || effects.IsNull() || slot >= effects.ItemCount.Get() ||
-                effects.GetItem((int)slot).LayoutId.Get() == 0)
-            {
-                if (logFailure)
-                    _host.LogWarning($"场地效果槽位无效（槽位 {slot}，动画 {playTimelineMask}）。");
-                return false;
-            }
+            // ContentDirector.ApplyMapEffect 的优先播放分支会先按索引访问槽位，再检查 ItemCount。
+            if (slot >= ContentDirector.MapEffectList.Capacity)
+                throw new ArgumentOutOfRangeException(nameof(slot), $"指定的 MapEffect 槽位 #{slot} 超出范围 {ContentDirector.MapEffectList.Capacity}。");
 
             PacketDispatcher.HandleMapEffectPacket(new MapEffectPacket
             {
@@ -214,30 +165,21 @@ namespace Simulant.Core.Environment
                 TimelineIndex = playTimelineMask,
                 Index = (byte)slot
             });
-
-            // 原生收包会无条件写入槽位状态；未写入说明 Director 编号不匹配，包被丢弃。
-            var item = effects.GetItem((int)slot);
-            if (item.State.Get() != saveTimelineMask)
-            {
-                if (logFailure)
-                    _host.LogWarning($"场地效果包未被接受（Director {directorId:X8}，槽位 {slot}，旗标 {playTimelineMask:X4}{saveTimelineMask:X4}）。");
-                return false;
-            }
-
-            if (item.IsPending.Get())
-                _host.LogVerbose($"场地效果已登记，待地图组就绪后由原生播放（槽位 {slot}，旗标 {playTimelineMask:X4}{saveTimelineMask:X4}）。");
-
-            return true;
         }
 
-        private bool PlayMapEffect(ContentDirector director, uint slot, ushort playTimelineMask, bool logFailure = true)
+        /// <summary>直接播放场地动画，仅用于恢复阶段初始状态和调试预览，不应用于模拟流程中。</summary>
+        internal bool PlayMapEffectDirect(uint slot, ushort playTimelineMask, bool logFailure = true)
+            => PlayMapEffectDirect(EventFramework.Instance.ContentDirector, slot, playTimelineMask, logFailure);
+
+        internal bool PlayMapEffectDirect(ContentDirector director, uint slot, ushort playTimelineMask, bool logFailure = true)
         {
-            bool success = director.PlayMapEffectTimeline(slot, playTimelineMask);
+            // 原生入口直接读取 MapEffects 的槽位，调用前确认槽位已配置。
+            var effects = director.IsNull() || slot >= ContentDirector.MapEffectList.Capacity ? default : director.MapEffects;
+            bool success = !effects.IsNull() && slot < effects.ItemCount.Get() && effects.GetItem((int)slot).LayoutId.Get() != 0 &&
+                director.PlayMapEffectTimeline(slot, playTimelineMask);
 
             if (!success && logFailure)
-            {
                 _host.LogWarning($"播放场地动画失败（槽位 {slot}，动画 {playTimelineMask}）。");
-            }
 
             return success;
         }

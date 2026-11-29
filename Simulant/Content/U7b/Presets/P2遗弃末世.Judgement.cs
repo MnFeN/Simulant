@@ -38,11 +38,7 @@ namespace Simulant.Content.U7b.Presets
                         _host.LogSim($"[遗弃末世] {Roles[player.Slot]} 的踩塔分工与约定解法不同，已按实际入塔者结算。");
                     }
                 },
-                Cleanup = context =>
-                {
-                    if (!PlayMapEffect(round.TowerMapIndices[tower], 4))
-                    throw new InvalidOperationException("遗弃末世的塔特效清理失败。");
-                },
+                Cleanup = _ => PlayMapEffect(round.TowerMapIndices[tower], 4),
             });
             return new MechanicGroup(towers)
             {

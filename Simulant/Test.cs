@@ -229,7 +229,7 @@ namespace Simulant
                 var flag = phaseData.MapEffectFlags[(int)slot];
 
                 if (flag.HasValue)
-                    _host.EnvironmentService.PlayMapEffect(slot, flag.Value);
+                    _host.EnvironmentService.PlayMapEffectDirect(slot, flag.Value);
             }
         }
 
