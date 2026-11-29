@@ -1,12 +1,19 @@
+using Simulant.Core;
 using Simulant.Core.Entity;
 using Simulant.Game;
+using Simulant.Game.Data;
+using Simulant.Game.FFCS.Client.Game.Object;
+using Simulant.Game.FFCS.Client.Game.UI;
 using Simulant.Game.FFCS.Client.Network;
 using System.Linq;
 using Simulant.Simulation.Timeline;
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 using System.Runtime.CompilerServices;
+using CharacterModes = Simulant.Game.FFCS.Client.Game.Character.CharacterModes;
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
+using Pet = Lumina.Excel.Sheets.Pet;
 
 namespace Simulant.Simulation.Runtime
 {
@@ -26,7 +33,7 @@ namespace Simulant.Simulation.Runtime
         private readonly List<PendingNetworkSpawn> _networkSpawns = new List<PendingNetworkSpawn>();
         private SimScheduledAction _networkPoll;
         private long _networkGeneration;
-        private (Character Owner, EntityIdentity Pet)? _playerPet;
+        private (Character Owner, SimActor Actor, byte PetId)? _playerPet;
 
         /// <summary>
         /// 通过网络包生成战斗实体。实体进入战斗列表后，在本会话调度线程执行一次回调。
@@ -75,13 +82,119 @@ namespace Simulant.Simulation.Runtime
                 });
         }
 
+        /// <summary>停止宠物技能和命令，保留实体直到退场演出完成。</summary>
+        internal void DismissPet(SimActor pet)
+        {
+            ClearPlayerPet(pet.Entity.Identity);
+            pet.PetOwner = null;
+            pet.StopMoving();
+
+            // 回放中重新召唤宝石兽时，旧实体先播放死亡动作并切到死亡模式，
+            // 约 2 秒后收到 DeadFadeOut，约 4 秒后才从角色表回收。
+            pet.ActorControl(ActorControlCategory.DeathAnimation);
+            pet.ActorControl(ActorControlCategory.SetStatus, (uint)CharacterModes.Dead);
+            _scheduler.ScheduleAfter(2, () =>
+            {
+                if (pet.IsActive)
+                    pet.ActorControl(ActorControlCategory.DeadFadeOut);
+            }, "播放宠物退场淡出");
+            _scheduler.ScheduleAfter(4, () => Delete(pet), "回收退场宠物");
+        }
+
         /// <summary>为需要命令或派生技能的本机宠物同步实体与宠物栏。</summary>
         internal void RegisterPlayerPet(Character owner, SimActor actor, byte petId)
         {
             lock (_gate)
             {
-                _playerPet = (owner, actor.Entity.Identity);
+                _playerPet = (owner, actor, petId);
                 SetPlayerPetState(owner, petId, actor.Id);
+            }
+        }
+
+        /// <summary>查询本机当前登记且仍在场的宠物及其 Pet 表行号。</summary>
+        internal (SimActor Actor, byte PetId) GetPlayerPet(Character owner)
+        {
+            lock (_gate)
+            {
+                var pet = _playerPet.GetValueOrDefault();
+                if (pet.Owner?.Identity != owner.Identity || !pet.Actor.IsActive)
+                    return default;
+
+                return (pet.Actor, pet.PetId);
+            }
+        }
+
+        /// <summary>取得已登记的宠物，或将场上已有的同类宠物纳入本次模拟。</summary>
+        internal SimActor GetOrAdoptPlayerPet(Character owner, EntityProvider provider, byte petId)
+        {
+            lock (_gate)
+            {
+                if (_playerPet.HasValue)
+                {
+                    var current = GetPlayerPet(owner);
+                    return current.PetId == petId ? current.Actor : null;
+                }
+
+                var info = UIState.Instance().Buddy.PetInfo;
+                if (info.IsNull())
+                    return null;
+
+                var pet = info.Pet;
+                if (pet.IsNull() || pet.DataId.Get() != petId)
+                    return null;
+
+                var entityId = pet.EntityId.Get();
+                if (entityId == 0 || entityId == 0xE0000000)
+                    return null;
+
+                var entity = provider.GetCharacters().FirstOrDefault(candidate => candidate.Id == entityId &&
+                    candidate.ObjectKind == ObjectKind.BattleNpc && candidate.Native.OwnerId.Get() == owner.Id);
+                if (entity == null)
+                    return null;
+
+                var actor = Attach(entity);
+                _spawner.OwnNetworkCharacter(entity);
+                _owned.Add(entity);
+                actor.PetOwner = owner.Identity;
+                _playerPet = (owner, actor, petId);
+                return actor;
+            }
+        }
+
+        /// <summary>在本机会话的宠物上执行召唤兽指令。</summary>
+        internal bool TryHandlePetCommand(Character owner, PetCommand command, Vector3? destination)
+        {
+            lock (_gate)
+            {
+                var (actor, petId) = GetPlayerPet(owner);
+                if (actor == null || !GameDataService.Instance.GetSheet<Pet>().GetRow(petId).NonCombatSummon)
+                    return false;
+
+                switch (command)
+                {
+                    case PetCommand.回收:
+                        DismissPet(actor);
+                        return true;
+                    case PetCommand.跟随:
+                    case PetCommand.截击:
+                    case PetCommand.等待指示:
+                        GameChat.SendEcho($"<se.11> 暂未实现召唤兽{command}");
+                        return true;
+                    case PetCommand.移动 when destination is Vector3 position:
+                        // 国服 7.58 回放中宝石兽常规跑动使用的速度参数为 60，约 6 米/秒。
+                        // 沿用网络移动的水平路径，到达后同步落点高度和停止状态。
+                        actor.MoveNetworkTo(new Vector2(position.X, position.Y), speedParam: 60, onArrived: () =>
+                            actor.ActorMove(position, actor.Heading, 0));
+                        break;
+                    case PetCommand.待命:
+                        actor.StopMoving();
+                        break;
+                    default:
+                        return false;
+                }
+
+                owner.ActorControl(ActorControlCategory.ShowPetHotbar, a1: petId, a2: (uint)command);
+                return true;
             }
         }
 
@@ -89,12 +202,12 @@ namespace Simulant.Simulation.Runtime
         {
             lock (_gate)
             {
-                if (!_playerPet.HasValue || (pet.HasValue && _playerPet.Value.Pet != pet.Value))
+                if (!_playerPet.HasValue || (pet.HasValue && _playerPet.Value.Actor.Entity.Identity != pet.Value))
                     return;
 
-                var owner = _playerPet.Value.Owner;
-                if (owner.IsAlive)
-                    SetPlayerPetState(owner, 0, 0xE0000000);
+                var current = _playerPet.Value;
+                if (current.Owner.IsAlive)
+                    SetPlayerPetState(current.Owner, 0, 0xE0000000);
                 _playerPet = null;
             }
         }
@@ -104,7 +217,7 @@ namespace Simulant.Simulation.Runtime
             // SetCompanionEntity 的 a5=1 更新小队的 PetEntityId；ShowPetHotbar 同步本机 PetInfo 的类型。
             PacketDispatcher.HandleActorControl(owner.Id, ActorControlCategory.SetCompanionEntity,
                 owner.Id, petId, entityId, 1, 1, 0, 0, 0, 0xE0000000, 0);
-            owner.ActorControl(ActorControlCategory.ShowPetHotbar, a1: petId, a2: 2);
+            owner.ActorControl(ActorControlCategory.ShowPetHotbar, a1: petId, a2: (uint)PetCommand.跟随);
         }
 
         internal SimActor[] GetPets(Character owner)

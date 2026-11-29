@@ -20,7 +20,8 @@ namespace Simulant.Core.Firewall
             internal byte[] Original;
             internal IntPtr Cave;
             internal bool CapturesActionRequests;
-            internal ushort CancelCastOpcode;
+            internal ushort ExecuteCommandOpcode;
+            internal ushort ExecuteLocationCommandOpcode;
             internal uint ActionRequestsRead;
             internal uint ActionRequestsDropped;
             internal bool NeedsRestore;
