@@ -16,7 +16,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         {
             PaladinActions.Instance,
             WhiteMageActions.Instance,
-            SummonerActions.Instance
+            SummonerActions.Instance,
+            PictomancerActions.Instance
         }.ToDictionary(actions => actions.ClassJob);
 
         protected Job ClassJob { get; }
