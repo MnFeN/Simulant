@@ -33,7 +33,6 @@ namespace Simulant.Simulation.Runtime
         private readonly Dictionary<SimActor, State> _states = new Dictionary<SimActor, State>();
         private readonly SimScheduler _scheduler;
         private readonly SimMovementController _movement;
-        private readonly SimCastController _casts;
         private readonly Random _random;
         private readonly Action _update;
         private readonly Action<SimActor, bool> _sprintEffect;
@@ -46,12 +45,11 @@ namespace Simulant.Simulation.Runtime
         private const double SlideSeconds = 0.45;
         private const byte RunSpeed = 60;
 
-        internal SimActorBehaviorController(SimScheduler scheduler, SimMovementController movement, SimCastController casts,
+        internal SimActorBehaviorController(SimScheduler scheduler, SimMovementController movement,
             Action<SimActor, bool> sprintEffect = null, Random random = null)
         {
             _scheduler = scheduler;
             _movement = movement;
-            _casts = casts;
             _update = Tick;
             _sprintEffect = sprintEffect;
             _random = random ?? new Random();
@@ -312,7 +310,7 @@ namespace Simulant.Simulation.Runtime
             var actor = state.Actor;
             var actions = state.Actions;
 
-            if (actions == null || now < state.NextAction || actor.Entity.CastingActionId != 0 || _casts.HasPendingAction(actor))
+            if (actions == null || now < state.NextAction || actor.Entity.CastingActionId != 0 || actor.HasPendingAction)
                 return;
 
             var distance = Vector2.Distance(actor.Pos, _targetPosition) - _targetRadius;
@@ -329,7 +327,7 @@ namespace Simulant.Simulation.Runtime
             if (distance > range)
                 return;
 
-            var castTime = id == step.Id && step.Instant ? 0 : SimCastController.CastDuration(action.Cast100ms);
+            var castTime = id == step.Id && step.Instant ? 0 : SimActor.CastDuration(action.Cast100ms);
 
             if (castTime > 0 && (moving || !CanWait(state, now, castTime + 0.3)))
             {
@@ -346,11 +344,11 @@ namespace Simulant.Simulation.Runtime
 
             if (castTime > 0)
             {
-                _casts.Cast(actor, id, null, _target);
+                actor.Cast(id, target: _target, castTime: castTime);
                 state.OwnCast = id;
             }
             else
-                _casts.Execute(actor, id, _target);
+                actor.ExecuteAction(id, _target);
 
             state.NextAction = now + Math.Max(2.5, castTime) + _random.NextDouble() * 0.12;
 
@@ -363,7 +361,7 @@ namespace Simulant.Simulation.Runtime
             if (state.Move != null || state.ManualMovement || state.Actor.IsMoving || now < state.NextIdle || state.Options.IdleRadius <= 0)
                 return;
 
-            if (_casts.Remaining(state.Actor) > 0 || state.Actor.Entity.CastingActionId != 0)
+            if (state.Actor.RemainingCastTime > 0 || state.Actor.Entity.CastingActionId != 0)
                 return;
 
             state.NextIdle = now + 4 + _random.NextDouble() * 4;
@@ -421,7 +419,7 @@ namespace Simulant.Simulation.Runtime
             if (state.OwnCast == 0)
                 return;
 
-            _casts.CancelVisual(state.Actor);
+            state.Actor.StopTargetedCast();
             state.OwnCast = 0;
         }
 

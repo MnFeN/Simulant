@@ -127,17 +127,6 @@ namespace Simulant.Core.Entity
                 0, 0, 0, 0, 0, 0, 0, 0, id, 0);
         }
 
-        internal void SetCastTarget(Character target)
-        {
-            var native = target.Native;
-            var cast = Native.CastInfo;
-            cast.TargetId.Set(new GameObjectId
-            {
-                ObjectId = target.Id
-            });
-            cast.TargetLocation.Set(native.Position);
-        }
-
         public uint CastingActionId
         {
             get
@@ -225,56 +214,44 @@ namespace Simulant.Core.Entity
             }
         }
 
-        public void SetCastInfo(uint actionId, float castTime, byte actionType = 1, float extraCastTime = 0)
-        {
-            var castInfo = Native.CastInfo;
-            castInfo.IsCasting.Set(true);
-            castInfo.ActionType.Set(actionType);
-            castInfo.ActionId.Set(actionId);
-            castInfo.CurrentCastTime.Set(0);
-            castInfo.BaseCastTime.Set(castTime);
-            castInfo.TotalCastTime.Set(castTime + extraCastTime);
-        }
+        // 曾用 BattleChara.CastInfo 让实体开始读条，可兼容类似 GPose 途径生成的本地实体（slot > 200）。
+        // 沿 HandleActorCastPacket 查到初始化 CastInfo 的调用，
+        // 先写 ActionType、ActionId、CurrentCastTime = 0、BaseCastTime 和 TotalCastTime = 基础时长 + 追加时长。
+        // 有目标时写入 TargetId 和 TargetLocation ，最后置 IsCasting。
+        // 角色的逐帧更新根据 IsCasting 推进 CurrentCastTime，界面据此自动显示读条。
+        // 手写路径需另外负责预兆，到期时通过 ActionEffect 或 ClearCastAnimationAndState 收尾。
 
         /// <summary>
-        /// 通过原生 ActorCast 收包函数开始读条，由客户端写入 CastInfo 并生成预兆，其他插件可观察到读条事件。<br />
-        /// 原生只处理网络角色槽中的非本机角色；返回 false 时 CastInfo 未被原生接管，调用方应退回 <see cref="SetCastInfo"/>。
-        /// 位置使用 ACT 坐标。
+        /// 编码 ActorCast 包并调用原生收包函数。位置使用 ACT 坐标，朝向使用弧度，时间使用秒。
         /// </summary>
-        internal bool TryStartNetworkCast(uint actionId, float castTime, Character target, Vector3 omenPosition, float omenHeading,
-            byte actionType = 1, bool interruptible = false)
+        internal void ActorCast(ushort spellId, ActionType actionType, float omenDelay, uint actionId, float castTime,
+            uint targetEntityId, float rotation, bool interruptible, Vector3 targetPos)
         {
-            if (PacketDispatcher.HandleActorCastPacketFuncPtr == IntPtr.Zero)
-                return false;
+            var slot = Identity.Slot;
+            if (slot < 2 || slot >= 200 || (slot & 1) != 0)
+                throw new InvalidOperationException("模拟读条只支持非本机的网络战斗角色。");
 
-            var native = Native;
-            PacketDispatcher.HandleActorCastPacket(native.EntityId, new ActorCastPacket
+            // 读条包以 0.1 秒为单位，延迟四舍五入到最接近的刻度。
+            var encodedOmenDelay = (byte)Math.Min(Math.Max(omenDelay * 10, 0), byte.MaxValue);
+
+            PacketDispatcher.HandleActorCastPacket(Native.EntityId, new ActorCastPacket
             {
-                SpellId = (ushort)actionId,
-                ActionType = actionType,
+                SpellId = spellId,
+                ActionType = (byte)actionType,
+                OmenDelay = encodedOmenDelay,
                 ActionId = actionId,
                 CastTime = castTime,
-                TargetEntityId = target == null ? 0xE0000000u : (uint)target.Native.EntityId,
-                RotationInt = PacketCodec.EncodeUShortHeading(omenHeading),
+                TargetEntityId = targetEntityId,
+                RotationInt = PacketCodec.EncodeUShortHeading(rotation),
                 Interruptible = interruptible,
-                PosX = PacketCodec.EncodeUShortCoord(omenPosition.X),
-                PosY = PacketCodec.EncodeUShortCoord(omenPosition.Z),
-                PosZ = PacketCodec.EncodeUShortCoord(omenPosition.Y)
+                PosX = PacketCodec.EncodeUShortCoord(targetPos.X),
+                PosY = PacketCodec.EncodeUShortCoord(targetPos.Z),
+                PosZ = PacketCodec.EncodeUShortCoord(targetPos.Y)
             });
-
-            var castInfo = native.CastInfo;
-            return castInfo.IsCasting && castInfo.ActionId == actionId;
-        }
-
-        /// <summary>移除原生读条生成的预兆（附着特效槽 6、7，后者为十字预兆的第二段）。</summary>
-        internal void ClearNativeOmen()
-        {
-            var vfx = Native.Vfx;
-            vfx.SetVfxData(6, IntPtr.Zero);
-            vfx.SetVfxData(7, IntPtr.Zero);
         }
 
         /// <summary>只结束调用者开始的技能，避免旧完成节点打断另一条读条。</summary>
+        // 可考虑将所有 Cast 都用 ActionEffect 衔接，会自动终止动画等
         public bool FinalizeCast(uint expectedActionId)
         {
             var native = Native;

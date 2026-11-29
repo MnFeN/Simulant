@@ -377,7 +377,7 @@ namespace Simulant.Simulation.Runtime
             if (actor.IsMoving)
                 return;
 
-            var casting = _casts.Remaining(actor);
+            var casting = actor.RemainingCastTime;
             var run = MustRun(state, now);
             var slide = !run && state.Actions?.Caster == true &&
                 state.OwnCast != 0 && casting > 0 && casting <= SlideSeconds;

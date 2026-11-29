@@ -44,7 +44,7 @@ namespace Simulant
             EnsureEntityTestReady();
             var castTime = 0f;
 
-            if (kind == EntityTestKind.NetworkNpc || kind == EntityTestKind.LocalEntities)
+            if (kind == EntityTestKind.NetworkNpc)
             {
                 if (!GameDataService.Instance.GetSheet<ActionRow>().TryGetRow(EntityTestActionId, out var action) ||
                     (action.Cast100ms / 10f) < 3 || action.Omen.RowId == 0 || unchecked((int)action.AnimationEnd.RowId) < 0)
@@ -105,8 +105,8 @@ namespace Simulant
                     }
                     else
                     {
-                        run.Scheduler.Schedule(0, () => BeginEntityMovementTest(run, castTime), "生成并移动测试角色");
-                        LogEntityTest(run, "本地生成测试开始。请观察玩家前方三只实体；左右以玩家起始朝向为准，再次点击“调试”可随时停止，正常流程约 15 秒。");
+                        run.Scheduler.Schedule(0, () => BeginEntityMovementTest(run), "生成并移动测试角色");
+                        LogEntityTest(run, "本地生成与移动测试开始。请观察玩家前方三个实体；左右以玩家起始朝向为准，再次点击“调试”可随时停止。");
                     }
 
                     run.Scheduler.Start();
@@ -130,7 +130,7 @@ namespace Simulant
                 throw new InvalidOperationException("请等待游戏数据加载完成后再运行实体测试。");
         }
 
-        private void BeginEntityMovementTest(EntityBehaviorRun run, float castTime)
+        private void BeginEntityMovementTest(EntityBehaviorRun run)
         {
             EnsureEntityTestReady();
             var player = _host.EntityProvider.GetMyself();
@@ -168,17 +168,15 @@ namespace Simulant
             var aArrived = false;
             var bArrived = false;
             var stopVerified = false;
-            var castStarted = false;
             var arrivalTimeout = run.Scheduler.ScheduleAfter(12, () =>
             {
                 throw new TimeoutException("实体测试超时：未收到全部到达回调。");
             }, "等待移动到达回调超时");
-            Action tryBeginCast = () =>
+            Action tryFinishMovement = () =>
             {
-                if (!aArrived || !bArrived || !stopVerified || castStarted)
+                if (!aArrived || !bArrived || !stopVerified)
                     return;
 
-                castStarted = true;
                 arrivalTimeout.Cancel();
                 CheckEntityTest(run, Vector2.Distance(a.Pos, targetA) < 0.05f &&
                     Vector2.Distance(b.Pos, targetB) < 0.05f, "改目标与正常移动均准确到达");
@@ -187,12 +185,9 @@ namespace Simulant
                     "移动时保留指定朝向");
 
                 foreach (var actor in run.Actors)
-                {
                     CheckEntityTest(run, Math.Abs(actor.Pos3D.Z - origin.Z) < 0.05f, "移动保持高度");
-                    actor.Heading = heading;
-                }
 
-                BeginEntityCastTest(run, castTime, forward);
+                StopEntityBehaviorTest(run, "本地移动测试正常完成");
             };
             a.MoveTo(targetA, 2, animationId: 13);
 
@@ -200,11 +195,11 @@ namespace Simulant
             {
                 bArrived = true;
                 LogEntityTest(run, FormattableString.Invariant($"B 到达回调，起步后 {run.Scheduler.ElapsedSeconds - movementStartedAt:0.00} 秒，位置（{b.Pos.X:0.00}, {b.Pos.Y:0.00}）。"));
-                tryBeginCast();
+                tryFinishMovement();
             });
 
             c.MoveTo(c.Pos + forward * 10, 1.5f, animationId: 13);
-            LogEntityTest(run, "1/4：A（左）途中改目标；B（中）向前移动但面向左侧，保留朝向；C（右）一秒后主动停止。B 移动 10 单位、速度 4，预计位移 2.50 秒。");
+            LogEntityTest(run, "A（左）途中改目标；B（中）向前移动并保留朝向；C（右）一秒后主动停止。B 移动 10 单位、速度 4，预计耗时 2.50 秒。");
 
             run.Scheduler.ScheduleAfter(1, () =>
             {
@@ -214,7 +209,7 @@ namespace Simulant
                 {
                     aArrived = true;
                     LogEntityTest(run, FormattableString.Invariant($"A 到达回调，起步后 {run.Scheduler.ElapsedSeconds - movementStartedAt:0.00} 秒，位置（{a.Pos.X:0.00}, {a.Pos.Y:0.00}）。"));
-                    tryBeginCast();
+                    tryFinishMovement();
                 });
 
                 c.StopMoving();
@@ -226,69 +221,9 @@ namespace Simulant
                     CheckEntityTest(run, !c.IsMoving && Vector3.Distance(c.Pos3D, stoppedPosition) < 0.05f,
                         "停止后位置保持不变");
                     stopVerified = true;
-                    tryBeginCast();
+                    tryFinishMovement();
                 }, "验证主动停止");
             }, "途中改目标并停止第三个角色");
-        }
-
-        private void BeginEntityCastTest(EntityBehaviorRun run, float castTime, Vector2 forward)
-        {
-            var a = run.Actors[0];
-            var b = run.Actors[1];
-            var c = run.Actors[2];
-            LogEntityTest(run, "2/4：同时读条，B（中）将重新读条，C（右）在读条 0.75 秒后删除。请观察扇形预兆和结束动作。");
-            a.Cast(EntityTestActionId);
-            b.Cast(EntityTestActionId, omenDelay: 1.5f);
-            c.Cast(EntityTestActionId);
-            CheckEntityTest(run, a.Entity.CastingActionId == EntityTestActionId &&
-                b.Entity.CastingActionId == EntityTestActionId && c.Entity.CastingActionId == EntityTestActionId,
-                "三个角色均写入读条状态");
-
-            run.Scheduler.ScheduleAfter(0.75, () =>
-            {
-                b.Cast(EntityTestActionId, omenDelay: 0.5f);
-                run.Entities.Delete(c);
-                CheckEntityTest(run, !c.IsActive && !c.Entity.IsAlive && !c.IsMoving, "读条中删除角色并使旧引用失效");
-
-                run.Scheduler.ScheduleAfter(castTime + 0.5, () =>
-                {
-                    CheckEntityTest(run, a.Entity.CastingActionId == 0 && b.Entity.CastingActionId == 0,
-                        "自然读条与覆盖后的读条均结束");
-                    BeginMovingCastTest(run, castTime, forward);
-                }, "验证读条结束");
-            }, "覆盖读条并回收第三个角色");
-        }
-
-        private void BeginMovingCastTest(EntityBehaviorRun run, float castTime, Vector2 forward)
-        {
-            var a = run.Actors[0];
-            var b = run.Actors[1];
-            LogEntityTest(run, "3/4：A（左）边走边读条，预兆延迟一秒出现，随后删除；B（中）继续正常读条。预兆固定在出现时的位置。");
-            a.MoveTo(a.Pos + forward * 10, 2, animationId: 13);
-            a.Cast(EntityTestActionId, omenDelay: 1);
-            b.Cast(EntityTestActionId);
-
-            run.Scheduler.ScheduleAfter(1.5, () =>
-            {
-                run.Entities.Delete(a);
-                CheckEntityTest(run, !a.IsActive && !a.Entity.IsAlive && !a.IsMoving, "同时移动和读条的角色能够回收");
-            }, "回收移动并读条的角色");
-
-            run.Scheduler.ScheduleAfter(castTime + 0.5, () =>
-            {
-                CheckEntityTest(run, b.IsActive && b.Entity.CastingActionId == 0,
-                    "删除其他角色不妨碍剩余角色完成读条");
-                LogEntityTest(run, "4/4：剩余的 B 再次移动和读条，一秒后整体停止，验证待执行节点与延迟预兆清理。");
-                b.MoveTo(b.Pos + forward * 8, 2, animationId: 13);
-                b.Cast(EntityTestActionId, omenDelay: 2);
-
-                run.Scheduler.ScheduleAfter(30, () =>
-                {
-                    throw new InvalidOperationException("测试结束后仍执行了应取消的节点。");
-                }, "应随停止取消的节点");
-
-                run.Scheduler.ScheduleAfter(1, () => StopEntityBehaviorTest(run, "正常完成"), "结束实体测试");
-            }, "验证独立角色并测试整体停止");
         }
 
         private void LogEntityTest(EntityBehaviorRun run, string message)

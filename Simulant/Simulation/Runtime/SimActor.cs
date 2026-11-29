@@ -15,19 +15,18 @@ namespace Simulant.Simulation.Runtime
     /// <summary>参与一次模拟的角色。释放时停止其行为，原生实体的回收由资源所有者负责。</summary>
     public sealed partial class SimActor : IDisposable
     {
-        private readonly SimCastController _casts;
         private readonly SimMovementController _movement;
         private int _detached;
-        internal SimEntityManager Manager { get; set; }
+        internal SimEntityManager Manager { get; }
         internal EntityIdentity? PetOwner { get; set; }
         internal SimActorBehaviorController BehaviorController { get; set; }
         internal SimActorBehaviorController BossBehaviorController { get; set; }
         internal bool MovementLocked { get; set; }
 
-        internal SimActor(Character entity, SimCastController casts, SimMovementController movement)
+        internal SimActor(Character entity, SimEntityManager manager, SimMovementController movement)
         {
             Entity = entity ?? throw new ArgumentNullException(nameof(entity));
-            _casts = casts ?? throw new ArgumentNullException(nameof(casts));
+            Manager = manager ?? throw new ArgumentNullException(nameof(manager));
             _movement = movement ?? throw new ArgumentNullException(nameof(movement));
         }
 
@@ -195,30 +194,6 @@ namespace Simulant.Simulation.Runtime
             }
         }
 
-        /// <summary>读条并播放技能；指定目标时沿用原生带目标演出，不产生实际伤害。</summary>
-        /// <param name="omenPosition">可选的预兆落点（ACT 坐标），用于同帧移动包尚未更新实体的情况。</param>
-        /// <param name="omenHeading">可选的预兆朝向；未指定时在显示预兆时读取实体朝向。</param>
-        /// <param name="castTime">可选的实际咏唱秒数，未指定时使用技能表时长减 0.3 秒。</param>
-        /// <param name="effectDelay">读条结束至结算演出的秒数；默认 0.3 秒，瞬发默认 0。</param>
-        /// <param name="executeOnFinish">是否自动播放结算；由机制判定节点显式执行时设为 false。</param>
-        /// <param name="packetTargetCapacity">自动结算时用于生成日志的实战结算包目标容量。</param>
-        public void Cast(uint actionId, float? omenDelay = 0, SimActor target = null,
-            Vector3? omenPosition = null, float? omenHeading = null, float? castTime = null, float? effectDelay = null,
-            bool executeOnFinish = true, int? packetTargetCapacity = null)
-        {
-            BehaviorController?.ManualAction(this);
-            if (BossBehaviorController != null)
-                _movement.StopEnmityPursuit(this);
-
-            _casts.Cast(this, actionId, omenDelay, target, omenPosition, omenHeading, castTime, effectDelay, executeOnFinish, packetTargetCapacity);
-        }
-
-        public void Execute(uint actionId, IEnumerable<SimActor> hitTargets = null, int? packetTargetCapacity = null)
-        {
-            BehaviorController?.ManualAction(this);
-            _casts.Execute(this, actionId, hitTargets: hitTargets, packetTargetCapacity: packetTargetCapacity);
-        }
-
         public void ConfigureBehavior(SimActorBehaviorOptions options)
         {
             EnsureActive();
@@ -285,9 +260,6 @@ namespace Simulant.Simulation.Runtime
             BehaviorController.FollowForMechanic(this, destination, until, northHeading);
         }
 
-        /// <summary>取消本会话的读条及其预兆，保留角色、移动及实体上不同技能编号的外部读条。</summary>
-        public void StopCasting() => _casts.Cancel(this);
-
         /// <summary>暂停自动攻击和移动，让原生击退、眩晕等强制动作完整执行。</summary>
         public void SuspendBehavior(double seconds)
         {
@@ -298,7 +270,7 @@ namespace Simulant.Simulation.Runtime
 
             BehaviorController?.Suspend(this, seconds);
             BossBehaviorController?.SuspendBoss(this, seconds);
-            _casts.Cancel(this);
+            StopCasting();
             _movement.Stop(this);
         }
 
@@ -387,10 +359,10 @@ namespace Simulant.Simulation.Runtime
                 return;
             }
 
-            // 外部预兆回调失败时，也必须停止移动。
+            // 读条收尾失败时也要停止移动。
             try
             {
-                _casts.Cancel(this);
+                StopCasting();
             }
             finally
             {

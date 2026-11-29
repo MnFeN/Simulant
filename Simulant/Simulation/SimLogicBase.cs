@@ -400,7 +400,7 @@ namespace Simulant.Simulation
         }
 
         protected void DummyCast(Vector3 pos, float heading, uint abilityId, float despawnSeconds,
-            float? omenDelay = 0, Action onCast = null)
+            float omenDelay = 0, Action onCast = null)
         {
             ValidateLifetime(despawnSeconds);
 

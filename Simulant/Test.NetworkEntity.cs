@@ -76,8 +76,9 @@ namespace Simulant
                 var delta = actor.Heading - moveHeading;
                 CheckEntityTest(run, Math.Abs(Math.Atan2(Math.Sin(delta), Math.Cos(delta))) < 0.02,
                     "ActorMove 的朝向生效");
-                LogEntityTest(run, FormattableString.Invariant($"ActorMove 在 {run.Scheduler.ElapsedSeconds - moveStartedAt:0.000} 秒后到达；接下来读条并显示预兆。"));
-                actor.Cast(EntityTestActionId);
+                LogEntityTest(run, FormattableString.Invariant($"ActorMove 在 {run.Scheduler.ElapsedSeconds - moveStartedAt:0.000} 秒后到达；接下来读条，预兆延迟 0.5 秒。"));
+                actor.Cast(EntityTestActionId, omenDelay: 0.5f);
+                CheckEntityTest(run, actor.Entity.CastingActionId == EntityTestActionId, "原生 ActorCast 写入读条状态");
 
                 run.Scheduler.ScheduleAfter(castTime + 0.5, () =>
                 {

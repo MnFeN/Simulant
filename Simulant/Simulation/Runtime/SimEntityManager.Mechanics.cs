@@ -40,6 +40,9 @@ namespace Simulant.Simulation.Runtime
             lock (_gate)
             {
                 _acceptingEntities = false;
+                if (cancelCasts)
+                    _castsEnabled = false;
+
                 _partyEnmityPoll?.Cancel();
                 _partyEnmityPoll = null;
                 _enemyListPoll?.Cancel();
@@ -59,8 +62,9 @@ namespace Simulant.Simulation.Runtime
             List<Exception> errors = null;
             TryCleanup(ClearMovementLocks);
             _behaviors?.Dispose();
-            if (cancelCasts && _casts != null)
-                TryCleanup(_casts.Dispose);
+            if (cancelCasts)
+                foreach (var actor in actors)
+                    TryCleanup(actor.StopCasting);
 
             foreach (var mechanic in mechanics)
             {

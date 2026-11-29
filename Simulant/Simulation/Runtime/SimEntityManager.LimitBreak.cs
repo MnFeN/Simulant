@@ -177,7 +177,7 @@ namespace Simulant.Simulation.Runtime
             var id = LimitBreakActions(job)[level - 1];
             if (id == 0 || requestedAction != 0 && requestedAction != id ||
                 request == null && source.Entity.AreActionsLocked() ||
-                source == _limitBreakPlayer && _casts.HasPendingAction(source))
+                source == _limitBreakPlayer && source.HasPendingAction)
                 return false;
 
             var action = data.GetSheet<ActionRow>().GetRow(id);
@@ -228,7 +228,7 @@ namespace Simulant.Simulation.Runtime
 
                 var point = request?.GroundPosition ?? target.Pos3D;
                 var facing = request?.Facing ?? (hostile ? (float)Math.Atan2(point.X - source.Pos.X, point.Y - source.Pos.Y) : source.Heading);
-                var duration = SimCastController.CastDuration(action.Cast100ms);
+                var duration = SimActor.CastDuration(action.Cast100ms);
                 if (request != null || duration <= 0)
                 {
                     FinishLimitBreak(source, target, action, level, point, facing, hostile, request);

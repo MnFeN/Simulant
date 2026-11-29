@@ -21,7 +21,6 @@ namespace Simulant.Simulation.Runtime
         private readonly Dictionary<EntityIdentity, SimActor> _actors = new Dictionary<EntityIdentity, SimActor>();
         private readonly HashSet<EntityBase> _owned = new HashSet<EntityBase>();
         private SimScheduler _scheduler;
-        private SimCastController _casts;
         private SimMovementController _movement;
         private SimActorBehaviorController _behaviors;
         internal Random BehaviorRandom { get; set; }
@@ -29,6 +28,8 @@ namespace Simulant.Simulation.Runtime
         public SimActorBehaviorOptions PlayerBehavior { get; set; } = new SimActorBehaviorOptions();
 
         private bool _acceptingEntities;
+        private volatile bool _castsEnabled;
+        internal bool CastsEnabled => _castsEnabled;
         private bool _isClearing;
         private SimPartyService _partyService;
         private SimScheduledAction _partyEnmityPoll;
@@ -129,15 +130,14 @@ namespace Simulant.Simulation.Runtime
                     if (_actors.Count != 0 || _owned.Count != 0 || _networkSpawns.Count != 0 || _groundEffects.Count != 0)
                         throw new InvalidOperationException("更换调度器前必须清理本次模拟。");
 
-                    _casts?.Dispose();
                     _movement?.Dispose();
                     _behaviors?.Dispose();
                     _scheduler = value;
                     _networkGeneration++;
                     _simMarkers.Clear();
-                    _casts = new SimCastController(value);
                     _movement = new SimMovementController(value);
-                    _behaviors = new SimActorBehaviorController(value, _movement, _casts, SetSprintEffect, BehaviorRandom);
+                    _behaviors = new SimActorBehaviorController(value, _movement, SetSprintEffect, BehaviorRandom);
+                    _castsEnabled = true;
                     _acceptingEntities = true;
                 }
             }
@@ -437,9 +437,8 @@ namespace Simulant.Simulation.Runtime
                 if (_actors.TryGetValue(entity.Identity, out var actor) && actor.IsActive)
                     return actor;
 
-                actor = new SimActor(entity, _casts, _movement)
+                actor = new SimActor(entity, this, _movement)
                 {
-                    Manager = this,
                     CombatLog = CombatLog,
                     FindLogActor = FindLogActor
                 };
@@ -530,7 +529,6 @@ namespace Simulant.Simulation.Runtime
             SimActor[] actors;
             EntityBase[] owned;
             PendingNetworkSpawn[] networkSpawns;
-            SimCastController casts;
             SimMovementController movement;
 
             lock (_gate)
@@ -545,10 +543,10 @@ namespace Simulant.Simulation.Runtime
                 networkSpawns = _networkSpawns.ToArray();
                 actors = _actors.Values.ToArray();
                 owned = _owned.ToArray();
-                casts = _casts;
                 movement = _movement;
                 _isClearing = true;
                 _acceptingEntities = false;
+                _castsEnabled = false;
                 _partyEnmityPoll?.Cancel();
                 _partyEnmityPoll = null;
                 _enemyListPoll?.Cancel();
@@ -622,9 +620,6 @@ namespace Simulant.Simulation.Runtime
                             lock (_gate)
                                 _owned.Remove(entity);
                     }
-
-                if (casts != null)
-                    TryCleanup(casts.Dispose);
 
                 if (movement != null)
                     TryCleanup(movement.Dispose);
