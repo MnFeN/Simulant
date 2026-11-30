@@ -540,7 +540,7 @@ namespace Simulant.Core.Party
             var current = GameInterop.Connection?.Memory;
 
             if (_snapshotVersion != Volatile.Read(ref _worldVersion) ||
-                _memory == null || current == null || !ReferenceEquals(_memory, current) ||
+                _memory == null || current == null || _memory != current ||
                 !_memory.IsProcessOpen || _process == IntPtr.Zero || current.ProcessHandle != _process || _memory.ProcessHandle != _process ||
                 _group == IntPtr.Zero || GroupManager.InstancePtr != _group || _uiState == IntPtr.Zero || UIState.InstancePtr != _uiState)
                 throw new InvalidOperationException("模拟小队所属的进程或原生结构已变化，不能写回旧快照。");

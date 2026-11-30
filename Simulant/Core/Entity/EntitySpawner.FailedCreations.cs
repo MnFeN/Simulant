@@ -73,7 +73,7 @@ namespace Simulant.Core.Entity
             var memory = GameInterop.Connection?.Memory;
 
             if (creation.WorldGeneration != _localCreationGeneration ||
-                memory == null || !ReferenceEquals(memory, creation.Memory) ||
+                memory == null || memory != creation.Memory ||
                 !creation.Memory.IsProcessOpen || creation.ProcessHandle == IntPtr.Zero ||
                 creation.Memory.ProcessHandle != creation.ProcessHandle || memory.ProcessHandle != creation.ProcessHandle ||
                 creation.ManagerAddress == IntPtr.Zero || ClientObjectManager.InstancePtr != creation.ManagerAddress ||

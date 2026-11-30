@@ -246,7 +246,7 @@ namespace Simulant.Core
         {
             var memory = GameInterop.Connection?.Memory;
             var handle = memory?.IsProcessOpen == true ? memory.ProcessHandle : IntPtr.Zero;
-            if (ReferenceEquals(memory, _memory) && handle == _processHandle)
+            if (memory == _memory && handle == _processHandle)
                 return;
 
             Reset();

@@ -9,10 +9,14 @@ namespace Simulant.Game
         private readonly NativeCallScheduler _scheduler;
 
         public ExternalProcessMemory Memory { get; }
+        internal IntPtr ImageBase { get; }
+        internal GameImageScan Image { get; }
 
-        internal GameConnection(ExternalProcessMemory memory)
+        internal GameConnection(ExternalProcessMemory memory, IntPtr imageBase, GameImageScan image)
         {
             Memory = memory;
+            ImageBase = imageBase;
+            Image = image;
             _scheduler = new NativeCallScheduler(memory, frameLeaseMs: 3);
         }
 

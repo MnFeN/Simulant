@@ -4,8 +4,18 @@ namespace Simulant.Game
 {
     internal static class AddressStore
     {
+        // 国服 2026.11.03.0000.0000：沿 PacketDispatcher 构造函数写入的 Zone 虚表第 1 项核对 OnReceivePacket。
+        // 收包补丁覆盖入口完整的第一条 mov 指令。
+        // 包头字段位移通配，签名在保存参数寄存器后结束。
+        [SigPattern("48 89 5C 24 ?? 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? B8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 2B E0 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 85 ?? ?? ?? ?? 45 0F B7 78 ?? 4D 8B E8 8B F2 48 8B F9")]
+        [Patch(5)]
+        internal static IntPtr OnReceivePacketFuncPtr { get; set; }
+
         // Hyperborea
+        // 从 ZoneClient.SendPacket 沿转发调用进入。入口前三条 mov 只用 rsp 寻址，共 15 字节，
+        // 将 rbx、rsi、r12 保存到调用者预留的栈槽，可原样搬入代码洞内的同一栈帧。
         [SigPattern("48 89 5C 24 ?? 48 89 74 24 ?? 4C 89 64 24 ?? 55 41 56 41 57 48 8B EC 48 83 EC 70")]
+        [Patch(15)]
         public static IntPtr OnSendPacketFuncPtr { get; set; }
 
         // Hyperborea

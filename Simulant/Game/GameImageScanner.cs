@@ -19,8 +19,8 @@ namespace Simulant.Game
         // 0xD0598 调用任务注册函数（0x61590），通过 RCX、EDX、R8 分别传入任务管理器、槽位 0x25、任务对象。
         // 前后的注册槽位为 0x09 和 0x27。
         // 0xD056E 的 LEA 取 UI 更新回调（0xD4330）的地址，0xD057C 将其存入任务对象的 +0x18 字段。
-        // 四个 * 标记该 LEA 的 RIP 相对位移。末尾 E8 用于匹配注册调用，其位移用 ? 通配。
-        // 版本更新后从 Framework 初始化时的任务注册调用重新追踪回调字段，并检查目标对 Framework.UIModule 的访问。
+        // 末尾 E8 ? ? ? ? 匹配注册调用。
+        // 版本更新后可从 Framework 初始化时的任务注册调用重新追踪回调字段，并检查目标对 Framework.UIModule 的访问。
         /// <summary>
         /// 游戏入口函数，选用了与 PostNamazu 不同的以免冲突。
         /// </summary>

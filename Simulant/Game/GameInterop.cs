@@ -38,7 +38,7 @@ namespace Simulant.Game
             var native = new ExternalProcessMemory(process, true, false, entry, false, GameImageScanner.FrameEntryCopyBytes, true);
             try
             {
-                Connection = new GameConnection(native);
+                Connection = new GameConnection(native, imageBase, image);
             }
             catch
             {
@@ -63,14 +63,8 @@ namespace Simulant.Game
 
             using (var memory = new ExternalProcessMemory(process, false, false, IntPtr.Zero, false, 0, false))
             {
-                var handle = memory.ProcessHandle;
-                if (!ReadFrameEntry(handle, entry, original.Length).SequenceEqual(actual))
-                    throw new InvalidOperationException("框架 UI 更新入口在恢复前发生变化，请重新连接。");
-
-                var instruction = original.Take(copyBytes).ToArray();
-                if (memory.WriteBytes(entry, instruction) != copyBytes ||
-                    !FlushInstructionCache(handle, entry, new UIntPtr(copyBytes)) ||
-                    !ReadFrameEntry(handle, entry, original.Length).SequenceEqual(original))
+                memory.WriteBytes(entry, original.Take(copyBytes).ToArray());
+                if (!FlushInstructionCache(memory.ProcessHandle, entry, new UIntPtr(copyBytes)))
                     throw new InvalidOperationException("框架 UI 更新入口恢复失败。");
             }
 
@@ -110,6 +104,7 @@ namespace Simulant.Game
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool ReadProcessMemory(IntPtr process, IntPtr address, byte[] buffer, UIntPtr size, out UIntPtr read);
 
+        /// <summary>刷新指定进程地址范围内的指令缓存，返回原生调用是否成功。</summary>
         [DllImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool FlushInstructionCache(IntPtr process, IntPtr address, UIntPtr size);
