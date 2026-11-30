@@ -110,7 +110,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             if (lilies < 3 && gauge.LilyTimer.Get() >= BlueLilyIntervalMs)
                 JobGaugeManager.Instance().ApplyMatureBlueLily((byte)(lilies + 1), gauge.BloodLily.Get());
 
-            if (Entities.TryGetGroundEffect(player, (uint)ActionId.庇护所, out var 庇护所))
+            if (Entities.TryGetGroundEffect(player, ActionId.庇护所, out var 庇护所))
                 Update庇护所Members(庇护所);
         }
 
@@ -217,7 +217,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                         {
                             Update庇护所Members(area);
                             foreach (var member in _庇护所Members)
-                                ApplyPeriodicEffect(player, member.Entity, (ushort)StatusId.庇护所, 2500, isHealing: true);
+                                ApplyPeriodicEffect(player, member.Entity, StatusId.庇护所, 2500, isHealing: true);
                         },
                         onExpire: _ => Clear庇护所Members());
                     Update庇护所Members(asylum);
@@ -292,7 +292,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     PlaceBell(player, request);
                     return true;
                 case ActionId.提前结束礼仪之铃:
-                    if (!Entities.TryGetGroundEffect(player, (uint)ActionId.礼仪之铃, out var bell))
+                    if (!Entities.TryGetGroundEffect(player, ActionId.礼仪之铃, out var bell))
                     {
                         player.RejectActionResult(request, 572);
                         return true;
@@ -308,7 +308,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     }
                     finally
                     {
-                        Entities.RemoveGroundEffect(player, (uint)ActionId.礼仪之铃);
+                        Entities.RemoveGroundEffect(player, ActionId.礼仪之铃);
                     }
                     return true;
                 case ActionId.神爱抚:
@@ -392,7 +392,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             var inside = new HashSet<SimActor>(GetPartyCandidates(effect.Source).Where(effect.Contains).Select(Entities.Attach));
             foreach (var member in _庇护所Members.Where(member => !inside.Contains(member)).ToArray())
             {
-                Entities.RemoveStatus(member, (ushort)StatusId.庇护所治疗);
+                Entities.RemoveStatus(member, StatusId.庇护所治疗);
                 _庇护所Members.Remove(member);
             }
 
@@ -401,7 +401,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 if (_庇护所Members.Contains(member))
                     continue;
 
-                Entities.SetStatus(member, (ushort)StatusId.庇护所治疗, 0, 0, source);
+                Entities.SetStatus(member, StatusId.庇护所治疗, 0, 0, source);
                 _庇护所Members.Add(member);
             }
         }
@@ -410,7 +410,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         {
             foreach (var member in _庇护所Members.ToArray())
             {
-                Entities.RemoveStatus(member, (ushort)StatusId.庇护所治疗);
+                Entities.RemoveStatus(member, StatusId.庇护所治疗);
                 _庇护所Members.Remove(member);
             }
         }
@@ -433,7 +433,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 Targetable = false
             }, pet =>
             {
-                if (!entities.TryGetGroundEffect(player, (uint)ActionId.礼仪之铃, out var current) || !ReferenceEquals(current, bell))
+                if (!entities.TryGetGroundEffect(player, ActionId.礼仪之铃, out var current) || !ReferenceEquals(current, bell))
                 {
                     entities.Delete(pet);
                     return;
@@ -458,7 +458,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
             var caster = effect.Visual as Character ?? player;
             const float animationLock = 1.1f;
-            Entities.ResolveActionResults(caster, null, caster, (uint)ActionId.礼仪之铃结束治疗, hits, animationLockOverride: animationLock);
+            Entities.ResolveActionResults(caster, null, caster, ActionId.礼仪之铃结束治疗, hits, animationLockOverride: animationLock);
             if (effect.Visual != null)
             {
                 // 先保留铃作为治疗演出的来源，动作结束后再回收。停止模拟时由实体管理器回收。
@@ -472,7 +472,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         {
             ApplyStatus(player, target, StatusId.神爱环, 15);
             ObserveStatus(player, target, StatusId.神爱环,
-                onTick: member => ApplyPeriodicEffect(player, member, (ushort)StatusId.神爱环, 5000, isHealing: true));
+                onTick: member => ApplyPeriodicEffect(player, member, StatusId.神爱环, 5000, isHealing: true));
         }
     }
 }

@@ -167,9 +167,9 @@ namespace Simulant.Content.U7a.Presets
             Red(CrystalDebuff.RedIce, NorthSlowSide)
         }).ToArray();
 
-        internal static ushort Status(CrystalDebuff kind) => kind == CrystalDebuff.RedWind ? (ushort)2463 :
-            kind == CrystalDebuff.BlueWater ? 黑暗狂水.StatusId : kind == CrystalDebuff.BlueEarth ? (ushort)2454 :
-            kind == CrystalDebuff.BlueDark ? (ushort)2460 : (ushort)2462;
+        internal static StatusId Status(CrystalDebuff kind) => kind == CrystalDebuff.RedWind ? StatusId.延迟咏唱黑暗暴风 :
+            kind == CrystalDebuff.BlueWater ? StatusId.延迟咏唱黑暗狂水 : kind == CrystalDebuff.BlueEarth ? StatusId.延迟咏唱黑暗神圣 :
+            kind == CrystalDebuff.BlueDark ? StatusId.延迟咏唱暗炎喷发 : StatusId.延迟咏唱黑暗冰封;
         internal static string Label(CrystalDebuff kind) => kind == CrystalDebuff.RedWind ? "红风" : kind == CrystalDebuff.RedIce ? "红冰" :
             kind == CrystalDebuff.BlueWater ? "蓝水" : kind == CrystalDebuff.BlueEarth ? "蓝土" : kind == CrystalDebuff.BlueDark ? "蓝暗" : "蓝冰";
         internal static Vector2 Polar(float radius, double degrees) => Center + Direction(degrees) * radius;

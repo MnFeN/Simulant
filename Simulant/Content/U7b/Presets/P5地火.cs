@@ -139,8 +139,8 @@ namespace Simulant.Content.U7b.Presets
             _remainingJudgements = 12 * 6;
             _feedbackDue = false;
             var leftRounds = P5地火.RoundsFor(LeftExaFlareOrder);
-            _exaArea = ActionArea.FromAction(0xBB3D);
-            _spreadArea = ActionArea.FromAction(0xBB3F);
+            _exaArea = ActionArea.FromAction(ActionId.混沌末世_地火);
+            _spreadArea = ActionArea.FromAction(ActionId.混沌末世_分散);
             var rightRounds = P5地火.RoundsFor(RightExaFlareOrder);
 
             var me = _host.EntityProvider.GetMyself();
@@ -187,7 +187,7 @@ namespace Simulant.Content.U7b.Presets
             }
 
             var mechanic = new SimTimeline();
-            mechanic.At(0, () => boss.Cast(0xBB3B), "混沌末世读条");
+            mechanic.At(0, () => boss.Cast(ActionId.混沌末世_读条), "混沌末世读条");
 
             // 左右各三组，每组两条，左右交替间隔 2.5 秒。
             for (int group = 0; group < leftRounds.Length; group++)
@@ -205,7 +205,7 @@ namespace Simulant.Content.U7b.Presets
 
             mechanic.At(16.2, () =>
             {
-                boss.Cast(0xBB3E); // 混沌末世 本体读条
+                boss.Cast(ActionId.混沌末世_分散读条); // 混沌末世 本体读条
 
                 if (UseSpreadDummies)
                 {
@@ -262,14 +262,14 @@ namespace Simulant.Content.U7b.Presets
                 "地火前进判定");
             var timeline = new SimTimeline();
 
-            timeline.At(0, () => DummyCast(initPos, heading, 0xBB3C, 6f, onCast: () => Play(steps)), "地火初始预兆");
+            timeline.At(0, () => DummyCast(initPos, heading, ActionId.混沌末世_地火预兆, 6f, onCast: () => Play(steps)), "地火初始预兆");
 
             return timeline;
         }
 
         private void ExecuteAndValidateExaFlare(Vector3 pos, float heading)
         {
-            DummyExecute(pos, heading, 0xBB3D, 3f, () =>
+            DummyExecute(pos, heading, ActionId.混沌末世_地火, 3f, () =>
             {
                 var player = _host.EntityProvider.GetMyself();
 
@@ -285,7 +285,7 @@ namespace Simulant.Content.U7b.Presets
 
         private void ExecuteAndValidateSpread(Vector3 pos, bool isSelf)
         {
-            DummyExecute(pos, 0f, 0xBB3F, 3f, () =>
+            DummyExecute(pos, 0f, ActionId.混沌末世_分散, 3f, () =>
             {
                 if (!isSelf)
                 {

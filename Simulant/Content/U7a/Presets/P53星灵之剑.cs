@@ -87,9 +87,9 @@ namespace Simulant.Content.U7a.Presets
             private static double BeamCastAt(int round) => 6.598 + RoundInterval * round;
             private static double BeamHitAt(int round) => 7.096 + RoundInterval * round;
             private static double AftershockAt(int round) => 9.204 + RoundInterval * round;
-            private static readonly uint[] BeamActions = { 0x9D7D, 0x9D7E };
-            private static readonly uint[] AftershockActions = { 0x9CB7, 0x9CB8 };
-            private static readonly ushort[] ResistanceDown = { 4164, 3323 };
+            private static readonly ActionId[] BeamActions = { ActionId.光之波涛_直线, ActionId.暗之波涛_直线 };
+            private static readonly ActionId[] AftershockActions = { ActionId.光之波涛_余波, ActionId.暗之波涛_余波 };
+            private static readonly StatusId[] ResistanceDown = { StatusId.光属性耐性大幅降低, StatusId.暗属性耐性大幅降低 };
             private static readonly string[] Colors = { "光", "暗" };
 
             private readonly U7aP5ExerciseLogic _fight;
@@ -154,7 +154,7 @@ namespace Simulant.Content.U7a.Presets
 
             private void AddRound(SimTimeline timeline, int round)
             {
-                var action = round == 0 ? 0x9D7Cu : 0x9D2Au;
+                var action = round == 0 ? ActionId.星灵之剑_首轮 : ActionId.星灵之剑_后续;
                 timeline.At(BossCastAt(round), () => _fight.CastBoss(action, round == 0 ? 6.2f : 2.2f), $"第 {round + 1} 轮星灵之剑读条");
                 timeline.At(BossHitAt(round), () =>
                 {

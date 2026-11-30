@@ -65,7 +65,7 @@ namespace Simulant.Content.S4b.Presets
             {
                 // 准备 3 秒后，以本体读条为机制时间轴的零点。
                 var mechanic = new SimTimeline();
-                mechanic.At(0, () => boss.Cast(0x290D), "异三角读条");
+                mechanic.At(0, () => boss.Cast(ActionId.异三角_读条), "异三角读条");
                 mechanic.At(3.2, () => StartTriangles(2), "第一组异三角");
                 mechanic.At(5.2, () => StartTriangles(2), "第二组异三角");
                 mechanic.At(7.2, () => StartTriangles(3), "第三组异三角");
@@ -99,7 +99,7 @@ namespace Simulant.Content.S4b.Presets
             timeline.At(9.7, () =>
             {
                 foreach (var pos in triangle.ResolveAbilityPos())
-                    DummyExecute(pos, 0f, 0x290E, 3f); // 实际爆炸的圆形 AoE
+                    DummyExecute(pos, 0f, ActionId.异三角_爆炸, 3f); // 实际爆炸的圆形 AoE
             }, "异三角爆炸");
 
             return timeline;

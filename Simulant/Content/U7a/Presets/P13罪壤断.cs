@@ -36,7 +36,7 @@ namespace Simulant.Content.U7a.Presets
 
     internal sealed class FallOfFaithLogic : U7aEarlyExerciseLogic
     {
-        private const ushort Fetters = 2304;
+        private const StatusId Fetters = StatusId.浮游拘束;
         private const float FettersDuration = 3.956f;
         private const double FirstCloneEntrance = 1.9;
         private const double CloneInterval = 2.51;
@@ -91,7 +91,7 @@ namespace Simulant.Content.U7a.Presets
             BeforeOpening(-0.130, () => Link(0, Oracle), "罪壤断第一道连线");
         }
 
-        private void AutoAttack() => Oracle.ExecuteActionEffect(0x9CB4, Party[0], null, null, 1, 0.1f);
+        private void AutoAttack() => Oracle.ExecuteActionEffect(ActionId.攻击_绝命战士, Party[0], null, null, 1, 0.1f);
 
         protected override SimTimeline BuildExercise()
         {
@@ -133,8 +133,8 @@ namespace Simulant.Content.U7a.Presets
             const double hitDelay = 1.37;
             const double hitAt = chargeAt + hitDelay;
             var fire = _fire[wave];
-            var castAction = fire ? 0x9CC9u : 0x9CCCu;
-            var chargeAction = fire ? 0x9CCAu : 0x9CCDu;
+            var castAction = fire ? ActionId.罪壤断_火读条 : ActionId.罪壤断_雷读条;
+            var chargeAction = fire ? ActionId.急冲刺_火 : ActionId.急冲刺_雷;
             var timeline = new SimTimeline()
                 .At(0, () => CastFrom(caster, castAction, (float)castDuration), "罪壤断读条")
                 .At(castEffectAt, () => caster.ExecuteActionEffect(castAction, caster, null, null, 1, 0.6f), "罪壤断读条结算")
@@ -191,10 +191,10 @@ namespace Simulant.Content.U7a.Presets
             _chargeHeadings[wave] = Heading(_lockedPositions[wave] - actor.Pos);
             actor.CancelTether();
             actor.ActorMove(actor.Pos3D, _chargeHeadings[wave], 0);
-            actor.ExecuteActionEffect(0x9CEB, player, _chargeHeadings[wave], null, 1, 2.1f);
+            actor.ExecuteActionEffect(ActionId.浮游拘束, player, _chargeHeadings[wave], null, 1, 2.1f);
             // 回放 A 的首次拘束另有拉向当前位置的单体效果，落点仍用拘束快照。
             if (wave == 0)
-                Helper(0, _lockedPositions[wave]).ExecuteActionEffect(0x9CEC, player, 0, null, 1, 1.1f);
+                Helper(0, _lockedPositions[wave]).ExecuteActionEffect(ActionId.浮游拘束_追加, player, 0, null, 1, 1.1f);
             // 原生效果中另有拘束分支；Status 2304 本身没有 LockMovement 位。
             EntityManager.SetStatus(player, Fetters, FettersDuration, 0xC8, actor, lockMovement: true);
             player.SuspendBehavior(FettersDuration);
@@ -207,7 +207,7 @@ namespace Simulant.Content.U7a.Presets
             if (!_fire[wave])
             {
                 var helper = Helper(0, position);
-                helper.ExecuteActionEffect(0x9CCE, Party[target], 0, null, 1, 3.1f);
+                helper.ExecuteActionEffect(ActionId.罪雷, Party[target], 0, null, 1, 3.1f);
                 RefreshStatus(target, MagicVulnerability, 3.955f, helper);
                 return;
             }
@@ -218,7 +218,7 @@ namespace Simulant.Content.U7a.Presets
             var mechanic = HitArea("火线四人分摊", ActionArea.Cone(60, 90), position, heading, result =>
             {
                 var helper = Helper(0, position, heading);
-                helper.ExecuteActionEffect(0x9CDC, helper, heading, result.HitActors, 8, 0.6f);
+                helper.ExecuteActionEffect(ActionId.罪烈焰, helper, heading, result.HitActors, 8, 0.6f);
                 Vulnerability(result, helper, 3.955f);
             }, Group(wave));
             mechanic.LockedSnapshot = snapshot;
@@ -237,7 +237,7 @@ namespace Simulant.Content.U7a.Presets
                 var cone = HitArea("雷线扇形", ActionArea.Cone(60, 120), position, heading, result =>
                 {
                     var helper = Helper(i + 1, position, heading);
-                    helper.ExecuteActionEffect(0x9CCF, helper, heading, result.HitActors, 1, 0.6f);
+                    helper.ExecuteActionEffect(ActionId.弓形冲波, helper, heading, result.HitActors, 1, 0.6f);
                     Vulnerability(result, helper, 3.955f);
                 }, group.Contains(slot) ? new[] { slot } : Array.Empty<int>());
                 cone.Exclude = Party[target];

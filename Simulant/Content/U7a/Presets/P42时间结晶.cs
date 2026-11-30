@@ -266,10 +266,10 @@ namespace Simulant.Content.U7a.Presets
         }
 
         private static float Heading(Vector2 direction) => (float)Math.Atan2(direction.X, direction.Y);
-        private void Effect(int helper, uint action, int target, IEnumerable<SimActor> hitTargets = null)
+        private void Effect(int helper, ActionId action, int target, IEnumerable<SimActor> hitTargets = null)
             => Helper(helper, Party[target].Pos).ExecuteActionEffect(action, Party[target], hitTargets: hitTargets);
-        private void Status(int slot, ushort id, float seconds) => EntityManager.SetStatus(Party[slot], id, seconds, 0, _gaia);
-        private void ClearStatus(int slot, ushort id) => EntityManager.RemoveStatus(Party[slot], id);
+        private void Status(int slot, StatusId id, float seconds) => EntityManager.SetStatus(Party[slot], id, seconds, 0, _gaia);
+        private void ClearStatus(int slot, StatusId id) => EntityManager.RemoveStatus(Party[slot], id);
 
         private void Assign()
         {
@@ -278,13 +278,13 @@ namespace Simulant.Content.U7a.Presets
                 var debuff = _plan.Debuffs[slot];
                 Status(slot, P42时间结晶Plan.Status(debuff), debuff == CrystalDebuff.BlueWater ? 12 : debuff == CrystalDebuff.BlueEarth ? 17 : 14);
                 Status(slot, DragonCurseStatus(slot), debuff == CrystalDebuff.RedIce ? 17 : 40);
-                Status(slot, 4208, 33);
+                Status(slot, StatusId.延迟咏唱回返_时间结晶, 33);
                 // 头顶计时图标由无名状态独立控制，持续到碎灵一击之后。
-                Status(slot, 2459, 37);
+                Status(slot, StatusId.延迟咏唱_计时, 37);
             }
 
             foreach (var slot in Enumerable.Range(0, 8).OrderBy(_ => Random.Next()).Take(3))
-                Status(slot, 4174, 31);
+                Status(slot, StatusId.延迟咏唱寂灭, 31);
 
             _markersOwned = true;
 

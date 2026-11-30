@@ -61,8 +61,8 @@ namespace Simulant.Content.U6b.Presets
         {
             internal readonly Vector2 Position;
             internal readonly float Heading;
-            internal readonly uint Action;
-            internal Shot(Vector2 position, float heading, uint action)
+            internal readonly ActionId Action;
+            internal Shot(Vector2 position, float heading, ActionId action)
             {
                 Position = position;
                 Heading = heading;
@@ -98,8 +98,8 @@ namespace Simulant.Content.U6b.Presets
             };
             return offsets.SelectMany(offset => new[]
             {
-                new Shot(new Vector2(80, 100 + offset), (float)Deg(90), 0x7BA3),
-                new Shot(new Vector2(100 + offset, 80), 0, 0x7BA3),
+                new Shot(new Vector2(80, 100 + offset), (float)Deg(90), ActionId.宇宙天箭_首段),
+                new Shot(new Vector2(100 + offset, 80), 0, ActionId.宇宙天箭_首段),
             }).ToArray();
         }
 
@@ -131,8 +131,8 @@ namespace Simulant.Content.U6b.Presets
 
                 )
                 {
-                    shots.Add(new Shot(new Vector2(80, 100 + sign * offset), (float)Deg(90), 0x7BA4));
-                    shots.Add(new Shot(new Vector2(100 + sign * offset, 80), 0, 0x7BA4));
+                    shots.Add(new Shot(new Vector2(80, 100 + sign * offset), (float)Deg(90), ActionId.宇宙天箭_后续));
+                    shots.Add(new Shot(new Vector2(100 + sign * offset, 80), 0, ActionId.宇宙天箭_后续));
                 }
             }
 

@@ -133,7 +133,7 @@ namespace Simulant.Content.U5a.Presets
             EntityManager.SetPartyEnmity(boss, 100);
             var order = Orders[(int)FlareOrder];
             var mechanic = new SimTimeline();
-            mechanic.At(0, () => boss.Cast(0x488E), "神圣大审判读条");
+            mechanic.At(0, () => boss.Cast(ActionId.神圣大审判_读条), "神圣大审判读条");
 
             // 首组预兆在读条开始后 6.1 秒，之后间隔 2 秒。
             for (var i = 0; i < order.Length; i++)
@@ -141,7 +141,7 @@ namespace Simulant.Content.U5a.Presets
                 var group = groups[order[i]];
                 var name = $"第 {i + 1} 组（{order[i]}）地火";
                 var showAt = 6.1 + 2 * i;
-                mechanic.At(showAt, () => group.ForEach(actor => actor.Cast(0x488F)), name + "预兆");
+                mechanic.At(showAt, () => group.ForEach(actor => actor.Cast(ActionId.神圣大审判_预兆)), name + "预兆");
                 mechanic.At(showAt + 8, () => ResolveFlares(name, group, myself), name + "爆炸");
             }
 
@@ -151,7 +151,7 @@ namespace Simulant.Content.U5a.Presets
             mechanic.At(14.1, () =>
             {
                 boss.FollowTopEnmity = EnmityFollowMode.Disabled;
-                boss.Cast(0x4894, target: myself);
+                boss.Cast(ActionId.株连, target: myself);
             }, "株连分摊读条并锁定面向");
 
             mechanic.At(20, () =>
@@ -169,14 +169,14 @@ namespace Simulant.Content.U5a.Presets
 
         private void ResolveFlares(string name, List<SimActor> casters, SimActor myself)
         {
-            var area = ActionArea.FromAction(0x4890);
+            var area = ActionArea.FromAction(ActionId.神圣大审判_结算);
 
             // 同一快照判定整组圆形；先播放全部爆炸，再汇总一次提示，避免重叠圆重复报错。
             EntityManager.RunMechanic(new MechanicGroup(casters.Select(actor => new AreaMechanic(name, area, actor.Pos)
             {
                 MaxPlayers = 0,
                 FailureSeverity = MechanicFailureSeverity.Warning,
-                Visual = result => actor.Execute(0x4890, result.HitActors),
+                Visual = result => actor.Execute(ActionId.神圣大审判_结算, result.HitActors),
             }))
             {
                 Name = name,

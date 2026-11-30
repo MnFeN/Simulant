@@ -16,8 +16,8 @@ namespace Simulant.Content.U7a.Presets
 {
     internal abstract class U7aEarlyExerciseLogic : U7aExerciseLogic
     {
-        protected const ushort MagicVulnerability = 2941;
-        protected const ushort DamageDown = 2911;
+        protected const StatusId MagicVulnerability = StatusId.魔法受伤加重;
+        protected const StatusId DamageDown = StatusId.伤害降低;
 
         protected override uint HelperNameId => 9707;
 
@@ -41,7 +41,7 @@ namespace Simulant.Content.U7a.Presets
                 EnemyListVisibility = visibleInEnemyList
             }, ready);
 
-        protected static void CastFrom(SimActor actor, uint action, float duration, float? heading = null, Vector2? ground = null)
+        protected static void CastFrom(SimActor actor, ActionId action, float duration, float? heading = null, Vector2? ground = null)
             => actor.Cast(action, target: ground.HasValue ? null : actor, castTime: duration, omenHeading: heading,
                 omenPosition: ground.HasValue ? new Vector3(ground.Value, 0) : (Vector3?)null, executeOnFinish: false);
 
@@ -56,7 +56,7 @@ namespace Simulant.Content.U7a.Presets
             LogNpcYell(actor.Id, name, text);
         }
 
-        protected void RefreshStatus(int slot, ushort id, float duration, SimActor source, ushort param = 0)
+        protected void RefreshStatus(int slot, StatusId id, float duration, SimActor source, ushort param = 0)
         {
             ClearStatus(slot, id);
             EntityManager.SetStatus(Party[slot], id, duration, param, source);
@@ -126,7 +126,7 @@ namespace Simulant.Content.U7a.Presets
                 timeline.At(time, AutoAttack, "冰巫女普攻");
         }
 
-        protected void AutoAttack() => Oracle.ExecuteActionEffect(0x9CF0, Party[0], null, null, 1, 0.1f);
+        protected void AutoAttack() => Oracle.ExecuteActionEffect(ActionId.攻撃_冰巫女, Party[0], null, null, 1, 0.1f);
 
         protected void BeginIceBoss()
         {
@@ -135,7 +135,7 @@ namespace Simulant.Content.U7a.Presets
         }
 
         protected static void StartIceBossJump(SimActor actor, Vector2 destination, float heading)
-            => actor.ExecuteActionEffectAt(0x9CEF, new Vector3(destination, -0.0153f), heading, 1.1f, packetTargetCapacity: 8);
+            => actor.ExecuteActionEffectAt(ActionId.跳跃_光, new Vector3(destination, -0.0153f), heading, 1.1f, packetTargetCapacity: 8);
 
         protected static void FinishIceBossJump(SimActor actor, Vector2 destination, float heading)
         {
@@ -143,14 +143,14 @@ namespace Simulant.Content.U7a.Presets
             actor.ActorMove(new Vector3(destination, 0), heading, 90);
         }
 
-        protected void Kick(SimActor actor, uint action, ActionArea area)
+        protected void Kick(SimActor actor, ActionId action, ActionArea area)
         {
-            Run(HitArea(action == 0x9D0A ? "斧踢" : "镰踢月环", area, actor.Pos, actor.Heading, result =>
+            Run(HitArea(action == ActionId.阔斧回旋踢 ? "斧踢" : "镰踢月环", area, actor.Pos, actor.Heading, result =>
                 actor.ExecuteActionEffect(action, actor, result.Heading, result.HitActors, 8, 2.1f), Array.Empty<int>()));
         }
 
         protected IEnumerable<AreaMechanic> HouseOfLight(PartySnapshot snapshot, Vector2 source, int firstHelper, int[] expected,
-            uint action = 0x9D0E, Action<MechanicResult, SimActor> onHit = null)
+            ActionId action = ActionId.光之海啸_扇形, Action<MechanicResult, SimActor> onHit = null)
         {
             var targets = Nearest(snapshot, source, expected.Length);
             var area = ActionArea.Cone(60, 30);
@@ -173,19 +173,19 @@ namespace Simulant.Content.U7a.Presets
             }
         }
 
-        protected void GroundEffect(int helper, uint action, Vector2 position, IEnumerable<SimActor> hit = null, float duration = 2.1f)
+        protected void GroundEffect(int helper, ActionId action, Vector2 position, IEnumerable<SimActor> hit = null, float duration = 2.1f)
             => Helper(helper, position).ExecuteActionEffectAt(action, new Vector3(position, -0.0153f), 0, duration, hit, 8);
 
         protected void AddBanish(SimTimeline timeline, bool spread, double castAt, double effectAt, double circlesAt,
             Action<double, double> move, double? moveAt = null, int[] partners = null)
         {
             partners = partners ?? Partners;
-            var action = spread ? 0x9D1Du : 0x9D1Cu;
+            var action = spread ? ActionId.强放逐_分散读条 : ActionId.强放逐_分摊读条;
             timeline.At(castAt, () =>
             {
                 CastFrom(Oracle, action, 4.7f);
                 // 两个读条同名。Action 各自引用一颗／四颗光球的咏唱特效，模拟读条需要显式播放。
-                var vfx = GameDataService.Instance.GetSheet<Lumina.Excel.Sheets.Action>().GetRow(action).VFX.ValueNullable?.VFX.RowId ?? 0;
+                var vfx = GameDataService.Instance.GetSheet<Lumina.Excel.Sheets.Action>().GetRow((uint)action).VFX.ValueNullable?.VFX.RowId ?? 0;
                 if (vfx != 0)
                     Oracle.ActorControl(ActorControlCategory.TargetVFX, vfx, Oracle.Id, Oracle.Id, 4700);
                 Voice(Oracle, 8205525);
@@ -202,7 +202,7 @@ namespace Simulant.Content.U7a.Presets
                     var assignment = spread ? new[] { target } : new[] { target, partners[target] };
                     var hit = HitArea(spread ? "放逐分散" : "放逐双人分摊", ActionArea.Circle(5), position, 0, result =>
                     {
-                        GroundEffect(helper, spread ? 0x9D1Fu : 0x9D1Eu, position, result.HitActors);
+                        GroundEffect(helper, spread ? ActionId.分裂强放逐 : ActionId.强放逐_分摊, position, result.HitActors);
                         Vulnerability(result, Helpers[helper], 1.956f);
                     }, assignment);
                     hit.LockedSnapshot = snapshot;

@@ -12,6 +12,11 @@ namespace Simulant.Core.Entity
 {
     public sealed partial class Character
     {
+        public void ExecuteActionEffectAt<TActionEnum>(TActionEnum actionId, Vector3 position, float heading,
+            float animationLock = 0)
+            where TActionEnum : struct, Enum
+            => ExecuteActionEffectAt(Convert.ToUInt32(actionId), position, heading, animationLock);
+
         /// <summary>
         /// 播放无目标、带落点的原生技能演出。坐标采用 ACT XYZ（Z 为高度），不修改实体位置或面向。
         /// heading 仅写入技能包；依赖施法者面向的动画，调用前还需通过 ActorMove 同步实体面向。
@@ -30,13 +35,26 @@ namespace Simulant.Core.Entity
                 }, animationLock);
         }
 
+        public void ExecuteActionEffect<TActionEnum>(TActionEnum actionId, Character target)
+            where TActionEnum : struct, Enum
+            => ExecuteActionEffect(Convert.ToUInt32(actionId), target);
+
         /// <summary>播放带目标的原生技能演出，不产生伤害或状态。调用前应结束对应读条；瞬发演出可以与移动并行。</summary>
         public void ExecuteActionEffect(uint actionId, Character target)
             => ExecuteActionEffect(actionId, target, null);
 
+        public void ExecuteActionEffect<TActionEnum>(TActionEnum actionId, Character target, float? heading)
+            where TActionEnum : struct, Enum
+            => ExecuteActionEffect(Convert.ToUInt32(actionId), target, heading);
+
         /// <summary>显式指定演出面向，避免转向包尚在插值时，把上一刻的面向再次写入技能包；不代替 ActorMove。</summary>
         public void ExecuteActionEffect(uint actionId, Character target, float? heading)
             => ExecuteActionEffect(actionId, target, heading, 0);
+
+        internal void ExecuteActionEffect<TActionEnum>(TActionEnum actionId, Character target, float? heading,
+            float animationLock)
+            where TActionEnum : struct, Enum
+            => ExecuteActionEffect(Convert.ToUInt32(actionId), target, heading, animationLock);
 
         internal void ExecuteActionEffect(uint actionId, Character target, float? heading, float animationLock)
         {

@@ -137,6 +137,10 @@ namespace Simulant.Core.Entity
         }
 
         public void SetMode(CharacterModes mode, byte modeParam = 0) => Native.SetMode(mode, modeParam);
+        public bool HasStatus<TStatusEnum>(TStatusEnum statusId)
+            where TStatusEnum : struct, Enum
+            => HasStatus(Convert.ToUInt32(statusId));
+
         public bool HasStatus(uint statusId) => Native.HasStatus(statusId);
 
         /// <summary>仅停止本地状态循环特效，不移除状态；回返头顶图标使用默认的主槽。</summary>
@@ -252,6 +256,10 @@ namespace Simulant.Core.Entity
 
         /// <summary>只结束调用者开始的技能，避免旧完成节点打断另一条读条。</summary>
         // 可考虑将所有 Cast 都用 ActionEffect 衔接，会自动终止动画等
+        public bool FinalizeCast<TActionEnum>(TActionEnum expectedActionId)
+            where TActionEnum : struct, Enum
+            => FinalizeCast(Convert.ToUInt32(expectedActionId));
+
         public bool FinalizeCast(uint expectedActionId)
         {
             var native = Native;

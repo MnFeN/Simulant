@@ -68,11 +68,11 @@ namespace Simulant.Simulation.Runtime
 
             Entity.SetNetworkVitals(hp, mp);
             ActorControl(ActorControlCategory.RaiseAnimation);
-            Manager?.RemoveStatus(this, (ushort)GeneralStatusId.复活);
+            Manager?.RemoveStatus(this, GeneralStatusId.复活);
 
             var playerActions = PluginHost.Instance?.PlayerActions.Entities;
             if (!ReferenceEquals(playerActions, Manager))
-                playerActions?.RemoveStatus(this, (ushort)GeneralStatusId.复活);
+                playerActions?.RemoveStatus(this, GeneralStatusId.复活);
             return true;
         }
 

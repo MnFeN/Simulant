@@ -170,8 +170,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     effects.Add(new ActionEffect { Type = 0x3D });
                     ResolvePlayerAction(player, request, player, effects);
                     var shield = Entities.SetActionStatus(carbuncle, Entities.Attach(player),
-                        (ushort)StatusId.守护之光, 30, 0, 0, breaksOnDamage: true);
-                    Entities.ResolvePetAction(carbuncle, (uint)ActionId.宝石兽守护之光, player,
+                        StatusId.守护之光, 30, 0, 0, breaksOnDamage: true);
+                    Entities.ResolvePetAction(carbuncle, ActionId.宝石兽守护之光, player,
                         new[] { (player, new List<ActionEffect> { shield }) });
                     return true;
                 case ActionId.灼热之光:
@@ -353,7 +353,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                         {
                             var origin = new Vector2(area.Position.X, area.Position.Y);
                             foreach (var enemy in GetAreaEnemies(area.Area, origin))
-                                ApplyPeriodicEffect(player, enemy, (ushort)StatusId.螺旋气流, 10000, isHealing: false);
+                                ApplyPeriodicEffect(player, enemy, StatusId.螺旋气流, 10000, isHealing: false);
                         }, position: target.Pos3D);
                     }
                     if (action != ActionId.山崩)
@@ -379,7 +379,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                             if (member.HP * 4L >= member.MaxHP * 3L)
                                 return;
 
-                            Entities.RemoveStatus(Entities.Attach(member), (ushort)StatusId.苏生之炎);
+                            Entities.RemoveStatus(Entities.Attach(member), StatusId.苏生之炎);
                             Start苏生之炎Regen(player, member);
                         });
                     break;
@@ -557,14 +557,14 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 // 亚灵神在治疗持续时间结束前退场，持续效果由召唤者维持。
                 AddHoTDoT(player, hit.Target, hit.Effects, StatusId.不死鸟之翼, 21, 2500, isHealing: true);
             }
-            Entities.ResolvePetAction(pet, (uint)ActionId.不死鸟之翼, player, hits);
+            Entities.ResolvePetAction(pet, ActionId.不死鸟之翼, player, hits);
         }
 
         private static void Start苏生之炎Regen(Character player, Character target)
         {
             ApplyStatus(player, target, StatusId.苏生之炎持续, 15);
             ObserveStatus(player, target, StatusId.苏生之炎持续,
-                onTick: member => ApplyPeriodicEffect(player, member, (ushort)StatusId.苏生之炎持续, 5000, isHealing: true));
+                onTick: member => ApplyPeriodicEffect(player, member, StatusId.苏生之炎持续, 5000, isHealing: true));
         }
 
         private void Set以太超流(byte stacks)

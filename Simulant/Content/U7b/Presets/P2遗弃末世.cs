@@ -64,7 +64,7 @@ namespace Simulant.Content.U7b.Presets
 
     internal sealed partial class P2遗弃末世Logic : SimLogicBase
     {
-        private const ushort TroubleStatus = 0x13DB;
+        private const StatusId TroubleStatus = StatusId.咏唱危机;
         private static readonly string[] Roles =
         {
             "MT",
@@ -184,13 +184,14 @@ namespace Simulant.Content.U7b.Presets
 
         private void ApplyMarker(int slot, ForsakenMarker marker)
         {
-            for (ushort id = 0x13DC; id <= 0x13DE; id++)
+            for (var id = StatusId.咏唱危机_分摊; id <= StatusId.咏唱危机_扇形; id++)
                 EntityManager.RemoveStatus(Party[slot], id);
 
             if (marker == ForsakenMarker.None)
                 return;
 
-            var status = (ushort)(0x13DC + (ushort)marker - (ushort)ForsakenMarker.Stack);
+            var status = marker == ForsakenMarker.Stack ? StatusId.咏唱危机_分摊 :
+                marker == ForsakenMarker.Circle ? StatusId.咏唱危机_圆形 : StatusId.咏唱危机_扇形;
             EntityManager.SetStatus(Party[slot], status, 0, 0, _casters[0]);
             // 头标本身使用原生收包入口；第二参数是被点名者 ID。
             Party[slot].ActorControl(ActorControlCategory.TargetIcon, (uint)marker, Party[slot].Id);
@@ -204,7 +205,7 @@ namespace Simulant.Content.U7b.Presets
                 EntityManager.SetStatus(Party[slot], TroubleStatus, 30, (ushort)_stacks[slot], _casters[0]);
         }
 
-        private void Effect(int helper, Vector2 position, float heading, uint action, IEnumerable<SimActor> hitTargets = null)
+        private void Effect(int helper, Vector2 position, float heading, ActionId action, IEnumerable<SimActor> hitTargets = null)
         {
             var actor = _helpers[helper];
             // 隐藏的技能假人每次演出前初始化位置与朝向，不播放走位过程。

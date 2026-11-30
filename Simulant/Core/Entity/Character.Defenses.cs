@@ -1,6 +1,7 @@
 using Simulant.Game.Data;
 using Simulant.Game.FFCS.Client.Game;
 using System;
+using GeneralStatusId = Simulant.Simulation.Runtime.PlayerActions.GeneralActions.StatusId;
 
 namespace Simulant.Core.Entity
 {
@@ -8,7 +9,7 @@ namespace Simulant.Core.Entity
     {
         private static readonly ushort[] InvulnerabilityStatuses = { 82, 409, 810, 811, 1836 };
 
-        internal bool IsKnockbackImmune => HasStatus(160) || HasStatus(1209);
+        internal bool IsKnockbackImmune => HasStatus(GeneralStatusId.沉稳咏唱) || HasStatus(GeneralStatusId.亲疏自行);
 
         internal bool IsInvulnerable
         {

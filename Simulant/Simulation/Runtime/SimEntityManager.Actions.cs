@@ -146,6 +146,11 @@ namespace Simulant.Simulation.Runtime
             ResolveAction(source.Entity, request, target.Entity, action);
         }
 
+        internal void ResolveAction<TActionEnum>(Character source, ActionRequest request, Character target,
+            TActionEnum actionId, params ActionEffect[] requestEffects)
+            where TActionEnum : struct, Enum
+            => ResolveAction(source, request, target, Convert.ToUInt32(actionId), requestEffects);
+
         internal void ResolveAction(Character source, ActionRequest request, Character target, uint actionId,
             params ActionEffect[] requestEffects)
         {
@@ -177,6 +182,14 @@ namespace Simulant.Simulation.Runtime
                 source.PlayBlendTimeline((ushort)action.AnimationEnd.RowId);
         }
 
+        internal void ResolveActionResults<TActionEnum>(Character source, ActionRequest request,
+            Character animationTarget, TActionEnum actionId,
+            IReadOnlyList<(Character Target, List<ActionEffect> Effects)> hits, float? animationLockOverride = null,
+            Vector3? positionOverride = null)
+            where TActionEnum : struct, Enum
+            => ResolveActionResults(source, request, animationTarget, Convert.ToUInt32(actionId), hits,
+                animationLockOverride, positionOverride);
+
         internal void ResolveActionResults(Character source, ActionRequest request, Character animationTarget, uint actionId,
             IReadOnlyList<(Character Target, List<ActionEffect> Effects)> hits, float? animationLockOverride = null,
             Vector3? positionOverride = null)
@@ -196,6 +209,11 @@ namespace Simulant.Simulation.Runtime
             }
         }
 
+        internal void ResolveAutoAttack<TActionEnum>(Character source, Character target, TActionEnum actionId,
+            byte weaponAttackType)
+            where TActionEnum : struct, Enum
+            => ResolveAutoAttack(source, target, Convert.ToUInt32(actionId), weaponAttackType);
+
         internal void ResolveAutoAttack(Character source, Character target, uint actionId, byte weaponAttackType)
         {
             var targets = new[] { target };
@@ -211,6 +229,11 @@ namespace Simulant.Simulation.Runtime
             if (request?.CastProc == ActionManager.CastTimeProc.Swiftcast)
                 PlayerActions.PlayerActionRules.RemoveStatus(source, GeneralStatusId.即刻咏唱);
         }
+
+        internal void ResolvePetAction<TActionEnum>(SimActor pet, TActionEnum actionId, Character animationTarget,
+            IReadOnlyList<(Character Target, List<ActionEffect> Effects)> hits)
+            where TActionEnum : struct, Enum
+            => ResolvePetAction(pet, Convert.ToUInt32(actionId), animationTarget, hits);
 
         /// <summary>宠物作为独立施法者发送结算。不确认主人的技能请求。</summary>
         internal void ResolvePetAction(SimActor pet, uint actionId, Character animationTarget,
@@ -255,9 +278,9 @@ namespace Simulant.Simulation.Runtime
             {
                 foreach (var actor in participants)
                 {
-                    var status = _statuses.FirstOrDefault(s => s.Actor.Identity == actor.Entity.Identity && s.StatusId == 4372);
+                    var status = _statuses.FirstOrDefault(s => s.Actor.Identity == actor.Entity.Identity && s.StatusId == (ushort)GeneralStatusId.死亡刻印);
                     var stacks = status == null ? 0 : actor.Entity.Native.StatusManager.GetStatus(status.Slot).Param.Get();
-                    SetStatus(actor, 4372, 600, (ushort)(stacks + 1), source);
+                    SetStatus(actor, GeneralStatusId.死亡刻印, 600, (ushort)(stacks + 1), source);
                 }
             }
         }
@@ -274,10 +297,11 @@ namespace Simulant.Simulation.Runtime
                 UseStatusAction(actor, GeneralActionId.亲疏自行, GeneralStatusId.亲疏自行, 6);
         }
 
-        private bool UseStatusAction<TActionEnum, TStatusEnum>(SimActor actor, TActionEnum action, TStatusEnum status, float seconds)
+        internal bool UseStatusAction<TActionEnum, TStatusEnum>(SimActor actor, TActionEnum action, TStatusEnum status,
+            float seconds, ActionRequest request = null, byte param = 0)
             where TActionEnum : struct, Enum
             where TStatusEnum : struct, Enum
-            => UseStatusAction(actor, Convert.ToUInt32(action), Convert.ToUInt16(status), seconds);
+            => UseStatusAction(actor, Convert.ToUInt32(action), Convert.ToUInt16(status), seconds, request, param);
 
         internal bool UseStatusAction(SimActor actor, uint action, ushort status, float seconds, ActionRequest request = null,
             byte param = 0)
@@ -298,6 +322,11 @@ namespace Simulant.Simulation.Runtime
             }
         }
 
+        internal ActionEffect SetActionStatus<TStatusEnum>(SimActor source, SimActor target, TStatusEnum status,
+            float seconds, byte param, byte effectParam = 0, bool breaksOnDamage = false)
+            where TStatusEnum : struct, Enum
+            => SetActionStatus(source, target, Convert.ToUInt16(status), seconds, param, effectParam, breaksOnDamage);
+
         internal ActionEffect SetActionStatus(SimActor source, SimActor target, ushort status, float seconds,
             byte param, byte effectParam = 0, bool breaksOnDamage = false)
         {
@@ -313,23 +342,30 @@ namespace Simulant.Simulation.Runtime
 
         private void SetSprintEffect(SimActor actor, bool enabled)
         {
-            const ushort sprint = (ushort)GeneralStatusId.冲刺;
-
             lock (_gate)
             {
                 if (enabled)
                 {
                     if (_acceptingEntities && actor.IsActive)
-                        SetStatus(actor, sprint, 10, 0, actor);
+                        SetStatus(actor, GeneralStatusId.冲刺, 10, 0, actor);
                 }
                 else
-                    TryCleanup(() => RemoveStatus(actor, sprint));
+                    TryCleanup(() => RemoveStatus(actor, GeneralStatusId.冲刺));
             }
         }
+
+        public void SetStatus<TStatusEnum>(SimActor actor, TStatusEnum statusId, float seconds, ushort param, SimActor source)
+            where TStatusEnum : struct, Enum
+            => SetStatus(actor, Convert.ToUInt16(statusId), seconds, param, source);
 
         /// <summary>施加本会话的状态，到期自动移除；传入 0 秒表示常驻。</summary>
         public void SetStatus(SimActor actor, ushort statusId, float seconds, ushort param, SimActor source)
             => SetStatus(actor, statusId, seconds, param, source, lockMovement: null);
+
+        internal void SetStatus<TStatusEnum>(SimActor actor, TStatusEnum statusId, float seconds, ushort param,
+            SimActor source, bool? lockMovement, bool breaksOnDamage = false)
+            where TStatusEnum : struct, Enum
+            => SetStatus(actor, Convert.ToUInt16(statusId), seconds, param, source, lockMovement, breaksOnDamage);
 
         internal void SetStatus(SimActor actor, ushort statusId, float seconds, ushort param, SimActor source, bool? lockMovement,
             bool breaksOnDamage = false)
@@ -438,6 +474,12 @@ namespace Simulant.Simulation.Runtime
             }
         }
 
+        internal bool ObserveStatus<TStatusEnum>(Character source, Character target, TStatusEnum statusId,
+            Action<Character, PlayerActionResult> onAction, Action<Character> onBreak, Action<Character> onExpire,
+            Action<Character> onTick)
+            where TStatusEnum : struct, Enum
+            => ObserveStatus(source, target, Convert.ToUInt16(statusId), onAction, onBreak, onExpire, onTick);
+
         internal bool ObserveStatus(Character source, Character target, ushort statusId,
             Action<Character, PlayerActionResult> onAction, Action<Character> onBreak, Action<Character> onExpire,
             Action<Character> onTick)
@@ -457,6 +499,10 @@ namespace Simulant.Simulation.Runtime
                 return true;
             }
         }
+
+        internal bool BreakShields<TStatusEnum>(Character target, TStatusEnum statusId)
+            where TStatusEnum : struct, Enum
+            => BreakShields(target, (ushort?)Convert.ToUInt16(statusId));
 
         internal bool BreakShields(Character target, ushort? statusId = null)
         {
@@ -542,6 +588,10 @@ namespace Simulant.Simulation.Runtime
             owned.LoggedParam = null;
         }
 
+        public void RemoveStatus<TStatusEnum>(SimActor actor, TStatusEnum statusId)
+            where TStatusEnum : struct, Enum
+            => RemoveStatus(actor, Convert.ToUInt16(statusId));
+
         /// <summary>只移除本会话施加的同种状态，不触碰原有或后来替换的状态。</summary>
         public void RemoveStatus(SimActor actor, ushort statusId)
         {
@@ -579,6 +629,11 @@ namespace Simulant.Simulation.Runtime
                 RefreshMovementLocks();
             }
         }
+
+        internal bool TryGetOwnedStatus<TStatusEnum>(SimActor actor, TStatusEnum statusId, out ushort param,
+            out float seconds)
+            where TStatusEnum : struct, Enum
+            => TryGetOwnedStatus(actor, Convert.ToUInt16(statusId), out param, out seconds);
 
         /// <summary>查询仍由本会话持有的状态层数和剩余时间。</summary>
         internal bool TryGetOwnedStatus(SimActor actor, ushort statusId, out ushort param, out float seconds)

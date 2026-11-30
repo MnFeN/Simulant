@@ -19,8 +19,8 @@ namespace Simulant.Content.U7a.Presets
             {
                 Map(0x28, 0x20);
                 float? castTime = FastOpening ? 1f : (float?)null;
-                _gaia.Cast(0x9D6A, castTime: castTime);
-                _shiva.Cast(0x9D30, castTime: castTime);
+                _gaia.Cast(ActionId.时间结晶_暗, castTime: castTime);
+                _shiva.Cast(ActionId.时间结晶_光, castTime: castTime);
             }, "暗之巫女与希瓦的时间结晶双读条");
 
             timeline.At(10.8, Assign, "施加随机点名与蓝色头标");
@@ -36,7 +36,7 @@ namespace Simulant.Content.U7a.Presets
                 for (uint i = 0x22; i <= 0x27; i++)
                     Map(i, 2);
 
-                _crystal.Actor.Cast(40174);
+                _crystal.Actor.Cast(ActionId.忘却的此岸);
             }, "沙漏与北侧水晶");
 
             timeline.At(13.1, () =>
@@ -62,7 +62,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(14.252, () =>
             {
                 SpawnHeads();
-                _gaia.Cast(40293);
+                _gaia.Cast(ActionId.限速);
             }, "龙头生成与时间加减速");
 
             timeline.At(15.903, () =>
@@ -83,7 +83,7 @@ namespace Simulant.Content.U7a.Presets
                         continue;
 
                     _sand[i].CancelTether();
-                    _helpers[i].ExecuteActionEffect(wave == 0 ? 40294u : 40295u, _sand[i]);
+                    _helpers[i].ExecuteActionEffect(wave == 0 ? ActionId.神速 : ActionId.减速, _sand[i]);
                 }
             }, "沙漏速度变化");
 
@@ -93,7 +93,7 @@ namespace Simulant.Content.U7a.Presets
                 var wave = _plan.HourglassWave(i);
                 var start = P42时间结晶Plan.SandCasts[wave];
                 var delay = (float)(P42时间结晶Plan.SandHits[wave] - start - 1.2);
-                timeline.At(start, () => _sand[index].Cast(40299, castTime: 1.2f, effectDelay: delay), "沙漏预兆");
+                timeline.At(start, () => _sand[index].Cast(ActionId.巨漩涡, castTime: 1.2f, effectDelay: delay), "沙漏预兆");
             }
 
             for (var wave = 0; wave < 3; wave++)
@@ -167,9 +167,9 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(22.888, () => _gaia.ActorControl(ActorControlCategory.PlayActionTimeline, 4576), "暗之巫女隐藏");
             timeline.At(42.026, () => _gaia.ActorControl(ActorControlCategory.PlayActionTimeline, 4564), "暗之巫女显现");
 
-            AddJump(timeline, _shiva, 0x9CEF, 26.986, 27.702, _plan.WaveStart(0), 27.985);
-            AddJump(timeline, _shiva, 0x9CEF, 33.456, 34.173, _plan.WaveStart(1), 34.423);
-            AddJump(timeline, _shiva, 0x9CEF, 45.309, 45.942, Center, 46.226);
+            AddJump(timeline, _shiva, ActionId.跳跃_光, 26.986, 27.702, _plan.WaveStart(0), 27.985);
+            AddJump(timeline, _shiva, ActionId.跳跃_光, 33.456, 34.173, _plan.WaveStart(1), 34.423);
+            AddJump(timeline, _shiva, ActionId.跳跃_光, 45.309, 45.942, Center, 46.226);
 
             timeline.At(24.837, () =>
             {
@@ -214,9 +214,9 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(41.875, () =>
             {
                 for (var i = 0; i < 8; i++)
-                    ClearStatus(i, 4174);
+                    ClearStatus(i, StatusId.延迟咏唱寂灭);
 
-                Helper(18, Center).Execute(40281);
+                Helper(18, Center).Execute(ActionId.寂灭);
             }, "寂灭");
 
             timeline.At(P42时间结晶Plan.RewindTime, SaveRewind, "记录回返位置");
@@ -224,7 +224,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(44.16, () =>
             {
                 _gaia.ActorMove(new Vector3(Center + new Vector2(0, 5), 0), 0, 0);
-                _gaia.Cast(40288, castTime: 2.7f, effectDelay: 0.282f);
+                _gaia.Cast(ActionId.碎灵一击_读条, castTime: 2.7f, effectDelay: 0.282f);
             }, "碎灵一击读条");
 
             timeline.At(P42时间结晶Plan.RewindTime, () => MoveAll(_plan.Spread, P42时间结晶Plan.SpreadArrival, urgent: true), "回返记录后分散");
@@ -232,14 +232,14 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(46.609, () =>
             {
                 _shiva.FaceNetwork(Heading(_plan.WaveStart(0) - Center));
-                _shiva.Cast(40229, castTime: 4.4f, effectDelay: 0.283f);
+                _shiva.Cast(ActionId.神圣之翼_首段, castTime: 4.4f, effectDelay: 0.283f);
             }, "第一次圣翼读条");
 
             timeline.At(47.375, ResolveSpiritTaker, "碎灵一击选人与跳跃判定");
             timeline.At(47.776, () =>
             {
                 for (var slot = 0; slot < 8; slot++)
-                    ClearStatus(slot, 2459);
+                    ClearStatus(slot, StatusId.延迟咏唱_计时);
             }, "移除回返头顶计时图标");
             if (_plan.IsY)
             {
@@ -258,14 +258,14 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(51.774, Return, "回返传送动画");
             timeline.At(52.758, () => WingCast(0), "第一次圣翼击退预备");
             timeline.At(53.241, () => BeginWing(0), "第一次圣翼演出与判定锁定");
-            timeline.At(55.343, () => _shiva.Cast(40230, castTime: 0.2f, effectDelay: 0.25f), "第二次圣翼读条");
+            timeline.At(55.343, () => _shiva.Cast(ActionId.神圣之翼_后续, castTime: 0.2f, effectDelay: 0.25f), "第二次圣翼读条");
             timeline.At(57.264, () => WingCast(1), "第二次圣翼击退预备");
             timeline.At(57.697, () => BeginWing(1), "第二次圣翼演出与判定锁定");
 
             timeline.At(60.2, () =>
             {
                 for (var i = 0; i < 8; i++)
-                    ClearStatus(i, 4163);
+                    ClearStatus(i, StatusId.眩晕);
 
                 MoveAll(P42时间结晶Plan.AkhMorn, 66.9, 71.5);
             }, "击退落地后左右分组");
@@ -281,8 +281,8 @@ namespace Simulant.Content.U7a.Presets
                 Map(0x28, 0x40);
             }, "回场前场地效果");
 
-            AddJump(timeline, _shiva, 0x9CEF, 61.715, 62.483, Center + new Vector2(-3.54f, 0), 62.701);
-            AddJump(timeline, _gaia, 0x9CB5, 61.715, 62.299, Center + new Vector2(3.54f, 0));
+            AddJump(timeline, _shiva, ActionId.跳跃_光, 61.715, 62.483, Center + new Vector2(-3.54f, 0), 62.701);
+            AddJump(timeline, _gaia, ActionId.跳跃_暗, 61.715, 62.299, Center + new Vector2(3.54f, 0));
 
             timeline.At(63.018, () =>
             {
@@ -292,26 +292,26 @@ namespace Simulant.Content.U7a.Presets
 
             timeline.At(63.118, () =>
             {
-                _shiva.Cast(40247, target: MT);
-                _gaia.Cast(40302, target: ST);
+                _shiva.Cast(ActionId.死亡轮回_光读条, target: MT);
+                _gaia.Cast(ActionId.死亡轮回_暗读条, target: ST);
             }, "死亡轮回双读条");
 
             // 结尾只演出：死亡轮回分别点 MT、ST，无尽顿悟固定点 MT。
             for (var hit = 0; hit < 4; hit++)
                 timeline.At(68.018 + hit * 1.1, () =>
                 {
-                    Effect(0, 40248, 0);
-                    Effect(1, 40303, 1);
+                    Effect(0, ActionId.死亡轮回_光结算, 0);
+                    Effect(1, ActionId.死亡轮回_暗结算, 1);
                 }, $"死亡轮回第 {hit + 1} 次演出");
 
             timeline.At(71.418, () =>
             {
-                _shiva.Cast(40249, target: MT);
-                _gaia.Cast(40304, target: MT);
+                _shiva.Cast(ActionId.无尽顿悟_光读条, target: MT);
+                _gaia.Cast(ActionId.无尽顿悟_暗读条, target: MT);
                 MoveAll(_ => P42时间结晶Plan.MornAfah, 75.8, 79);
             }, "无尽顿悟双读条与八人集合");
 
-            timeline.At(78.318, () => Effect(0, 40250, 0), "无尽顿悟演出");
+            timeline.At(78.318, () => Effect(0, ActionId.无尽顿悟_光结算, 0), "无尽顿悟演出");
 
             timeline.At(81, () =>
             {
@@ -324,7 +324,7 @@ namespace Simulant.Content.U7a.Presets
             return timeline;
         }
 
-        private void AddJump(SimTimeline timeline, SimActor actor, uint action, double start, double landing,
+        private void AddJump(SimTimeline timeline, SimActor actor, ActionId action, double start, double landing,
             Vector2 destination, double? wyrmLanding = null)
         {
             var heading = 0f;
@@ -359,12 +359,12 @@ namespace Simulant.Content.U7a.Presets
                         if (s == 0)
                         {
                             _shiva.FaceNetwork(heading);
-                            _shiva.Cast(40251, omenPosition: new Vector3(pos, 0), omenHeading: heading,
+                            _shiva.Cast(ActionId.光之巨浪_读条, omenPosition: new Vector3(pos, 0), omenHeading: heading,
                                 castTime: duration, effectDelay: delay);
                             Party[Self].Entity.PlayPositionVfx(2269, new Vector3(pos, 0));
                         }
 
-                        Helper(8 + w * 4 + s, pos, heading).Cast(s == 0 ? 40252u : 40253u,
+                        Helper(8 + w * 4 + s, pos, heading).Cast(s == 0 ? ActionId.光之巨浪_首段 : ActionId.光之巨浪_后续,
                             omenPosition: new Vector3(pos, 0), omenHeading: heading, castTime: duration, effectDelay: delay);
                     }, "光波预兆与读条");
 
@@ -391,7 +391,7 @@ namespace Simulant.Content.U7a.Presets
         private void WingCast(int wave)
         {
             _shiva.ActorMove(new Vector3(_plan.WaveStart(wave), 0), Heading(_plan.WaveDirection(wave)), 0);
-            _shiva.Cast(40332);
+            _shiva.Cast(ActionId.神圣之翼_击退);
         }
 
         private void SaveRewind()
@@ -402,8 +402,8 @@ namespace Simulant.Content.U7a.Presets
             {
                 _returnPoints[slot] = new ReturnPoint(Party[slot]);
                 _returnPoints[slot].ShowTo(Party[Self]);
-                ClearStatus(slot, 4208);
-                Status(slot, 2452, 7);
+                ClearStatus(slot, StatusId.延迟咏唱回返_时间结晶);
+                Status(slot, StatusId.回返, 7);
             }
         }
 
@@ -413,8 +413,8 @@ namespace Simulant.Content.U7a.Presets
             {
                 var actor = Party[slot];
                 actor.SuspendBehavior(9.3);
-                ClearStatus(slot, 2452);
-                Status(slot, 4163, 9);
+                ClearStatus(slot, StatusId.回返);
+                Status(slot, StatusId.眩晕, 9);
             }
 
             for (var number = 1; number <= 4; number++)

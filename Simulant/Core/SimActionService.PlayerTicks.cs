@@ -86,8 +86,8 @@ namespace Simulant.Core
 
             var job = player.Job;
             var ranged = job == Job.BRD || job == Job.MCH || job == Job.DNC;
-            var actionId = ranged ? 8u : 7u;
-            var range = ActionManager.GetActionRange(actionId);
+            var action = ranged ? GeneralActions.ActionId.远程自动攻击 : GeneralActions.ActionId.近战自动攻击;
+            var range = ActionManager.GetActionRange((uint)action);
             if (Vector2.Distance(player.Pos, target.Pos) > range + target.HitboxRadius + player.HitboxRadius ||
                 player.AreActionsLocked())
                 return false;
@@ -100,7 +100,7 @@ namespace Simulant.Core
                 weaponAttackType = 3;
             else
                 weaponAttackType = 1;
-            entities.ResolveAutoAttack(player, target, actionId, weaponAttackType);
+            entities.ResolveAutoAttack(player, target, action, weaponAttackType);
             SelectJobActions(job)?.OnAutoAttack();
             return true;
         }

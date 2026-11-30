@@ -63,7 +63,7 @@ namespace Simulant.Content.U7a.Presets
         internal readonly RopeShape Shape;
         private readonly int[] _lineup;
         private static Vector2 Center => new Vector2(100, 100);
-        internal uint WingAction => RightSafe ? 40227u : 40228u;
+        internal ActionId WingAction => RightSafe ? ActionId.神圣之翼_左 : ActionId.神圣之翼_右;
         // 半场刀读条包中的技能坐标；希瓦本体始终留在场中。
         internal Vector2 WingOrigin => Center + new Vector2(RightSafe ? -20 : 20, 40);
 

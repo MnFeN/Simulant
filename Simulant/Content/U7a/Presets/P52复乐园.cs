@@ -137,7 +137,7 @@ namespace Simulant.Content.U7a.Presets
                 _offset = offset;
                 _occurrence = occurrence;
                 _plan = new P52复乐园Plan(Center, firstTower, rotation, wings, rule, groups);
-                _towerArea = ActionArea.FromAction(0x9D80);
+                _towerArea = ActionArea.FromAction(ActionId.爆炸_塔);
                 for (var wave = 0; wave < 3; wave++)
                     _towerCounts[wave] = -1;
                 _shownTether = -1;
@@ -146,7 +146,7 @@ namespace Simulant.Content.U7a.Presets
 
             internal SimTimeline Build()
             {
-                var opening = _plan.Dark(0) ? 0x9D29u : 0x9D79u;
+                var opening = _plan.Dark(0) ? ActionId.光与暗的孤翼_暗读条 : ActionId.光与暗的孤翼_光读条;
                 var firstTowerHit = _occurrence == 1 ? 14.368 : 14.387;
                 var firstCleave = _occurrence == 1 ? 14.317 : 14.453;
                 var thirdTowerHit = _occurrence == 1 ? 21.358 : 21.388;
@@ -159,9 +159,9 @@ namespace Simulant.Content.U7a.Presets
                     _initialTank = _fight.GetInitialTank();
                     _openingHeading = _fight.BossHeading;
                     _fight.LockBossFacing();
-                    _fight.CastBoss(0x9D7F, 3.7f);
+                    _fight.CastBoss(ActionId.复乐园, 3.7f);
                 }, "复乐园读条");
-                timeline.At(4.008, () => _fight.BossEffect(0x9D7F, 3.1f), "复乐园结算");
+                timeline.At(4.008, () => _fight.BossEffect(ActionId.复乐园, 3.1f), "复乐园结算");
                 timeline.At(4.803, () =>
                 {
                     ShowTower(0);
@@ -273,7 +273,7 @@ namespace Simulant.Content.U7a.Presets
                     {
                         var helper = _fight.Helpers[1];
                         var filled = result.Participants.Count >= 2;
-                        helper.ExecuteActionEffect(filled ? 0x9D80u : 0x9D81u, helper, Heading(Center - point),
+                        helper.ExecuteActionEffect(filled ? ActionId.爆炸_塔 : ActionId.大爆炸, helper, Heading(Center - point),
                             filled ? result.HitActors : snapshot.Members.Select(member => member.Actor), 8, 2.1f);
                         if (filled)
                             ApplyMagicVulnerability(result, 7, helper, TowerStatusDelay);
@@ -331,7 +331,7 @@ namespace Simulant.Content.U7a.Presets
                 _trackingWing = -1;
                 var expected = TankForWing(wave);
                 var dark = _plan.Dark(wave);
-                var action = dark ? 0x9D7Bu : 0x9D7Au;
+                var action = dark ? ActionId.光与暗的孤翼_暗扇形 : ActionId.光与暗的孤翼_光扇形;
                 var name = $"第 {wave + 1} 翼{(dark ? "暗" : "光")}扇形死刑";
                 _fight.FaceBoss(Heading(snapshot.Get(target).Position - Center));
                 var facing = _fight.BossHeading;
@@ -367,7 +367,7 @@ namespace Simulant.Content.U7a.Presets
                 var actual = _tetherTargets[wave];
                 var expected = TankForWing(1 - wave);
                 var dark = _plan.Dark(wave);
-                var action = dark ? 0x9BC8u : 0x9BC7u;
+                var action = dark ? ActionId.光与暗的孤翼_近连线 : ActionId.光与暗的孤翼_远连线;
                 var name = $"第 {wave + 1} 翼{(dark ? "最近" : "最远")}连线死刑";
                 var helper = _fight.Helper(0, Center, _openingHeading);
                 var area = ActionArea.FromAction(action);

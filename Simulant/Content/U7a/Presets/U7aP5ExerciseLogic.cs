@@ -12,8 +12,8 @@ namespace Simulant.Content.U7a.Presets
 {
     internal abstract partial class U7aP5ExerciseLogic : U7aExerciseLogic
     {
-        protected const ushort PhysicalVulnerability = 2940;
-        protected const ushort MagicVulnerability = 2941;
+        protected const StatusId PhysicalVulnerability = StatusId.物理受伤加重;
+        protected const StatusId MagicVulnerability = StatusId.魔法受伤加重;
         protected const uint RyneNameId = 9347;
         protected const uint GaiaNameId = 9326;
         protected const int AutoHelper = 4;
@@ -53,13 +53,13 @@ namespace Simulant.Content.U7a.Presets
             Pandora.FollowTopEnmity = EnmityFollowMode.Disabled;
         }
 
-        protected void CastBoss(uint action, float duration)
+        protected void CastBoss(ActionId action, float duration)
             => Pandora.Cast(action, target: Pandora, castTime: duration, omenHeading: BossHeading, executeOnFinish: false);
 
-        protected void BossEffect(uint action, float animationLock)
+        protected void BossEffect(ActionId action, float animationLock)
             => Pandora.ExecuteActionEffect(action, Pandora, BossHeading, null, 1, animationLock);
 
-        protected void Raidwide(uint action, float animationLock)
+        protected void Raidwide(ActionId action, float animationLock)
             => Pandora.ExecuteActionEffect(action, Pandora, BossHeading, Party, 8, animationLock);
 
         protected void ShowDialogue(uint textIndex, uint nameId, SimActor speaker = null)
@@ -79,7 +79,7 @@ namespace Simulant.Content.U7a.Presets
 
         protected void AddDoubleAuto(SimTimeline timeline, double start, double hit)
         {
-            timeline.At(start, () => BossEffect(0x9CB2, 0.2f), "潘多拉双坦普攻起手");
+            timeline.At(start, () => BossEffect(ActionId.攻击_潘多拉起手, 0.2f), "潘多拉双坦普攻起手");
             timeline.At(hit - 0.12, () =>
             {
                 Helper(AutoHelper, Center, BossHeading);
@@ -89,11 +89,11 @@ namespace Simulant.Content.U7a.Presets
             {
                 var targets = EntityManager.GetPartyEnmityOrder(Pandora);
                 for (var index = 0; index < Math.Min(2, targets.Length); index++)
-                    Helpers[AutoHelper + index].ExecuteActionEffect(0x9CB3, targets[index], BossHeading, null, 1, 0.6f);
+                    Helpers[AutoHelper + index].ExecuteActionEffect(ActionId.攻击_潘多拉命中, targets[index], BossHeading, null, 1, 0.6f);
             }, "双坦普攻结算");
         }
 
-        protected void ApplyStatus(MechanicResult result, ushort id, float duration, SimActor source, double delay = 0)
+        protected void ApplyStatus(MechanicResult result, StatusId id, float duration, SimActor source, double delay = 0)
         {
             void Apply()
             {
@@ -107,7 +107,7 @@ namespace Simulant.Content.U7a.Presets
                 Apply();
         }
 
-        protected void ApplyStatus(int slot, ushort id, float duration, SimActor source)
+        protected void ApplyStatus(int slot, StatusId id, float duration, SimActor source)
         {
             // 连续误吃或同时命中两道光束时，后一次的施法者可能不同。
             EntityManager.RemoveStatus(Party[slot], id);

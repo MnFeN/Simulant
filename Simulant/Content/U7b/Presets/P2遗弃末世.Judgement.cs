@@ -16,7 +16,7 @@ namespace Simulant.Content.U7b.Presets
         {
             var round = _plan.Rounds[index];
             var towers = Enumerable.Range(0, 2).Select(tower => new AreaMechanic($"第 {index + 1} 轮第 {tower + 1} 座塔",
-                ActionArea.FromAction(0xBABE), round.TowerCenters[tower])
+                ActionArea.FromAction(ActionId.光之波动), round.TowerCenters[tower])
             {
                 RequiredPlayers = 2,
                 Check = players => players.Any(player => _stacks[player.Slot] == 0) ? "踩塔者已没有咏唱危机层数。" : null,
@@ -25,7 +25,7 @@ namespace Simulant.Content.U7b.Presets
                     MapEffect(round.TowerMapIndices[tower], 2);
                     context.ScheduleAfter(3.03, () => MapEffect(round.TowerMapIndices[tower], 8), "塔动画转换");
                 },
-                Visual = result => Effect(8 + tower, result.Center, 0, result.Success ? 0xBABEu : 0xBABFu, result.HitActors),
+                Visual = result => Effect(8 + tower, result.Center, 0, result.Success ? ActionId.光之波动 : ActionId.光之大波动, result.HitActors),
                 Failed = result => ReportTowerFailure(index, tower, result),
                 Resolved = result =>
                 {
@@ -53,7 +53,7 @@ namespace Simulant.Content.U7b.Presets
             {
                 var marker = _markers[source];
                 var fan = marker == ForsakenMarker.Fan;
-                var action = marker == ForsakenMarker.Stack ? 0xBAC0u : fan ? 0xBAC2u : 0xBAC1u;
+                var action = marker == ForsakenMarker.Stack ? ActionId.咏唱危机ꞏ驱动 : fan ? ActionId.咏唱危机ꞏ波动 : ActionId.咏唱危机ꞏ散碎;
                 var area = ActionArea.FromAction(action, coneAngleDegrees: fan ? 90f : (float?)null);
                 int? baitSlot = null;
                 MechanicError fanError = null;
@@ -135,7 +135,9 @@ namespace Simulant.Content.U7b.Presets
             {
                 var target = _jumpTargets[source];
                 var actor = _casters[source];
-                var action = source == 0 ? (round.FutureEnd ? 0xBAD6u : 0xBAD7u) : (round.FutureEnd ? 0xBAD8u : 0xBAD9u);
+                var action = source == 0
+                    ? (round.FutureEnd ? ActionId.未来终结_本体 : ActionId.过去终结_本体)
+                    : (round.FutureEnd ? ActionId.未来终结_分身 : ActionId.过去终结_分身);
                 return new AreaMechanic($"第 {round.Number} 轮 {Roles[target]} 的跳跃圆形伤害", ActionArea.FromAction(action), centerSlot: target)
                 {
                     RequiredPlayers = 1,
@@ -192,12 +194,12 @@ namespace Simulant.Content.U7b.Presets
             _cleaveOrigins[source] = origin;
             // 判定保存锁定的目标角度，不读取客户端尚在插值的当前朝向。
             _cleaveHeadings[source] = heading + (round.FutureEnd ? 0 : (float)Math.PI);
-            actor.Cast(round.FutureEnd ? 0xBADCu : 0xBADDu, executeOnFinish: false);
+            actor.Cast(round.FutureEnd ? ActionId.消灭之脚_前方 : ActionId.消灭之脚_后方, executeOnFinish: false);
         }
 
         private void ResolveCleaves(ForsakenRoundPlan round, IEnumerable<int> sources)
         {
-            var action = round.FutureEnd ? 0xBADCu : 0xBADDu;
+            var action = round.FutureEnd ? ActionId.消灭之脚_前方 : ActionId.消灭之脚_后方;
             var name = $"第 {round.Number} 轮{(round.FutureEnd ? "前刀" : "后刀")}";
             EntityManager.RunMechanic(new MechanicGroup(sources.Select(source => new AreaMechanic(name,
                 ActionArea.FromAction(action, coneAngleDegrees: 180), _cleaveOrigins[source])
@@ -231,7 +233,7 @@ namespace Simulant.Content.U7b.Presets
                         .WithDetail("仅凭受伤次数无法确定责任人，需结合各次伤害的位置与点名检查"));
 
                 _lastMagicHit[slot] = now;
-                EntityManager.SetStatus(Party[slot], 0xB7D, 1.96f, 0, _casters[0]);
+                EntityManager.SetStatus(Party[slot], StatusId.魔法受伤加重, 1.96f, 0, _casters[0]);
             }
         }
 

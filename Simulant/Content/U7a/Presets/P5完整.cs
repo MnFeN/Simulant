@@ -41,7 +41,7 @@ namespace Simulant.Content.U7a.Presets
     {
         private const float OpeningStunSeconds = 2;
         private const double TargetableAfterStun = 0.223;
-        private const ushort OpeningStun = 2408;
+        private const StatusId OpeningStun = StatusId.击倒;
         private const ushort OpeningStunParam = 3783;
         private const double PullLeadIn = 5.315;
         private const uint Memories = 0x2F;
@@ -160,14 +160,14 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(0, () =>
             {
                 LockBossFacing();
-                CastBoss(0x9D86, 11.7f);
+                CastBoss(ActionId.潘多拉魔盒, 11.7f);
             }, "潘多拉魔盒读条");
             AddDialogue(timeline, 0.889, 34, BossNameId, "潘多拉魔盒起手台词");
             AddDialogue(timeline, 7.930, 38, BossNameId, "潘多拉魔盒结算前台词");
             timeline.At(8.222, UseTankLimitBreakIfNeeded, "非坦克玩家由假坦克开启三级极限技");
             timeline.At(12.017, () =>
             {
-                Raidwide(0x9D86, 6.1f);
+                Raidwide(ActionId.潘多拉魔盒, 6.1f);
                 if (!EntityManager.TankLimitBreakActive)
                     throw new SimMechanicFailedException("潘多拉魔盒", "结算时需要坦克三级极限技减伤。");
             }, "潘多拉魔盒全屏结算");
@@ -195,12 +195,12 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(0, () =>
             {
                 LockBossFacing();
-                Helper(0, Center, BossHeading).Cast(0x9D88, target: Helpers[0], castTime: 21.2f, executeOnFinish: false);
-                CastBoss(0x9D87, 11.7f);
+                Helper(0, Center, BossHeading).Cast(ActionId.失乐园_预兆, target: Helpers[0], castTime: 21.2f, executeOnFinish: false);
+                CastBoss(ActionId.失乐园_读条, 11.7f);
             }, "失乐园本体与辅助施法者读条");
             AddDialogue(timeline, 5.429, 49, GaiaNameId, "盖娅的失乐园台词");
             AddDialogue(timeline, 10.501, 50, RyneNameId, "琳的失乐园台词");
-            timeline.At(12.035, () => BossEffect(0x9D87, 13.8f), "失乐园本体演出");
+            timeline.At(12.035, () => BossEffect(ActionId.失乐园_读条, 13.8f), "失乐园本体演出");
             timeline.At(12.454, () => EntityManager.GainLimitBreak(30_000, 5), "失乐园读条中补满极限技槽");
             if (ClearEnding)
             {
@@ -230,7 +230,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 timeline.At(enrageAt, () =>
                 {
-                    Helpers[0].ExecuteActionEffect(0x9D88, Helpers[0], BossHeading, Party, 8, 2.1f);
+                    Helpers[0].ExecuteActionEffect(ActionId.失乐园_预兆, Helpers[0], BossHeading, Party, 8, 2.1f);
                 }, "失乐园狂暴结算");
                 timeline.At(enrageAt + 2.1, () => throw new SimMechanicFailedException("失乐园狂暴"), "狂暴结束");
             }

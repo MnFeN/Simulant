@@ -12,6 +12,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         internal enum ActionId : uint
         {
             冲刺 = 3,
+            近战自动攻击 = 7,
+            远程自动攻击 = 8,
             挑衅 = 7533,
             退避 = 7537,
             亲疏自行 = 7548,
@@ -33,7 +35,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             即刻咏唱 = 167,
             铁壁 = 1191,
             醒梦 = 1204,
-            亲疏自行 = 1209
+            亲疏自行 = 1209,
+            死亡刻印 = 4372
         }
 
         internal static bool TryHandleAction(ActionRequest request)
@@ -80,7 +83,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     return false;
             }
 
-            ResolvePlayerAction(player, request, player, effects, actionId: (uint)action);
+            ResolvePlayerAction(player, request, player, effects, action);
             return true;
         }
 

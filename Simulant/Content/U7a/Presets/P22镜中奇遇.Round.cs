@@ -60,14 +60,14 @@ namespace Simulant.Content.U7a.Presets
             {
                 var timeline = new SimTimeline();
                 _fight.AddAutos(timeline, 5.234, 8.264, 17.306, 20.303, 23.311, 26.348, 34.386);
-                timeline.At(0, () => CastFrom(_fight.Oracle, 0x9CF3, 2.7f), "镜中奇遇读条");
-                timeline.At(2.991, () => _fight.Oracle.ExecuteActionEffect(0x9CF3, _fight.Oracle, null, null, 1, 2.1f), "镜中奇遇结算");
+                timeline.At(0, () => CastFrom(_fight.Oracle, ActionId.镜中奇遇, 2.7f), "镜中奇遇读条");
+                timeline.At(2.991, () => _fight.Oracle.ExecuteActionEffect(ActionId.镜中奇遇, _fight.Oracle, null, null, 1, 2.1f), "镜中奇遇结算");
                 timeline.At(MirrorsAppear, ShowMirrors, "一白两红镜面出现");
                 timeline.At(FirstPullStart, StartFirstPull, "镜面出现 2.5 秒后 MT 开始拉怪");
                 timeline.At(FirstCast, () =>
                 {
                     _fight.Oracle.FollowTopEnmity = EnmityFollowMode.Disabled;
-                    CastFrom(_fight.Oracle, 0x9D0B, 5.7f);
+                    CastFrom(_fight.Oracle, ActionId.镰形回旋踢, 5.7f);
                     var boss = _fight.Oracle.Pos;
                     foreach (var slot in NearGroup)
                         _fight.Move(slot, Plan.BossBait(slot, boss), 15.8, 18.02, urgent: true);
@@ -77,15 +77,15 @@ namespace Simulant.Content.U7a.Presets
                 timeline.At(12.124, () => _fight.Oracle.ActorControl(ActorControlCategory.SetModelAttributes, 249), "镰踢模型属性");
                 timeline.At(17.107, () =>
                 {
-                    _fight.Kick(_fight.Oracle, 0x9D0B, KickDonut);
+                    _fight.Kick(_fight.Oracle, ActionId.镰形回旋踢, KickDonut);
                     _fight.Map(MapSlot(Plan.NearRed), 0x800, 1);
                     _fight.Map(MapSlot(Plan.FarRed), 0x800, 1);
                 }, "首领月环及红镜蓄力");
                 timeline.At(17.237, () =>
                 {
-                    _fight.Kick(_mirrors[0], 0x9D0C, KickDonut);
-                    CastFrom(_mirrors[1], 0x9D0D, 9.7f);
-                    CastFrom(_mirrors[2], 0x9D0D, 9.7f);
+                    _fight.Kick(_mirrors[0], ActionId.连锁反射镰形回旋踢_白镜, KickDonut);
+                    CastFrom(_mirrors[1], ActionId.连锁反射镰形回旋踢_红镜, 9.7f);
+                    CastFrom(_mirrors[2], ActionId.连锁反射镰形回旋踢_红镜, 9.7f);
                 }, "白镜月环与红镜读条");
                 timeline.At(17.807, () => _fight.Run(_fight.HouseOfLight(PartySnapshot.Capture(_fight.Party), _mirrors[0].Pos, 4, FarGroup)), "白镜四道扇形");
                 timeline.At(17.944, () => _fight.Run(_fight.HouseOfLight(PartySnapshot.Capture(_fight.Party), _fight.Oracle.Pos, 0, NearGroup)), "首领四道扇形");
@@ -209,7 +209,7 @@ namespace Simulant.Content.U7a.Presets
             private void ResolveRedDonuts()
             {
                 _fight.Run(_mirrors.Skip(1).Select(actor => _fight.HitArea("红镜月环", KickDonut, actor.Pos, actor.Heading, result =>
-                    actor.ExecuteActionEffect(0x9D0D, actor, result.Heading, result.HitActors, 8, 2.1f), Array.Empty<int>())));
+                    actor.ExecuteActionEffect(ActionId.连锁反射镰形回旋踢_红镜, actor, result.Heading, result.HitActors, 8, 2.1f), Array.Empty<int>())));
             }
         }
     }

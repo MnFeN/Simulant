@@ -131,7 +131,7 @@ namespace Simulant.Content.U6b.Presets
             _host.LogSim($"[宇宙天箭] 你的职能为 {CosmoArrowPlan.Roles[SelfSlot]}；{(Occurrence == ArrowOccurrence.First ? "第一次，后接宇宙龙炎" : "第二次，后接波动炮")}；{(ArrowMode == ArrowMode.InsideFirst ? "先内侧" : "先外侧")}。");
             var timeline = new SimTimeline();
             var finish = CosmoArrowPlan.FollowupHit(Occurrence);
-            timeline.At(0, () => _boss.Cast(0x7BA2), "宇宙天箭读条");
+            timeline.At(0, () => _boss.Cast(ActionId.宇宙天箭_读条), "宇宙天箭读条");
             var nextHelper = 0;
 
             for (var set = 0; set < 2; set++)
@@ -144,8 +144,8 @@ namespace Simulant.Content.U6b.Presets
 
                     timeline.At(set * CosmoArrowPlan.Interval, () =>
                     {
-                        PlaceHelper(index, shot.Position, shot.Heading).Cast(0x7BA3);
-                        PlaceHelper(index + 6, shot.Position, shot.Heading).Cast(0x7E51);
+                        PlaceHelper(index, shot.Position, shot.Heading).Cast(ActionId.宇宙天箭_首段);
+                        PlaceHelper(index + 6, shot.Position, shot.Heading).Cast(ActionId.宇宙天箭_预兆);
                     }, "天箭宽直条预兆");
                 }
             }
@@ -171,7 +171,7 @@ namespace Simulant.Content.U6b.Presets
                     _ => $"{CosmoArrowPlan.Roles[slot]} 天箭走位");
             }
 
-            timeline.At(CosmoArrowPlan.FollowupCast(Occurrence), () => _boss.Cast(Occurrence == ArrowOccurrence.First ? 0x7BA6u : 0x7BA9u), "天箭后续读条");
+            timeline.At(CosmoArrowPlan.FollowupCast(Occurrence), () => _boss.Cast(Occurrence == ArrowOccurrence.First ? ActionId.宇宙龙炎_读条 : ActionId.波动炮_读条), "天箭后续读条");
 
             if (Occurrence == ArrowOccurrence.Second)
                 timeline.AtEach(Enumerable.Range(0, 2), CosmoArrowPlan.BeamHit, ResolveBeams, wave => $"第 {wave + 1} 组四人波动炮");

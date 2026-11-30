@@ -151,9 +151,9 @@ namespace Simulant.Content.U7a.Presets
             private const double SplitHit = 32.975;
             private const int LineGroups = 3;
             private static double FirstHitAt(int group) => 17.035 + 4.020 * group;
-            private static readonly uint[] FirstActions = { 0x9D73, 0x9CB6 };
-            private static readonly uint[] StepActions = { 0x9D74, 0x9D75 };
-            private static readonly uint[] StackActions = { 0x9D78, 0x9D77 };
+            private static readonly ActionId[] FirstActions = { ActionId.光之波动_首段, ActionId.暗之波动_首段 };
+            private static readonly ActionId[] StepActions = { ActionId.光之波动_推进, ActionId.暗之波动_推进 };
+            private static readonly ActionId[] StackActions = { ActionId.死亡轮回_分摊2, ActionId.死亡轮回_分摊1 };
             private static readonly Vector2[] StackOffsets = (
                 from x in Enumerable.Range(-32, 65)
                 from y in Enumerable.Range(-32, 65)
@@ -173,8 +173,8 @@ namespace Simulant.Content.U7a.Presets
             private readonly SimPosition[] _stackAreas = new SimPosition[2];
             private readonly SimPosition?[] _stackApproach = new SimPosition?[2];
             private readonly List<(double At, Vector2 Position, float Heading)> _remainingFlares = new List<(double, Vector2, float)>();
-            private readonly ActionArea _lineArea = ActionArea.FromAction(0x9D74);
-            private readonly ActionArea _stackArea = ActionArea.FromAction(0x9D77);
+            private readonly ActionArea _lineArea = ActionArea.FromAction(ActionId.光之波动_推进);
+            private readonly ActionArea _stackArea = ActionArea.FromAction(ActionId.死亡轮回_分摊1);
             private Vector2 _stackCastOrigin;
             private float _stackCastHeading;
             private Vector2 _leftOfBoss;
@@ -204,10 +204,10 @@ namespace Simulant.Content.U7a.Presets
                 timeline.At(0, () =>
                 {
                     _fight.LockBossFacing();
-                    _fight.CastBoss(0x9D72, 5.7f);
+                    _fight.CastBoss(ActionId.光尘之剑, 5.7f);
                 }, "光尘之剑读条");
                 timeline.At(0.10, SpawnLines, "生成六条地火线");
-                timeline.At(5.98, () => _fight.Raidwide(0x9D72, 3.1f), "光尘之剑全屏分伤结算");
+                timeline.At(5.98, () => _fight.Raidwide(ActionId.光尘之剑, 3.1f), "光尘之剑全屏分伤结算");
                 timeline.At(FineLinesAt, () =>
                 {
                     foreach (var line in _lineObjects)
@@ -226,9 +226,9 @@ namespace Simulant.Content.U7a.Presets
                     _fight.LockBossFacing();
                     _stackCastOrigin = _fight.Pandora.Pos;
                     _stackCastHeading = _fight.BossHeading;
-                    _fight.CastBoss(0x9D76, 7.7f);
+                    _fight.CastBoss(ActionId.死亡轮回_潘多拉读条, 7.7f);
                 }, "死亡轮回读条");
-                timeline.At(32.88, () => _fight.BossEffect(0x9D76, 3.1f), "死亡轮回本体结算");
+                timeline.At(32.88, () => _fight.BossEffect(ActionId.死亡轮回_潘多拉读条, 3.1f), "死亡轮回本体结算");
                 timeline.At(SplitHit, ResolveStacks, "两组四人分摊结算");
                 timeline.At(35.95, () => _fight.Pandora.FollowTopEnmity = EnmityFollowMode.FacingOnly, "双分摊后恢复一仇转向");
                 AddDialogueAndAutos(timeline);
@@ -313,7 +313,7 @@ namespace Simulant.Content.U7a.Presets
 
             private static int LineHelper(int index, int side) => FulgentBladeHelper + index * 2 + side;
 
-            private void ResolveLine(int index, uint action, Vector2 position, float heading, string name)
+            private void ResolveLine(int index, ActionId action, Vector2 position, float heading, string name)
             {
                 var helper = _fight.Helper(index, position, heading);
                 _fight.Run(new AreaMechanic(name, _lineArea, position)

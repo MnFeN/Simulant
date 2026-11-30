@@ -20,7 +20,7 @@ namespace Simulant.Content.U7b.Presets
             timeline.At(0, () =>
             {
                 MapEffect(0x11, 8);
-                _casters[0].Cast(0xBABC);
+                _casters[0].Cast(ActionId.遗弃末世);
             }, "遗弃末世读条");
 
             timeline.At(6.961, () => MapEffect(0x11, 2), "遗弃末世全屏效果");
@@ -43,7 +43,7 @@ namespace Simulant.Content.U7b.Presets
             for (var pair = 0; pair < 4; pair++)
                 AddEndAttacks(timeline, pair);
 
-            timeline.At(108.043, () => _casters[0].Cast(0xBABD), "制裁之光读条");
+            timeline.At(108.043, () => _casters[0].Cast(ActionId.制裁之光), "制裁之光读条");
 
             timeline.At(113.043, () =>
             {
@@ -91,7 +91,7 @@ namespace Simulant.Content.U7b.Presets
             {
                 // 上轮跳跃已改变实际落点；新一轮通过收包恢复中心与朝北面向。
                 _casters[0].ActorMove(new Vector3(ForsakenPlan.Center, _casters[0].Pos3D.Z), (float)Math.PI);
-                _casters[0].Cast(round.FutureEnd ? 0xBAD2u : 0xBAD3u);
+                _casters[0].Cast(round.FutureEnd ? ActionId.未来终结_读条 : ActionId.过去终结_读条);
             }, $"第 {pair + 1} 次{(round.FutureEnd ? "未来" : "过去")}终结读条");
 
             timeline.At(RowMin(JumpHit, pair) - 0.09, () =>

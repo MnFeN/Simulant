@@ -15,7 +15,7 @@ namespace Simulant.Content.U7a.Presets
     {
         private readonly double[] _puddleReadyAt = new double[4];
 
-        private AreaMechanic Targeted(string name, uint action, int target, int[] expected, int helper,
+        private AreaMechanic Targeted(string name, ActionId action, int target, int[] expected, int helper,
             ActionArea? area = null, Action<MechanicResult> visual = null)
         {
             var mechanic = new AreaMechanic(name, area ?? ActionArea.FromAction(action), centerSlot: target)
@@ -26,12 +26,12 @@ namespace Simulant.Content.U7a.Presets
             return WithTargetEffects(mechanic, action, target, expected, helper, visual);
         }
 
-        private AreaMechanic WithTargetEffects(AreaMechanic mechanic, uint action, int target, int[] expected, int helper,
+        private AreaMechanic WithTargetEffects(AreaMechanic mechanic, ActionId action, int target, int[] expected, int helper,
             Action<MechanicResult> visual = null)
         {
             mechanic.Visual = result =>
             {
-                if (action == 黑暗狂水.ActionId || action == 40277)
+                if (action == ActionId.黑暗狂水_分摊 || action == ActionId.黑暗神圣)
                     EntityManager.MarkUnderfilledStack(result.HitActors.ToArray(), expected.Length, _gaia);
                 if (visual != null)
                     visual(result);
@@ -73,27 +73,27 @@ namespace Simulant.Content.U7a.Presets
         private void ResolveSand(int wave)
         {
             EntityManager.RunMechanic(new MechanicGroup(Enumerable.Range(0, 6).Where(i => _plan.HourglassWave(i) == wave)
-                .Select(i => Avoid($"第 {wave + 1} 组沙漏", ActionArea.FromAction(40299), _plan.Hourglass(i))))
+                .Select(i => Avoid($"第 {wave + 1} 组沙漏", ActionArea.FromAction(ActionId.巨漩涡), _plan.Hourglass(i))))
             {
                 Name = "沙漏范围判定"
             });
         }
 
         private void ResolveWave(int wave, int step) => EntityManager.RunMechanic(Avoid($"第 {wave + 1} 组光波第 {step + 1} 次",
-            ActionArea.FromAction(step == 0 ? 40252u : 40253u), _plan.WavePosition(wave, step), Heading(_plan.WaveDirection(wave))));
+            ActionArea.FromAction(step == 0 ? ActionId.光之巨浪_首段 : ActionId.光之巨浪_后续), _plan.WavePosition(wave, step), Heading(_plan.WaveDirection(wave))));
         private void ResolveWater()
         {
             var slot = _plan.Slot(CrystalDebuff.BlueWater);
             var expected = _plan.WaterGroup;
             var water = 黑暗狂水.CreateStack(EntityManager, "黑暗狂水四人分摊", slot, expected);
-            EntityManager.RunMechanic(WithTargetEffects(water, 黑暗狂水.ActionId, slot, expected, 0));
+            EntityManager.RunMechanic(WithTargetEffects(water, ActionId.黑暗狂水_分摊, slot, expected, 0));
         }
 
         private void ResolveEarth()
         {
             var slot = _plan.Slot(CrystalDebuff.BlueEarth);
-            ClearStatus(slot, 2454);
-            EntityManager.RunMechanic(Targeted("黑暗神圣五人分摊", 40277, slot, _plan.EarthGroup, 0));
+            ClearStatus(slot, StatusId.延迟咏唱黑暗神圣);
+            EntityManager.RunMechanic(Targeted("黑暗神圣五人分摊", ActionId.黑暗神圣, slot, _plan.EarthGroup, 0));
         }
 
         private void ResolveIceWindDark()
@@ -114,7 +114,7 @@ namespace Simulant.Content.U7a.Presets
                 ClearStatus(slot, P42时间结晶Plan.Status(debuff));
 
                 if (debuff == CrystalDebuff.BlueDark)
-                    mechanics.Add(Targeted("暗炎喷发分散", 40274, slot, new[]
+                    mechanics.Add(Targeted("暗炎喷发分散", ActionId.暗炎喷发_结算, slot, new[]
                     {
                     slot
                     }, slot));
@@ -124,7 +124,7 @@ namespace Simulant.Content.U7a.Presets
                     {
                         slot
                     };
-                    var mechanic = Targeted("黑暗暴风击退", 40280, slot, expected, slot, ActionArea.Circle(15));
+                    var mechanic = Targeted("黑暗暴风击退", ActionId.黑暗暴风, slot, expected, slot, ActionArea.Circle(15));
                     var visual = mechanic.Visual;
 
                     mechanic.Visual = result =>
@@ -140,8 +140,8 @@ namespace Simulant.Content.U7a.Presets
                 else
                 {
                     // 该动作没有预兆行；内圈按上游机制定义取 3 米，外圈仍读取技能表。
-                    var mechanic = Avoid(P42时间结晶Plan.Roles[slot] + " 的黑暗冰封", ActionArea.FromAction(40279, innerRadius: 3), Party[slot].JudgementPosition, target: slot);
-                    mechanic.Visual = result => Effect(target, 40279, target, result.HitActors);
+                    var mechanic = Avoid(P42时间结晶Plan.Roles[slot] + " 的黑暗冰封", ActionArea.FromAction(ActionId.黑暗冰封, innerRadius: 3), Party[slot].JudgementPosition, target: slot);
+                    mechanic.Visual = result => Effect(target, ActionId.黑暗冰封, target, result.HitActors);
                     mechanics.Add(ProtectCrystal(mechanic, slot));
                 }
             }
@@ -199,7 +199,7 @@ namespace Simulant.Content.U7a.Presets
         {
             var side = head == 0 ? -1 : 1;
             var expected = _plan.Red(_headHits[head] == 0 ? CrystalDebuff.RedIce : CrystalDebuff.RedWind, side);
-            var area = ActionArea.FromAction(40241);
+            var area = ActionArea.FromAction(ActionId.圣龙气息);
             var name = $"{P42时间结晶Plan.Roles[slot]} 的第 {_headHits[head] + 1} 次龙头接触爆炸";
 
             EntityManager.RunMechanic(ProtectCrystal(new AreaMechanic(name, area, center)
@@ -212,7 +212,7 @@ namespace Simulant.Content.U7a.Presets
                     // 辅助施法者立即定位到本次碰撞处；ActorMove 的插值尚未结束时不能播放原地特效。
                     helper.ActorSetPos(new Vector3(center, 0), 0);
                     // 实战的圣龙气息用 ActionEffect8，单人命中也记录 16 行。
-                    helper.Execute(40241, result.HitActors, packetTargetCapacity: 8);
+                    helper.Execute(ActionId.圣龙气息, result.HitActors, packetTargetCapacity: 8);
                 },
                 Failed = result =>
                 {
@@ -239,7 +239,7 @@ namespace Simulant.Content.U7a.Presets
 
                     if (_headHits[head] == 2)
                     {
-                        _heads[head].Execute(40244);
+                        _heads[head].Execute(ActionId.龙头_退场);
                         Scheduler.ScheduleAfter(0.7, () =>
                         {
                             _heads[head].Entity.DisableDraw();
@@ -311,7 +311,7 @@ namespace Simulant.Content.U7a.Presets
             }
         }
 
-        private ushort DragonCurseStatus(int slot) => _plan.IsRed(slot) ? (ushort)3263 : (ushort)3264;
+        private StatusId DragonCurseStatus(int slot) => _plan.IsRed(slot) ? StatusId.圣龙爪 : StatusId.圣龙牙;
 
         private void CleanseDragonCurse(int slot)
         {
@@ -349,9 +349,9 @@ namespace Simulant.Content.U7a.Presets
         {
             var hit = new 碎灵一击(EntityManager, Self, _crystal, Random);
             var target = hit.Target;
-            var mechanic = Targeted(碎灵一击.Name, 碎灵一击.ActionId, target.Slot, new[] { target.Slot }, 0,
+            var mechanic = Targeted(碎灵一击.Name, ActionId.碎灵一击_结算, target.Slot, new[] { target.Slot }, 0,
                 hit.Area, hit.KnockbackFrom(target.Actor.Pos));
-            mechanic.Started = _ => _gaia.ExecuteActionEffect(碎灵一击.ActionId, target.Actor);
+            mechanic.Started = _ => _gaia.ExecuteActionEffect(ActionId.碎灵一击_结算, target.Actor);
             hit.Resolve(mechanic);
         }
 
@@ -369,10 +369,10 @@ namespace Simulant.Content.U7a.Presets
                     if (wave == 0)
                         _firstFront = front;
                     foreach (var slot in front)
-                        Status(slot, 2941, 6);
+                        Status(slot, StatusId.魔法受伤加重, 6);
                 },
                 afterMovement: () => CheckWingOrder(wave, order, front), name: "圣翼命中与击退");
-            _shiva.Execute(40332);
+            _shiva.Execute(ActionId.神圣之翼_击退);
 
             foreach (var actor in Party)
                 actor.SuspendBehavior(wave == 0 ? 6.9 : 2.4);

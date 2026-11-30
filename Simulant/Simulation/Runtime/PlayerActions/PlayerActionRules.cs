@@ -55,6 +55,10 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             where TActionId : struct, Enum
             => SpecialAnimationLocks.Add(Convert.ToUInt32(actionId), animationLock);
 
+        internal static float GetAnimationLock<TActionEnum>(ActionRequest request, TActionEnum actionId)
+            where TActionEnum : struct, Enum
+            => GetAnimationLock(request, Convert.ToUInt32(actionId));
+
         /// <summary>为本机技能回包选择动画锁。读条用 0.1 秒，瞬发优先查特殊值，默认 0.6 秒。</summary>
         /// <remarks>
         /// ActionEffectHandler.Receive 的本机技能结算分支读取 Header.AnimationLock 并更新本机计时器。
@@ -87,6 +91,12 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             return gauge.As<TGauge>();
         }
 
+        internal static void ResolvePlayerAction<TActionEnum>(Character player, ActionRequest request,
+            Character animationTarget, List<ActionEffect> effects, TActionEnum actionId,
+            IReadOnlyList<(Character Target, List<ActionEffect> Effects)> areaHits = null)
+            where TActionEnum : struct, Enum
+            => ResolvePlayerAction(player, request, animationTarget, effects, areaHits, Convert.ToUInt32(actionId));
+
         /// <summary>提交本机技能的单目标或范围结算。范围打空时传入空的目标列表。</summary>
         internal static void ResolvePlayerAction(Character player, ActionRequest request, Character animationTarget,
             List<ActionEffect> effects, IReadOnlyList<(Character Target, List<ActionEffect> Effects)> areaHits = null,
@@ -104,6 +114,11 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
         internal static void AddDamage(List<ActionEffect> effects, ActionRequest request, byte weaponAttackType)
             => AddDamage(effects, request.ActionId, weaponAttackType);
+
+        internal static void AddDamage<TActionEnum>(List<ActionEffect> effects, TActionEnum actionId,
+            byte weaponAttackType, ushort amount = DefaultDamage)
+            where TActionEnum : struct, Enum
+            => AddDamage(effects, Convert.ToUInt32(actionId), weaponAttackType, amount);
 
         internal static void AddDamage(List<ActionEffect> effects, uint actionId, byte weaponAttackType,
             ushort amount = DefaultDamage)
@@ -227,6 +242,13 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         internal static (Character Target, List<ActionEffect> Effects)[] CreateHits(IEnumerable<Character> targets)
             => targets.Take(ActionEffectHandler.MaxTargets).Select(target => (target, new List<ActionEffect>())).ToArray();
 
+        internal static (Character Target, List<ActionEffect> Effects)[] AddAreaDamage<TActionEnum>(Character player,
+            ActionRequest request, byte weaponAttackType, TActionEnum damageActionId, Vector2? areaOrigin = null,
+            ActionArea? shape = null, byte decayPercent = 0, Character selectedTarget = null)
+            where TActionEnum : struct, Enum
+            => AddAreaDamage(player, request, weaponAttackType, areaOrigin, shape, decayPercent, selectedTarget,
+                Convert.ToUInt32(damageActionId));
+
         /// <summary>对范围内的敌人添加伤害，按命中顺序返回各目标的效果。</summary>
         /// <remarks>
         /// 命中列表按到范围原点的水平距离从近到远排序。圆形按圆心，扇形按扇形顶点；
@@ -299,12 +321,12 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     origin = pet.Pos;
                 var delta = target.Pos - pet.Pos;
                 var facing = (float)Math.Atan2(delta.X, delta.Y);
-                var area = ActionArea.FromAction(actionId, pet.Entity.HitboxRadius);
+                var area = ActionArea.FromAction(action, pet.Entity.HitboxRadius);
                 targets = targets.Concat(GetAreaEnemies(area, origin, facing).Where(enemy => enemy.Identity != target.Identity));
             }
 
             var hits = CreateAreaDamageHits(targets, origin, actionId, weaponAttackType, falloffPercent, target);
-            Entities.ResolvePetAction(pet, actionId, target, hits);
+            Entities.ResolvePetAction(pet, action, target, hits);
         }
 
         internal static bool TryGetEnemySpell(Character player, ActionRequest request, out Character target, out int mpCost)
@@ -409,7 +431,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
         internal static void ApplyStatus<TStatusEnum>(Character source, Character target, TStatusEnum status, float seconds,
             ushort param = 0) where TStatusEnum : struct, Enum
-            => Entities.SetStatus(Entities.Attach(target), Convert.ToUInt16(status), seconds, param, Entities.Attach(source));
+            => Entities.SetStatus(Entities.Attach(target), status, seconds, param, Entities.Attach(source));
 
         internal static bool TryGetStatus<TStatusEnum>(Character source, Character target, TStatusEnum status,
             out Status native) where TStatusEnum : struct, Enum
@@ -435,7 +457,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
         internal static bool HasStatus<TStatusEnum>(Character player, TStatusEnum status)
             where TStatusEnum : struct, Enum
-            => player.HasStatus(Convert.ToUInt16(status));
+            => player.HasStatus(status);
 
         internal static bool RequireStatus<TStatusEnum>(Character player, ActionRequest request, TStatusEnum status)
             where TStatusEnum : struct, Enum
@@ -473,8 +495,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
             var actor = Entities.Attach(player);
             var next = (ushort)(stacks - 1);
-            if (Entities.TryGetOwnedStatus(actor, statusId, out _, out var remaining))
-                Entities.SetStatus(actor, statusId, remaining, next, actor);
+            if (Entities.TryGetOwnedStatus(actor, status, out _, out var remaining))
+                Entities.SetStatus(actor, status, remaining, next, actor);
             else
                 player.ActorControl(ActorControlCategory.UpdateEffect, (uint)slot, statusId, next);
         }
@@ -485,7 +507,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         {
             var statusId = Convert.ToUInt16(status);
             var actor = Entities.Attach(player);
-            Entities.SetStatus(actor, statusId, seconds, param, actor, lockMovement: null, breaksOnDamage: breaksOnDamage);
+            Entities.SetStatus(actor, status, seconds, param, actor, lockMovement: null, breaksOnDamage: breaksOnDamage);
             effects.Add(new ActionEffect
             {
                 Type = 0x0F,
@@ -513,9 +535,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             TStatusEnum status, float seconds, byte effectParam = 0, byte param = 0, bool breaksOnDamage = false)
             where TStatusEnum : struct, Enum
         {
-            var statusId = Convert.ToUInt16(status);
             var source = Entities.Attach(player);
-            effects.Add(Entities.SetActionStatus(source, Entities.Attach(target), statusId, seconds, param,
+            effects.Add(Entities.SetActionStatus(source, Entities.Attach(target), status, seconds, param,
                 effectParam, breaksOnDamage));
         }
 
@@ -530,12 +551,12 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             Action<Character, PlayerActionResult> onAction = null, Action<Character> onBreak = null,
             Action<Character> onExpire = null, Action<Character> onTick = null)
             where TStatusEnum : struct, Enum
-            => Entities.ObserveStatus(player, target, Convert.ToUInt16(status), onAction, onBreak, onExpire, onTick);
+            => Entities.ObserveStatus(player, target, status, onAction, onBreak, onExpire, onTick);
 
         /// <summary>仅模拟指定护盾被击破，可用于不扣本机血量的练习。</summary>
         internal static bool BreakShield<TStatusEnum>(Character target, TStatusEnum status)
             where TStatusEnum : struct, Enum
-            => Entities.BreakShields(target, Convert.ToUInt16(status));
+            => Entities.BreakShields(target, status);
 
         /// <summary>添加随统一三秒刻度结算的持续伤害或治疗。治疗更新实际生命值。</summary>
         internal static void AddHoTDoT<TStatusEnum>(Character source, Character target, List<ActionEffect> effects,
@@ -543,10 +564,14 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             where TStatusEnum : struct, Enum
         {
             AddTargetStatus(source, target, effects, status, seconds);
-            var statusId = Convert.ToUInt16(status);
             ObserveStatus(source, target, status,
-                onTick: statusTarget => ApplyPeriodicEffect(source, statusTarget, statusId, amount, isHealing));
+                onTick: statusTarget => ApplyPeriodicEffect(source, statusTarget, status, amount, isHealing));
         }
+
+        internal static void ApplyPeriodicEffect<TStatusEnum>(Character source, Character target, TStatusEnum statusId,
+            ushort amount, bool isHealing)
+            where TStatusEnum : struct, Enum
+            => ApplyPeriodicEffect(source, target, Convert.ToUInt16(statusId), amount, isHealing);
 
         /// <summary>向单个目标结算一次持续伤害或治疗，状态和地面效果共用。</summary>
         internal static void ApplyPeriodicEffect(Character source, Character target, ushort statusId, ushort amount, bool isHealing)
@@ -563,7 +588,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         internal static void OfferRaise<TActionEnum>(Character player, Character target, List<ActionEffect> effects,
             TActionEnum action) where TActionEnum : struct, Enum
         {
-            const ushort status = (ushort)GeneralActions.StatusId.复活;
+            const GeneralActions.StatusId status = GeneralActions.StatusId.复活;
             // 国服复活结算先附加 60 秒状态，效果槽记录 Param1 = 20、Param2 = 8。
             Entities.SetStatus(Entities.Attach(target), status, 60, 8, Entities.Attach(player));
             effects.Add(new ActionEffect
@@ -571,7 +596,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 Type = 0x0E,
                 Param1 = 20,
                 Param2 = 8,
-                Value = status
+                Value = (ushort)status
             });
             AddWeaponCombo(effects, action);
         }

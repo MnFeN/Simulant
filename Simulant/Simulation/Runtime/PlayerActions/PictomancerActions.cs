@@ -105,7 +105,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
         internal override void OnUpdate(Character player)
         {
-            if (Entities.TryGetGroundEffect(player, (uint)ActionId.星空构想, out var field))
+            if (Entities.TryGetGroundEffect(player, ActionId.星空构想, out var field))
                 UpdateInspirationForPlayer(player, field.Contains(player));
         }
 
@@ -426,16 +426,16 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             }
 
             var actor = Entities.Attach(player);
-            if (!Entities.TryGetOwnedStatus(actor, (ushort)StatusId.绘画装置, out _, out var seconds) || seconds < 0.5f)
-                Entities.SetStatus(actor, (ushort)StatusId.绘画装置, 5, 0, actor);
+            if (!Entities.TryGetOwnedStatus(actor, StatusId.绘画装置, out _, out var seconds) || seconds < 0.5f)
+                Entities.SetStatus(actor, StatusId.绘画装置, 5, 0, actor);
         }
 
         private static void RemoveInspiration(Character player)
-            => Entities.RemoveStatus(Entities.Attach(player), (ushort)StatusId.绘画装置);
+            => Entities.RemoveStatus(Entities.Attach(player), StatusId.绘画装置);
 
         private static void ConsumeInspiration(Character player, List<ActionEffect> effects)
         {
-            if (!Entities.TryGetGroundEffect(player, (uint)ActionId.星空构想, out var field) || !field.Contains(player))
+            if (!Entities.TryGetGroundEffect(player, ActionId.星空构想, out var field) || !field.Contains(player))
                 return;
 
             var stacks = GetStacks(player, StatusId.绘灵幻景);
@@ -457,7 +457,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 return;
             foreach (var hit in hits)
                 AddHealing(hit.Target, hit.Effects, 10000);
-            Entities.ResolveActionResults(player, null, target, (uint)ActionId.天星棱光治疗, hits);
+            Entities.ResolveActionResults(player, null, target, ActionId.天星棱光治疗, hits);
         }
 
         private static ushort GetStacks(Character player, StatusId status)

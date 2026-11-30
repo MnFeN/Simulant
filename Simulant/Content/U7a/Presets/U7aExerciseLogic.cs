@@ -177,21 +177,23 @@ namespace Simulant.Content.U7a.Presets
                 Move(slot, destination(slot), arrive, hold, urgent, gapClose);
         }
 
-        protected void Status(int slot, ushort status, float seconds, ushort param = 0)
+        protected void Status(int slot, StatusId status, float seconds, ushort param = 0)
             => EntityManager.SetStatus(Party[slot], status, seconds, param, Oracle);
-        protected void ClearStatus(int slot, ushort status) => EntityManager.RemoveStatus(Party[slot], status);
+
+        protected void ClearStatus(int slot, StatusId status) => EntityManager.RemoveStatus(Party[slot], status);
+
         protected void Icon(int slot, uint icon) => Party[slot].ActorControl(ActorControlCategory.TargetIcon, icon, Party[slot].Id);
 
         protected void ApplyDelayedDarkWater(int slot, float duration, float markerDuration)
         {
-            Status(slot, 黑暗狂水.StatusId, duration);
+            Status(slot, StatusId.延迟咏唱黑暗狂水, duration);
             // 无名状态的循环特效在最终分摊头标出现前显示延迟水。
-            Status(slot, 黑暗狂水.MarkerStatusId, markerDuration);
+            Status(slot, StatusId.黑暗狂水_头标, markerDuration);
         }
 
         protected void ShowDarkWaterStackMarker(int slot)
         {
-            ClearStatus(slot, 黑暗狂水.MarkerStatusId);
+            ClearStatus(slot, StatusId.黑暗狂水_头标);
             Icon(slot, 184);
         }
 
@@ -235,13 +237,14 @@ namespace Simulant.Content.U7a.Presets
             return actor;
         }
 
-        protected void PointEffect(int helper, uint action, Vector2 position, float heading = 0,
+        protected void PointEffect(int helper, ActionId action, Vector2 position, float heading = 0,
             IEnumerable<SimActor> hitTargets = null)
         {
             var actor = Helper(helper, position, heading);
             actor.ExecuteActionEffect(action, actor, heading, hitTargets);
         }
-        protected void TargetEffect(int helper, uint action, int target, IEnumerable<SimActor> hitTargets = null)
+
+        protected void TargetEffect(int helper, ActionId action, int target, IEnumerable<SimActor> hitTargets = null)
             => Helper(helper, Party[target].Pos).ExecuteActionEffect(action, Party[target], hitTargets: hitTargets);
 
         protected void Run(SimMechanic mechanic) => EntityManager.RunMechanic(mechanic);
@@ -253,7 +256,7 @@ namespace Simulant.Content.U7a.Presets
                 Run(group.Count == 1 ? group[0] : new MechanicGroup(group));
         }
 
-        protected AreaMechanic Avoid(string name, uint action, Vector2 center, int? helper = null, ActionArea? area = null, float heading = 0,
+        protected AreaMechanic Avoid(string name, ActionId action, Vector2 center, int? helper = null, ActionArea? area = null, float heading = 0,
             MechanicFailureSeverity severity = MechanicFailureSeverity.Fatal)
             => new AreaMechanic(name, area ?? ActionArea.FromAction(action), center)
             {
@@ -274,21 +277,21 @@ namespace Simulant.Content.U7a.Presets
 
         protected AreaMechanic DarkWaterStack(string name, int target, IEnumerable<int> expected)
             => WithStackEffects(黑暗狂水.CreateStack(EntityManager, name, target, expected),
-                黑暗狂水.ActionId, target, expected);
+                ActionId.黑暗狂水_分摊, target, expected);
 
-        protected AreaMechanic Stack(string name, int target, int minimum, IEnumerable<int> expected, uint action)
+        protected AreaMechanic Stack(string name, int target, int minimum, IEnumerable<int> expected, ActionId action)
             => WithStackEffects(new AreaMechanic(name, ActionArea.FromAction(action), centerSlot: target)
             {
                 MinPlayers = minimum
             }, action, target, expected);
 
-        private AreaMechanic WithStackEffects(AreaMechanic stack, uint action, int target, IEnumerable<int> expected)
+        private AreaMechanic WithStackEffects(AreaMechanic stack, ActionId action, int target, IEnumerable<int> expected)
         {
             stack.FailureSeverity = MechanicFailureSeverity.Warning;
             stack.Visual = result =>
             {
                 TargetEffect(target, action, target, result.HitActors);
-                if (action == 黑暗狂水.ActionId || action == 40277)
+                if (action == ActionId.黑暗狂水_分摊 || action == ActionId.黑暗神圣)
                     EntityManager.MarkUnderfilledStack(result.HitActors.ToArray(), stack.RequiredPlayers ?? stack.MinPlayers.Value, Oracle);
             };
             stack.Failed = result => Report(result.DescribeFailure(stack.Name, expected, target)
@@ -296,7 +299,7 @@ namespace Simulant.Content.U7a.Presets
             return ProtectCrystal(stack, target);
         }
 
-        protected AreaMechanic Spread(string name, int target, uint action = 40274, bool protectCrystal = true, ActionArea? area = null)
+        protected AreaMechanic Spread(string name, int target, ActionId action = ActionId.暗炎喷发_结算, bool protectCrystal = true, ActionArea? area = null)
         {
             var mechanic = new AreaMechanic(name, area ?? ActionArea.FromAction(action), centerSlot: target)
             {
@@ -328,11 +331,11 @@ namespace Simulant.Content.U7a.Presets
             var target = hit.Target;
             var landing = JumpLanding(source, target.Position);
             var heading = Heading(target.Position - source.Pos);
-            var mechanic = Spread(碎灵一击.Name, target.Slot, 碎灵一击.ActionId, protectCrystal: false, area: hit.Area);
+            var mechanic = Spread(碎灵一击.Name, target.Slot, ActionId.碎灵一击_结算, protectCrystal: false, area: hit.Area);
             mechanic.Started = _ =>
             {
                 source.ActorMove(source.Entity.Pos3D, heading, 0);
-                source.ExecuteActionEffect(碎灵一击.ActionId, target.Actor, heading);
+                source.ExecuteActionEffect(ActionId.碎灵一击_结算, target.Actor, heading);
                 Scheduler.ScheduleRelativeToNode(0.716, () =>
                 {
                     if (source.IsActive)

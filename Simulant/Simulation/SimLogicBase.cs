@@ -399,6 +399,11 @@ namespace Simulant.Simulation
             }
         }
 
+        protected void DummyCast<TActionEnum>(Vector3 pos, float heading, TActionEnum abilityId, float despawnSeconds,
+            float omenDelay = 0, Action onCast = null)
+            where TActionEnum : struct, Enum
+            => DummyCast(pos, heading, Convert.ToUInt32(abilityId), despawnSeconds, omenDelay, onCast);
+
         protected void DummyCast(Vector3 pos, float heading, uint abilityId, float despawnSeconds,
             float omenDelay = 0, Action onCast = null)
         {
@@ -414,6 +419,11 @@ namespace Simulant.Simulation
                 onCast?.Invoke();
             });
         }
+
+        protected void DummyExecute<TActionEnum>(Vector3 pos, float heading, TActionEnum abilityId,
+            float despawnSeconds, Action onExecuted = null)
+            where TActionEnum : struct, Enum
+            => DummyExecute(pos, heading, Convert.ToUInt32(abilityId), despawnSeconds, onExecuted);
 
         protected void DummyExecute(Vector3 pos, float heading, uint abilityId, float despawnSeconds, Action onExecuted = null)
         {

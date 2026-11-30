@@ -16,11 +16,6 @@ namespace Simulant.Content.U7a.Presets
     {
         protected sealed class LightRampantRound
         {
-            private const ushort Lightsteeped = 2257;
-            private const ushort Chains = 4157;
-            private const ushort Curse = 4158;
-            private const ushort Weight = 4159;
-            private const uint Lightsteep = 0x9D18;
             private const double AssignLightAt = 5.825;
             private const double FirstTowerHit = 16.154;
             private const double PowerfulLightAt = 21.883;
@@ -73,13 +68,13 @@ namespace Simulant.Content.U7a.Presets
                 timeline.At(0, () =>
                 {
                     _fight.Oracle.ActorMove(_fight.Oracle.Pos3D, (float)Math.PI, 90);
-                    CastFrom(_fight.Oracle, 0x9D14, 4.7f, (float)Math.PI);
+                    CastFrom(_fight.Oracle, ActionId.光之失控, 4.7f, (float)Math.PI);
                     Voice(_fight.Oracle, 8205524);
                     var radius = _fight.Oracle.Entity.HitboxRadius;
                     _openingRadius = radius >= 1.5f && !float.IsInfinity(radius) ? radius : DefaultOpeningRadius;
                     _fight.MoveAll(slot => _plan.OpeningArea(Center, slot, _openingRadius), 4.7, AssignLightAt, urgent: true);
                 }, "光之失控读条及语音");
-                timeline.At(4.971, () => _fight.Oracle.ExecuteActionEffect(0x9D14, _fight.Oracle, null, _fight.Party, 8, 3.1f), "光之失控全屏伤害");
+                timeline.At(4.971, () => _fight.Oracle.ExecuteActionEffect(ActionId.光之失控, _fight.Oracle, null, _fight.Party, 8, 3.1f), "光之失控全屏伤害");
                 timeline.At(AssignLightAt, AssignLight, "连线、光之锤、光之重负与初始层数");
                 timeline.At(8.045, OpenOuterTowers, "外圈六塔出现");
                 timeline.At(8.124, () => Play(_fight.Oracle, 4581), "冰巫女隐去");
@@ -139,15 +134,15 @@ namespace Simulant.Content.U7a.Presets
             {
                 timeline.At(35.0, () => _fight.MoveAll(slot => Spot(Center + BanishOffset(slot, true), PositionTolerance), 40, 43.3), "八方分散准备光之波动");
                 timeline.At(37.13, () => _fight.Oracle.SetTargetable(true), "冰巫女恢复可选中");
-                timeline.At(37.223, () => CastFrom(_fight.Oracle, 0x9CFD, 4.7f), "光之波动读条");
-                timeline.At(42.208, () => _fight.Oracle.ExecuteActionEffect(0x9CFD, _fight.Oracle, null, null, 1, 3.1f), "光之海啸读条结算");
+                timeline.At(37.223, () => CastFrom(_fight.Oracle, ActionId.光之海啸_读条, 4.7f), "光之波动读条");
+                timeline.At(42.208, () => _fight.Oracle.ExecuteActionEffect(ActionId.光之海啸_读条, _fight.Oracle, null, null, 1, 3.1f), "光之海啸读条结算");
                 timeline.At(43.119, () =>
-                    _fight.Run(_fight.HouseOfLight(PartySnapshot.Capture(_fight.Party), Center, 0, P23光之失控Plan.PartySlots, 0x9CFC, GrantStacks)),
+                    _fight.Run(_fight.HouseOfLight(PartySnapshot.Capture(_fight.Party), Center, 0, P23光之失控Plan.PartySlots, ActionId.光之海啸_失控扇形, GrantStacks)),
                     "最后八道光之波动及光层");
                 timeline.At(44.5, () =>
                 {
                     for (var slot = 0; slot < 8; slot++)
-                        _fight.ClearStatus(slot, Lightsteeped);
+                        _fight.ClearStatus(slot, StatusId.过量光);
                 }, "光之失控结束");
             }
 
@@ -162,13 +157,13 @@ namespace Simulant.Content.U7a.Presets
                 {
                     var slot = _plan.Chain[i];
                     _fight.Party[slot].TetherTo(_fight.Party[_plan.Chain[(i + 1) % _plan.Chain.Length]], 110);
-                    _fight.Status(slot, Chains, 10);
+                    _fight.Status(slot, StatusId.无尽光之锁, 10);
                 }
                 for (var slot = 0; slot < 8; slot++)
                     if (_stacks[slot] != 0)
-                        _fight.Status(slot, Lightsteeped, 36, (ushort)_stacks[slot]);
+                        _fight.Status(slot, StatusId.过量光, 36, (ushort)_stacks[slot]);
                 foreach (var target in _plan.Weights)
-                    _fight.Status(target, Weight, 16);
+                    _fight.Status(target, StatusId.强光之兆, 16);
                 foreach (var slot in _plan.Baits)
                     _fight.Icon(slot, 375);
 
@@ -257,7 +252,7 @@ namespace Simulant.Content.U7a.Presets
                         Visual = result =>
                         {
                             var helper = _fight.Helper(side + 6, position);
-                            helper.ExecuteActionEffect(0x9D1A, _fight.Party[slot], 0, result.HitActors, 8, 1.6f);
+                            helper.ExecuteActionEffect(ActionId.光流侵蚀, _fight.Party[slot], 0, result.HitActors, 8, 1.6f);
                             _fight.Vulnerability(result, helper, 0.956f);
                             _fight.AddIcePuddle(wave * 2 + side, position, PuddleRadius,
                                 PuddleSpawnAt(wave), PuddleFadeAt(wave), PuddleRemovalAt(wave));
@@ -280,8 +275,8 @@ namespace Simulant.Content.U7a.Presets
                 for (var i = 0; i < _plan.Chain.Length; i++)
                 {
                     var slot = _plan.Chain[i];
-                    _fight.ClearStatus(slot, Chains);
-                    _fight.Status(slot, Curse, 9);
+                    _fight.ClearStatus(slot, StatusId.无尽光之锁);
+                    _fight.Status(slot, StatusId.无尽光之束缚, 9);
                     _fight.Party[slot].TetherTo(_fight.Party[_plan.Chain[(i + 1) % _plan.Chain.Length]], 111);
                 }
             }
@@ -299,7 +294,7 @@ namespace Simulant.Content.U7a.Presets
                     if (!dead && (_fight.Now < CurseAt || Vector2.DistanceSquared(snapshot.Get(first).Position, snapshot.Get(second).Position)
                         >= ChainBreakDistance * ChainBreakDistance))
                         continue;
-                    _fight.GroundEffect(6, 0x9D17, snapshot.Get(first).Position, _fight.Party);
+                    _fight.GroundEffect(6, ActionId.光之束缚, snapshot.Get(first).Position, _fight.Party);
                     _fight.ApplyDamageDown(P23光之失控Plan.PartySlots, _fight.Helpers[6]);
                     CancelChains();
                     _fight.Report(MechanicError.Rule("无尽光连线", new[] { first, second },
@@ -317,8 +312,8 @@ namespace Simulant.Content.U7a.Presets
                 {
                     if (_fight.Party[slot].IsActive)
                         _fight.Party[slot].CancelTether();
-                    _fight.ClearStatus(slot, Chains);
-                    _fight.ClearStatus(slot, Curse);
+                    _fight.ClearStatus(slot, StatusId.无尽光之锁);
+                    _fight.ClearStatus(slot, StatusId.无尽光之束缚);
                 }
                 _chainsVisible = false;
             }
@@ -345,10 +340,10 @@ namespace Simulant.Content.U7a.Presets
             private AreaMechanic ResolveTower(int helperIndex, Vector2 center, int[] expected)
                 => _fight.HitArea(expected.Length == 1 ? "外圈光塔" : "中央四人塔", TowerArea, center, 0, result =>
                 {
-                    _fight.GroundEffect(helperIndex, 0x9D15, center, result.HitActors);
+                    _fight.GroundEffect(helperIndex, ActionId.侵蚀光, center, result.HitActors);
                     if (result.Participants.Count < expected.Length)
                     {
-                        _fight.GroundEffect(helperIndex, 0x9D16, center, _fight.Party);
+                        _fight.GroundEffect(helperIndex, ActionId.曝露光, center, _fight.Party);
                         _fight.ApplyDamageDown(P23光之失控Plan.PartySlots, _fight.Helpers[helperIndex]);
                     }
                     GrantStacks(result, _fight.Helpers[helperIndex]);
@@ -361,7 +356,7 @@ namespace Simulant.Content.U7a.Presets
                     if (_stacks[player.Slot] >= 5)
                         continue;
                     var stacks = ++_stacks[player.Slot];
-                    _fight.RefreshStatus(player.Slot, Lightsteeped, 36, source, (ushort)stacks);
+                    _fight.RefreshStatus(player.Slot, StatusId.过量光, 36, source, (ushort)stacks);
                     if (stacks == 5)
                         ResolveLightsteep(player, source);
                 }
@@ -370,11 +365,11 @@ namespace Simulant.Content.U7a.Presets
             private void ResolveLightsteep(PartyMemberSnapshot player, SimActor source)
             {
                 var snapshot = PartySnapshot.Capture(_fight.Party);
-                var hits = snapshot.InArea(ActionArea.FromAction(Lightsteep), player.Position);
+                var hits = snapshot.InArea(ActionArea.FromAction(ActionId.过量光), player.Position);
                 // 在层数增加的同刻将辅助施法者移到玩家脚下，随后以该玩家为主目标结算。
                 _fight.Dummy(new Vector3(player.Position, 0), 0, actor =>
                 {
-                    actor.ExecuteActionEffect(Lightsteep, player.Actor, 0, hits.Select(hit => hit.Actor), 8, 2.1f);
+                    actor.ExecuteActionEffect(ActionId.过量光, player.Actor, 0, hits.Select(hit => hit.Actor), 8, 2.1f);
                     _fight.Scheduler.ScheduleAfter(2.1, () => _fight.EntityManager.Delete(actor), "回收过量光辅助施法者");
                 }, _fight.HelperNameId);
                 _fight.ApplyDamageDown(hits.Select(hit => hit.Slot), source);
@@ -397,9 +392,9 @@ namespace Simulant.Content.U7a.Presets
                     var mechanic = _fight.HitArea("光之重负四人分摊", ActionArea.Circle(5), position, 0, result =>
                     {
                         var helper = _fight.Helper(side + 6, position);
-                        helper.ExecuteActionEffect(0x9D19, _fight.Party[slot], 0, result.HitActors, 8, 2.1f);
+                        helper.ExecuteActionEffect(ActionId.光爆, _fight.Party[slot], 0, result.HitActors, 8, 2.1f);
                         _fight.EntityManager.MarkUnderfilledStack(result.HitActors.ToArray(), 4, _fight.Oracle);
-                        _fight.ClearStatus(slot, Weight);
+                        _fight.ClearStatus(slot, StatusId.强光之兆);
                         GrantStacks(result, helper);
                     }, expected);
                     mechanic.LockedSnapshot = snapshot;
@@ -420,7 +415,7 @@ namespace Simulant.Content.U7a.Presets
             private void CastOrbs(int parity)
             {
                 for (var tower = parity; tower < 6; tower += 2)
-                    CastFrom(_orbs[tower], 0x9D1B, 4.7f);
+                    CastFrom(_orbs[tower], ActionId.爆炸_光球, 4.7f);
             }
 
             private void ResolveOrbs(int parity)
@@ -429,7 +424,7 @@ namespace Simulant.Content.U7a.Presets
                 {
                     var orb = _orbs[tower];
                     return _fight.HitArea("光球爆炸", ActionArea.Circle(11), TowerPosition(tower), 0, result =>
-                        orb.ExecuteActionEffect(0x9D1B, orb, 0, result.HitActors, 8, 2.1f), Array.Empty<int>());
+                        orb.ExecuteActionEffect(ActionId.爆炸_光球, orb, 0, result.HitActors, 8, 2.1f), Array.Empty<int>());
                 }));
             }
 

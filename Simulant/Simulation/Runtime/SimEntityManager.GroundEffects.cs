@@ -104,12 +104,20 @@ namespace Simulant.Simulation.Runtime
             }
         }
 
+        internal bool TryGetGroundEffect<TActionEnum>(Character source, TActionEnum actionId, out GroundEffect effect)
+            where TActionEnum : struct, Enum
+            => TryGetGroundEffect(source, Convert.ToUInt32(actionId), out effect);
+
         internal bool TryGetGroundEffect(Character source, uint actionId, out GroundEffect effect)
         {
             lock (_gate)
                 return _groundEffects.TryGetValue((source.Identity, actionId), out effect) &&
                     source.IsAlive && _scheduler.ElapsedSeconds < effect.ExpiresAt;
         }
+
+        internal void RemoveGroundEffect<TActionEnum>(Character source, TActionEnum actionId)
+            where TActionEnum : struct, Enum
+            => RemoveGroundEffect(source, Convert.ToUInt32(actionId));
 
         internal void RemoveGroundEffect(Character source, uint actionId)
         {

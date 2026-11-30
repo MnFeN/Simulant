@@ -13,10 +13,21 @@ namespace Simulant.Simulation.Runtime
         internal SimCombatLog CombatLog { get; set; }
         internal Func<uint, Core.Entity.Character> FindLogActor { get; set; }
 
+        public void ExecuteActionEffect<TActionEnum>(TActionEnum actionId, SimActor target, float? heading = null,
+            IEnumerable<SimActor> hitTargets = null, int? packetTargetCapacity = null)
+            where TActionEnum : struct, Enum
+            => ExecuteActionEffect(Convert.ToUInt32(actionId), target, heading, hitTargets, packetTargetCapacity);
+
         /// <summary>播放原生技能。hitTargets 是机制判定的结算目标，packetTargetCapacity 是实战结算包的目标容量。</summary>
         public void ExecuteActionEffect(uint actionId, SimActor target, float? heading = null,
             IEnumerable<SimActor> hitTargets = null, int? packetTargetCapacity = null)
             => ExecuteActionEffect(actionId, target, heading, hitTargets, packetTargetCapacity, 0);
+
+        internal void ExecuteActionEffect<TActionEnum>(TActionEnum actionId, SimActor target, float? heading,
+            IEnumerable<SimActor> hitTargets, int? packetTargetCapacity, float animationLock)
+            where TActionEnum : struct, Enum
+            => ExecuteActionEffect(Convert.ToUInt32(actionId), target, heading, hitTargets, packetTargetCapacity,
+                animationLock);
 
         internal void ExecuteActionEffect(uint actionId, SimActor target, float? heading,
             IEnumerable<SimActor> hitTargets, int? packetTargetCapacity, float animationLock)
@@ -24,6 +35,12 @@ namespace Simulant.Simulation.Runtime
             Entity.ExecuteActionEffect(actionId, target?.Entity, heading, animationLock);
             CombatLog?.Ability(Entity, actionId, target?.Entity, null, heading, animationLock, hitTargets, packetTargetCapacity);
         }
+
+        public void ExecuteActionEffectAt<TActionEnum>(TActionEnum actionId, Vector3 position, float heading,
+            float animationLock = 0, IEnumerable<SimActor> hitTargets = null, int? packetTargetCapacity = null)
+            where TActionEnum : struct, Enum
+            => ExecuteActionEffectAt(Convert.ToUInt32(actionId), position, heading, animationLock, hitTargets,
+                packetTargetCapacity);
 
         /// <summary>播放指定落点的技能。如果机制已判定命中名单，传入 hitTargets 以生成逐目标日志。</summary>
         public void ExecuteActionEffectAt(uint actionId, Vector3 position, float heading, float animationLock = 0,

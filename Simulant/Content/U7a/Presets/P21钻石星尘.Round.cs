@@ -15,9 +15,9 @@ namespace Simulant.Content.U7a.Presets
         protected sealed class DiamondDustRound
         {
             private const ushort HeavenlyStrikeKnockback = 156;
-            private const ushort ThinIce = 911;
-            private const ushort WeaponState = 2273;
-            private const ushort GazeStun = 4163;
+            private const StatusId ThinIce = StatusId.冰面;
+            private const StatusId WeaponState = StatusId.武器状态;
+            private const StatusId GazeStun = StatusId.眩晕;
             private const int FlowerHelper = 8;
             private const int ConeHelper = 20;
             private const double KnockbackStartsAt = 26.372;
@@ -102,13 +102,13 @@ namespace Simulant.Content.U7a.Presets
                 timeline.At(0, () =>
                 {
                     _fight.Oracle.ActorMove(_fight.Oracle.Pos3D, (float)Math.PI, 90);
-                    CastFrom(_fight.Oracle, 0x9CF4, 2.7f, (float)Math.PI);
+                    CastFrom(_fight.Oracle, ActionId.镜中显影, 2.7f, (float)Math.PI);
                 }, "本体转向场中，镜中显影读条");
-                timeline.At(2.923, () => _fight.Oracle.ExecuteActionEffect(0x9CF4, _fight.Oracle, null, null, 1, 2.1f), "镜中显影结算");
+                timeline.At(2.923, () => _fight.Oracle.ExecuteActionEffect(ActionId.镜中显影, _fight.Oracle, null, null, 1, 2.1f), "镜中显影结算");
                 timeline.At(5.020, () => _fight.Map(0, 2, 1), "镜中显影场地变化");
                 timeline.At(5.091, () =>
                 {
-                    CastFrom(_fight.Oracle, 0x9D05, 4.7f);
+                    CastFrom(_fight.Oracle, ActionId.钻石星尘, 4.7f);
                     Voice(_fight.Oracle, 8205523);
                 }, "钻石星尘读条及语音");
                 timeline.At(6.061, () =>
@@ -117,7 +117,7 @@ namespace Simulant.Content.U7a.Presets
                     _fight.EntityManager.SetEnemyListVisibility(_reflection, true);
                 }, "巫女的镜像显现");
                 timeline.At(9.111, () => _fight.Map(0, 8, 4), "镜中显影场效结束");
-                timeline.At(10.079, () => _fight.Oracle.ExecuteActionEffect(0x9D05, _fight.Oracle, null, _fight.Party, 8, 2.6f), "钻石星尘全屏伤害");
+                timeline.At(10.079, () => _fight.Oracle.ExecuteActionEffect(ActionId.钻石星尘, _fight.Oracle, null, _fight.Party, 8, 2.6f), "钻石星尘全屏伤害");
             }
 
             private void AddKickAndIceMarkers(SimTimeline timeline)
@@ -128,7 +128,7 @@ namespace Simulant.Content.U7a.Presets
                     var count = wave == 1 ? 4 : 2;
                     AddIcicles(timeline, first, count, 12.704 + 4.0345 * wave, 21.709 + 3.9955 * wave);
                 }
-                var kick = Plan.Axe ? 0x9D0Au : 0x9D0Bu;
+                var kick = Plan.Axe ? ActionId.阔斧回旋踢 : ActionId.镰形回旋踢;
                 timeline.At(12.979, () =>
                 {
                     _reflection.ActorMove(_reflection.Pos3D, (float)Math.PI, 90);
@@ -165,7 +165,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 timeline.At(21.74, () => _fight.MoveAll(slot => Plan.KnockbackArea(Center, slot % 2), 25.24, KnockbackStartsAt, urgent: true),
                     "两队就位等待天降一击");
-                timeline.At(22.432, () => _reflection.ExecuteActionEffectAt(0x9CEF, new Vector3(ReflectionPoint, -0.0153f),
+                timeline.At(22.432, () => _reflection.ExecuteActionEffectAt(ActionId.跳跃_光, new Vector3(ReflectionPoint, -0.0153f),
                     Heading(ReflectionPoint - Center), 1.6f), "镜像跳向场边");
                 timeline.At(23.138, () => _reflection.ActorSetPos(new Vector3(ReflectionPoint, 0), ReflectionHeading), "镜像跳跃落地");
                 timeline.At(23.361, () =>
@@ -174,7 +174,7 @@ namespace Simulant.Content.U7a.Presets
                     CastFlowers();
                 }, "本体回到场中，四组冰针开始读条");
                 timeline.At(23.447, () => Play(_fight.Oracle, 7747), "本体在中央显现");
-                timeline.At(23.768, () => CastFrom(_reflection, 0x9D10, 4.7f, ReflectionHeading), "罪神圣读条");
+                timeline.At(23.768, () => CastFrom(_reflection, ActionId.罪神圣_读条, 4.7f, ReflectionHeading), "罪神圣读条");
                 timeline.At(25.582, HeavenlyStrike, "天降一击结算");
                 timeline.At(28.387, ResolveFlowers, "四个冰花的圆形和双十字结算");
             }
@@ -183,7 +183,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 timeline.At(28.43, () => MoveToStack(0), "冰花结算后开始第一轮分摊走位");
                 timeline.At(28.704, () => Play(_fight.Oracle, 4581), "本体再次隐去");
-                timeline.At(28.758, () => _reflection.ExecuteActionEffect(0x9D10, _reflection, ReflectionHeading, null, 1, 3.1f),
+                timeline.At(28.758, () => _reflection.ExecuteActionEffect(ActionId.罪神圣_读条, _reflection, ReflectionHeading, null, 1, 3.1f),
                     "罪神圣读条结算");
                 timeline.At(30.761, () => _fight.Oracle.ActorSetPos(new Vector3(GazePoint, 0), Heading(Center - GazePoint)), "本体移至场边");
                 timeline.At(30.847, () => Play(_fight.Oracle, 7747), "本体在场边重新出现");
@@ -228,14 +228,14 @@ namespace Simulant.Content.U7a.Presets
                     for (var i = first; i < first + count; i++)
                     {
                         var center = Center + P21钻石星尘Plan.At(Plan.IcicleDirections[i], 16);
-                        CastFrom(_fight.Helper(i, center, Heading(Center - center)), 0x9D06, 8.7f, ground: center);
+                        CastFrom(_fight.Helper(i, center, Heading(Center - center)), ActionId.冰柱冲击, 8.7f, ground: center);
                     }
                 }, "冰柱冲击预兆");
                 timeline.At(hitAt, () => _fight.Run(Enumerable.Range(first, count).Select(index =>
                 {
                     var position = Center + P21钻石星尘Plan.At(Plan.IcicleDirections[index], 16);
                     return _fight.HitArea("冰柱冲击", ActionArea.Circle(10), position, 0, result =>
-                        _fight.GroundEffect(index, 0x9D06, position, result.HitActors), Array.Empty<int>());
+                        _fight.GroundEffect(index, ActionId.冰柱冲击, position, result.HitActors), Array.Empty<int>());
                 })), "冰柱冲击结算");
             }
 
@@ -247,7 +247,7 @@ namespace Simulant.Content.U7a.Presets
                     var position = _flowers[i] = snapshot.Get(slot).Position;
                     var mechanic = _fight.HitArea("冰石分散", FlowerCircle, position, 0, result =>
                     {
-                        _fight.GroundEffect(ConeHelper + i, 0x9D07, position, result.HitActors);
+                        _fight.GroundEffect(ConeHelper + i, ActionId.冰石, position, result.HitActors);
                         _fight.Vulnerability(result, _fight.Helpers[ConeHelper + i], 1.956f);
                     }, new[] { slot });
                     mechanic.LockedSnapshot = snapshot;
@@ -262,7 +262,7 @@ namespace Simulant.Content.U7a.Presets
                     var index = FlowerHelper + 3 * i;
                     for (var shape = 0; shape < 3; shape++)
                         CastFrom(_fight.Helper(index + shape, _flowers[i], shape == 2 ? -(float)Math.PI / 4 : 0),
-                            shape == 0 ? 0x9D08u : 0x9D09u, 4.7f);
+                            shape == 0 ? ActionId.冰针_圆形 : ActionId.冰针_十字, 4.7f);
                 }
             }
 
@@ -275,14 +275,14 @@ namespace Simulant.Content.U7a.Presets
                     var position = _flowers[i / 3];
                     var circle = i % 3 == 0;
                     return _fight.HitArea("冰针", circle ? FlowerCircle : FlowerCross, position, heading, result =>
-                        helper.ExecuteActionEffect(circle ? 0x9D08u : 0x9D09u, helper, heading, result.HitActors, 8, 2.1f),
+                        helper.ExecuteActionEffect(circle ? ActionId.冰针_圆形 : ActionId.冰针_十字, helper, heading, result.HitActors, 8, 2.1f),
                         Array.Empty<int>());
                 }));
             }
 
             private void HeavenlyStrike()
             {
-                _fight.Oracle.ExecuteActionEffect(0x9D0F, _fight.Oracle, 0, _fight.Party, 8, 3.1f);
+                _fight.Oracle.ExecuteActionEffect(ActionId.天降一击, _fight.Oracle, 0, _fight.Party, 8, 3.1f);
                 // 效果项 0x1F 指向 Knockback 156；本机在结算包后约 0.79 秒开始位移。
                 SimKnockback.Resolve(_fight.Scheduler, _fight.Party, KnockbackEffect.RadialFromRow(Center, HeavenlyStrikeKnockback),
                     movementAt: _fight.Origin + KnockbackStartsAt,
@@ -304,7 +304,7 @@ namespace Simulant.Content.U7a.Presets
                     var position = snapshot.Get(2 + i).Position;
                     var mechanic = _fight.HitArea("罪神圣四人分摊", ActionArea.Circle(6), position, 0, result =>
                     {
-                        _fight.GroundEffect(ConeHelper + i, 0x9D11, position, result.HitActors, 1.6f);
+                        _fight.GroundEffect(ConeHelper + i, ActionId.罪神圣_分摊, position, result.HitActors, 1.6f);
                         _fight.Vulnerability(result, _fight.Helpers[ConeHelper + i], 0.956f);
                         _fight.AddIcePuddle(2 * wave + i, position, 6, PuddleSpawnAt(wave), PuddleFadeAt(wave), PuddleRemovalAt(wave));
                     }, group);
@@ -340,11 +340,11 @@ namespace Simulant.Content.U7a.Presets
             private void ArmorEffects()
             {
                 var frost = _fight.Helper(22, ReflectionPoint, ReflectionHeading);
-                frost.ExecuteActionEffect(0x9CF8, frost, ReflectionHeading, null, 1, 2.1f);
+                frost.ExecuteActionEffect(ActionId.冰霜护甲, frost, ReflectionHeading, null, 1, 2.1f);
                 var look = _fight.Helper(23, GazePoint, Heading(Center - GazePoint));
                 var hit = PartySnapshot.Capture(_fight.Party).Members.Where(player =>
                     RelativityLogic.FacingGaze(player.Actor, player.Position, GazePoint)).ToArray();
-                look.ExecuteActionEffect(0x9CF9, look, look.Heading, hit.Select(player => player.Actor), 8, 2.1f);
+                look.ExecuteActionEffect(ActionId.闪光护甲, look, look.Heading, hit.Select(player => player.Actor), 8, 2.1f);
                 if (hit.Length == 0)
                     return;
                 _fight.Scheduler.ScheduleRelativeToNode(0.237, () =>
@@ -362,8 +362,8 @@ namespace Simulant.Content.U7a.Presets
             private void AddSwords(SimTimeline timeline)
             {
                 var front = Plan.FrontFirst;
-                var firstAction = front ? 0x9D01u : 0x9D02u;
-                var secondAction = front ? 0x9D04u : 0x9D03u;
+                var firstAction = front ? ActionId.静寂的双剑技_读条 : ActionId.闲寂的双剑技_读条;
+                var secondAction = front ? ActionId.静寂的双剑技_结算 : ActionId.闲寂的双剑技_结算;
                 timeline.At(41.020, () =>
                 {
                     _reflection.ActorControl(ActorControlCategory.SetModelAttributes, 243);
@@ -416,7 +416,7 @@ namespace Simulant.Content.U7a.Presets
 
             private float SwordHeading(bool front) => front ? ReflectionHeading : Heading(ReflectionPoint - Center);
 
-            private void ResolveSword(uint action, bool front, float animationLock)
+            private void ResolveSword(ActionId action, bool front, float animationLock)
                 => _fight.Run(_fight.HitArea("双剑技", ActionArea.Cone(front ? 30 : 40, front ? 270 : 90), ReflectionPoint, SwordHeading(front),
                     result => _reflection.ExecuteActionEffect(action, _reflection, ReflectionHeading, result.HitActors, 8, animationLock),
                     Array.Empty<int>()));
@@ -494,8 +494,8 @@ namespace Simulant.Content.U7a.Presets
 
             private void AddRay(SimTimeline timeline)
             {
-                timeline.At(52.409, () => CastFrom(_fight.Oracle, 0x9D12, 4.7f), "神圣射线读条");
-                timeline.At(57.368, () => _fight.Oracle.ExecuteActionEffect(0x9D12, _fight.Oracle, null, null, 1, 0.4f), "神圣射线读条结算");
+                timeline.At(52.409, () => CastFrom(_fight.Oracle, ActionId.神圣射线_读条, 4.7f), "神圣射线读条");
+                timeline.At(57.368, () => _fight.Oracle.ExecuteActionEffect(ActionId.神圣射线_读条, _fight.Oracle, null, null, 1, 0.4f), "神圣射线读条结算");
                 timeline.At(57.942, () =>
                 {
                     // 射线特效跟随本体模型。按回放在结算前同步转向，再用同一朝向判定。
@@ -504,7 +504,7 @@ namespace Simulant.Content.U7a.Presets
                 }, "神圣射线锁定面向");
                 timeline.At(58.068, () =>
                     _fight.Run(_fight.HitArea("神圣射线直线分摊", ActionArea.Rectangle(65, 6), Center, _rayHeading,
-                        result => _fight.Oracle.ExecuteActionEffect(0x9D13, _fight.Oracle, _rayHeading, result.HitActors, 8, 3.1f),
+                        result => _fight.Oracle.ExecuteActionEffect(ActionId.神圣射线_结算, _fight.Oracle, _rayHeading, result.HitActors, 8, 3.1f),
                         Enumerable.Range(0, 8).ToArray())), "神圣射线直线分摊结算");
             }
         }
