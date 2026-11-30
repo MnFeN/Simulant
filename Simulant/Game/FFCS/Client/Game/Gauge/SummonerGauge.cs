@@ -18,4 +18,21 @@ namespace Simulant.Game.FFCS.Client.Game.Gauge
         // 项目封送方法，按 FFCS 的两位类型和六位层数一次写入。
         internal void SetAttunement(byte type, byte count) => BitFieldE.Set((byte)(type | (count << 2)));
     }
+
+    // 原生 SummonerGauge.AetherFlags 字段的位标志，底层类型为 byte。
+    // 从 FFXIV/Client/Game/Gauge/JobGaugeEnums.cs 拆分到各个职业内部。
+    [Flags]
+    internal enum AetherFlags : byte
+    {
+        None = 0,
+        Aetherflow1 = 1 << 0,
+        Aetherflow2 = 1 << 1,
+        Aetherflow = Aetherflow1 | Aetherflow2,
+        PhoenixPrimed = 1 << 2,
+        SolarBahamutFirstPrimed = 1 << 3,
+        SolarBahamutSecondPrimed = PhoenixPrimed | SolarBahamutFirstPrimed,
+        IfritReady = 1 << 5,
+        TitanReady = 1 << 6,
+        GarudaReady = 1 << 7
+    }
 }
