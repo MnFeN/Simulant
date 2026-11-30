@@ -47,7 +47,7 @@ namespace Simulant.Game
             var scanner = new GameImageScanner(file.Path);
             scanner.PreparePatterns(SigAddressScanner.GetSignatures());
             var entryRva = scanner.FindFrameEntry(out var original);
-            var addresses = SigAddressScanner.ResolveRvas(scanner);
+            var addresses = SigAddressScanner.ResolveSignatures(scanner);
             if (!file.Matches(new GameImageFile(file.Path)))
                 throw new IOException("游戏 EXE 在扫描期间发生变化，请重试连接。");
 
@@ -58,7 +58,7 @@ namespace Simulant.Game
         private int FindFrameEntry(out byte[] original)
         {
             const int entryLength = 10;
-            var rva = FindRva(GameEntryReference);
+            var rva = FindSignature(GameEntryReference)?.TargetRva;
             if (!rva.HasValue || rva.Value < _textRva)
                 throw new InvalidOperationException("未找到此客户端版本的框架 UI 更新入口。");
 
@@ -69,14 +69,14 @@ namespace Simulant.Game
             return rva.Value;
         }
 
-        /// <summary>按顺序查找备选签名，返回首个唯一命中所解析的 RVA。</summary>
-        internal int? FindRva(IEnumerable<string> patterns)
+        /// <summary>按顺序查找备选签名，保存首个唯一命中的位置、目标和原始字节。</summary>
+        internal SignatureMatch? FindSignature(IEnumerable<string> patterns)
         {
             foreach (var pattern in patterns)
             {
-                var rva = FindRva(pattern);
-                if (rva.HasValue)
-                    return rva;
+                var match = FindSignature(pattern);
+                if (match.HasValue)
+                    return match;
             }
 
             return null;
@@ -190,20 +190,19 @@ namespace Simulant.Game
             return true;
         }
 
-        private int? FindRva(string pattern)
+        private SignatureMatch? FindSignature(string pattern)
         {
             if (_preparedPatterns != null && pattern != null && _preparedPatterns.TryGetValue(pattern, out var prepared))
             {
                 if (prepared.FirstMatch < 0)
                     return null;
 
-                var rva = ResolveRva(prepared, prepared.FirstMatch);
-                return prepared.HasMultipleMatches ? (int?)null : rva;
+                return prepared.HasMultipleMatches ? (SignatureMatch?)null : CreateMatch(prepared, prepared.FirstMatch);
             }
 
             var parsed = new ScanPattern(pattern);
             var literal = (byte)parsed.Bytes[parsed.FirstLiteral];
-            int? result = null;
+            var first = -1;
             for (var match = Array.IndexOf(_text, literal, parsed.FirstLiteral);
                 match >= 0 && match - parsed.FirstLiteral <= _text.Length - parsed.Bytes.Length;
                 match = Array.IndexOf(_text, literal, match + 1))
@@ -211,13 +210,20 @@ namespace Simulant.Game
                 var start = match - parsed.FirstLiteral;
                 if (!Matches(parsed, start))
                     continue;
-                if (result.HasValue)
+                if (first >= 0)
                     return null;
 
-                result = ResolveRva(parsed, start);
+                first = start;
             }
 
-            return result;
+            return first < 0 ? (SignatureMatch?)null : CreateMatch(parsed, first);
+        }
+
+        private SignatureMatch CreateMatch(ScanPattern pattern, int start)
+        {
+            var original = new byte[pattern.Bytes.Length];
+            Buffer.BlockCopy(_text, start, original, 0, original.Length);
+            return new SignatureMatch(_textRva + start, ResolveRva(pattern, start), original);
         }
 
         /// <summary>将 .text 内的命中偏移转换为模块相对虚拟地址。签名含 * 时解析其标记的 rel32 目标。</summary>
@@ -317,6 +323,26 @@ namespace Simulant.Game
         }
     }
 
+    /// <summary>储存内存签名在静态 EXE 中的命中地址、解析结果地址、及原指令字节。</summary>
+    internal readonly struct SignatureMatch
+    {
+        /// <summary> 内存签名字符串开头对应的相对地址。 </summary>
+        internal int MatchRva { get; }
+
+        /// <summary> 根据 * 相对位移解析出的相对地址，签名不含 * 时与 MatchRva 相同。 </summary>
+        internal int TargetRva { get; }
+
+        /// <summary> 内存签名字符串对应的整段实际字节，包含通配位置的原始值。 </summary>
+        internal byte[] MatchBytes { get; }
+
+        internal SignatureMatch(int matchRva, int targetRva, byte[] matchBytes)
+        {
+            MatchRva = matchRva;
+            TargetRva = targetRva;
+            MatchBytes = matchBytes;
+        }
+    }
+
     /// <summary>记录磁盘 EXE 的路径和文件状态，用于判断是否需要重新准备客户端。</summary>
     internal readonly struct GameImageFile
     {
@@ -343,9 +369,9 @@ namespace Simulant.Game
         internal GameImageFile File { get; }
         internal int EntryRva { get; }
         internal byte[] EntryBytes { get; }
-        internal IReadOnlyDictionary<PropertyInfo, int?> Addresses { get; }
+        internal IReadOnlyDictionary<PropertyInfo, SignatureMatch?> Addresses { get; }
 
-        internal GameImageScan(GameImageFile file, int entryRva, byte[] entryBytes, IReadOnlyDictionary<PropertyInfo, int?> addresses)
+        internal GameImageScan(GameImageFile file, int entryRva, byte[] entryBytes, IReadOnlyDictionary<PropertyInfo, SignatureMatch?> addresses)
         {
             File = file;
             EntryRva = entryRva;

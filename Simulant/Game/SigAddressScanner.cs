@@ -11,15 +11,15 @@ namespace Simulant.Game
         private static readonly Lazy<PropertyInfo[]> SigPatternProperties = new Lazy<PropertyInfo[]>(DiscoverSigPatternProperties);
 
         /// <summary>解析地址属性的备选签名，保留未能定位的属性供初始化日志报告。</summary>
-        internal static Dictionary<PropertyInfo, int?> ResolveRvas(GameImageScanner scanner)
+        internal static Dictionary<PropertyInfo, SignatureMatch?> ResolveSignatures(GameImageScanner scanner)
             => GetSigPatternProperties().ToDictionary(property => property,
-                property => scanner.FindRva(GetSignatures(property)));
+                property => scanner.FindSignature(GetSignatures(property)));
 
         /// <summary>按当前进程的模块基址绑定已预扫出的地址。</summary>
         internal static void Bind(GameImageScan image, IntPtr imageBase)
         {
             foreach (var address in image.Addresses)
-                SetValue(address.Key, address.Value.HasValue ? imageBase + address.Value.Value : IntPtr.Zero);
+                SetValue(address.Key, address.Value.HasValue ? imageBase + address.Value.Value.TargetRva : IntPtr.Zero);
         }
 
         internal static void Clear()
