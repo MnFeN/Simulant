@@ -184,7 +184,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     if (!RequireStatus(player, request, StatusId.灼热之闪预备) ||
                         !TryGetEnemy(player, request, out target))
                         return true;
-                    hits = AddAreaDamage(player, request, WeaponAttackType, target.Pos, firstTarget: target);
+                    hits = AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target);
                     RemoveStatus(player, StatusId.灼热之闪预备);
                     break;
                 case ActionId.毁荡:
@@ -202,7 +202,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 case ActionId.灵极核爆:
                     if (!TryGetEnemySpell(player, request, out target, out mpCost))
                         return true;
-                    hits = AddAreaDamage(player, request, WeaponAttackType, target.Pos, firstTarget: target);
+                    hits = AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target);
                     foreach (var hit in hits)
                         AddWeaponCombo(hit.Effects, action);
                     break;
@@ -210,7 +210,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     if (!RequireStatus(player, request, StatusId.毁绝预备) ||
                         !TryGetEnemySpell(player, request, out target, out mpCost))
                         return true;
-                    hits = AddAreaDamage(player, request, WeaponAttackType, target.Pos, decayPercent: 60, firstTarget: target);
+                    hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 60, selectedTarget: target);
                     AddWeaponCombo(hits[0].Effects, action);
                     RemoveStatus(player, StatusId.毁绝预备);
                     break;
@@ -224,7 +224,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 case ActionId.能量抽取:
                     if (!TryGetEnemy(player, request, out target))
                         return true;
-                    hits = AddAreaDamage(player, request, WeaponAttackType, target.Pos, firstTarget: target);
+                    hits = AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target);
                     Set以太超流(2);
                     AddSourceStatus(player, hits[0].Effects, StatusId.毁绝预备, 60);
                     break;
@@ -236,7 +236,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 case ActionId.痛苦核爆:
                     if (!TryGetEnemy(player, request, out target) || !Spend以太超流(player, request))
                         return true;
-                    hits = AddAreaDamage(player, request, WeaponAttackType, target.Pos, firstTarget: target);
+                    hits = AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target);
                     break;
                 case ActionId.龙神召唤:
                 case ActionId.不死鸟召唤:
@@ -256,7 +256,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 case ActionId.烈日核爆:
                     if (!TryGetEnemy(player, request, out target))
                         return true;
-                    hits = AddAreaDamage(player, request, WeaponAttackType, target.Pos, decayPercent: 50, firstTarget: target);
+                    hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 50, selectedTarget: target);
                     AddWeaponCombo(hits[0].Effects, action);
                     break;
                 case ActionId.龙神迸发:
@@ -319,7 +319,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     if (!SpendAttunement(player, request, attunement))
                         return true;
                     if (areaGem)
-                        hits = AddAreaDamage(player, request, WeaponAttackType, target.Pos, firstTarget: target);
+                        hits = AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target);
                     else
                         AddDamage(effects, request, WeaponAttackType);
                     var gemEffects = areaGem ? hits[0].Effects : effects;
@@ -331,7 +331,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     if (!RequireStatus(player, request, StatusId.深红旋风预备) ||
                         !TryGetEnemy(player, request, out target))
                         return true;
-                    hits = AddAreaDamage(player, request, WeaponAttackType, target.Pos, decayPercent: 60, firstTarget: target);
+                    hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 60, selectedTarget: target);
                     RemoveStatus(player, StatusId.深红旋风预备);
                     AddSourceStatus(player, hits[0].Effects, StatusId.深红强袭预备, 0);
                     AddWeaponCombo(hits[0].Effects, action);
@@ -343,7 +343,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                         action == ActionId.山崩 ? StatusId.山崩预备 : StatusId.螺旋气流预备;
                     if (!RequireStatus(player, request, ready) || !TryGetEnemy(player, request, out target))
                         return true;
-                    hits = AddAreaDamage(player, request, WeaponAttackType, target.Pos, decayPercent: 60, firstTarget: target);
+                    hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 60, selectedTarget: target);
                     RemoveStatus(player, ready);
                     if (action == ActionId.螺旋气流)
                     {

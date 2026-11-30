@@ -183,8 +183,18 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 .Where(member => area.Contains(member.Pos, origin, request.Facing));
         }
 
-        private static Vector2 GetAreaOrigin(Character player, ActionRequest request)
-            => request.GroundPosition is Vector3 point ? new Vector2(point.X, point.Y) : player.Pos;
+        private static Vector2 GetAreaOrigin(Character player, ActionRequest request, Character selectedTarget = null)
+        {
+            if (request.GroundPosition is Vector3 point)
+                return new Vector2(point.X, point.Y);
+
+            return selectedTarget != null && !IsDirectionalArea(GetAction(request).CastType)
+                ? selectedTarget.Pos
+                : player.Pos;
+        }
+
+        private static bool IsDirectionalArea(byte castType)
+            => castType == 3 || castType == 4 || castType == 12 || castType == 13;
 
         internal static IEnumerable<Character> GetPartyCandidates(Character player, bool includeDead = false)
         {
@@ -217,37 +227,41 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         internal static (Character Target, List<ActionEffect> Effects)[] CreateHits(IEnumerable<Character> targets)
             => targets.Take(ActionEffectHandler.MaxTargets).Select(target => (target, new List<ActionEffect>())).ToArray();
 
-        /// <summary>对范围内的敌人添加伤害。请求目标获得全量伤害。</summary>
+        /// <summary>对范围内的敌人添加伤害，按命中顺序返回各目标的效果。</summary>
+        /// <remarks>
+        /// 命中列表按到范围原点的水平距离从近到远排序。圆形按圆心，扇形按扇形顶点；
+        /// 直线暂按到起点的距离排序，待回放或实机验证。
+        /// 需要选中目标才能施放的技能由所选目标承受满额伤害，其余命中者按指定比例衰减。
+        /// 无需选中目标即可施放的技能由命中列表第一项承受满额伤害，即使玩家当时选中了敌人。
+        /// </remarks>
         /// <param name="player">施法者。</param>
         /// <param name="request">提供技能编号、朝向、选中目标和可选的地面落点。</param>
         /// <param name="weaponAttackType">技能采用武器伤害类型时使用的类型。</param>
-        /// <param name="areaOrigin">范围判定的原点，使用 ACT 平面坐标。</param>
+        /// <param name="areaOrigin">显式指定范围原点，使用 ACT 平面坐标。省略时按请求落点或技能形状确定。</param>
         /// <param name="shape">技能范围形状，省略时从技能表读取。</param>
-        /// <param name="decayPercent">指定目标的技能对其余命中目标降低的伤害百分比，范围为 0 到 100。</param>
-        /// <param name="firstTarget">需要排在命中列表首位的已有命中目标。</param>
-        /// <param name="useNearestTarget">无指定目标的衰减技能以距离原点最近的敌人为全伤害目标。</param>
+        /// <param name="decayPercent">满额目标之外的命中者降低的伤害百分比，范围为 0 到 100。</param>
+        /// <param name="selectedTarget">技能要求选中的敌人。无需选目标的技能省略此参数。对于有目标 AoE 可用于控制无衰减目标。</param>
         /// <param name="damageActionId">与请求编号不同的独立伤害结算技能。</param>
         internal static (Character Target, List<ActionEffect> Effects)[] AddAreaDamage(Character player,
             ActionRequest request, byte weaponAttackType, Vector2? areaOrigin = null, ActionArea? shape = null,
-            byte decayPercent = 0, Character firstTarget = null, bool useNearestTarget = false, uint? damageActionId = null)
+            byte decayPercent = 0, Character selectedTarget = null, uint? damageActionId = null)
         {
-            var targets = GetAreaEnemies(player, request, areaOrigin, shape);
-            if (useNearestTarget)
-            {
-                var origin = areaOrigin ?? GetAreaOrigin(player, request);
-                targets = targets.OrderBy(target => Vector2.DistanceSquared(target.Pos, origin));
-            }
-            else if (firstTarget != null)
-                targets = targets.OrderBy(target => target.Identity != firstTarget.Identity);
+            var origin = areaOrigin ?? GetAreaOrigin(player, request, selectedTarget);
+            var targets = GetAreaEnemies(player, request, origin, shape);
+            return CreateAreaDamageHits(targets, origin, damageActionId ?? request.ActionId, weaponAttackType,
+                decayPercent, selectedTarget);
+        }
 
-            var hits = CreateHits(targets);
+        private static (Character Target, List<ActionEffect> Effects)[] CreateAreaDamageHits(IEnumerable<Character> targets,
+            Vector2 origin, uint actionId, byte weaponAttackType, byte decayPercent, Character selectedTarget)
+        {
+            var hits = CreateHits(targets.OrderBy(target => Vector2.DistanceSquared(target.Pos, origin)));
             var secondaryDamage = checked((ushort)(DefaultDamage * (100 - decayPercent) / 100));
-            var fullDamageTarget = useNearestTarget ? hits.FirstOrDefault().Target?.Id : request.TargetId;
+            var fullDamageTarget = selectedTarget?.Id ?? hits.FirstOrDefault().Target?.Id;
             foreach (var hit in hits)
             {
-                // 国服回放中的回转飞锯和流星舞可在较近的敌人之后列出选中目标。
                 var damage = fullDamageTarget == hit.Target.Id ? DefaultDamage : secondaryDamage;
-                AddDamage(hit.Effects, damageActionId ?? request.ActionId, weaponAttackType, damage);
+                AddDamage(hit.Effects, actionId, weaponAttackType, damage);
             }
             return hits;
         }
@@ -278,20 +292,18 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             var actionId = Convert.ToUInt32(action);
             var row = GameDataService.Instance.GetSheet<ActionRow>().GetRow(actionId);
             IEnumerable<Character> targets = new[] { target };
+            var origin = target.Pos;
             if (row.EffectRange > 0)
             {
-                var directional = row.CastType == 3 || row.CastType == 4 || row.CastType == 12 || row.CastType == 13;
-                var origin = directional ? pet.Pos : target.Pos;
+                if (IsDirectionalArea(row.CastType))
+                    origin = pet.Pos;
                 var delta = target.Pos - pet.Pos;
                 var facing = (float)Math.Atan2(delta.X, delta.Y);
                 var area = ActionArea.FromAction(actionId, pet.Entity.HitboxRadius);
                 targets = targets.Concat(GetAreaEnemies(area, origin, facing).Where(enemy => enemy.Identity != target.Identity));
             }
 
-            var hits = CreateHits(targets);
-            var secondaryDamage = (ushort)(DefaultDamage * (100 - falloffPercent) / 100);
-            foreach (var hit in hits)
-                AddDamage(hit.Effects, actionId, weaponAttackType, hit.Target == target ? DefaultDamage : secondaryDamage);
+            var hits = CreateAreaDamageHits(targets, origin, actionId, weaponAttackType, falloffPercent, target);
             Entities.ResolvePetAction(pet, actionId, target, hits);
         }
 
@@ -302,15 +314,14 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         }
 
         /// <summary>按原生规则检查魔力并给出实际扣费。技能成功结算时用 <see cref="ChangeMp"/> 扣除。</summary>
-        /// <remarks>
-        /// Action.PrimaryCostType 为 3、4、12、51 时查询魔力消耗。类型 4 单独查询最低魔力，
-        /// 再用当前魔力比较门槛与实际扣费中的较大值。量谱和状态的消耗由职业结算负责。
-        /// 国服 7.58（2026.11.03.0000.0000）：沿 GetActionCost 的类型 4 分支读取
-        /// Action.PrimaryCostValue 和 ParamGrow.MpModifier，核爆（技能 162）的 100 级基础门槛为
-        /// 8 × 10000 ÷ 100 = 800 MP。无灵极心时 1000 MP 可以释放并耗尽，600 MP 低于门槛。
-        /// 该分支对核爆读取黑魔量谱的灵极心。原生用整数计算扣去 34% 后的门槛，并按同一比例减少
-        /// 实际消耗，最低仍扣调整后的门槛。有灵极心时门槛为 528 MP，1000 MP 扣 660，600 MP 扣 528。
-        /// </remarks>
+
+        // Action.PrimaryCostType 为 3、4、12、51 时查询魔力消耗。
+        // 类型 4 单独查询最低魔力，再用当前魔力比较门槛与实际扣费中的较大值。量谱和状态的消耗由职业结算负责。
+        // 沿 GetActionCost 的类型 4 分支读取 Action.PrimaryCostValue 和 ParamGrow.MpModifier，
+        // 如核爆的 100 级基础门槛为 8 × 10000 ÷ 100 = 800 MP。
+        // 
+        // 灵极心：原生用整数计算扣去 34% 后的门槛，并按同一比例减少实际消耗，最低仍扣调整后的门槛。
+        // 有灵极心时门槛为 528 MP，1000 MP 扣 660，600 MP 扣 528。
         internal static bool TryGetMpCost(Character player, ActionRequest request, out int cost)
         {
             var costType = GetAction(request).PrimaryCostType;

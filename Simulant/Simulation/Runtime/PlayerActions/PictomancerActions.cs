@@ -83,12 +83,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             色调反转 = 3691
         }
 
-        private const byte CreatureCanvases = 0x0F;
-        private const byte WeaponCanvas = 0x10;
-        private const byte LandscapeCanvas = 0x20;
-        private const byte MooglePortrait = 0x10;
-        private const byte MadeenPortrait = 0x20;
-        private const byte CreatureDepictions = 0x07;
+        private const CanvasFlags CreatureCanvases = CanvasFlags.Pom | CanvasFlags.Wing | CanvasFlags.Claw | CanvasFlags.Maw;
+        private const CreatureFlags CreatureDepictions = CreatureFlags.Pom | CreatureFlags.Wings | CreatureFlags.Claw;
         private const float StarryFieldRadius = 8f;
         private const float StarryFieldDuration = 20f;
         private const string StarryFieldCircle = "s5p5_general_blue_01e1";
@@ -151,7 +147,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 return true;
 
             var hits = GetHits(player, request, target, row);
-            var effects = hits[0].Effects;
+            var effects = hits.FirstOrDefault().Effects ?? new List<ActionEffect>();
             var subtractive = HasStatus(player, StatusId.减色混合);
 
             if (action >= ActionId.火炎之红 && action <= ActionId.震雷之品红)
@@ -212,50 +208,53 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     case ActionId.翅膀彩绘:
                     case ActionId.兽爪彩绘:
                     case ActionId.尖牙彩绘:
-                        var motif = (byte)(1 << (int)(action - ActionId.绒球彩绘));
+                        var motif = (CanvasFlags)(1 << (int)(action - ActionId.绒球彩绘));
                         if ((before.Canvases & CreatureCanvases) != 0)
                             return Reject(player, request, 572);
                         after.Canvases |= motif;
                         break;
                     case ActionId.重锤彩绘:
-                        if ((before.Canvases & WeaponCanvas) != 0)
+                        if ((before.Canvases & CanvasFlags.Weapon) != 0)
                             return Reject(player, request, 572);
-                        after.Canvases |= WeaponCanvas;
+                        after.Canvases |= CanvasFlags.Weapon;
                         break;
                     case ActionId.星空彩绘:
-                        if ((before.Canvases & LandscapeCanvas) != 0 || HasStatus(player, StatusId.星空构想))
+                        if ((before.Canvases & CanvasFlags.Landscape) != 0 || HasStatus(player, StatusId.星空构想))
                             return Reject(player, request, 572);
-                        after.Canvases |= LandscapeCanvas;
+                        after.Canvases |= CanvasFlags.Landscape;
                         break;
                     case ActionId.绒球构想:
                     case ActionId.翅膀构想:
                     case ActionId.兽爪构想:
                     case ActionId.尖牙构想:
-                        var creature = (byte)(1 << (int)(action - ActionId.绒球构想));
+                        // 生物构想的技能表消耗值就是所需画布位。
+                        var creature = (CanvasFlags)row.PrimaryCostValue;
                         if ((before.Canvases & creature) == 0)
                             return Reject(player, request, 572);
-                        after.Canvases &= (byte)~creature;
+                        after.Canvases &= ~creature;
                         if (action == ActionId.尖牙构想)
-                            after.Depictions = MadeenPortrait;
+                            after.Depictions = CreatureFlags.MadeenPortrait;
                         else
                         {
-                            after.Depictions |= creature;
+                            // 绒球、翅膀和兽爪在两个字段中使用相同的位。
+                            after.Depictions |= (CreatureFlags)creature;
                             if (action == ActionId.翅膀构想)
                                 after.Depictions = player.Level >= 96
-                                    ? (byte)((after.Depictions & CreatureDepictions) | MooglePortrait) : MooglePortrait;
+                                    ? (after.Depictions & CreatureDepictions) | CreatureFlags.MooglePortait
+                                    : CreatureFlags.MooglePortait;
                         }
                         break;
                     case ActionId.莫古力激流:
                     case ActionId.马蒂恩惩罚:
-                        var portrait = action == ActionId.莫古力激流 ? MooglePortrait : MadeenPortrait;
+                        var portrait = action == ActionId.莫古力激流 ? CreatureFlags.MooglePortait : CreatureFlags.MadeenPortrait;
                         if ((before.Depictions & portrait) == 0)
                             return Reject(player, request, 572);
-                        after.Depictions &= (byte)~portrait;
+                        after.Depictions &= ~portrait;
                         break;
                     case ActionId.重锤构想:
-                        if ((before.Canvases & WeaponCanvas) == 0 || HasStatus(player, StatusId.重锤连击))
+                        if ((before.Canvases & CanvasFlags.Weapon) == 0 || HasStatus(player, StatusId.重锤连击))
                             return Reject(player, request, 572);
-                        after.Canvases = (byte)(before.Canvases & ~WeaponCanvas);
+                        after.Canvases &= ~CanvasFlags.Weapon;
                         AddSourceStatus(player, effects, StatusId.重锤连击, 30, param: HammerCapacity(player.Level));
                         AddWeaponCombo(effects, action);
                         break;
@@ -270,9 +269,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                         AddWeaponCombo(effects, action, comboSucceeded: hammerStep > 0);
                         break;
                     case ActionId.星空构想:
-                        if ((before.Canvases & LandscapeCanvas) == 0 || !player.Native.InCombat.Get())
+                        if ((before.Canvases & CanvasFlags.Landscape) == 0 || !player.Native.InCombat.Get())
                             return Reject(player, request, 572);
-                        after.Canvases = (byte)(before.Canvases & ~LandscapeCanvas);
+                        after.Canvases &= ~CanvasFlags.Landscape;
                         ConferStarryMuse(player, hits);
                         break;
                     case ActionId.天星棱光:
@@ -291,14 +290,18 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                             AddSourceStatus(player, effects, StatusId.速涂, 5, param: 30);
                         break;
                     case ActionId.坦培拉涂层:
-                        AddSourceStatus(player, effects, StatusId.坦培拉涂层, 10);
+                        AddSourceStatus(player, effects, StatusId.坦培拉涂层, 10, breaksOnDamage: true);
+                        ObserveStatus(player, player, StatusId.坦培拉涂层,
+                            onBreak: _ => ReduceCooldown(ActionId.坦培拉涂层, 60));
                         break;
                     case ActionId.油性坦培拉涂层:
                         if (!RequireStatus(player, request, StatusId.坦培拉涂层))
                             return true;
                         RemoveStatus(player, StatusId.坦培拉涂层);
                         foreach (var hit in hits)
-                            AddTargetStatus(player, hit.Target, hit.Effects, StatusId.油性坦培拉涂层, 10);
+                            AddTargetStatus(player, hit.Target, hit.Effects, StatusId.油性坦培拉涂层, 10, breaksOnDamage: true);
+                        ObserveStatus(player, player, StatusId.油性坦培拉涂层,
+                            onBreak: _ => ReduceCooldown(ActionId.坦培拉涂层, 30));
                         break;
                     case ActionId.昏乱:
                         AddTargetStatus(player, target, effects, StatusId.昏乱, player.Level >= 98 ? 15 : 10);
@@ -331,30 +334,57 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             }
 
             var action = (ActionId)request.ActionId;
-            var targets = new[] { target }.AsEnumerable();
-            if (row.EffectRange > 0)
+            if (action == ActionId.催眠)
             {
-                // 直线技能以施法者为原点。目标圆形技能以主目标为圆心。
-                var center = row.CastType == 4 ? player.Pos : target.Pos;
-                targets = targets.Concat(GetAreaEnemies(player, request, center).Where(enemy => enemy.Identity != target.Identity));
+                var others = GetAreaEnemies(player, request, target.Pos).Where(enemy => enemy.Identity != target.Identity);
+                return CreateHits(new[] { target }.Concat(others));
             }
 
-            var hits = CreateHits(targets);
-            if (row.Range > 0 && action != ActionId.昏乱 && action != ActionId.催眠)
+            if (row.EffectRange == 0)
+            {
+                var singleHit = CreateHits(new[] { target });
+                if (row.Range > 0 && action != ActionId.昏乱)
+                    AddDamage(singleHit[0].Effects, request, MagicAttack);
+                return singleHit;
+            }
+
+            var hits = AddAreaDamage(player, request, MagicAttack, decayPercent: GetDamageFalloff(action), selectedTarget: target);
+            if (action >= ActionId.重锤敲章 && action <= ActionId.重锤抛光)
             {
                 foreach (var hit in hits)
                 {
-                    AddDamage(hit.Effects, request, MagicAttack);
-                    if (action >= ActionId.重锤敲章 && action <= ActionId.重锤抛光)
-                    {
-                        // 国服技能记录的伤害标志 0x60 表示暴击且直击。
-                        var damage = hit.Effects[0];
-                        damage.Param0 = 0x60;
-                        hit.Effects[0] = damage;
-                    }
+                    // 国服技能记录的伤害标志 0x60 表示暴击且直击。
+                    var damage = hit.Effects[0];
+                    damage.Param0 = 0x60;
+                    hit.Effects[0] = damage;
                 }
             }
             return hits;
+        }
+
+        private static byte GetDamageFalloff(ActionId action)
+        {
+            switch (action)
+            {
+                case ActionId.神圣之白:
+                case ActionId.彗星之黑:
+                    return 65;
+                case ActionId.绒球构想:
+                case ActionId.翅膀构想:
+                case ActionId.兽爪构想:
+                case ActionId.尖牙构想:
+                case ActionId.莫古力激流:
+                case ActionId.马蒂恩惩罚:
+                case ActionId.重锤敲章:
+                case ActionId.重锤掠刷:
+                case ActionId.重锤抛光:
+                case ActionId.天星棱光:
+                    return 70;
+                case ActionId.彩虹点滴:
+                    return 85;
+                default:
+                    return 0;
+            }
         }
 
         private static void ConferStarryMuse(Character player,
@@ -437,21 +467,21 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             return index < 0 ? (ushort)0 : statuses.GetStatus(index).Param.Get();
         }
 
-        private static (byte Palette, byte Paint, byte Canvases, byte Depictions) ReadGauge(PictomancerGauge gauge)
-            => (gauge.Palette.Get(), gauge.Paint.Get(), gauge.Canvases.Get(), gauge.Depictions.Get());
+        private static (byte Palette, byte Paint, CanvasFlags Canvases, CreatureFlags Depictions) ReadGauge(PictomancerGauge gauge)
+            => (gauge.PalleteGauge.Get(), gauge.Paint.Get(), gauge.CanvasFlags.Get(), gauge.CreatureFlags.Get());
 
         private static void SetGauge(PictomancerGauge gauge,
-            (byte Palette, byte Paint, byte Canvases, byte Depictions) before,
-            (byte Palette, byte Paint, byte Canvases, byte Depictions) after)
+            (byte Palette, byte Paint, CanvasFlags Canvases, CreatureFlags Depictions) before,
+            (byte Palette, byte Paint, CanvasFlags Canvases, CreatureFlags Depictions) after)
         {
             if (before.Palette != after.Palette)
-                gauge.Palette.Set(after.Palette);
+                gauge.PalleteGauge.Set(after.Palette);
             if (before.Paint != after.Paint)
                 gauge.Paint.Set(after.Paint);
             if (before.Canvases != after.Canvases)
-                gauge.Canvases.Set(after.Canvases);
+                gauge.CanvasFlags.Set(after.Canvases);
             if (before.Depictions != after.Depictions)
-                gauge.Depictions.Set(after.Depictions);
+                gauge.CreatureFlags.Set(after.Depictions);
         }
 
         private static bool Reject(Character player, ActionRequest request, uint message)

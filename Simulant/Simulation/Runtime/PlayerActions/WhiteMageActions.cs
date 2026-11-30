@@ -161,7 +161,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 case ActionId.闪飒:
                     if (!TryGetEnemy(player, request, out target) || !RequireStatus(player, request, StatusId.闪飒预备))
                         return true;
-                    hits = AddAreaDamage(player, request, WeaponAttackType, target.Pos, decayPercent: 40, firstTarget: target);
+                    hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 40, selectedTarget: target);
                     AddWeaponCombo(hits[0].Effects, action);
                     ConsumeStatusStack(player, StatusId.闪飒预备);
                     break;
@@ -269,7 +269,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 case ActionId.苦难之心:
                     if (!TryGetEnemy(player, request, out target) || !TrySpendGauge(player, request, GetGauge().BloodLily, 3))
                         return true;
-                    hits = AddAreaDamage(player, request, WeaponAttackType, target.Pos, decayPercent: 50, firstTarget: target);
+                    hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 50, selectedTarget: target);
                     AddWeaponCombo(hits[0].Effects, action);
                     break;
                 case ActionId.节制:
