@@ -10,8 +10,7 @@ namespace Simulant.UI
     /// <summary>从当前客户端资源读取技能图标；返回的位图由使用者释放。</summary>
     internal static class GameIcon
     {
-        internal static Bitmap LoadAction<TActionEnum>(GameDataService data, TActionEnum actionId)
-            where TActionEnum : struct, Enum
+        internal static Bitmap LoadAction<TActionEnum>(GameDataService data, TActionEnum actionId) where TActionEnum : struct, Enum
             => LoadAction(data, Convert.ToUInt32(actionId));
 
         internal static Bitmap LoadAction(GameDataService data, uint actionId)

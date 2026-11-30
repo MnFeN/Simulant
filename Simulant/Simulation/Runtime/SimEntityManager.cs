@@ -30,6 +30,7 @@ namespace Simulant.Simulation.Runtime
         private bool _acceptingEntities;
         private volatile bool _castsEnabled;
         internal bool CastsEnabled => _castsEnabled;
+        internal bool InCombat => _behaviors.InCombat;
         private bool _isClearing;
         private SimPartyService _partyService;
         private SimScheduledAction _partyEnmityPoll;
@@ -420,6 +421,12 @@ namespace Simulant.Simulation.Runtime
             const ActorControlCategory category = ActorControlCategory.EObjAnimation;
             entity.ActorControl(category, sharedTimelineState, bitMask);
             CombatLog?.ActorControl(entity.Id, category, sharedTimelineState, bitMask, 0, 0);
+        }
+
+        internal SimActor FindActor(Character entity)
+        {
+            lock (_gate)
+                return _actors.TryGetValue(entity.Identity, out var actor) ? actor : null;
         }
 
         public SimActor Attach(Character entity)

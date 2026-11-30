@@ -103,6 +103,15 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             uint? actionId = null)
         {
             var resolvedActionId = actionId ?? request.ActionId;
+            if (HasStatus(player, GeneralActions.StatusId.浴血))
+            {
+                if (areaHits == null)
+                    Add浴血Healing(player, effects);
+                else
+                    foreach (var hit in areaHits)
+                        Add浴血Healing(player, hit.Effects);
+            }
+
             if (areaHits == null)
                 Entities.ResolveAction(player, request, animationTarget, resolvedActionId, effects.ToArray());
             else
@@ -151,6 +160,29 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         internal static void AddSourceHealing(Character player, List<ActionEffect> effects, ushort amount)
             => AddHealing(player, effects, amount, atSource: true);
 
+        /// <summary>在物理伤害后附加浴血的来源治疗。调用方确认浴血状态已生效。</summary>
+        internal static void Add浴血Healing(Character player, List<ActionEffect> effects)
+        {
+            var index = effects.FindIndex(effect => effect.Type == 0x03 &&
+                (effect.Param1 & 0x0F) >= 1 && (effect.Param1 & 0x0F) <= 4);
+            if (index < 0)
+                return;
+
+            var amount = (ushort)(effects[index].Value / 4);
+            RestoreHp(player, amount);
+            // 国服浴血的治疗紧随伤害，Param0 为 1，Param4 的来源标志指向施法者。
+            if (effects.Count < 8)
+            {
+                effects.Insert(index + 1, new ActionEffect
+                {
+                    Type = 0x04,
+                    Param0 = 1,
+                    Param4 = 0x80,
+                    Value = amount
+                });
+            }
+        }
+
         internal static void RestoreHp(Character recipient, uint amount)
         {
             var current = recipient.HP;
@@ -170,6 +202,21 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             if (IsEnemy(target))
                 return true;
             player.RejectActionResult(request, 582);
+            return false;
+        }
+
+        /// <summary>按原生射程检查敌对目标。技能表中的 -1 表示随武器或职业变化的射程。</summary>
+        internal static bool TryGetEnemyInRange(Character player, ActionRequest request, out Character target)
+        {
+            if (!TryGetEnemy(player, request, out target))
+                return false;
+
+            var range = GetAction(request).Range;
+            var reach = range < 0 ? ActionManager.GetActionRange(request.ActionId) : range;
+            if (Vector2.Distance(player.Pos, target.Pos) <= reach + player.HitboxRadius + target.HitboxRadius)
+                return true;
+
+            player.RejectActionResult(request, 566);
             return false;
         }
 
@@ -532,7 +579,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         }
 
         internal static void AddTargetStatus<TStatusEnum>(Character player, Character target, List<ActionEffect> effects,
-            TStatusEnum status, float seconds, byte effectParam = 0, byte param = 0, bool breaksOnDamage = false)
+            TStatusEnum status, float seconds, ushort effectParam = 0, byte param = 0, bool breaksOnDamage = false)
             where TStatusEnum : struct, Enum
         {
             var source = Entities.Attach(player);
@@ -542,9 +589,22 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
         /// <summary>以施法者为目标附加状态，使用目标状态效果。</summary>
         internal static void AddSelfStatus<TStatusEnum>(Character player, List<ActionEffect> effects, TStatusEnum status,
-            float seconds, byte effectParam = 0, byte param = 0, bool breaksOnDamage = false)
+            float seconds, ushort effectParam = 0, byte param = 0, bool breaksOnDamage = false)
             where TStatusEnum : struct, Enum
             => AddTargetStatus(player, player, effects, status, seconds, effectParam, param, breaksOnDamage);
+
+        /// <summary>移除目标身上一个可驱散的状态并附加净化结算效果。</summary>
+        /// <returns>移除了状态时返回 true。</returns>
+        internal static bool AddDispel(Character target, List<ActionEffect> effects)
+        {
+            var playerActions = PluginHost.Instance.PlayerActions;
+            var status = (playerActions.EncounterEntities ?? Entities).RemoveDispellableStatus(target);
+            if (status == 0)
+                return false;
+
+            effects.Add(new ActionEffect { Type = 0x10, Value = status });
+            return true;
+        }
 
         /// <summary>观察自己施加的模拟状态。每次成功结算只调用一次 onAction，目标是该状态的持有者。</summary>
         internal static bool ObserveStatus<TStatusEnum>(Character player, Character target, TStatusEnum status,

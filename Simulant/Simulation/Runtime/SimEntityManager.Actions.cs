@@ -219,6 +219,8 @@ namespace Simulant.Simulation.Runtime
             var targets = new[] { target };
             var hits = PlayerActionRules.CreateHits(targets);
             PlayerActionRules.AddDamage(hits[0].Effects, actionId, weaponAttackType);
+            if (source.HasStatus(GeneralStatusId.浴血))
+                PlayerActionRules.Add浴血Healing(source, hits[0].Effects);
             ResolveActionResults(source, null, target, actionId, hits, animationLockOverride: 0.5f);
             PublishPlayerAction(new PlayerActionResult(source, actionId, null, targets, targets));
         }
@@ -323,18 +325,19 @@ namespace Simulant.Simulation.Runtime
         }
 
         internal ActionEffect SetActionStatus<TStatusEnum>(SimActor source, SimActor target, TStatusEnum status,
-            float seconds, byte param, byte effectParam = 0, bool breaksOnDamage = false)
+            float seconds, byte param, ushort effectParam = 0, bool breaksOnDamage = false)
             where TStatusEnum : struct, Enum
             => SetActionStatus(source, target, Convert.ToUInt16(status), seconds, param, effectParam, breaksOnDamage);
 
         internal ActionEffect SetActionStatus(SimActor source, SimActor target, ushort status, float seconds,
-            byte param, byte effectParam = 0, bool breaksOnDamage = false)
+            byte param, ushort effectParam = 0, bool breaksOnDamage = false)
         {
             SetStatus(target, status, seconds, param, source, lockMovement: null, breaksOnDamage: breaksOnDamage);
             return new ActionEffect
             {
                 Type = 0x0E,
-                Param0 = effectParam,
+                Param0 = (byte)effectParam,
+                Param1 = (byte)(effectParam >> 8),
                 Param2 = param,
                 Value = status
             };
@@ -367,8 +370,7 @@ namespace Simulant.Simulation.Runtime
             where TStatusEnum : struct, Enum
             => SetStatus(actor, Convert.ToUInt16(statusId), seconds, param, source, lockMovement, breaksOnDamage);
 
-        internal void SetStatus(SimActor actor, ushort statusId, float seconds, ushort param, SimActor source, bool? lockMovement,
-            bool breaksOnDamage = false)
+        internal void SetStatus(SimActor actor, ushort statusId, float seconds, ushort param, SimActor source, bool? lockMovement, bool breaksOnDamage = false)
         {
             if (actor == null)
                 throw new ArgumentNullException(nameof(actor));
@@ -502,7 +504,7 @@ namespace Simulant.Simulation.Runtime
 
         internal bool BreakShields<TStatusEnum>(Character target, TStatusEnum statusId)
             where TStatusEnum : struct, Enum
-            => BreakShields(target, (ushort?)Convert.ToUInt16(statusId));
+            => BreakShields(target, Convert.ToUInt16(statusId));
 
         internal bool BreakShields(Character target, ushort? statusId = null)
         {
@@ -588,8 +590,7 @@ namespace Simulant.Simulation.Runtime
             owned.LoggedParam = null;
         }
 
-        public void RemoveStatus<TStatusEnum>(SimActor actor, TStatusEnum statusId)
-            where TStatusEnum : struct, Enum
+        public void RemoveStatus<TStatusEnum>(SimActor actor, TStatusEnum statusId) where TStatusEnum : struct, Enum
             => RemoveStatus(actor, Convert.ToUInt16(statusId));
 
         /// <summary>只移除本会话施加的同种状态，不触碰原有或后来替换的状态。</summary>
@@ -604,6 +605,40 @@ namespace Simulant.Simulation.Runtime
                     RemoveOwnedStatus(owned);
 
                 RefreshMovementLocks();
+            }
+        }
+
+        /// <summary>按原生槽位顺序移除首个可驱散状态，同时清理该槽位的模拟记录。</summary>
+        internal ushort RemoveDispellableStatus(Character target)
+        {
+            lock (_gate)
+            {
+                ushort removed = 0;
+                GameInterop.Connection.RunInFrame(() =>
+                {
+                    var manager = target.Native.StatusManager;
+                    var table = manager.ReadStatusTable();
+                    var sheet = GameDataService.Instance.GetSheet<Lumina.Excel.Sheets.Status>();
+                    for (var slot = 0; slot < StatusManager.StatusCount; slot++)
+                    {
+                        var status = StatusManager.ReadStatusId(table, slot * StatusManager.StatusSize);
+                        if (status == 0 || !sheet.TryGetRow(status, out var row) || !row.CanDispel)
+                            continue;
+
+                        var owned = _statuses.FirstOrDefault(item => item.Actor.Identity == target.Identity &&
+                            item.Slot == slot && MatchesStatus(manager.GetStatus(slot), item));
+                        if (owned == null)
+                            manager.RemoveStatus(slot);
+                        else
+                            RemoveOwnedStatus(owned);
+
+                        removed = status;
+                        break;
+                    }
+                });
+                if (removed != 0)
+                    RefreshMovementLocks();
+                return removed;
             }
         }
 

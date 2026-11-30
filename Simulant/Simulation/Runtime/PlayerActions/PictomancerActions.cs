@@ -19,8 +19,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions
     {
         private enum ActionId : uint
         {
-            昏乱 = 7560,
-            催眠 = 25880,
             火炎之红 = 34650,
             疾风之绿 = 34651,
             流水之蓝 = 34652,
@@ -63,10 +61,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
         internal enum StatusId : ushort
         {
-            [KeepOnSimStart]
-            睡眠 = 3,
-            [KeepOnSimStart]
-            昏乱 = 1203,
             减色混合 = 3674,
             以太色调 = 3675,
             以太色调II = 3676,
@@ -126,11 +120,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             var player = PluginHost.Instance.EntityProvider.GetMyself();
             var row = GetAction(request);
             var target = player;
-            if (row.Range > 0 && !TryGetEnemy(player, request, out target))
+            if (row.Range > 0 && !TryGetEnemyInRange(player, request, out target))
                 return true;
-            if (row.Range > 0 && Vector2.Distance(player.Pos, target.Pos) >
-                row.Range + target.HitboxRadius + player.HitboxRadius)
-                return Reject(player, request, 566);
 
             var gauge = GetGauge();
             var before = ReadGauge(gauge);
@@ -303,13 +294,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                         ObserveStatus(player, player, StatusId.油性坦培拉涂层,
                             onBreak: _ => ReduceCooldown(ActionId.坦培拉涂层, 30));
                         break;
-                    case ActionId.昏乱:
-                        AddTargetStatus(player, target, effects, StatusId.昏乱, player.Level >= 98 ? 15 : 10);
-                        break;
-                    case ActionId.催眠:
-                        foreach (var hit in hits)
-                            hit.Effects.Add(new ActionEffect { Type = 0x37, Value = (ushort)StatusId.睡眠 });
-                        break;
                 }
             }
 
@@ -334,16 +318,10 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             }
 
             var action = (ActionId)request.ActionId;
-            if (action == ActionId.催眠)
-            {
-                var others = GetAreaEnemies(player, request, target.Pos).Where(enemy => enemy.Identity != target.Identity);
-                return CreateHits(new[] { target }.Concat(others));
-            }
-
             if (row.EffectRange == 0)
             {
                 var singleHit = CreateHits(new[] { target });
-                if (row.Range > 0 && action != ActionId.昏乱)
+                if (row.Range > 0)
                     AddDamage(singleHit[0].Effects, request, MagicAttack);
                 return singleHit;
             }
