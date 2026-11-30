@@ -12,13 +12,12 @@ namespace Simulant.Simulation.Runtime.PlayerActions
     /// <summary>本机玩家的职业技能结算及其模拟生命周期。</summary>
     internal abstract class JobActions
     {
-        private static readonly Dictionary<Job, JobActions> ByJob = new JobActions[]
-        {
-            PaladinActions.Instance,
-            WhiteMageActions.Instance,
-            SummonerActions.Instance,
-            PictomancerActions.Instance
-        }.ToDictionary(actions => actions.ClassJob);
+        private static readonly Dictionary<Job, JobActions> ByJob = typeof(JobActions).Assembly.GetTypes()
+            .Where(type => type.BaseType?.IsGenericType == true
+                && type.BaseType.GetGenericTypeDefinition() == typeof(JobActions<,,>))
+            .Select(type => (JobActions)type.GetProperty("Instance", 
+                BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.FlattenHierarchy).GetValue(null))
+            .ToDictionary(jobActions => jobActions.ClassJob);
 
         protected Job ClassJob { get; }
 
