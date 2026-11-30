@@ -12,6 +12,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
     /// <summary>本机玩家的职业技能结算及其模拟生命周期。</summary>
     internal abstract class JobActions
     {
+        // 遍历 JobActions<,,> 泛型的职业子类，构造字典
         private static readonly Dictionary<Job, JobActions> ByJob = typeof(JobActions).Assembly.GetTypes()
             .Where(type => type.BaseType?.IsGenericType == true
                 && type.BaseType.GetGenericTypeDefinition() == typeof(JobActions<,,>))
