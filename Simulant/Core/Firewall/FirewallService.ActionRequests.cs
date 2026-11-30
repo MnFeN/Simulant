@@ -18,6 +18,13 @@ namespace Simulant.Core.Firewall
                 var command = BitConverter.ToUInt32(data, body);
                 if (opcode == executeCommandOpcode && command == CancelCastCommand)
                     return new ActionRequest(opcode, length);
+                if (opcode == executeCommandOpcode && command == StatusOffCommand)
+                {
+                    // ExecuteStatusOff 以状态编号和来源编号作为 ExecuteCommand 的第 1、3 个参数。
+                    var statusId = BitConverter.ToUInt32(data, body + 4);
+                    var source = BitConverter.ToUInt32(data, body + 12);
+                    return new ActionRequest(opcode, length, statusId, source == 0xE0000000u ? (uint?)null : source);
+                }
 
                 // 从 UseAction 的 PetAction 分支和选点确认一路跟到各自构包入口。
                 // 两种正文 +4 都是 PetAction 行号。目标命令 +0x18 携带 64 位目标，坐标命令 +0x14 起携带位置。

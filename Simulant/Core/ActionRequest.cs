@@ -11,7 +11,8 @@ namespace Simulant.Core
         Ground,
         TargetedGround,
         CancelCast,
-        PetCommand
+        PetCommand,
+        StatusOff
     }
 
     // 国服 PetAction 表的指令行号。
@@ -28,7 +29,7 @@ namespace Simulant.Core
     /// <summary>客户端提交的技能请求、宠物指令或主动取消。朝向使用弧度，落点使用 ACT 坐标。</summary>
     internal sealed class ActionRequest
     {
-        /// <summary>请求的布局类型，分为普通、地面、带目标地面、主动取消和宠物指令。</summary>
+        /// <summary>请求的布局类型。</summary>
         internal ActionRequestKind Kind { get; }
 
         /// <summary>请求描述符开头记录的 16 位网络 opcode。</summary>
@@ -67,11 +68,26 @@ namespace Simulant.Core
         /// <summary>普通请求携带的原生附加参数，含义随动作类型而异。地面请求为 <see langword="null"/>。</summary>
         private uint? ExtraParam { get; }
 
+        /// <summary>本机主动取消的状态编号。</summary>
+        internal uint StatusId { get; }
+
+        /// <summary>请求指定的状态来源编号。未指定来源时为空。</summary>
+        internal uint? StatusSourceId { get; }
+
         internal ActionRequest(ushort opcode, uint descriptorLength)
         {
             Kind = ActionRequestKind.CancelCast;
             Opcode = opcode;
             DescriptorLength = descriptorLength;
+        }
+
+        internal ActionRequest(ushort opcode, uint descriptorLength, uint statusId, uint? statusSourceId)
+        {
+            Kind = ActionRequestKind.StatusOff;
+            Opcode = opcode;
+            DescriptorLength = descriptorLength;
+            StatusId = statusId;
+            StatusSourceId = statusSourceId;
         }
 
         internal ActionRequest(ActionRequestKind kind, ushort opcode, uint descriptorLength, uint actionId,
@@ -96,6 +112,9 @@ namespace Simulant.Core
         {
             if (Kind == ActionRequestKind.CancelCast)
                 return $"[取消咏唱] 0x{Opcode:X4} 长度=0x{DescriptorLength:X}";
+
+            if (Kind == ActionRequestKind.StatusOff)
+                return $"[取消状态] 0x{Opcode:X4} 长度=0x{DescriptorLength:X} 状态={StatusId} 来源={StatusSourceId?.ToString("X8") ?? "未指定"}";
 
             if (Kind == ActionRequestKind.PetCommand)
             {

@@ -115,7 +115,7 @@ namespace Simulant.Core
                 _host.LogVerbose(request.ToString());
                 if (request.Kind == ActionRequestKind.CancelCast)
                     cancelSequence = _lastActionRequest?.SourceSequence ?? 0;
-                else if (request.Kind != ActionRequestKind.PetCommand)
+                else if (request.Kind != ActionRequestKind.PetCommand && request.Kind != ActionRequestKind.StatusOff)
                     _lastActionRequest = request;
             }
 
@@ -243,6 +243,13 @@ namespace Simulant.Core
         {
             foreach (var request in requests)
             {
+                if (request.Kind == ActionRequestKind.StatusOff)
+                {
+                    _entities.ReconcileCancelledStatus(player, request.StatusId, request.StatusSourceId);
+                    EncounterEntities?.ReconcileCancelledStatus(player, request.StatusId, request.StatusSourceId);
+                    continue;
+                }
+
                 if (request.Kind == ActionRequestKind.PetCommand)
                 {
                     QueueCapturedResult(player, request);

@@ -16,6 +16,8 @@ namespace Simulant.Core.Firewall
 
         /// <summary> ExecuteCommand 和 ExecuteLocationCommand 包的长度。 </summary>
         private const byte ExecuteCommandRequestsLength = 0x30;
+        // 国服 2026.11.03.0000.0000。/statusoff 和状态栏取消都进入 StatusManager.ExecuteStatusOff。
+        private const uint StatusOffCommand = 104;
         private const uint CancelCastCommand = 105;
         private const uint PetOrderCommand = 1800;
 
@@ -115,7 +117,8 @@ namespace Simulant.Core.Firewall
             // UseAction 的 PetAction 分支发出命令 1800。回收、跟随和待命的目标构包与 ExecuteCommand 共用 opcode。
             // 只有地面移动确认后走 ExecuteLocationCommand，因位置参数而使用另一个 opcode。
             _executeCommandOpcode = AppendScannedRequestMatch(code, patch, AddressStore.ExecuteCommandOpcodeLocatePtr,
-                ExecuteCommandRequestsLength, heartbeatOpcode, "取消咏唱或宠物指令", matches, CancelCastCommand, PetOrderCommand);
+                ExecuteCommandRequestsLength, heartbeatOpcode, "取消咏唱、取消状态或宠物指令", matches,
+                CancelCastCommand, StatusOffCommand, PetOrderCommand);
             _executeLocationCommandOpcode = AppendScannedRequestMatch(code, patch, AddressStore.ExecuteLocationCommandOpcodeLocatePtr,
                 ExecuteCommandRequestsLength, heartbeatOpcode, "宠物移动指令", matches, PetOrderCommand);
             code.AddRange(Patch.ReturnZero);

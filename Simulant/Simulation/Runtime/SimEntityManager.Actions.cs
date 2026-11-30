@@ -608,6 +608,28 @@ namespace Simulant.Simulation.Runtime
             }
         }
 
+        /// <summary>清除已被客户端主动取消的本机状态记录，撤销对应的到期任务。</summary>
+        internal void ReconcileCancelledStatus(Character player, uint statusId, uint? sourceId)
+        {
+            lock (_gate)
+            {
+                var candidates = _statuses.Where(status => status.Actor.Identity == player.Identity &&
+                    status.StatusId == statusId && (!sourceId.HasValue || status.Source.Id == sourceId.Value)).ToArray();
+                if (candidates.Length == 0)
+                    return;
+
+                GameInterop.Connection.RunInFrame(() =>
+                {
+                    var manager = player.Native.StatusManager;
+                    // 两种取消操作发出请求后都会清掉原生状态。读取记录原有的槽位，保留仍有效的同名状态。
+                    foreach (var owned in candidates)
+                        if (!MatchesStatus(manager.GetStatus(owned.Slot), owned))
+                            ForgetStatus(owned);
+                });
+                RefreshMovementLocks();
+            }
+        }
+
         /// <summary>按原生槽位顺序移除首个可驱散状态，同时清理该槽位的模拟记录。</summary>
         internal ushort RemoveDispellableStatus(Character target)
         {
