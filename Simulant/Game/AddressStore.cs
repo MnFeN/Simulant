@@ -24,6 +24,15 @@ namespace Simulant.Game
         public static IntPtr HeartBeatOpcodeLocatePtr { get; set; }
         public static ushort HeartBeatOpcode => HeartBeatOpcodeLocatePtr.Read<ushort>(0x4);
 
+        // FFCS 未声明：国服 2026.11.03.0000.0000。从 NetworkModule 的区域更新出发，
+        // 跟踪读取 ZoneClient 状态后将 90002 写入下线参数的分支。该分支随后调用
+        // LogoutCallback.OnLogout，再进入区域和聊天连接回收。
+        // 通配下线参数的栈偏移和 NetworkModule 成员位移，保留原因码与分支布局。
+        // cmovg ecx, edx：前面的 cmp 检查区域连接状态，edx 是 90002。
+        [SigPattern("83 F8 04 BA 92 5F 01 00 0F 4F CA 89 4C 24 ?? 49 8B 8E ?? ?? ?? ?? EB 08 C7 44 24 ?? 91 5F 01 00 48 8B 01 48 8D 54 24 ?? FF 50 08 49 8B 8E ?? ?? ?? ??")]
+        [Patch(3, offset: 8)]
+        internal static IntPtr ZoneDisconnectBranchPtr { get; set; }
+
         // 从 ActionManager.UseActionLocation 沿普通动作分支进入构包函数，跟踪其交给区域发送包装的缓冲区。
         // 确认缓冲头写入 opcode 和长度，正文 +0x10 写完整目标身份，+0x18 写 extraParam。
         // 三条签名都从 mov dword ptr [rsp+20h], imm32 开始，opcode 是指令 +4 的低 16 位，

@@ -16,6 +16,7 @@ namespace Simulant.Core.Firewall
             yield return _receivePatch;
             yield return _sendPacketPatch;
             yield return _interactionPatch;
+            yield return _zoneDisconnectPatch;
         }
 
         public FirewallService(PluginHost host)
@@ -55,6 +56,7 @@ namespace Simulant.Core.Firewall
                     EnableInteractionHook();
                     EnableReceiveHook();
                     EnableSendHook();
+                    EnableZoneDisconnectHook();
                     _host.PlayerActions?.UnlockJobActions(); // 关闭时不复原
                 }
                 catch (Exception enableError)
@@ -99,7 +101,7 @@ namespace Simulant.Core.Firewall
                     return false;
 
                 ResetExitedHook();
-                _receivePatch = _sendPacketPatch = _interactionPatch = null;
+                _receivePatch = _sendPacketPatch = _interactionPatch = _zoneDisconnectPatch = null;
                 ResetPlayerActions();
                 return true;
             }
@@ -121,6 +123,7 @@ namespace Simulant.Core.Firewall
 
         private void DisableCore()
         {
+            DisableZoneDisconnectHook();
             DisableReceiveHook();
             DisableSendHook();
             DisableInteractionHook();
