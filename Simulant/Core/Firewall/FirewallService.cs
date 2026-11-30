@@ -132,7 +132,7 @@ namespace Simulant.Core.Firewall
         private bool EnableOptionalHook(ref Patch patch, Patch candidate, string warning)
         {
             patch = candidate;
-            if (patch.TryEnable(out var error))
+            if (patch.TryEnable(out var error, _host.LogWarning))
                 return true;
 
             patch = null;

@@ -13,9 +13,6 @@ namespace Simulant.Game
     /// </summary>
     internal sealed class Patch
     {
-        /// <summary>使目标函数返回整数 0 的机器码，先将 eax 清零再返回。</summary>
-        internal static readonly byte[] ReturnZero = { 0x31, 0xC0, 0xC3 };
-
         /// <summary>代码洞模式下，用于覆盖原始指令、跳转到代码洞的指令总长度。指定入口覆盖长度不得小于此长度。</summary>
         private const int JumpLength = 14;
 
@@ -34,12 +31,6 @@ namespace Simulant.Game
         /// <summary>代码洞模式下，生成洞内代码的回调。</summary>
         private readonly Func<Patch, byte[]> _buildCave;
 
-        /// <summary>签名在绑定进程中的命中起点，校验时从这里读取。</summary>
-        private IntPtr _matchAddress;
-
-        /// <summary>磁盘上从签名命中起点读取的完整字节，包含通配位置的原始值。</summary>
-        private byte[] _matchBytes;
-
         /// <summary>计划写入目标的完整字节，包含补齐的 NOP，写入开始前即保存以供恢复使用。</summary>
         private byte[] _replacement;
 
@@ -48,8 +39,11 @@ namespace Simulant.Game
 
         internal ExternalProcessMemory Memory { get; }
 
-        /// <summary>从磁盘匹配字节中截出的目标覆盖范围，用于恢复原代码。</summary>
+        /// <summary>启用时从目标进程保存的覆写范围字节，用于恢复入口。</summary>
         internal byte[] OriginalBytes { get; private set; }
+
+        /// <summary>客户端文件中对应覆写范围的原始指令，供代码洞执行。</summary>
+        internal ArraySegment<byte> ExpectedEntry { get; private set; }
 
         /// <summary>绑定后得到的实际覆写地址，已计入 <see cref="PatchAttribute.Offset"/>。</summary>
         internal IntPtr TargetPtr { get; private set; }
@@ -80,6 +74,9 @@ namespace Simulant.Game
             }
         }
 
+        /// <summary>使目标函数返回整数 0 的机器码，先将 eax 清零再返回。</summary>
+        internal static readonly byte[] ReturnZero = { 0x31, 0xC0, 0xC3 };
+
         /// <summary>创建直接覆写补丁，在构造时用 NOP 补齐剩余覆盖范围。</summary>
         /// <param name="ptrSelector">直接引用静态地址属性的表达式。该属性用 <see cref="SigPatternAttribute"/> 定位，并用 <see cref="PatchAttribute"/> 声明覆盖范围。</param>
         /// <param name="overwriteBytes">从覆盖范围起点开始写入的机器码。省略、传空值或空数组时整段填 NOP。</param>
@@ -89,7 +86,7 @@ namespace Simulant.Game
         /// <summary>创建代码洞补丁。启用时先写入代码洞，再将目标入口改为跳转。</summary>
         /// <param name="ptrSelector">直接引用静态地址属性的表达式。该属性用 <see cref="SigPatternAttribute"/> 定位，并用 <see cref="PatchAttribute"/> 声明覆盖范围。</param>
         /// <param name="caveSize">代码洞需要分配的总字节数，可包含调用方的数据区。</param>
-        /// <param name="buildCave">代码洞分配后调用，返回要写入洞内的机器码，可读取目标地址、原始字节和代码洞地址。</param>
+        /// <param name="buildCave">代码洞分配后调用，返回要写入洞内的机器码，可读取目标地址、客户端原始指令和代码洞地址。</param>
         internal static Patch WithCodeCave(Expression<Func<IntPtr>> ptrSelector, int caveSize, Func<Patch, byte[]> buildCave)
             => new Patch(ptrSelector, null, caveSize, buildCave ?? throw new ArgumentNullException(nameof(buildCave)));
 
@@ -106,13 +103,13 @@ namespace Simulant.Game
         }
 
         /// <summary>
-        /// 绑定并校验新补丁的目标，按配置写入代码洞和目标覆盖范围。
+        /// 绑定补丁目标，记录覆写范围的字节差异，再写入代码洞和目标覆盖范围。
         /// 启用途中出错时抛出异常，并保留已取得的恢复记录。
         /// </summary>
-        internal void Enable()
+        /// <param name="logWarning">记录覆写范围的字节差异。</param>
+        internal void Enable(Action<string> logWarning = null)
         {
-            BindAddress();
-            VerifyBeforeWrite();
+            BindAddress(logWarning);
             var replacement = _overwriteBytes;
             if (_buildCave != null)
             {
@@ -135,13 +132,14 @@ namespace Simulant.Game
 
         /// <summary>尝试启用补丁，启用失败时自动关闭已安装的部分。</summary>
         /// <param name="error">启用失败但回滚完成时提供原始启用异常。成功时为空。</param>
+        /// <param name="logWarning">记录覆写范围的字节差异。</param>
         /// <returns>启用成功时返回真，启用失败且已完成回滚时返回假。</returns>
         /// <exception cref="AggregateException">启用与回滚都失败，异常包含两次失败的原因并保留恢复记录。</exception>
-        internal bool TryEnable(out Exception error)
+        internal bool TryEnable(out Exception error, Action<string> logWarning = null)
         {
             try
             {
-                Enable();
+                Enable(logWarning);
                 error = null;
                 return true;
             }
@@ -237,39 +235,67 @@ namespace Simulant.Game
         }
 
         /// <summary>
-        /// 通过目标属性查找当前连接的磁盘扫描结果，核对属性值和覆盖范围，
-        /// 并保存运行时校验的完整签名及恢复所需的原始覆盖字节。
+        /// 定位补丁入口并保存内存和客户端文件中对应的覆写范围字节。
+        /// logWarning 用于警告 Hook 入口已被修改的情况，并继续安装 Hook；
+        /// 若未提供 logWarning，则被修改的情况直接抛出异常。
         /// </summary>
-        private void BindAddress()
+        private void BindAddress(Action<string> logWarning = null)
         {
             var connection = GameInterop.Connection;
             var signature = connection.Image.Addresses[_ptrProperty].Value;
             var resolved = connection.ImageBase + signature.TargetRva;
             var address = (IntPtr)_ptrProperty.GetValue(null);
+
             if (connection != GameInterop.Connection || Memory != connection.Memory)
                 throw new InvalidOperationException("定位补丁入口期间游戏进程已变化。");
+
             if (address != resolved)
                 throw new InvalidOperationException($"{_ptrProperty.Name} 地址与客户端签名定位结果不匹配。");
 
-            var target = resolved + _metadata.Offset;
-            var matchAddress = connection.ImageBase + signature.MatchRva;
-            var start = target.ToInt64() - matchAddress.ToInt64();
+            var start = checked(signature.TargetRva - signature.MatchRva + _metadata.Offset);
             var length = _metadata.Length;
             if (length == 0 || (_buildCave != null && (_caveSize <= 0 || length < JumpLength)))
                 throw new InvalidOperationException($"{_ptrProperty.Name}的指令长度或代码洞大小无效。");
 
-            _matchAddress = matchAddress;
-            _matchBytes = signature.MatchBytes;
+            EnsureProcess();
+            var target = resolved + _metadata.Offset;
+            var expected = new ArraySegment<byte>(signature.MatchBytes, start, length);
+            var actual = Memory.ReadBytes(target, length);
+
+            if (!actual.SequenceEqual(expected))
+            {
+                var actualWithContext = actual;
+                try
+                {
+                    actualWithContext = Memory.ReadBytes(target, length + 10); // 尝试多读取 10 字节下文用于显示
+                }
+                catch { }
+
+                var expectedText = FormatPatchBytes(expected, length);
+                var actualText = FormatPatchBytes(actualWithContext, length);
+                var comparison = $"{_ptrProperty.Name} 处预期为 {expectedText}，实际为 {actualText}。";
+
+                if (logWarning == null)
+                {
+                    throw new Exception(comparison);
+                }
+                logWarning?.Invoke($"{_ptrProperty.Name} 处实际内存与客户端文件不一致。仍将尝试安装 Hook，这可能导致游戏崩溃。若 ACT 此前未异常退出，且游戏随后崩溃，请自行关闭部分卫月插件后重启排查。");
+                logWarning?.Invoke(comparison);
+            }
+
             TargetPtr = target;
-            OriginalBytes = new ArraySegment<byte>(_matchBytes, checked((int)start), length).ToArray();
+            OriginalBytes = actual;
+            ExpectedEntry = expected;
         }
 
-        /// <summary>要求写入前的完整签名仍与磁盘一致，比对失败时抛出异常。</summary>
-        private void VerifyBeforeWrite()
+        /// <summary>用方括号标出覆写范围。提供的字节多于 patch 时追加已读取的下文。</summary>
+        private static string FormatPatchBytes(IEnumerable<byte> bytes, int patchLength)
         {
-            EnsureProcess();
-            if (!Memory.ReadBytes(_matchAddress, _matchBytes.Length).SequenceEqual(_matchBytes))
-                throw new InvalidOperationException($"{_ptrProperty.Name}运行中的指令与客户端签名不匹配。");
+            var hexBytes = bytes.Select(value => value.ToString("X2")).ToArray();
+            var text = $"[{string.Join(" ", hexBytes, 0, patchLength)}]";
+            if (patchLength < hexBytes.Length)
+                text += " " + string.Join(" ", hexBytes, patchLength, hexBytes.Length - patchLength);
+            return text;
         }
 
         /// <summary>复制要写入的字节，用 NOP 补齐剩余的覆盖范围。</summary>

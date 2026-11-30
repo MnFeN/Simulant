@@ -22,7 +22,7 @@ namespace Simulant.Core.Firewall
                 _host.LogWarning("禁用解析插件收包计时器失败，如果右下角出现无法接收数据的 ACT 弹窗属于正常现象。");
 
             // 可以拦截全部收包，恢复后不会掉线
-            _receivePatch.Enable();
+            _receivePatch.Enable(_host.LogWarning);
             _host.LogVerbose($"OnReceivePacketFuncPtr at {(ulong)_receivePatch.TargetPtr:X}");
             _host.LogRuntime("收包 Hook 已开启，拦截全部收包。");
         }

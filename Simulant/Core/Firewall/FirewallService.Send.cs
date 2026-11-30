@@ -53,7 +53,7 @@ namespace Simulant.Core.Firewall
 
             ushort passOpcode = 0;
             _sendPacketPatch = CreateSendPacketPatch(patch => BuildSendCave(patch, out passOpcode));
-            _sendPacketPatch.Enable();
+            _sendPacketPatch.Enable(_host.LogWarning);
             _host.LogRuntime($"发包 Hook 已开启，仅放行心跳包 0x{passOpcode:X4}。");
         }
 
@@ -66,7 +66,7 @@ namespace Simulant.Core.Firewall
 
             patch.EnsureProcess();
             passOpcode = patch.Memory.Read<ushort>(heartbeatAddress + 4);
-            var returnAddress = patch.TargetPtr + patch.OriginalBytes.Length;
+            var returnAddress = patch.TargetPtr + patch.ExpectedEntry.Count;
 
             // 从 ZoneClient.SendPacket 的转发参数确认 rdx 是发送描述缓冲区，开头是 opcode。
             // 心跳分支保留所有参数和栈指针，补执行入口指令后继续原函数。
@@ -79,8 +79,8 @@ namespace Simulant.Core.Firewall
 
             var blocked = Patch.AppendShortJump(cave, 0x75); // jne 拦截分支
 
-            // 补执行被入口覆盖掉的原始指令
-            cave.AddRange(patch.OriginalBytes);
+            // 补执行客户端文件中的入口指令。
+            cave.AddRange(patch.ExpectedEntry);
 
             // FF 25 00 00 00 00 是 jmp qword ptr [rip+0]。紧跟指令的 8 字节存放完整回跳地址，
             // 回到原函数被覆盖的三条指令之后。间接跳转无需代码洞位于 rel32 可达范围内。
