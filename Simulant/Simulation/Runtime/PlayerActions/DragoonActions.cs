@@ -133,6 +133,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 case ActionId.樱花缭乱:
                     if (!TryGetEnemy(player, request, out target))
                         return true;
+                    _ = GetPositional(player, target); // 暂未实现身位差异
                     AddDamage(effects, request, WeaponAttackType);
                     if (HasCombo(ActionId.螺旋击))
                     {
@@ -144,6 +145,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 case ActionId.龙尾大回旋:
                     if (!TryGetEnemy(player, request, out target))
                         return true;
+                    _ = GetPositional(player, target); // 暂未实现身位差异
                     AddDamage(effects, request, WeaponAttackType);
                     if (HasCombo(action == ActionId.龙牙龙爪 ? ActionId.苍穹刺 : ActionId.樱花缭乱))
                         AddWeaponCombo(effects, action, comboSucceeded: true);

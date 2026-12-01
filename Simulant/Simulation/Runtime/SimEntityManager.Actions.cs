@@ -49,6 +49,9 @@ namespace Simulant.Simulation.Runtime
             /// <summary>护盾被击破后的回调，参数为护盾持有者。</summary>
             internal Action<Character> OnBreak;
 
+            /// <summary>状态持有者受伤后的回调，参数为角色和实际损失的生命值。</summary>
+            internal Action<Character, uint> OnDamage;
+
             /// <summary>状态到期并清理后的回调，参数为状态持有者。</summary>
             internal Action<Character> OnExpire;
 
@@ -324,23 +327,17 @@ namespace Simulant.Simulation.Runtime
             }
         }
 
+        /// <summary>状态表保留完整的 16 位参数，结算效果的 Param2 携带其低字节。</summary>
         internal ActionEffect SetActionStatus<TStatusEnum>(SimActor source, SimActor target, TStatusEnum status,
-            float seconds, byte param, ushort effectParam = 0, bool breaksOnDamage = false)
+            float seconds, ushort param, ushort effectParam = 0, bool breaksOnDamage = false)
             where TStatusEnum : struct, Enum
             => SetActionStatus(source, target, Convert.ToUInt16(status), seconds, param, effectParam, breaksOnDamage);
 
         internal ActionEffect SetActionStatus(SimActor source, SimActor target, ushort status, float seconds,
-            byte param, ushort effectParam = 0, bool breaksOnDamage = false)
+            ushort param, ushort effectParam = 0, bool breaksOnDamage = false)
         {
             SetStatus(target, status, seconds, param, source, lockMovement: null, breaksOnDamage: breaksOnDamage);
-            return new ActionEffect
-            {
-                Type = 0x0E,
-                Param0 = (byte)effectParam,
-                Param1 = (byte)(effectParam >> 8),
-                Param2 = param,
-                Value = status
-            };
+            return PlayerActionRules.CreateStatusEffect(status, param, effectParam);
         }
 
         private void SetSprintEffect(SimActor actor, bool enabled)
@@ -478,13 +475,13 @@ namespace Simulant.Simulation.Runtime
 
         internal bool ObserveStatus<TStatusEnum>(Character source, Character target, TStatusEnum statusId,
             Action<Character, PlayerActionResult> onAction, Action<Character> onBreak, Action<Character> onExpire,
-            Action<Character> onTick)
+            Action<Character> onTick, Action<Character, uint> onDamage = null)
             where TStatusEnum : struct, Enum
-            => ObserveStatus(source, target, Convert.ToUInt16(statusId), onAction, onBreak, onExpire, onTick);
+            => ObserveStatus(source, target, Convert.ToUInt16(statusId), onAction, onBreak, onExpire, onTick, onDamage);
 
         internal bool ObserveStatus(Character source, Character target, ushort statusId,
             Action<Character, PlayerActionResult> onAction, Action<Character> onBreak, Action<Character> onExpire,
-            Action<Character> onTick)
+            Action<Character> onTick, Action<Character, uint> onDamage = null)
         {
             lock (_gate)
             {
@@ -497,6 +494,7 @@ namespace Simulant.Simulation.Runtime
                 owned.OnBreak = onBreak;
                 owned.OnExpire = onExpire;
                 owned.OnTick = onTick;
+                owned.OnDamage = onDamage;
                 owned.BreaksOnDamage |= onBreak != null;
                 return true;
             }
@@ -522,6 +520,19 @@ namespace Simulant.Simulation.Runtime
                         shield.OnBreak?.Invoke(shield.Actor);
                 }
                 return broken;
+            }
+        }
+
+        /// <summary>血量变化确认后击破护盾，并通知监听受伤的状态。</summary>
+        internal void NotifyDamage(Character target, uint lostHp)
+        {
+            lock (_gate)
+            {
+                BreakShields(target);
+                foreach (var owned in _statuses.Where(status => status.OnDamage != null &&
+                    status.Actor.Identity == target.Identity).ToArray())
+                    if (IsStatusActive(owned))
+                        owned.OnDamage(target, lostHp);
             }
         }
 

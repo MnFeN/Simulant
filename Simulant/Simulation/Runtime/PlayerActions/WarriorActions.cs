@@ -233,7 +233,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     RemoveStatus(player, StatusId.戮罪);
                     break;
                 case ActionId.原初的血气:
-                    AddSourceStatus(player, effects, StatusId.原初的血气, 8, param: 144);
+                    AddSourceStatus(player, effects, StatusId.原初的血气, 8, param: 400);
                     AddTargetStatus(player, player, effects, StatusId.原初的血潮, 4);
                     AddTargetStatus(player, player, effects, StatusId.原初的血烟, 20, breaksOnDamage: true);
                     ObserveWeaponskillHealing(player, player, StatusId.原初的血气);
@@ -244,7 +244,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     AddTargetStatus(player, target, effects, StatusId.原初的武猛, 8, param: 100);
                     AddTargetStatus(player, target, effects, StatusId.原初的血潮, 4);
                     AddTargetStatus(player, target, effects, StatusId.原初的血烟, 20, breaksOnDamage: true);
-                    AddSourceStatus(player, effects, StatusId.原初的勇猛, 8, param: 144);
+                    AddSourceStatus(player, effects, StatusId.原初的勇猛, 8, param: 400);
                     ObserveWeaponskillHealing(player, player, StatusId.原初的勇猛);
                     ObserveWeaponskillHealing(player, target, StatusId.原初的武猛);
                     break;

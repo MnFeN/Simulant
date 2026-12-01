@@ -83,10 +83,11 @@ namespace Simulant.Simulation.Runtime
             if (hp >= previous)
                 return;
 
-            Manager?.BreakShields(Entity);
+            var lostHp = previous - hp;
+            Manager?.NotifyDamage(Entity, lostHp);
             var playerActions = PluginHost.Instance?.PlayerActions.Entities;
             if (!ReferenceEquals(playerActions, Manager))
-                playerActions?.BreakShields(Entity);
+                playerActions?.NotifyDamage(Entity, lostHp);
         }
 
         /// <summary>网络 Boss 对当前一仇的行为，默认为关闭。转向和追击均通过 ActorMove 同步。</summary>

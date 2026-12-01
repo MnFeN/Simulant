@@ -79,7 +79,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         private const byte BellPetId = 33;
         private const float 庇护所Radius = 15;
         private readonly HashSet<SimActor> _庇护所Members = new HashSet<SimActor>();
-        private (GameConnection Connection, Character Player, int Previous, int Applied)? _神速咏唱Haste;
+        private readonly PlayerHaste _神速咏唱Haste = new PlayerHaste();
 
         private WhiteMageActions() : base(Job.WHM)
         {
@@ -95,14 +95,14 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
         internal override void OnSimEnd(bool canWritePlayerState)
         {
-            Restore神速咏唱Haste();
+            _神速咏唱Haste.Clear();
             _庇护所Members.Clear();
         }
 
         internal override void OnUpdate(Character player)
         {
-            if (_神速咏唱Haste.HasValue && !HasStatus(player, StatusId.神速咏唱))
-                Restore神速咏唱Haste();
+            if (_神速咏唱Haste.IsApplied && !HasStatus(player, StatusId.神速咏唱))
+                _神速咏唱Haste.Clear();
 
             var gauge = GetGauge();
             var lilies = gauge.BlueLily.Get();
@@ -154,8 +154,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     // 国服回放的状态确认参数为 0，回包的 Param0 为有符号的 -20。
                     AddSelfStatus(player, effects, StatusId.神速咏唱, 15,
                         effectParam: unchecked((byte)-神速咏唱Haste));
-                    Apply神速咏唱Haste(player);
-                    ObserveStatus(player, player, StatusId.神速咏唱, onExpire: _ => Restore神速咏唱Haste());
+                    _神速咏唱Haste.Apply(player, 神速咏唱Haste);
+                    ObserveStatus(player, player, StatusId.神速咏唱, onExpire: _ => _神速咏唱Haste.Clear());
                     AddSourceStatus(player, effects, StatusId.闪飒预备, 30, param: 3);
                     break;
                 case ActionId.闪飒:
@@ -245,7 +245,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 case ActionId.全大赦:
                     hits = CreateHits(GetPartyInRange(player, request));
                     foreach (var hit in hits)
-                        AddTargetStatus(player, hit.Target, hit.Effects, StatusId.告解, 10, param: 246);
+                        AddTargetStatus(player, hit.Target, hit.Effects, StatusId.告解, 10, param: unchecked((ushort)-10));
                     break;
                 case ActionId.安慰之心:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true) || !SpendBlueLily(player, request))
@@ -332,36 +332,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             if (free)
                 RemoveStatus(player, StatusId.无中生有);
             return true;
-        }
-
-        private void Apply神速咏唱Haste(Character player)
-        {
-            var haste = Haste;
-            var previous = haste.Get();
-            var current = _神速咏唱Haste;
-            if (current.HasValue && previous == current.Value.Applied)
-                return;
-
-            // 模拟 PlayerStats 同步的加速属性，实际咏唱与复唱继续由客户端用该属性计算。
-            var applied = (int)(previous * (100L - 神速咏唱Haste) / 100);
-            _神速咏唱Haste = (GameInterop.Connection, player, previous, applied);
-            haste.Set(applied);
-        }
-
-        private void Restore神速咏唱Haste()
-        {
-            var current = _神速咏唱Haste;
-            if (!current.HasValue)
-                return;
-
-            var (connection, player, previous, applied) = current.Value;
-            if (ReferenceEquals(GameInterop.Connection, connection) && player.IsAlive)
-            {
-                var haste = Haste;
-                if (haste.Get() == applied)
-                    haste.Set(previous);
-            }
-            _神速咏唱Haste = null;
         }
 
         private bool SpendBlueLily(Character player, ActionRequest request)
