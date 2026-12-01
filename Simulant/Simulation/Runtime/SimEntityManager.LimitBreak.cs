@@ -212,8 +212,8 @@ namespace Simulant.Simulation.Runtime
         {
             lock (_gate)
             {
-                if (!source.IsActive || !target.IsActive || source.Entity.HP == 0 ||
-                    hostile && (target.Entity.HP == 0 || !target.Entity.IsTargetable))
+                if (!source.IsActive || source.Entity.HP == 0 ||
+                    hostile && (!target.IsActive || target.Entity.HP == 0 || !target.Entity.IsTargetable))
                 {
                     _limitBreakPending = false;
                     return;
@@ -251,8 +251,8 @@ namespace Simulant.Simulation.Runtime
             lock (_gate)
             {
                 _limitBreakPending = false;
-                if (!source.IsActive || !target.IsActive || source.Entity.HP == 0 ||
-                    hostile && (target.Entity.HP == 0 || !target.Entity.IsTargetable))
+                if (!source.IsActive || source.Entity.HP == 0 ||
+                    hostile && (!target.IsActive || target.Entity.HP == 0 || !target.Entity.IsTargetable))
                 {
                     _limitBreakPlayer.ActorControl(ActorControlCategory.EndLimitBreakHud, action.RowId);
                     return;

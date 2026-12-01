@@ -335,12 +335,13 @@ namespace Simulant.Core
                 ResetCore(endingSimulation: false);
         }
 
-        private void ResetCore(bool endingSimulation)
+        private void ResetCore(bool endingSimulation, bool keepEncounter = false)
         {
             // 先停本机调度，避免在清理状态或量谱时还有一个技能正在结算。
             _scheduler?.Dispose();
             _scheduler = null;
-            Volatile.Write(ref _encounterEntities, null);
+            if (!keepEncounter)
+                Volatile.Write(ref _encounterEntities, null);
             ClearCastTracking();
             var jobActions = _jobActions;
             _jobActions = null;
@@ -352,7 +353,9 @@ namespace Simulant.Core
                     var player = endingSimulation && Enabled && ReferenceEquals(PluginHost.Instance, _host)
                         ? _host.EntityProvider.GetMyself()
                         : null;
-                    jobActions.OnSimEnd(player != null && ReferenceEquals(jobActions, JobActions.For(player.Job)));
+
+                    var canWritePlayerState = player != null && ReferenceEquals(jobActions, JobActions.For(player.Job));
+                    jobActions.OnSimEnd(canWritePlayerState);
                 }
             }
             finally

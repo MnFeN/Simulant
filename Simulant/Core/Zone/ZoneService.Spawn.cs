@@ -40,7 +40,7 @@ namespace Simulant.Core.Zone
         {
             lock (_stateGate)
             {
-                if (_isInSimulatedTerritory && territoryId == _simulatedTerritoryId && _spawnData != null)
+                if (territoryId == _simulatedTerritoryId && _spawnData != null)
                     return Task.FromResult(_spawnData.Points);
             }
 

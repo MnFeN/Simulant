@@ -45,11 +45,8 @@ namespace Simulant.Core.Zone
 
             lock (_stateGate)
             {
-                if (!_isInSimulatedTerritory)
-                    throw new OperationCanceledException();
-
+                territoryId = _simulatedTerritoryId ?? throw new OperationCanceledException();
                 worldVersion = _worldVersion;
-                territoryId = _simulatedTerritoryId;
                 greenScreen = territoryId == GreenScreenStage.TerritoryId ? _greenScreen : null;
                 var recommended = _spawnData?.Recommended;
                 var phaseSpawn = phaseData.Spawn;

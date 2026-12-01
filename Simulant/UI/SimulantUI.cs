@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
 
 namespace Simulant.UI
 {
@@ -230,7 +231,19 @@ namespace Simulant.UI
                     action = OpenEnvironmentEditor;
                     break;
                 default:
-                    return;
+                    var arguments = command?.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+                    if (arguments?.Length != 2 || !Enum.TryParse<Job>(arguments[0], true, out var job) ||
+                        !string.Equals(arguments[0], job.ToString(), StringComparison.OrdinalIgnoreCase))
+                        return;
+
+                    action = () =>
+                    {
+                        if (!byte.TryParse(arguments[1], out var level))
+                            throw new InvalidOperationException("职业切换命令需要有效的等级，例如 /e sim pld 100。");
+
+                        _host.ChangeSimPlayerJob(job, level);
+                    };
+                    break;
             }
 
             if (IsDisposed || Disposing || _host.Disposed || !IsHandleCreated)

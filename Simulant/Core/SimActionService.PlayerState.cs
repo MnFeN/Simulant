@@ -4,6 +4,7 @@ using Simulant.Game;
 using Simulant.Game.Data;
 using Simulant.Game.FFCS.Client.Game.UI;
 using System;
+using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
 
 namespace Simulant.Core
 {
@@ -17,6 +18,7 @@ namespace Simulant.Core
         // PlayerState 检查 Trait.Quest 时，同样在该全局位为 1 时提前返回 true。
         // ToggleActionUnlock 的 a1 接收位索引，因此这里传 30 * 8 + 5 = 245。
         private const uint QuestActionUnlockLink = 245;
+        private (int Index, short Level)? _originalJobLevel;
 
         internal void UnlockJobActions()
         {
@@ -27,6 +29,41 @@ namespace Simulant.Core
             var state = PlayerState.Instance();
             state.TrackedTraitUnlocksDirty.Set(true);
             state.TrackedActionUnlocksDirty.Set(true);
+        }
+
+        internal void ChangeSimPlayerJob(Job job, byte level)
+        {
+            lock (_gate)
+            {
+                if (!Enabled || _host.IsInitializing || !_host.ZoneService.IsInSimulatedTerritory)
+                    throw new InvalidOperationException("请先开启防火墙并加载模拟区域，再切换职业。");
+
+                var data = GameDataService.Instance;
+                var state = PlayerState.Instance().ThrowIfNull();
+                if (!data.GetSheet<ClassJob>().TryGetRow((uint)job, out var classJob) ||
+                    classJob.ExpArrayIndex < 0 || classJob.ExpArrayIndex >= state._classJobLevels.Length)
+                    throw new ArgumentException($"无法切换到职业 {job}。", nameof(job));
+
+                var player = _host.EntityProvider.GetMyself()
+                    ?? throw new InvalidOperationException("无法获取玩家实体，不能切换职业。");
+                ResetCore(endingSimulation: true, keepEncounter: true);
+
+                GameInterop.Connection.RunInFrame(() =>
+                {
+                    _host.FirewallService.DrainActionRequests(out _);
+                    var cast = player.Native.CastInfo;
+                    if (cast.IsCasting)
+                        player.ActorControl(ActorControlCategory.CancelCast, a2: cast.ActionType.Get(), a3: cast.ActionId.Get(), a4: 1);
+
+                    _host.ZoneService.ChangeSimPlayerClassJob(player, classJob);
+                });
+
+                EnsureScheduler();
+                PrepareSimPlayer(level);
+                ResetCooldowns();
+            }
+
+            _host.LogSim($"已切换模拟职业为 {job}，等级 {level}。");
         }
 
         private void PrepareSimPlayer(byte level)
@@ -47,24 +84,58 @@ namespace Simulant.Core
             if (!GameInterop.IsReady)
                 return;
 
-            Reset();
-            var player = _host.EntityProvider.GetMyself();
-            if (player != null)
-                GameInterop.Connection.RunInFrame(() => SetSimLevel(player));
+            lock (_gate)
+            {
+                ResetCore(endingSimulation: false);
+                var original = _originalJobLevel;
+                if (!original.HasValue)
+                    return;
+
+                var player = _host.EntityProvider.GetMyself();
+                if (player != null)
+                {
+                    GameInterop.Connection.RunInFrame(() =>
+                    {
+                        var state = PlayerState.Instance();
+                        RestoreJobLevel(state, original.Value);
+                        player.SetNetworkVitals(null, null, checked((byte)state.CurrentLevel.Get()), 0);
+                        state.SetSyncedLevel(0);
+                    });
+                }
+
+                _originalJobLevel = null;
+            }
         }
 
-        private static void SetSimLevel(Character player, byte? level = null, uint? hp = null, ushort? mp = null)
+        internal void InvalidateSimLevel()
+        {
+            lock (_gate)
+                _originalJobLevel = null;
+        }
+
+        private void SetSimLevel(Character player, byte level, uint hp, ushort mp)
         {
             var state = PlayerState.Instance();
             var currentLevel = state.CurrentLevel.Get();
-            var effectiveLevel = level ?? checked((byte)currentLevel);
-            var syncedLevel = effectiveLevel == currentLevel ? (byte)0 : effectiveLevel;
+            var syncedLevel = level == currentLevel ? (byte)0 : level;
             var index = GameDataService.Instance.GetSheet<ClassJob>().GetRow((uint)player.Job).ExpArrayIndex;
-            player.SetNetworkVitals(hp, mp, effectiveLevel, syncedLevel);
+            var original = _originalJobLevel;
+            if (original?.Index != index)
+            {
+                if (original.HasValue)
+                    RestoreJobLevel(state, original.Value);
+
+                _originalJobLevel = (index, state._classJobLevels[index].Get());
+            }
+
+            player.SetNetworkVitals(hp, mp, level, syncedLevel);
             // 7.58 的 GetActionStatus 沿技能可用性检查进入 IsRoleAction 分支。
             // GetClassJobLevel(..., false) 读取职业等级表，降同步时以原本的 CurrentLevel 为下限。
-            state._classJobLevels[index].Set(Math.Max(currentLevel, (short)effectiveLevel));
+            state._classJobLevels[index].Set(Math.Max(currentLevel, (short)level));
             state.SetSyncedLevel(syncedLevel);
         }
+
+        private static void RestoreJobLevel(PlayerState state, (int Index, short Level) original)
+            => state._classJobLevels[original.Index].Set(original.Level);
     }
 }

@@ -3,6 +3,8 @@ using Simulant.Game.FFCS.Client.Game.Control;
 
 namespace Simulant.Game.FFCS.Client.Game.Character
 {
+    // 原生 Client::Game::Character::TimelineContainer，继承 ContainerInterface，大小 0x350。
+    // https://github.com/aers/FFXIVClientStructs/blob/80cb4a7b7e11a6702e2eb8839afd301a918c638e/FFXIVClientStructs/FFXIV/Client/Game/Character/TimelineContainer.cs
     public struct TimelineContainer : IMemoryObject
     {
         public IntPtr Ptr { get; set; }
@@ -21,6 +23,14 @@ namespace Simulant.Game.FFCS.Client.Game.Character
         public MemoryField<float> OverallSpeed => Ptr.Field<float>(0x2C8); // The overall speed which is applied to all slots as well as things like particles attached to the owner
         public MemoryField<ushort> BaseOverride => Ptr.Field<ushort>(0x2E6); // Forces base animation when character is in a Normal or AnimLock state
         public MemoryField<ushort> LipsOverride => Ptr.Field<ushort>(0x2E8); // Forces the character lips to play timeline
+
+        // FFCS 未声明。7.58（2026.11.03.0000.0000）：
+        // 从 DrawDataContainer.HandleGearsetDrawDataPacket 沿加载主副手后的 TimelineContainer 调用定位。
+        // 该入口读取两个武器对象的动画类别，在类别变化时更新角色模型使用的动画资源。
+        [SigPattern("E8 * * * * E8 ?? ?? ?? ?? 48 8B 56 08 48 8B C8 E8 ?? ?? ?? ?? 48 8B 8C 24")]
+        internal static IntPtr RefreshWeaponAnimationsFuncPtr { get; set; }
+
+        internal void RefreshWeaponAnimations() => RefreshWeaponAnimationsFuncPtr.Call(Ptr);
 
         // [MemberFunction("0F B7 C2 4C 8B C9 3D 72 02 00 00")]
         // public partial void SetLipsOverrideTimeline(ushort actionTimelineId);

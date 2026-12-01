@@ -6,6 +6,7 @@ using Simulant.Game;
 using Simulant.Game.Data;
 using Simulant.Game.FFCS.Client.Game;
 using Simulant.Game.FFCS.Client.Game.UI;
+using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
 using TerritoryType = Lumina.Excel.Sheets.TerritoryType;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
@@ -205,6 +206,12 @@ namespace Simulant.Core
             }
 
             EnsureFirewallAllowed();
+        }
+
+        internal void ChangeSimPlayerJob(Job job, byte level)
+        {
+            lock (_initLock)
+                PlayerActions.ChangeSimPlayerJob(job, level);
         }
 
         internal Firewall.FirewallService FirewallService;
