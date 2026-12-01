@@ -52,7 +52,7 @@ namespace Simulant.Simulation.Runtime
             /// <summary>状态持有者受伤后的回调，参数为角色和实际损失的生命值。</summary>
             internal Action<Character, uint> OnDamage;
 
-            /// <summary>状态到期并清理后的回调，参数为状态持有者。</summary>
+            /// <summary>模拟状态到期时的回调，参数为状态持有者。</summary>
             internal Action<Character> OnExpire;
 
             /// <summary>状态有效期间随统一三秒刻度执行的回调，参数为状态持有者。</summary>
@@ -512,7 +512,7 @@ namespace Simulant.Simulation.Runtime
                 foreach (var shield in _statuses.Where(status => status.BreaksOnDamage &&
                     status.Actor.Identity == target.Identity && (!statusId.HasValue || status.StatusId == statusId)).ToArray())
                 {
-                    if (!_statuses.Contains(shield) || shield.ExpiresAt <= _scheduler.ElapsedSeconds || !RemoveOwnedStatus(shield))
+                    if (!_statuses.Contains(shield) || shield.ExpiresAt <= _scheduler.ElapsedSeconds || RemoveOwnedStatus(shield) != true)
                         continue;
 
                     broken = true;
@@ -736,40 +736,38 @@ namespace Simulant.Simulation.Runtime
         private static bool MatchesStatus(Status status, OwnedStatus owned)
             => status.StatusId.Get() == owned.StatusId && status.SourceObject.Get().Id == owned.Source.Id;
 
-        private bool RemoveOwnedStatus(OwnedStatus owned)
+        /// <summary>
+        /// null 表示已调用移除，但原生槽位尚未确认清空，保留清理记录。
+        /// </summary>
+        private bool? RemoveOwnedStatus(OwnedStatus owned)
         {
-            // 实体身份包含世界与生命周期；失效后绝不触碰被复用的地址。
-            if (!owned.Actor.IsAlive)
+            bool? removed = false;
+            if (owned.Actor.IsAlive)
             {
-                ForgetStatus(owned);
-                return false;
+                GameInterop.Connection.RunInFrame(() =>
+                {
+                    // 等待帧锁后再核对实体和槽位，避免游戏在核对与移除之间替换状态。
+                    if (!owned.Actor.IsAlive)
+                        return;
+
+                    var statuses = owned.Actor.Native.StatusManager;
+                    if (!MatchesStatus(statuses.GetStatus(owned.Slot), owned))
+                        return;
+
+                    StatusManager.RemoveStatusFuncPtr.ThrowIfZero("状态移除函数尚未定位，已保留模拟状态以便重试清理。");
+                    statuses.RemoveStatus(owned.Slot);
+
+                    if (owned.Actor.IsAlive) // 检查移除后的结果
+                    {
+                        var current = owned.Actor.Native.StatusManager.GetStatus(owned.Slot);
+                        removed = MatchesStatus(current, owned) ? (bool?)null : true;
+                    }
+                });
             }
 
-            var statuses = owned.Actor.Native.StatusManager;
-            var current = statuses.GetStatus(owned.Slot);
-
-            if (!MatchesStatus(current, owned))
-            {
+            if (removed.HasValue)
                 ForgetStatus(owned);
-                return false;
-            }
-
-            if (StatusManager.RemoveStatusFuncPtr == IntPtr.Zero)
-                throw new InvalidOperationException("状态移除函数尚未定位，已保留模拟点名以便重试清理。");
-
-            statuses.RemoveStatus(owned.Slot);
-
-            if (!owned.Actor.IsAlive)
-            {
-                ForgetStatus(owned);
-                return false;
-            }
-
-            if (MatchesStatus(owned.Actor.Native.StatusManager.GetStatus(owned.Slot), owned))
-                throw new InvalidOperationException("原生状态移除后模拟点名仍存在，请重试停止。");
-
-            ForgetStatus(owned);
-            return true;
+            return removed;
         }
 
         private void ClearStatuses(EntityBase dependency = null)
@@ -783,7 +781,8 @@ namespace Simulant.Simulation.Runtime
                 {
                     try
                     {
-                        RemoveOwnedStatus(owned);
+                        if (!RemoveOwnedStatus(owned).HasValue)
+                            throw new InvalidOperationException("模拟状态尚未确认移除，已保留清理记录。");
                     }
                     catch (Exception error)
                     {
