@@ -3,6 +3,7 @@ using Simulant.Core.Entity;
 using Simulant.Game;
 using Simulant.Game.FFCS.Client.Game;
 using Simulant.Game.FFCS.Client.Game.Gauge;
+using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Timeline;
 using System;
 using System.Collections.Generic;
@@ -30,6 +31,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             全蚀斩 = 7381,
             干预 = 7382,
             圣灵 = 7384,
+            武装戍卫 = 7385,
             日珥斩 = 16457,
             圣环 = 16458,
             悔罪 = 16459,
@@ -58,6 +60,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             神圣领域 = 82,
             厄运流转 = 248,
             干预 = 1174,
+            武装戍卫 = 1175,
+            武装 = 1176,
             圣光幕帘 = 1362,
             安魂祈祷 = 1368,
             赎罪剑预备 = 1902,
@@ -78,6 +82,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         private const byte WeaponAttackType = 1;
         private const ushort SpellHealing = 10000;
 
+        private readonly StationaryStatus<StatusId> _武装戍卫 = new StationaryStatus<StatusId>(StatusId.武装戍卫);
         private SimScheduledAction _悔罪ComboExpiry;
 
         private PaladinActions() : base(Job.PLD)
@@ -88,10 +93,13 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
         internal override void OnSimEnd(bool canWritePlayerState)
         {
+            _武装戍卫.Reset();
             _悔罪ComboExpiry = null;
             if (canWritePlayerState)
                 Clear悔罪Combo(GetGauge());
         }
+
+        internal override void OnUpdate(Character player) => _武装戍卫.Update(player);
 
         internal override bool TryHandleAction(ActionRequest request)
         {
@@ -284,6 +292,12 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 case ActionId.壁垒:
                     AddSourceStatus(player, effects, StatusId.壁垒, 10, effectParam: 100);
                     break;
+                case ActionId.武装戍卫:
+                    var passage = ActionArea.Cone(GetAction(request).EffectRange, 120);
+                    Action refreshPassage = () => RefreshPassage(player, passage);
+                    _武装戍卫.ApplyAfterAction(player, effects, 18, refreshPassage,
+                        interval: 1, param: 0x1444, effectParam: 100, onApply: refreshPassage);
+                    break;
                 case ActionId.极致防御:
                     AddSelfStatus(player, effects, StatusId.极致防御, 15, effectParam: 0xD8);
                     AddSelfStatus(player, effects, StatusId.极致护盾, 15, breaksOnDamage: true);
@@ -346,6 +360,15 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         private static (Character Target, List<ActionEffect> Effects)[] AddAreaDamage(Character player,
             ActionRequest request, Character selectedTarget = null)
             => PlayerActionRules.AddAreaDamage(player, request, WeaponAttackType, selectedTarget: selectedTarget);
+
+        private static void RefreshPassage(Character player, ActionArea passage)
+        {
+            var origin = player.Pos;
+            var rearHeading = player.Heading + (float)Math.PI;
+            foreach (var member in GetPartyCandidates(player))
+                if (member.Identity != player.Identity && passage.Contains(member.Pos, origin, rearHeading))
+                    ApplyStatus(player, member, StatusId.武装, 5);
+        }
 
         private static void ConsumeHolySpellProc(Character player, ActionRequest request)
         {
