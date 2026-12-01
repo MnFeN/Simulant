@@ -39,6 +39,11 @@ namespace Simulant.Core
                     throw new InvalidOperationException("请先开启防火墙，等待插件与当前区域就绪后再切换职业。");
 
                 var data = GameDataService.Instance;
+                var levels = data.GetSheet<ParamGrow>();
+                var maxLevel = levels.GetRowAt(levels.Count - 1).RowId;
+                if (level > maxLevel)
+                    throw new ArgumentOutOfRangeException(nameof(level), level, $"职业等级不能超过当前客户端的 {maxLevel} 级。");
+
                 var state = PlayerState.Instance().ThrowIfNull();
                 if (!data.GetSheet<ClassJob>().TryGetRow((uint)job, out var classJob) ||
                     classJob.ExpArrayIndex < 0 || classJob.ExpArrayIndex >= state._classJobLevels.Length)
