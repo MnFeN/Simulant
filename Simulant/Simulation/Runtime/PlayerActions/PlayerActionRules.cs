@@ -5,6 +5,7 @@ using Simulant.Game.Data;
 using Simulant.Game.FFCS.Client.Game;
 using Simulant.Game.FFCS.Client.Game.UI;
 using Simulant.Simulation.Geometry;
+using Simulant.Simulation.Timeline;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -41,9 +42,19 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         }
     }
 
+    /// <summary>攻击者相对目标朝向所处的水平区域。</summary>
+    internal enum Positional
+    {
+        Front,
+        Side,
+        Back
+    }
+
     internal static class PlayerActionRules
     {
         internal const ushort ComboDurationMilliseconds = 30000;
+        // 国服 7.58 回放中，节制、武装戍卫、即兴表演和默想的自身状态通常在技能结算约 0.6 秒后生效。
+        internal const double DefaultSourceStatusDelay = 0.6;
         private const ushort DefaultDamage = 10000;
 
         /// <summary>按结算技能编号保存特殊瞬发动画锁，单位为秒。</summary>
@@ -203,6 +214,20 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 return true;
             player.RejectActionResult(request, 582);
             return false;
+        }
+
+        /// <summary>按目标朝向判断攻击者的身位。正面和背面各为 90 度，左右两侧均返回侧面。</summary>
+        internal static Positional GetPositional(Character player, Character target)
+        {
+            var offset = player.Pos - target.Pos;
+            var heading = target.Heading;
+            var sin = Math.Sin(heading);
+            var cos = Math.Cos(heading);
+            var forward = offset.X * sin + offset.Y * cos;
+            var side = offset.X * cos - offset.Y * sin;
+            if (Math.Abs(side) > Math.Abs(forward))
+                return Positional.Side;
+            return forward >= 0 ? Positional.Front : Positional.Back;
         }
 
         /// <summary>按原生射程检查敌对目标。技能表中的 -1 表示随武器或职业变化的射程。</summary>
@@ -552,19 +577,39 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         internal static void AddSourceStatus<TStatusEnum>(Character player, List<ActionEffect> effects, TStatusEnum status,
             float seconds, ushort param = 0, ushort effectParam = 0, bool breaksOnDamage = false) where TStatusEnum : struct, Enum
         {
-            var statusId = Convert.ToUInt16(status);
             var actor = Entities.Attach(player);
             Entities.SetStatus(actor, status, seconds, param, actor, lockMovement: null, breaksOnDamage: breaksOnDamage);
-            effects.Add(new ActionEffect
+            effects.Add(CreateStatusEffect(Convert.ToUInt16(status), param, effectParam, atSource: true));
+        }
+
+        /// <summary>记录技能结算的自身状态效果项，延时施加状态后执行生效逻辑。</summary>
+        internal static SimScheduledAction AddDelayedSourceStatus<TStatusEnum>(Character player, List<ActionEffect> effects,
+            TStatusEnum status, float seconds, Action onApply, ushort param = 0, ushort effectParam = 0,
+            double delay = DefaultSourceStatusDelay) where TStatusEnum : struct, Enum
+        {
+            effects.Add(CreateStatusEffect(Convert.ToUInt16(status), param, effectParam, atSource: true));
+            return Entities.Scheduler.ScheduleAfter(delay, () =>
             {
-                Type = 0x0F,
+                if (!player.IsAlive || player.HP == 0)
+                    return;
+
+                ApplyStatus(player, player, status, seconds, param);
+                onApply();
+            }, "施加延迟生效的自身状态");
+        }
+
+        /// <summary>构造结算中的状态效果项。完整状态参数由实际写入状态时设置。</summary>
+        internal static ActionEffect CreateStatusEffect(ushort status, ushort param = 0, ushort effectParam = 0,
+            bool atSource = false)
+            => new ActionEffect
+            {
+                Type = atSource ? (byte)0x0F : (byte)0x0E,
                 Param0 = (byte)effectParam,
                 Param1 = (byte)(effectParam >> 8),
                 Param2 = unchecked((byte)param),
-                Param4 = 0x80,
-                Value = statusId
-            });
-        }
+                Param4 = atSource ? (byte)0x80 : (byte)0,
+                Value = status
+            };
 
         internal static void RemoveSourceStatus<TStatusEnum>(Character player, List<ActionEffect> effects, TStatusEnum status)
             where TStatusEnum : struct, Enum
@@ -579,7 +624,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         }
 
         internal static void AddTargetStatus<TStatusEnum>(Character player, Character target, List<ActionEffect> effects,
-            TStatusEnum status, float seconds, ushort effectParam = 0, byte param = 0, bool breaksOnDamage = false)
+            TStatusEnum status, float seconds, ushort effectParam = 0, ushort param = 0, bool breaksOnDamage = false)
             where TStatusEnum : struct, Enum
         {
             var source = Entities.Attach(player);
@@ -618,14 +663,41 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             where TStatusEnum : struct, Enum
             => Entities.BreakShields(target, status);
 
-        /// <summary>添加随统一三秒刻度结算的持续伤害或治疗。治疗更新实际生命值。</summary>
+        /// <summary>添加持续伤害或治疗，并记录技能结算的目标状态效果项。</summary>
         internal static void AddHoTDoT<TStatusEnum>(Character source, Character target, List<ActionEffect> effects,
             TStatusEnum status, float seconds, ushort amount, bool isHealing = false)
             where TStatusEnum : struct, Enum
         {
-            AddTargetStatus(source, target, effects, status, seconds);
+            ApplyHoTDoT(source, target, status, seconds, amount, isHealing);
+            effects.Add(CreateStatusEffect(Convert.ToUInt16(status)));
+        }
+
+        /// <summary>施加状态并登记随公共三秒刻度结算的持续伤害或治疗。</summary>
+        internal static void ApplyHoTDoT<TStatusEnum>(Character source, Character target, TStatusEnum status,
+            float seconds, ushort amount, bool isHealing = false, ushort param = 0) where TStatusEnum : struct, Enum
+        {
+            ApplyStatus(source, target, status, seconds, param);
             ObserveStatus(source, target, status,
                 onTick: statusTarget => ApplyPeriodicEffect(source, statusTarget, status, amount, isHealing));
+        }
+
+        /// <summary>创建地面区域，立即判定一轮，再随公共三秒刻度续状态至五秒。治疗量为零时只施加状态。</summary>
+        internal static void PlaceGroundHoT<TStatusEnum>(Character player, ActionRequest request, float seconds,
+            uint baseId, float radius, TStatusEnum healingStatus, TStatusEnum memberStatus, ushort healingAmount)
+            where TStatusEnum : struct, Enum
+        {
+            var area = Entities.PlaceGroundAreaEffect(player, request, seconds, baseId, radius, onTick: Tick);
+            Tick(area);
+
+            void Tick(SimEntityManager.GroundEffect field)
+            {
+                foreach (var member in GetPartyCandidates(player).Where(field.Contains))
+                {
+                    ApplyStatus(player, member, memberStatus, 5);
+                    if (healingAmount != 0)
+                        ApplyPeriodicEffect(player, member, healingStatus, healingAmount, isHealing: true);
+                }
+            }
         }
 
         internal static void ApplyPeriodicEffect<TStatusEnum>(Character source, Character target, TStatusEnum statusId,

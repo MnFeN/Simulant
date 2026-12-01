@@ -7,6 +7,7 @@ using Simulant.Simulation.Geometry;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandler.Effect;
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
 using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
@@ -76,9 +77,10 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         private const int 神速咏唱Haste = 20;
         // 庇护所技能结算后，按相同 OwnerId 匹配 ObjectSpawn 的区域对象编号及半径。
         private const uint 庇护所AreaObject = 1771;
-        private const byte BellPetId = 33;
         private const float 庇护所Radius = 15;
-        private readonly HashSet<SimActor> _庇护所Members = new HashSet<SimActor>();
+        // 国服 7.58 回放中，庇护所的自身状态与首轮治疗通常在技能结算约 0.85 秒后生效。
+        private const double 庇护所StatusDelay = 0.85;
+        private const byte BellPetId = 33;
         private readonly PlayerHaste _神速咏唱Haste = new PlayerHaste();
 
         private WhiteMageActions() : base(Job.WHM)
@@ -93,11 +95,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             gauge.BloodLily.Set(3);
         }
 
-        internal override void OnSimEnd(bool canWritePlayerState)
-        {
-            _神速咏唱Haste.Clear();
-            _庇护所Members.Clear();
-        }
+        internal override void OnSimEnd(bool canWritePlayerState) => _神速咏唱Haste.Clear();
 
         internal override void OnUpdate(Character player)
         {
@@ -109,9 +107,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             // 客户端在战斗中推进计时，到达 20 秒后等待 ActorGauge 确认。
             if (lilies < 3 && gauge.LilyTimer.Get() >= BlueLilyIntervalMs)
                 JobGaugeManager.Instance().ApplyMatureBlueLily((byte)(lilies + 1), gauge.BloodLily.Get());
-
-            if (Entities.TryGetGroundEffect(player, ActionId.庇护所, out var 庇护所))
-                Update庇护所Members(庇护所);
         }
 
         internal override bool TryHandleAction(ActionRequest request)
@@ -209,18 +204,12 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     AddHealing(target, effects, 17500);
                     break;
                 case ActionId.庇护所:
-                    AddSourceStatus(player, effects, StatusId.庇护所, 24, effectParam: 1849);
+                    const float asylumDuration = 24;
+                    AddDelayedSourceStatus(player, effects, StatusId.庇护所, asylumDuration,
+                        () => PlaceGroundHoT(player, request, asylumDuration, 庇护所AreaObject, 庇护所Radius,
+                            StatusId.庇护所, StatusId.庇护所治疗, 2500),
+                        effectParam: 1849, delay: 庇护所StatusDelay);
                     ResolveGroundPlacement(player, request, effects);
-                    Clear庇护所Members();
-                    var asylum = Entities.PlaceGroundAreaEffect(player, request, 24, 庇护所AreaObject, 庇护所Radius,
-                        onTick: area =>
-                        {
-                            Update庇护所Members(area);
-                            foreach (var member in _庇护所Members)
-                                ApplyPeriodicEffect(player, member.Entity, StatusId.庇护所, 2500, isHealing: true);
-                        },
-                        onExpire: _ => Clear庇护所Members());
-                    Update庇护所Members(asylum);
                     return true;
                 case ActionId.法令:
                     hits = AddAreaDamage(player, request, WeaponAttackType);
@@ -273,11 +262,13 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     AddWeaponCombo(hits[0].Effects, action);
                     break;
                 case ActionId.节制:
-                    AddSourceStatus(player, effects, StatusId.节制, 20);
-                    AddSourceStatus(player, effects, StatusId.神爱抚预备, 30);
-                    foreach (var member in GetPartyCandidates(player))
-                        if (System.Numerics.Vector2.DistanceSquared(player.Pos, member.Pos) <= 50 * 50)
-                            ApplyStatus(player, member, StatusId.节制减伤, 20);
+                    AddDelayedSourceStatus(player, effects, StatusId.节制, 20, () =>
+                    {
+                        ApplyStatus(player, player, StatusId.神爱抚预备, 30);
+                        Refresh节制(player);
+                        ObserveStatus(player, player, StatusId.节制, onTick: Refresh节制);
+                    });
+                    effects.Add(CreateStatusEffect((ushort)StatusId.神爱抚预备, atSource: true));
                     break;
                 case ActionId.水流幕:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))
@@ -356,33 +347,12 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             ResolvePlayerAction(player, request, null, effects, new[] { (player, effects) });
         }
 
-        private void Update庇护所Members(SimEntityManager.GroundEffect effect)
+        private static void Refresh节制(Character player)
         {
-            var source = Entities.Attach(effect.Source);
-            var inside = new HashSet<SimActor>(GetPartyCandidates(effect.Source).Where(effect.Contains).Select(Entities.Attach));
-            foreach (var member in _庇护所Members.Where(member => !inside.Contains(member)).ToArray())
-            {
-                Entities.RemoveStatus(member, StatusId.庇护所治疗);
-                _庇护所Members.Remove(member);
-            }
-
-            foreach (var member in inside)
-            {
-                if (_庇护所Members.Contains(member))
-                    continue;
-
-                Entities.SetStatus(member, StatusId.庇护所治疗, 0, 0, source);
-                _庇护所Members.Add(member);
-            }
-        }
-
-        private void Clear庇护所Members()
-        {
-            foreach (var member in _庇护所Members.ToArray())
-            {
-                Entities.RemoveStatus(member, StatusId.庇护所治疗);
-                _庇护所Members.Remove(member);
-            }
+            var origin = player.Pos;
+            foreach (var member in GetPartyCandidates(player))
+                if (Vector2.DistanceSquared(origin, member.Pos) <= 50 * 50)
+                    ApplyStatus(player, member, StatusId.节制减伤, 5);
         }
 
         private static void PlaceBell(Character player, ActionRequest request)
@@ -439,10 +409,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         }
 
         private static void Add神爱环Regen(Character player, Character target)
-        {
-            ApplyStatus(player, target, StatusId.神爱环, 15);
-            ObserveStatus(player, target, StatusId.神爱环,
-                onTick: member => ApplyPeriodicEffect(player, member, StatusId.神爱环, 5000, isHealing: true));
-        }
+            => ApplyHoTDoT(player, target, StatusId.神爱环, 15, 5000, isHealing: true);
     }
 }

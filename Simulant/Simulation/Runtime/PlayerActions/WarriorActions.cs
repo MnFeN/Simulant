@@ -215,12 +215,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     break;
                 case ActionId.戮罪:
                     AddSelfStatus(player, effects, StatusId.戮罪, 15, param: 100);
-                    ObserveStatus(player, player, StatusId.戮罪, onExpire: member =>
-                    {
-                        ApplyStatus(player, member, StatusId.讨罪, 15);
-                        ObserveStatus(player, member, StatusId.讨罪,
-                            onTick: actor => ApplyPeriodicEffect(player, actor, StatusId.讨罪, 7500, isHealing: true));
-                    });
+                    ObserveStatus(player, player, StatusId.戮罪,
+                        onExpire: member => ApplyHoTDoT(player, member, StatusId.讨罪, 15, 7500, isHealing: true));
                     break;
                 case ActionId.摆脱:
                     hits = CreateHits(GetPartyInRange(player, request));

@@ -561,11 +561,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         }
 
         private static void Start苏生之炎Regen(Character player, Character target)
-        {
-            ApplyStatus(player, target, StatusId.苏生之炎持续, 15);
-            ObserveStatus(player, target, StatusId.苏生之炎持续,
-                onTick: member => ApplyPeriodicEffect(player, member, StatusId.苏生之炎持续, 5000, isHealing: true));
-        }
+            => ApplyHoTDoT(player, target, StatusId.苏生之炎持续, 15, 5000, isHealing: true);
 
         private void Set以太超流(byte stacks)
         {
