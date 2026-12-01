@@ -31,6 +31,7 @@ namespace Simulant.Core
 
         private readonly Label _statusLabel;
         private readonly SimulantUI _ui;
+        private FormEx.StaWindow<TraySliderForm> _updateNotification;
 
         private readonly object _initLock = new object();
         private readonly object _subscriptionGate = new object();
@@ -47,6 +48,8 @@ namespace Simulant.Core
         internal PluginLog PluginLog = new PluginLog();
         internal Configuration Configuration { get; private set; } = new Configuration();
         internal PluginUpdater Updater { get; }
+        internal string PluginFilePath => ActGlobals.oFormActMain?.ActPlugins
+            .FirstOrDefault(entry => entry.pluginObj?.GetType() == typeof(PluginMain))?.pluginFile?.FullName;
         internal string ConfigurationPath { get; } = Path.Combine(Application.StartupPath, "Config", "Simulant.config.xml");
 
         internal bool GameDataReady { get; private set; }
@@ -457,9 +460,7 @@ namespace Simulant.Core
             }
 
             _gameDataLanguage = Configuration.GameDataLanguage;
-            Updater = new PluginUpdater(
-                () => ActGlobals.oFormActMain?.ActPlugins.FirstOrDefault(x => x.pluginObj?.GetType() == typeof(PluginMain))?.pluginFile?.FullName,
-                typeof(PluginMain).Assembly.GetName().Version, () => Configuration.AutoInstallUpdates, LogWarning, LogRuntime);
+            Updater = new PluginUpdater(this, typeof(PluginMain).Assembly.GetName().Version);
             _ui = new SimulantUI(this)
             {
                 Dock = DockStyle.Fill
@@ -484,6 +485,44 @@ namespace Simulant.Core
 
             _ = WatchGameProcessAsync();
             _ = Updater.CheckAsync();
+        }
+
+        internal void OpenReleasePage()
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(PluginUpdater.ReleasesUrl)
+                {
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception error)
+            {
+                LogError("打开发布页面失败：" + error.Message);
+            }
+        }
+
+        internal void ShowUpdateNotification(string message)
+        {
+            void ReportError(Exception error) => LogWarning("显示更新提示失败：" + error.GetBaseException().Message);
+
+            lock (_disposeGate)
+            {
+                if (Disposed)
+                    return;
+
+                try
+                {
+                    _updateNotification?.Dispose();
+                    _updateNotification = FormEx.ShowOnSta(
+                        () => new TraySliderForm("仿生石更新", message + "\n是否查看更新日志？", "查看更新日志", OpenReleasePage),
+                        ReportError);
+                }
+                catch (Exception error)
+                {
+                    ReportError(error);
+                }
+            }
         }
 
         private async Task<GameImageScan> PrepareGameAsync(string path, Func<bool> isCurrent)
@@ -844,6 +883,11 @@ namespace Simulant.Core
                     // 资源清理失败可留待重试，但不能阻止返回真实环境并恢复通信。
                     TryCleanup("卸载时取消阶段等待失败", () => ZoneService?.CancelPendingPhase());
 
+                    TryCleanup("卸载时关闭更新提示失败", () =>
+                    {
+                        _updateNotification?.Dispose();
+                        _updateNotification = null;
+                    });
                     TryCleanup("卸载时关闭工具窗口失败", () => _ui?.CloseToolWindows());
                     TryCleanup("卸载时停止模拟失败", () => _ui?.StopCurrentSession());
                     TryCleanup("卸载时停止调试失败", StopDebugEntities);

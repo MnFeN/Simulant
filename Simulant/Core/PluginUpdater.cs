@@ -15,11 +15,8 @@ namespace Simulant.Core
         internal const string ReleasesUrl = "https://github.com/MnFeN/Simulant/releases";
         internal const string FallbackVersionUrl = "https://1824544011.cdn.123clouddisk.com/1824544011/Simulant/version.txt";
         internal const string FallbackDownloadUrl = "https://1824544011.cdn.123clouddisk.com/1824544011/Simulant/Simulant.dll";
-        private readonly Func<string> _pluginPath;
+        private readonly PluginHost _host;
         private readonly Version _currentVersion;
-        private readonly Func<bool> _autoInstall;
-        private readonly Action<string> _warning;
-        private readonly Action<string> _runtime;
         private readonly HttpClient _http;
         private readonly CancellationTokenSource _stop = new CancellationTokenSource();
         private readonly object _gate = new object();
@@ -42,14 +39,10 @@ namespace Simulant.Core
             internal string DownloadUrl { get; }
         }
 
-        internal PluginUpdater(Func<string> pluginPath, Version currentVersion, Func<bool> autoInstall,
-            Action<string> warning, Action<string> runtime, HttpMessageHandler handler = null)
+        internal PluginUpdater(PluginHost host, Version currentVersion, HttpMessageHandler handler = null)
         {
-            _pluginPath = pluginPath;
+            _host = host;
             _currentVersion = currentVersion;
-            _autoInstall = autoInstall;
-            _warning = warning;
-            _runtime = runtime;
             _http = new HttpClient(handler ?? new HttpClientHandler
             {
                 SslProtocols = System.Security.Authentication.SslProtocols.Tls12
@@ -74,7 +67,7 @@ namespace Simulant.Core
 
                 if (_running)
                 {
-                    _runtime("正在检查或安装更新，请稍候。");
+                    _host.LogRuntime("正在检查或安装更新，请稍候。");
                     return;
                 }
 
@@ -84,12 +77,13 @@ namespace Simulant.Core
             var release = install ? _pendingRelease : null;
             _pendingRelease = null;
 
-            string Source() => $"（数据源：{release?.Source ?? "GitHub、123 网盘"}）";
+            string Source() => $"（{release?.Source ?? "GitHub / 123 网盘"}）";
+            string UpdatedMessage() => $"已从 {_currentVersion} 版本更新至 {release.Version} 版本{Source()}。插件对游戏版本敏感，如果涉及游戏更新，建议重启 ACT。";
 
             try
             {
                 // 在调用线程取得 ACT 登记的原始路径；从字节加载的程序集没有 Location。
-                var path = _pluginPath();
+                var path = _host.PluginFilePath;
                 if (release == null)
                     release = await CheckReleaseAsync().ConfigureAwait(false);
 
@@ -98,29 +92,31 @@ namespace Simulant.Core
                 if (_installedRelease != null && release.Version <= _installedRelease.Version)
                 {
                     release = _installedRelease;
-                    _warning($"已从 {_currentVersion} 版本更新至 {release.Version} 版本，请重启 ACT{Source()}");
+                    _host.LogRuntime(UpdatedMessage());
                     return;
                 }
 
                 if (release.Version < _currentVersion || (!install && release.Version == _currentVersion))
                 {
-                    _runtime($"当前版本 {_currentVersion}，暂无更新。{Source()}");
+                    _host.LogRuntime($"当前版本 {_currentVersion}，暂无更新。{Source()}");
                     return;
                 }
 
                 if (!install)
                 {
                     _pendingRelease = release;
-                    if (!_autoInstall())
+                    if (!_host.Configuration.AutoInstallUpdates)
                     {
-                        _warning($"当前版本 {_currentVersion}，检查到新版本 {release.Version}，请在左侧菜单中下载更新{Source()}");
+                        _host.LogWarning($"当前版本 {_currentVersion}，检查到新版本 {release.Version}，请在左侧菜单中下载更新{Source()}");
                         return;
                     }
                 }
 
                 await DownloadAndReplaceAsync(release, path).ConfigureAwait(false);
                 _pendingRelease = null;
-                _warning($"已从 {_currentVersion} 版本更新至 {release.Version} 版本，请重启 ACT{Source()}");
+                var message = UpdatedMessage();
+                _host.LogRuntime(message);
+                _host.ShowUpdateNotification(message);
             }
             catch (OperationCanceledException) when (_stop.IsCancellationRequested)
             {
@@ -131,11 +127,11 @@ namespace Simulant.Core
                     return;
 
                 if (release != null)
-                    _warning($"当前版本 {_currentVersion}，检查到新版本 {release.Version}，但访问 {release.Source} 下载失败，请在左侧菜单中手动安装更新{Source()}");
+                    _host.LogWarning($"当前版本 {_currentVersion}，检查到新版本 {release.Version}，但访问 {release.Source} 下载失败，请在左侧菜单中手动安装更新{Source()}");
                 else
-                    _warning($"从 GitHub 及 123 网盘尝试获取更新均失败。{Source()}");
+                    _host.LogWarning($"从 GitHub 及 123 网盘尝试获取更新均失败。{Source()}");
 
-                _runtime("更新失败原因：" + error.Message);
+                _host.LogRuntime("更新失败原因：" + error.Message);
             }
             finally
             {
