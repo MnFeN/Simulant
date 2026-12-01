@@ -9,7 +9,7 @@ namespace Simulant.Core.Firewall
         private Patch _receivePatch;
 
         private static Patch CreateReceivePatch()
-            => Patch.Overwrite(() => AddressStore.OnReceivePacketFuncPtr, Patch.ReturnZero);
+            => Patch.Overwrite(() => AddressStore.ForwardZonePacketFuncPtr, new byte[] { 0xC3 }); // ret
 
         private void EnableReceiveHook()
         {
@@ -21,10 +21,9 @@ namespace Simulant.Core.Firewall
             if (!XivPluginInterop.TrySuspendNetworkTimeout())
                 _host.LogWarning("禁用解析插件收包计时器失败，如果右下角出现无法接收数据的 ACT 弹窗属于正常现象。");
 
-            // 可以拦截全部收包，恢复后不会掉线
+            // 在 Zone 回调转发处返回，保留 NetworkModule 的出队和连接维护。
             _receivePatch.Enable(_host.LogWarning);
-            _host.LogVerbose($"OnReceivePacketFuncPtr at {(ulong)_receivePatch.TargetPtr:X}");
-            _host.LogRuntime("收包 Hook 已开启，拦截全部收包。");
+            _host.LogRuntime("收包 Hook 已开启，拦截区域包分发。");
         }
 
         private void DisableReceiveHook()

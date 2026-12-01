@@ -1,15 +1,32 @@
-﻿using System;
+﻿using Simulant.Game.FFCS.Client.Network;
+using System;
+using System.Security.Policy;
 
 namespace Simulant.Game
 {
     internal static class AddressStore
     {
-        // 国服 2026.11.03.0000.0000：沿 PacketDispatcher 构造函数写入的 Zone 虚表第 1 项核对 OnReceivePacket。
-        // 收包补丁覆盖入口完整的第一条 mov 指令。
+        //NetworkModule.UpdateZoneClient
+        // → PacketReceiverCallback 主虚表槽 1 → ForwardZonePacketFuncPtr
+        // → PacketDispatcher 的 Zone 虚表槽 1 → OnReceivePacketFuncPtr
+
+        // Hyperborea
+        // 国服 2026.11.03.0000.0000：
+        // 沿 PacketDispatcher 构造函数写入的 Zone 虚表第 1 项核对 OnReceivePacket。
+        // 保留本体签名和首条 mov 的覆盖范围。
         // 包头字段位移通配，签名在保存参数寄存器后结束。
+        // 现因 OmenTools 冲突而改为 ForwardZonePacketFuncPtr 入口。
         [SigPattern("48 89 5C 24 ?? 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? B8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 2B E0 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 85 ?? ?? ?? ?? 45 0F B7 78 ?? 4D 8B E8 8B F2 48 8B F9")]
         [Patch(5)]
         internal static IntPtr OnReceivePacketFuncPtr { get; set; }
+
+        // FFCS 未声明，国服 2026.11.03.0000.0000。
+        // NetworkModule.UpdateZoneClient 取出区域包后，通过 PacketReceiverCallback 的主虚表槽 1 调用本入口。
+        // 本入口把 this 调整到 +0x08 的 PacketDispatcher 子对象，经其 Zone 虚表槽 1 尾跳到 OnReceivePacket。
+        // 签名包含了后一个函数的指令，以区分同形转发。
+        [SigPattern("48 8B 41 08 48 83 C1 08 48 FF 60 08 CC CC CC CC 80 61 24 FC 48 8D 05 ?? ?? ?? ?? 48 89 01")]
+        [Patch(4)]
+        internal static IntPtr ForwardZonePacketFuncPtr { get; set; }
 
         // Hyperborea
         // 从 ZoneClient.SendPacket 沿转发调用进入。入口前三条 mov 只用 rsp 寻址，共 15 字节，
@@ -18,9 +35,10 @@ namespace Simulant.Game
         [Patch(15)]
         public static IntPtr OnSendPacketFuncPtr { get; set; }
 
-        // FFCS 未声明：国服 2026.11.03.0000.0000。从 ActionManager.UseActionLocation 的构包函数沿
-        // NetworkModuleProxy 转发进入 NetworkModule，确认 rdx 仍是发包描述符，ZoneClient.SendPacket 的
-        // 末参分别为 0 和 1。普通发送的签名用紧随其后的立即发送入口区分其他同形函数。
+        // FFCS 未声明，国服 2026.11.03.0000.0000。
+        // 从 ActionManager.UseActionLocation 的构包函数沿 NetworkModuleProxy 转发进入 NetworkModule，
+        // 确认 rdx 仍是发包描述符，ZoneClient.SendPacket 的 末参分别为 0 和 1。
+        // 普通发送的签名用紧随其后的立即发送入口区分其他同形函数。
         [SigPattern("48 83 EC 38 48 8B 89 ?? ?? ?? ?? 48 85 C9 74 0F C6 44 24 20 00 E8 ?? ?? ?? ?? 48 83 C4 38 C3 32 C0 48 83 C4 38 C3 " +
             "CC CC CC CC CC CC CC CC CC CC 48 83 EC 38 48 8B 89 ?? ?? ?? ?? 48 85 C9 74 0F C6 44 24 20 01")]
         [Patch(14)]
@@ -36,9 +54,9 @@ namespace Simulant.Game
         public static IntPtr HeartBeatOpcodeLocatePtr { get; set; }
         public static ushort HeartBeatOpcode => HeartBeatOpcodeLocatePtr.Read<ushort>(0x4);
 
-        // FFCS 未声明：国服 2026.11.03.0000.0000。从 NetworkModule 的区域更新出发，
-        // 跟踪读取 ZoneClient 状态后将 90002 写入下线参数的分支。该分支随后调用
-        // LogoutCallback.OnLogout，再进入区域和聊天连接回收。
+        // FFCS 未声明，国服 2026.11.03.0000.0000。
+        // 从 NetworkModule 的区域更新出发，跟踪读取 ZoneClient 状态后将 90002 写入下线参数的分支。
+        // 该分支随后调用 LogoutCallback.OnLogout，再进入区域和聊天连接回收。
         // 通配下线参数的栈偏移和 NetworkModule 成员位移，保留原因码与分支布局。
         // cmovg ecx, edx：前面的 cmp 检查区域连接状态，edx 是 90002。
         [SigPattern("83 F8 04 BA 92 5F 01 00 0F 4F CA 89 4C 24 ?? 49 8B 8E ?? ?? ?? ?? EB 08 C7 44 24 ?? 91 5F 01 00 48 8B 01 48 8D 54 24 ?? FF 50 08 49 8B 8E ?? ?? ?? ??")]
