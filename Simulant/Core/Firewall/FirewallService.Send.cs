@@ -10,8 +10,8 @@ namespace Simulant.Core.Firewall
     internal sealed partial class FirewallService
     {
         // 从 AddressStore 的 opcode 写入签名往后读，紧跟的 64 位写入给出各描述符的长度。
-        // 从 ZoneClient.SendPacket 追到 Hook 所在的区域发送函数，可以复核它以描述符 +0x08 的
-        // 64 位长度建包，并把 +0x20 开始的“长度减 0x10”字节复制到 IPC 头之后。
+        // 从 ZoneClient.SendPacket 追到 Hook 所在的区域发送函数，
+        // 可以复核它以描述符 +0x08 的 64 位长度建包，并把 +0x20 开始的“长度减 0x10”字节复制到 IPC 头之后。
         private const int IpcHeaderSize = 0x10;
         private const byte ActionRequestLength = IpcHeaderSize + ActionBody.NormalSize;
         private const byte GroundActionRequestLength = IpcHeaderSize + ActionBody.GroundSize;

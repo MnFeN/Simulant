@@ -1,6 +1,5 @@
 using Simulant.Core;
 using Simulant.Game.Data;
-using Simulant.Game.FFCS.Client.Game.Control;
 using System;
 using System.ComponentModel;
 using System.Globalization;
@@ -10,6 +9,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using TargetSystem = Simulant.Game.FFCS.Client.Game.Control.TargetSystem;
 
 namespace Simulant.UI
 {

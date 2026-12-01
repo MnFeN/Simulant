@@ -4,6 +4,8 @@ using System.Numerics;
 namespace Simulant.Game.FFCS.Client.Game
 {
     // Client::Game::GameMain
+    // 无基类，大小 0x4170。
+    // https://github.com/aers/FFXIVClientStructs/blob/80cb4a7b7e11a6702e2eb8839afd301a918c638e/FFXIVClientStructs/FFXIV/Client/Game/GameMain.cs
     public struct GameMain : IMemoryObject
     {
         public IntPtr Ptr { get; set; }
@@ -11,6 +13,7 @@ namespace Simulant.Game.FFCS.Client.Game
         [SigPattern("48 8D 0D * * * * 0F 28 F2 48 89 44 24 ?")]
         public static IntPtr InstancePtr { get; set; }
         public static GameMain Instance => InstancePtr.As<GameMain>();
+        internal MemoryField<bool> ConnectedToZone => Ptr.Field<bool>(0x40FE);
         public MemoryField<uint> TerritoryLoadState => Ptr.Field<uint>(0x4100); // 1：加载中，2：已加载，3：卸载中。
         public MemoryField<uint> CurrentTerritoryTypeId => Ptr.Field<uint>(0x4108);
         public MemoryField<ushort> CurrentContentFinderConditionId => Ptr.Field<ushort>(0x4114);

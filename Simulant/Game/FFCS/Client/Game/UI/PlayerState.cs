@@ -12,12 +12,19 @@ namespace Simulant.Game.FFCS.Client.Game.UI
         internal static IntPtr InstancePtr { get; set; }
         internal static PlayerState Instance() => InstancePtr.As<PlayerState>();
 
+        internal MemoryField<bool> IsLoaded => Ptr.Field<bool>(0x00);
+        internal MemoryField<uint> EntityId => Ptr.Field<uint>(0x64);
+        internal MemoryField<ulong> ContentId => Ptr.Field<ulong>(0x68);
+        /// <remarks> Row Id of ClassJob sheet </remarks>
+        internal MemoryField<byte> CurrentClassJobId => Ptr.Field<byte>(0x7E);
         internal MemoryField<short> CurrentLevel => Ptr.Field<short>(0x88);
 
         /// <remarks> Index is ExpArrayIndex from the ClassJob sheet. </remarks>
         internal MemoryArray<short> _classJobLevels => Ptr.ArrayField<short>(0x8A, 35);
 
         internal MemoryArray<int> _attributes => Ptr.ArrayField<int>(0x1A8, 74);
+
+        // 从 PlayerClassInfo 处理函数追到当前等级更新，两枚标志随等级一并置位。
         internal MemoryField<bool> TrackedTraitUnlocksDirty => Ptr.Field<bool>(0x910);
         internal MemoryField<bool> TrackedActionUnlocksDirty => Ptr.Field<bool>(0x911);
 

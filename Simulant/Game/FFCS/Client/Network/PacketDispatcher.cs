@@ -11,6 +11,12 @@ namespace Simulant.Game.FFCS.Client.Network
     {
         public IntPtr Ptr { get; set; }
 
+        [SigPattern("48 89 5C 24 ? 57 48 81 EC ? ? ? ? 48 8B 05 ? ? ? ? 48 33 C4 48 89 44 24 ? 0F B7 5A")]
+        internal static IntPtr HandleInventoryItemUpdatePacketFuncPtr { get; set; }
+
+        internal static void HandleInventoryItemUpdatePacket(uint targetId, InventoryItemPacket packet)
+            => HandleInventoryItemUpdatePacketFuncPtr.Call(targetId, RemoteInput.Struct(packet));
+
         // 收包函数 SpawnPlayer 分支调用的函数
         [SigPattern(
             "48 89 5C 24 ? 57 48 81 EC ? ? ? ? 48 8B DA 8B F9 0F B6 92",

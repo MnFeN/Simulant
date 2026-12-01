@@ -203,6 +203,13 @@ namespace Simulant.Game.FFCS.Client.Game
         internal static float GetActionRange(uint actionId)
             => GetActionRangeFuncPtr.Call<float>(actionId);
 
+        [SigPattern("E8 * * * * 85 C0 7E 1C")]
+        // 可用于检查 GCD 时长
+        internal static IntPtr GetAdjustedRecastTimeFuncPtr { get; set; }
+
+        internal static int GetAdjustedRecastTime(ActionType actionType, uint actionId, bool applyClassMechanics = true)
+            => GetAdjustedRecastTimeFuncPtr.Call<int>(actionType, actionId, applyClassMechanics);
+
         internal enum CastTimeProc : byte
         {
             None = 0,
