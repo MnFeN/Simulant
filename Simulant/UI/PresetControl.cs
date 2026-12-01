@@ -361,7 +361,14 @@ namespace Simulant.UI
                 var form = new QuickControlForm(
                     () => PostQuickControlAction(StartCurrentSession),
                     () => PostQuickControlAction(RetryCurrentSession),
-                    () => PostQuickControlAction(StopCurrentSession))
+                    () => PostQuickControlAction(StopCurrentSession),
+                    job => PostQuickControlAction(() =>
+                    {
+                        var player = host.EntityProvider.GetMyself()
+                            ?? throw new InvalidOperationException("无法获取玩家实体，不能切换职业。");
+                        if (player.Job != job)
+                            host.ChangeSimPlayerJob(job, player.Level);
+                    }))
                 {
                     IsGameForeground = () => host.IsGameForeground
                 };

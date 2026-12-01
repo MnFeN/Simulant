@@ -13,7 +13,7 @@ namespace Simulant.Core.Entity
     {
         // 来源：2026.07.16.0001.0000 客户端的 Item 表；按 ClassJobCategory 和 EquipSlotCategory 核对职业与部位。
         // 武器为幻境·秘影系列，物品 51000–51021、装等 795；护甲沿用物品 42569–42695 中等级 99 的职业校服蓝装。
-        // 共 21 个普通战斗职业、105 件护甲、21 件主手和骑士盾牌；没有饰品，青魔及基础职业没有此套装。
+        // 共 21 个普通战斗职业、105 件护甲、21 件主手和骑士盾牌；没有饰品，特殊职业和基础职业没有此套装。
         // 主手物品的 ModelSub 同时包含拳套、箭袋、枪盒、卡牌、刀鞘、双刀和画板等副手模型，不能统一清空。
         private static readonly Dictionary<Job, (ushort ArmorId, ulong Mainhand, ulong Offhand)> Sets =
             new Dictionary<Job, (ushort ArmorId, ulong Mainhand, ulong Offhand)>
@@ -59,11 +59,13 @@ namespace Simulant.Core.Entity
                 var jobFlag = typeof(ClassJobCategory).GetProperty(job.Abbreviation.ExtractText());
                 if (jobFlag != null)
                 {
+                    // 跳过主手装备分类里没有显示名称的内部物品。
                     var item = GameDataService.Instance.GetSheet<Item>().FirstOrDefault(row =>
                         row.ModelMain != 0 &&
                         row.EquipSlotCategory.ValueNullable?.MainHand == 1 &&
                         row.ClassJobCategory.ValueNullable is ClassJobCategory category &&
-                        (bool)jobFlag.GetValue(category));
+                        (bool)jobFlag.GetValue(category) &&
+                        row.Name.ExtractText().Length != 0);
                     if (item.RowId != 0)
                         weapon = item;
                 }

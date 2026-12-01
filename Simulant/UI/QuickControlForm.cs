@@ -1,4 +1,6 @@
-﻿using System;
+﻿using Simulant.Game.Data;
+using Simulant.Game.FFCS.Client.Game.Character;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -16,18 +18,22 @@ namespace Simulant.UI
         private const uint SwpNoSize = 0x0001;
         private const uint SwpNoMove = 0x0002;
         private const uint SwpNoActivate = 0x0010;
+        private const int JobSelectionIconId = 62147;
 
         private enum ButtonId
         {
             Start,
             Retry,
-            Stop
+            Stop,
+            Jobs
         }
 
-        private static readonly ButtonId[] SessionRow = { ButtonId.Start, ButtonId.Retry, ButtonId.Stop };
+        private static readonly ButtonId[] ButtonOrder = { ButtonId.Start, ButtonId.Retry, ButtonId.Stop, ButtonId.Jobs };
         private readonly Timer _visibilityTimer;
-        private readonly Dictionary<ButtonId, (Action Execute, Color Accent)> _sessionButtons;
-        private readonly HashSet<ButtonId> _enabled = new HashSet<ButtonId>();
+        private readonly Dictionary<ButtonId, (Action Execute, Color Accent)> _buttons;
+        private readonly HashSet<ButtonId> _enabled = new HashSet<ButtonId> { ButtonId.Jobs };
+        private readonly JobSelectionForm _jobSelection;
+        private readonly Bitmap _jobSelectionIcon;
         private ButtonId? _hover;
         private ButtonId? _pressed;
         private Point _mouseOrigin;
@@ -39,13 +45,18 @@ namespace Simulant.UI
         internal event Action<Point> LocationCommitted;
         internal Func<bool> IsGameForeground { get; set; }
 
-        internal QuickControlForm(Action start, Action retry, Action stop)
+        internal QuickControlForm(Action start, Action retry, Action stop, Action<Job> selectJob)
         {
-            _sessionButtons = new Dictionary<ButtonId, (Action Execute, Color Accent)>
+            var data = GameDataService.Instance;
+            _jobSelection = new JobSelectionForm(data, selectJob);
+            _jobSelection.VisibleChanged += (_, __) => Invalidate();
+            _jobSelectionIcon = GameIcon.Load(data, JobSelectionIconId);
+            _buttons = new Dictionary<ButtonId, (Action Execute, Color Accent)>
             {
                 [ButtonId.Start] = (start, WorkbenchTheme.Mint),
                 [ButtonId.Retry] = (retry, WorkbenchTheme.Yellow),
-                [ButtonId.Stop] = (stop, WorkbenchTheme.Red)
+                [ButtonId.Stop] = (stop, WorkbenchTheme.Red),
+                [ButtonId.Jobs] = (ToggleJobSelection, WorkbenchTheme.Text)
             };
             _visibilityTimer = new Timer { Interval = 33 };
             _visibilityTimer.Tick += (_, __) => UpdateVisibility();
@@ -63,7 +74,7 @@ namespace Simulant.UI
             var screen = Screen.PrimaryScreen;
             Location = screen.WorkingArea.Location;
             UpdateScreenLimits();
-            var width = screen.Bounds.Width / 16;
+            var width = screen.Bounds.Width * ButtonOrder.Length / 48;
             Size = new Size(width, CompactHeight(width, screen.Bounds.Height / 12));
             // 隐藏期间继续检测游戏窗口的焦点。
             _visibilityTimer.Start();
@@ -96,6 +107,24 @@ namespace Simulant.UI
                 _enabled.Add(button);
             else
                 _enabled.Remove(button);
+        }
+
+        private void ToggleJobSelection()
+        {
+            if (_jobSelection.Visible)
+                _jobSelection.Hide();
+            else
+            {
+                _jobSelection.PlaceNear(Bounds);
+                _jobSelection.Show(this);
+            }
+        }
+
+        protected override void OnVisibleChanged(EventArgs e)
+        {
+            base.OnVisibleChanged(e);
+            if (!Visible && _jobSelection?.Visible == true)
+                _jobSelection.Hide();
         }
 
         private void UpdateVisibility()
@@ -132,16 +161,16 @@ namespace Simulant.UI
         private float Inset => Math.Min(ClientSize.Width / 2f, ClientSize.Height / 2f) * 0.12f;
 
         private int CompactHeight(int width, int requestedHeight)
-            => Math.Max(MinimumSize.Height, Math.Min(requestedHeight, width / SessionRow.Length));
+            => Math.Max(MinimumSize.Height, Math.Min(requestedHeight, width / ButtonOrder.Length));
 
         private IEnumerable<(ButtonId Button, RectangleF Bounds)> LayoutButtons()
         {
-            var width = ClientSize.Width / (float)SessionRow.Length;
+            var width = ClientSize.Width / (float)ButtonOrder.Length;
             var inset = Inset;
-            for (var column = 0; column < SessionRow.Length; column++)
+            for (var column = 0; column < ButtonOrder.Length; column++)
             {
                 var bounds = new RectangleF(column * width + inset, inset, width - inset * 2, ClientSize.Height - inset * 2);
-                yield return (SessionRow[column], bounds);
+                yield return (ButtonOrder[column], bounds);
             }
         }
 
@@ -162,17 +191,31 @@ namespace Simulant.UI
                 var active = _enabled.Contains(button);
                 var hover = active && _hover == button && !_dragging;
                 var background = hover ? WorkbenchTheme.QuickControl.ButtonHover : WorkbenchTheme.QuickControl.Button;
-                if (hover && Capture && _pressed == button)
+                if ((hover && Capture && _pressed == button) || (button == ButtonId.Jobs && _jobSelection.Visible))
                     background = WorkbenchTheme.QuickControl.ButtonPressed;
                 using (var shape = WorkbenchTheme.RoundedRect(bounds, Inset))
                 using (var fill = new SolidBrush(background))
                     e.Graphics.FillPath(fill, shape);
 
-                var session = _sessionButtons[button];
-                var size = Math.Min(bounds.Width, bounds.Height) * 0.44f;
+                var side = Math.Min(bounds.Width, bounds.Height);
                 var x = bounds.Left + bounds.Width / 2;
                 var y = bounds.Top + bounds.Height / 2;
-                var accent = session.Accent;
+                var accent = _buttons[button].Accent;
+                if (button == ButtonId.Jobs)
+                {
+                    if (_jobSelectionIcon != null)
+                    {
+                        var iconSize = side * 0.82f;
+                        e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                        e.Graphics.DrawImage(_jobSelectionIcon, new RectangleF(x - iconSize / 2, y - iconSize / 2, iconSize, iconSize));
+                    }
+                    else
+                        TextRenderer.DrawText(e.Graphics, "职", WorkbenchTheme.SmallFont, Rectangle.Round(bounds), accent,
+                            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                    continue;
+                }
+
+                var size = side * 0.44f;
                 using (var icon = new SolidBrush(active ? accent : WorkbenchTheme.QuickControl.DisabledAction(accent)))
                 {
                     if (button == ButtonId.Start)
@@ -217,6 +260,8 @@ namespace Simulant.UI
                 Region = new Region(outline);
                 old?.Dispose();
             }
+            if (_jobSelection?.Visible == true)
+                _jobSelection.PlaceNear(Bounds);
         }
 
         private AnchorStyles ResizeEdges(Point point)
@@ -307,7 +352,7 @@ namespace Simulant.UI
                 LocationCommitted?.Invoke(Location);
             if (button is ButtonId clicked && _enabled.Contains(clicked))
             {
-                _sessionButtons[clicked].Execute();
+                _buttons[clicked].Execute();
                 Invalidate();
             }
         }
@@ -343,6 +388,8 @@ namespace Simulant.UI
         {
             base.OnLocationChanged(e);
             UpdateScreenLimits();
+            if (_jobSelection?.Visible == true)
+                _jobSelection.PlaceNear(Bounds);
         }
 
         private void UpdateScreenLimits()
@@ -353,9 +400,9 @@ namespace Simulant.UI
             try
             {
                 var screen = Screen.FromRectangle(Bounds);
-                var minWidth = screen.Bounds.Width / 24;
-                MaximumSize = new Size(screen.Bounds.Width / 10, screen.Bounds.Height / 20);
-                MinimumSize = new Size(minWidth, Math.Min(screen.Bounds.Height / 40, minWidth / SessionRow.Length));
+                var minWidth = screen.Bounds.Width * ButtonOrder.Length / 72;
+                MaximumSize = new Size(screen.Bounds.Width * ButtonOrder.Length / 30, screen.Bounds.Height / 20);
+                MinimumSize = new Size(minWidth, Math.Min(screen.Bounds.Height / 40, minWidth / ButtonOrder.Length));
                 Height = CompactHeight(Width, Height);
             }
             finally
@@ -375,7 +422,11 @@ namespace Simulant.UI
         protected override void Dispose(bool disposing)
         {
             if (disposing)
+            {
                 _visibilityTimer?.Dispose();
+                _jobSelection?.Dispose();
+                _jobSelectionIcon?.Dispose();
+            }
             base.Dispose(disposing);
         }
 

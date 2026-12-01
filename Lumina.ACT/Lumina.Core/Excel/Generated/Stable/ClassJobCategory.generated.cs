@@ -63,7 +63,7 @@ namespace Lumina.Excel.Sheets
         public bool SGE => page.ReadBool(offset + 44);
         public bool VPR => page.ReadBool(offset + 45);
         public bool PCT => page.ReadBool(offset + 46);
-        public bool Unknown0 => page.ReadBool(offset + 47);
+        public bool BST => page.ReadBool(offset + 47);
         public bool Unknown1 => page.ReadBool(offset + 48);
         public bool Unknown2 => page.ReadBool(offset + 49);
 
