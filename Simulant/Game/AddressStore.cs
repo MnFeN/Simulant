@@ -18,6 +18,18 @@ namespace Simulant.Game
         [Patch(15)]
         public static IntPtr OnSendPacketFuncPtr { get; set; }
 
+        // FFCS 未声明：国服 2026.11.03.0000.0000。从 ActionManager.UseActionLocation 的构包函数沿
+        // NetworkModuleProxy 转发进入 NetworkModule，确认 rdx 仍是发包描述符，ZoneClient.SendPacket 的
+        // 末参分别为 0 和 1。普通发送的签名用紧随其后的立即发送入口区分其他同形函数。
+        [SigPattern("48 83 EC 38 48 8B 89 ?? ?? ?? ?? 48 85 C9 74 0F C6 44 24 20 00 E8 ?? ?? ?? ?? 48 83 C4 38 C3 32 C0 48 83 C4 38 C3 " +
+            "CC CC CC CC CC CC CC CC CC CC 48 83 EC 38 48 8B 89 ?? ?? ?? ?? 48 85 C9 74 0F C6 44 24 20 01")]
+        [Patch(14)]
+        internal static IntPtr SendZonePacketFuncPtr { get; set; }
+
+        [SigPattern("48 83 EC 38 48 8B 89 ?? ?? ?? ?? 48 85 C9 74 0F C6 44 24 20 01 E8 ?? ?? ?? ?? 48 83 C4 38 C3 32 C0 48 83 C4 38 C3")]
+        [Patch(14)]
+        internal static IntPtr SendZonePacketImmediateFuncPtr { get; set; }
+
         // Hyperborea
         //                      ↓ ↓ ↓ ↓
         [SigPattern("C7 44 24 ? ? ? ? ? 48 F7 F1")]

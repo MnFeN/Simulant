@@ -15,7 +15,7 @@ namespace Simulant.UI
         private readonly Timer _dismissTimer = new Timer { Interval = 15000 };
         private Timer _animationTimer;
 
-        internal TraySliderForm(string title, string message, string confirmText, Action confirm)
+        internal TraySliderForm(string title, string message, string confirmText, Action confirm = null)
         {
             AutoScaleMode = AutoScaleMode.None;
             FormBorderStyle = FormBorderStyle.None;
@@ -78,23 +78,28 @@ namespace Simulant.UI
             confirmButton.Click += (_, __) =>
             {
                 Close();
-                confirm();
+                confirm?.Invoke();
             };
-            var cancelButton = new ButtonEx
-            {
-                Text = "取消",
-                Cursor = Cursors.Hand,
-                Size = new Size(LogicalToDeviceUnits(70), buttonHeight)
-            };
-            cancelButton.Location = new Point(confirmButton.Left - LogicalToDeviceUnits(8) - cancelButton.Width, buttonTop);
-            cancelButton.Click += (_, __) => FadeOut();
 
             ClientSize = new Size(width, confirmButton.Bottom + inset);
             Location = new Point(workArea.Right - Width - margin, workArea.Bottom - Height - margin);
             Controls.AddRange(new Control[]
             {
-                mark, heading, body, divider, cancelButton, confirmButton
+                mark, heading, body, divider
             });
+            if (confirm != null)
+            {
+                var cancelButton = new ButtonEx
+                {
+                    Text = "取消",
+                    Cursor = Cursors.Hand,
+                    Size = new Size(LogicalToDeviceUnits(70), buttonHeight)
+                };
+                cancelButton.Location = new Point(confirmButton.Left - LogicalToDeviceUnits(8) - cancelButton.Width, buttonTop);
+                cancelButton.Click += (_, __) => FadeOut();
+                Controls.Add(cancelButton);
+            }
+            Controls.Add(confirmButton);
             using (var outline = WorkbenchTheme.RoundedRect(ClientRectangle, LogicalToDeviceUnits(CornerRadius)))
                 Region = new Region(outline);
 

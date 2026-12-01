@@ -2,7 +2,7 @@ using Simulant.Game;
 using Simulant.Game.NetworkC2S;
 using System;
 using System.Collections.Generic;
-using System.Linq;
+using System.Linq.Expressions;
 using System.Runtime.InteropServices;
 
 namespace Simulant.Core.Firewall
@@ -33,11 +33,11 @@ namespace Simulant.Core.Firewall
             /// <summary>代码洞总字节数。</summary>
             internal const int Size = SlotsOffset + SlotCount * QueueSlot.Size;
 
-            /// <summary>跳板和采集机器码的预留区。</summary>
+            /// <summary>三个入口跳板和共享采集代码的预留区。</summary>
             [FieldOffset(0)]
             internal fixed byte Code[HeaderOffset];
 
-            internal const int HeaderOffset = 0x140;
+            internal const int HeaderOffset = 0x180;
             /// <summary>技能请求队列头。</summary>
             [FieldOffset(HeaderOffset)]
             internal QueueHeader Header;
@@ -104,8 +104,10 @@ namespace Simulant.Core.Firewall
             internal ExecuteCommandBody Command;
         }
 
-        /// <summary>过滤发包并采集本地技能请求的补丁。</summary>
+        /// <summary>拦截底层发包并持有共享代码洞。</summary>
         private Patch _sendPacketPatch;
+        private Patch _sendZonePacketPatch;
+        private Patch _sendZonePacketImmediatePatch;
         private bool _capturesActionRequests;
         private ushort _executeCommandOpcode;
         private ushort _executeLocationCommandOpcode;
@@ -124,6 +126,8 @@ namespace Simulant.Core.Firewall
             ushort passOpcode = 0;
             _sendPacketPatch = CreateSendPacketPatch(patch => BuildSendCave(patch, out passOpcode));
             _sendPacketPatch.Enable(_host.LogWarning);
+            _sendZonePacketPatch?.Enable(_host.LogWarning);
+            _sendZonePacketImmediatePatch?.Enable(_host.LogWarning);
             _host.LogRuntime($"发包 Hook 已开启，仅放行心跳包 0x{passOpcode:X4}。");
         }
 
@@ -135,29 +139,36 @@ namespace Simulant.Core.Firewall
             var heartbeatAddress = AddressStore.HeartBeatOpcodeLocatePtr.ThrowIfZero("心跳包编号地址无效，本次不能开启发包拦截。");
 
             patch.EnsureProcess();
-            passOpcode = patch.Memory.Read<ushort>(heartbeatAddress + 4);
-            var returnAddress = patch.TargetPtr + patch.ExpectedEntry.Count;
-
-            // 从 ZoneClient.SendPacket 的转发参数确认 rdx 是发送描述缓冲区，开头是 opcode。
-            // 心跳分支保留所有参数和栈指针，补执行入口指令后继续原函数。
-            // 其余包跳到拦截分支，其中命中技能请求签名和长度的包会先复制到队列。
+            var heartbeatOpcode = patch.Memory.Read<ushort>(heartbeatAddress + 4);
+            passOpcode = heartbeatOpcode;
             var cave = new List<byte>();
+            var captureBranches = new List<int>(3);
 
-            // cmp word ptr [rdx], imm16
-            // 66 81 3A xx xx
-            cave.AddRange(new byte[] { 0x66, 0x81, 0x3A }.Concat(BitConverter.GetBytes(passOpcode)));
+            Patch AppendUpstreamTrampoline(IntPtr address, Expression<Func<IntPtr>> selector, string name)
+            {
+                if (address == IntPtr.Zero)
+                {
+                    _host.LogWarning($"未定位{name}入口，已跳过其 Hook。");
+                    return null;
+                }
 
-            var blocked = Patch.AppendShortJump(cave, 0x75); // jne 拦截分支
+                var upstream = Patch.Overwrite(selector, Patch.JumpTo(patch.CavePtr + cave.Count));
+                var (target, expected) = upstream.ResolveEntry();
+                captureBranches.Add(AppendSendTrampoline(cave, heartbeatOpcode, target, expected));
+                return upstream;
+            }
 
-            // 补执行客户端文件中的入口指令。
-            cave.AddRange(patch.ExpectedEntry);
+            // 底层入口跳到代码洞起点。两个上游入口各自跳到同一代码洞内的后续跳板。
+            captureBranches.Add(AppendSendTrampoline(cave, heartbeatOpcode, patch.TargetPtr, patch.ExpectedEntry));
+            _sendZonePacketPatch = AppendUpstreamTrampoline(AddressStore.SendZonePacketFuncPtr,
+                () => AddressStore.SendZonePacketFuncPtr, "普通区域发送");
+            _sendZonePacketImmediatePatch = AppendUpstreamTrampoline(AddressStore.SendZonePacketImmediateFuncPtr,
+                () => AddressStore.SendZonePacketImmediateFuncPtr, "立即区域发送");
 
-            // FF 25 00 00 00 00 是 jmp qword ptr [rip+0]。紧跟指令的 8 字节存放完整回跳地址，
-            // 回到原函数被覆盖的三条指令之后。间接跳转无需代码洞位于 rel32 可达范围内。
-            cave.AddRange(Patch.JumpTo(returnAddress));
-
-            Patch.PatchShortJump(cave, blocked);
-            AppendActionRequestCapture(cave, patch, passOpcode);
+            // 非心跳均在执行入口原指令前转入采集，处理完直接返回该入口的调用者。
+            foreach (var branch in captureBranches)
+                Patch.PatchShortJump(cave, branch);
+            AppendActionRequestCapture(cave, patch, heartbeatOpcode);
 
             // 生成的指令只能占用队列之前的区域，队列头和槽位留给运行时读写。
             if (cave.Count > Cave.HeaderOffset)
@@ -166,8 +177,24 @@ namespace Simulant.Core.Firewall
             return cave.ToArray();
         }
 
+        private static int AppendSendTrampoline(List<byte> code, ushort heartbeatOpcode, IntPtr target, ArraySegment<byte> expected)
+        {
+            // 三个入口都从 rdx 读取发送描述符，开头是 opcode。
+            code.AddRange(new byte[] { 0x66, 0x81, 0x3A }); // cmp word ptr [rdx],imm16
+            code.AddRange(BitConverter.GetBytes(heartbeatOpcode));
+            var captureBranch = Patch.AppendShortJump(code, 0x75); // jne 共享采集
+
+            // 心跳补执行本入口的原指令。上游重放的 test rcx,rcx 为原函数的 je 设置标志位。
+            code.AddRange(expected);
+            code.AddRange(Patch.JumpTo(target + expected.Count));
+            return captureBranch;
+        }
+
         private void DisableSendHook()
         {
+            // 两个上游入口都已恢复后，才能释放底层补丁持有的共享洞。
+            Patch.Disable(ref _sendZonePacketImmediatePatch);
+            Patch.Disable(ref _sendZonePacketPatch);
             if (Patch.Disable(ref _sendPacketPatch))
                 _host.LogRuntime("发包 Hook 已关闭，恢复正常发包。");
         }

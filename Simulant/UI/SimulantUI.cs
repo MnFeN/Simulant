@@ -2,6 +2,7 @@
 using Simulant.Core;
 using Simulant.Core.Entity;
 using Simulant.Game;
+using Simulant.Game.FFCS.Client.System.Framework;
 using Simulant.Utils;
 using System;
 using System.Collections.Generic;
@@ -383,6 +384,7 @@ namespace Simulant.UI
                 _host.FirewallService.Disable();
                 _host.LogSim("防火墙已成功关闭。");
                 SetFirewallToggleChecked(false);
+                ShowZoneDisconnectNotice();
             }
             catch (Exception ex)
             {
@@ -395,6 +397,30 @@ namespace Simulant.UI
             finally
             {
                 UpdateControlStates();
+            }
+        }
+
+        private void ShowZoneDisconnectNotice()
+        {
+            try
+            {
+                // 已回到大厅时 ZoneClient 也为空，只提示仍留在游戏里的角色。
+                if (_host.EntityProvider.GetMyself() == null)
+                    return;
+
+                var network = Framework.Instance.NetworkModuleProxy.NetworkModule;
+                if (network.ZoneClient.Get().IsZero())
+                {
+                    new TraySliderForm("服务器连接断开",
+                        "当前已处于离线状态，但防火墙拦截了返回标题界面，角色仍可保留在游戏中。\n\n" +
+                        "离线的原因可能是网络波动、服务器关闭、插件故障等。\n\n" +
+                        "你可以尝试重新开启防火墙使用模拟功能；如果要恢复联网，请关闭防火墙并返回角色界面，或重启游戏。", "确认")
+                        .Show(FindForm());
+                }
+            }
+            catch (Exception error)
+            {
+                _host.LogWarning("显示区域连接提示失败：" + error.Message);
             }
         }
 

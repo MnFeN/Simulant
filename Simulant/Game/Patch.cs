@@ -234,12 +234,8 @@ namespace Simulant.Game
                 throw new InvalidOperationException($"无法访问{_ptrProperty.Name}所属的进程。");
         }
 
-        /// <summary>
-        /// 定位补丁入口并保存内存和客户端文件中对应的覆写范围字节。
-        /// logWarning 用于警告 Hook 入口已被修改的情况，并继续安装 Hook；
-        /// 若未提供 logWarning，则被修改的情况直接抛出异常。
-        /// </summary>
-        private void BindAddress(Action<string> logWarning = null)
+        /// <summary>从客户端签名取得实际覆写地址和需要补执行的原指令。</summary>
+        internal (IntPtr Target, ArraySegment<byte> Expected) ResolveEntry()
         {
             var connection = GameInterop.Connection;
             var signature = connection.Image.Addresses[_ptrProperty].Value;
@@ -258,8 +254,14 @@ namespace Simulant.Game
                 throw new InvalidOperationException($"{_ptrProperty.Name}的指令长度或代码洞大小无效。");
 
             EnsureProcess();
-            var target = resolved + _metadata.Offset;
-            var expected = new ArraySegment<byte>(signature.MatchBytes, start, length);
+            return (resolved + _metadata.Offset, new ArraySegment<byte>(signature.MatchBytes, start, length));
+        }
+
+        /// <summary>在覆写前保存实际指令，并记录它们与客户端文件的差异。</summary>
+        private void BindAddress(Action<string> logWarning)
+        {
+            var (target, expected) = ResolveEntry();
+            var length = expected.Count;
             var actual = Memory.ReadBytes(target, length);
 
             if (!actual.SequenceEqual(expected))
