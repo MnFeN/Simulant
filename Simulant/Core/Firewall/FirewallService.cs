@@ -58,12 +58,14 @@ namespace Simulant.Core.Firewall
                     EnableSendHook();
                     EnableZoneDisconnectHook();
                     _host.PlayerActions?.UnlockJobActions(); // 关闭时不复原
+                    _host.ZoneService.RecordInitialState();
                 }
                 catch (Exception enableError)
                 {
                     try
                     {
                         DisableCore();
+                        _host.ZoneService.ClearInitialState();
                     }
                     catch (Exception rollbackError)
                     {
@@ -78,12 +80,15 @@ namespace Simulant.Core.Firewall
 
         public void Disable()
         {
-            if (IsEnabled)
-                _host.PlayerActions?.RestoreSimPlayer();
+            if ((IsEnabled || _host.ZoneService.HasPendingReturn) && !_host.ZoneService.ExitToInitialTerritory())
+                throw new InvalidOperationException("未能恢复开启防火墙前的区域或角色状态，防火墙保持原状。");
             try
             {
                 lock (_gate)
+                {
                     DisableCore();
+                    _host.ZoneService.ClearInitialState();
+                }
             }
             finally
             {
@@ -102,6 +107,7 @@ namespace Simulant.Core.Firewall
 
                 ResetExitedHook();
                 _receivePatch = _sendPacketPatch = _interactionPatch = _zoneDisconnectPatch = null;
+                _host.ZoneService.ClearInitialState();
                 ResetPlayerActions();
                 return true;
             }

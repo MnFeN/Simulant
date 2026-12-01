@@ -339,7 +339,7 @@ namespace Simulant.UI
         {
             var show = !IsDisposed && !Disposing && _host != null && !_host.Disposed &&
                 _host.PluginReady && _host.FirewallEnabled && _host.Configuration.QuickControlsEnabled &&
-                _host.ZoneService?.IsInSimulatedTerritory == true && _preset?.IsImplemented == true;
+                _preset?.IsImplemented == true;
 
             if (!show)
             {

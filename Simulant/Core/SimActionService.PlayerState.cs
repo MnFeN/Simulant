@@ -35,8 +35,8 @@ namespace Simulant.Core
         {
             lock (_gate)
             {
-                if (!Enabled || _host.IsInitializing || !_host.ZoneService.IsInSimulatedTerritory)
-                    throw new InvalidOperationException("请先开启防火墙并加载模拟区域，再切换职业。");
+                if (!Enabled || _host.IsInitializing)
+                    throw new InvalidOperationException("请先开启防火墙，等待插件与当前区域就绪后再切换职业。");
 
                 var data = GameDataService.Instance;
                 var state = PlayerState.Instance().ThrowIfNull();
@@ -51,10 +51,6 @@ namespace Simulant.Core
                 GameInterop.Connection.RunInFrame(() =>
                 {
                     _host.FirewallService.DrainActionRequests(out _);
-                    var cast = player.Native.CastInfo;
-                    if (cast.IsCasting)
-                        player.ActorControl(ActorControlCategory.CancelCast, a2: cast.ActionType.Get(), a3: cast.ActionId.Get(), a4: 1);
-
                     _host.ZoneService.ChangeSimPlayerClassJob(player, classJob);
                 });
 

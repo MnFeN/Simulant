@@ -380,9 +380,6 @@ namespace Simulant.UI
                 TryCleanup("恢复小队失败", () => _host.PartyService?.RestoreAll());
                 TryCleanup("回收模拟实体失败", _host.EntitySpawner.Clear);
 
-                if (_host.ZoneService.HasPendingReturn && !_host.ZoneService.ExitToInitialTerritory())
-                    throw new InvalidOperationException("未能返回真实区域，防火墙保持开启；请处理错误后重试。");
-
                 _host.FirewallService.Disable();
                 _host.LogSim("防火墙已成功关闭。");
                 SetFirewallToggleChecked(false);

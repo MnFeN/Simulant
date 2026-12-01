@@ -59,10 +59,15 @@ namespace Simulant.Core.Zone
             }
         }
 
-        // 进入模拟区域前记录真实地图、位置、职业和武器，退出时恢复。
-        private (uint TerritoryId, Vector3 Position)? _initialLocation;
-        private (Job Job, ulong Mainhand, ulong Offhand)? _initJobState;
-        private bool _returnLoadRequested;
+        private (uint TerritoryId, Vector3 Position, (Job Job, ulong Mainhand, ulong Offhand) JobState)? _initialState;
+        private TerritoryReturnState _returnState;
+
+        private enum TerritoryReturnState
+        {
+            InPlace,
+            LoadRequired,
+            LoadRequested
+        }
 
         public bool IsInSimulatedTerritory
         {
@@ -73,13 +78,13 @@ namespace Simulant.Core.Zone
             }
         }
 
-        /// <summary>包括进入中途失败的情况；恢复通信前仍需返回已记录的真实地图。</summary>
+        /// <summary>模拟切区已开始，仍需完成返回原区域。</summary>
         internal bool HasPendingReturn
         {
             get
             {
                 lock (_stateGate)
-                    return _initialLocation.HasValue;
+                    return _returnState != TerritoryReturnState.InPlace;
             }
         }
 
@@ -97,9 +102,7 @@ namespace Simulant.Core.Zone
             {
                 _worldVersion++;
                 _simulatedTerritoryId = null;
-                _initialLocation = null;
-                _returnLoadRequested = false;
-                _initJobState = null;
+                ClearInitialState();
                 _playerJobChangePending = false;
                 _loadedContentDirectorId = 0;
                 _spawnData = null;
@@ -127,37 +130,31 @@ namespace Simulant.Core.Zone
             try
             {
                 int worldVersion;
-                bool recordInitialState;
                 GreenScreenStage greenScreen = null;
 
                 lock (_stateGate)
                 {
-                    if (_returnLoadRequested)
+                    if (_returnState == TerritoryReturnState.LoadRequested)
                         throw new InvalidOperationException("尚未确认返回原区域，请先重试退出模拟。");
+                    if (!_initialState.HasValue)
+                        throw new InvalidOperationException("请先开启防火墙，记录模拟前的区域和角色状态。");
 
                     worldVersion = _worldVersion;
-                    recordInitialState = !_initialLocation.HasValue;
                     if (territoryId == GreenScreenStage.TerritoryId)
                         greenScreen = _greenScreen;
                 }
 
-                var gameMain = GameMain.Instance;
-
-                if (gameMain.IsNull())
-                    throw new InvalidOperationException("GameMain.Instance 为空。");
+                GameMain.Instance.ThrowIfNull();
 
                 if (territoryId == GreenScreenStage.TerritoryId && greenScreen == null)
                     greenScreen = newStage = GreenScreenStage.Load();
-
-                // 首次进入模拟区域时记录真实地图、位置、职业和武器。
-                if (recordInitialState)
-                    RecordInitialState(gameMain, worldVersion);
 
                 var territory = GameDataService.Instance.GetSheet<TerritoryType>().GetRowOrDefault((uint)territoryId);
 
                 lock (_stateGate)
                 {
                     EnsureWorld(worldVersion);
+                    _returnState = TerritoryReturnState.LoadRequired;
                     _simulatedTerritoryId = null;
                     _greenScreen?.BeginTransition();
                     if (newStage != null)
@@ -204,24 +201,23 @@ namespace Simulant.Core.Zone
             try
             {
                 int worldVersion;
-                (uint TerritoryId, Vector3 Position)? initialLocation;
-                bool returnLoadRequested;
+                (uint TerritoryId, Vector3 Position, (Job Job, ulong Mainhand, ulong Offhand) JobState)? initialState;
+                TerritoryReturnState returnState;
 
                 lock (_stateGate)
                 {
                     worldVersion = _worldVersion;
-                    initialLocation = _initialLocation;
-                    returnLoadRequested = _returnLoadRequested;
+                    initialState = _initialState;
+                    returnState = _returnState;
                 }
 
-                if (!initialLocation.HasValue)
+                if (!initialState.HasValue)
                 {
                     _host.PlayerActions?.RestoreSimPlayer();
-                    _host.LogWarning("当前不在模拟区域中，跳过返回原区域。");
-                    return false;
+                    return true;
                 }
 
-                // 已回到大厅时不再加载掉线前的地图，直接解除旧模拟区域的返回责任。
+                // 已回到大厅时解除旧区域和角色的恢复责任。
                 var player = _host.EntityProvider.GetMyself();
 
                 if (player == null || !player.IsAlive)
@@ -230,53 +226,63 @@ namespace Simulant.Core.Zone
                     return true;
                 }
 
-                var (territoryId, position) = initialLocation.Value;
-
-                var territory = GameDataService.Instance.GetSheet<TerritoryType>().GetRowOrDefault(territoryId);
-
-                lock (_stateGate)
+                var (territoryId, position, jobState) = initialState.Value;
+                var reloadTerritory = returnState != TerritoryReturnState.InPlace;
+                TerritoryType? territory = null;
+                if (reloadTerritory)
                 {
-                    EnsureWorld(worldVersion);
-                    _simulatedTerritoryId = null;
-                    _greenScreen?.BeginTransition();
-                }
-
-                if (!returnLoadRequested)
-                {
-                    LoadTerritoryInternal((int)territoryId, territory, worldVersion, exitingSimulation: true);
-
+                    territory = GameDataService.Instance.GetSheet<TerritoryType>().GetRowOrDefault(territoryId);
                     lock (_stateGate)
                     {
                         EnsureWorld(worldVersion);
-                        _returnLoadRequested = true;
+                        _simulatedTerritoryId = null;
+                        _greenScreen?.BeginTransition();
                     }
-                }
 
-                WaitForInitialTerritory(territoryId, worldVersion);
-                RestorePlayerClass(worldVersion);
+                    if (returnState == TerritoryReturnState.LoadRequired)
+                    {
+                        LoadTerritoryInternal((int)territoryId, territory, worldVersion, exitingSimulation: true);
+
+                        lock (_stateGate)
+                        {
+                            EnsureWorld(worldVersion);
+                            _returnState = TerritoryReturnState.LoadRequested;
+                        }
+                    }
+
+                    WaitForInitialTerritory(territoryId, worldVersion);
+                }
+                else
+                    _host.PlayerActions?.Reset();
+
+                RestorePlayerClass(jobState, worldVersion);
                 RestoreInitialPosition(position, worldVersion);
 
-                EnsureWorld(worldVersion);
-                _host.EnvironmentService.SetBgm(0);
-
-                GreenScreenStage greenScreen;
-                lock (_stateGate)
+                if (reloadTerritory)
                 {
                     EnsureWorld(worldVersion);
-                    if (!IsMapReady(territoryId, out var state))
-                        throw new InvalidOperationException("恢复位置后，原区域尚未就绪：" + state);
+                    _host.EnvironmentService.SetBgm(0);
 
-                    _simulatedTerritoryId = null;
-                    _initialLocation = null;
-                    _returnLoadRequested = false;
-                    greenScreen = _greenScreen;
-                    _greenScreen = null;
+                    GreenScreenStage greenScreen;
+                    lock (_stateGate)
+                    {
+                        EnsureWorld(worldVersion);
+                        if (!IsMapReady(territoryId, out var state))
+                            throw new InvalidOperationException("恢复位置后，原区域尚未就绪：" + state);
+
+                        _returnState = TerritoryReturnState.InPlace;
+                        greenScreen = _greenScreen;
+                        _greenScreen = null;
+                    }
+                    ReleaseGreenScreen(greenScreen);
                 }
-                ReleaseGreenScreen(greenScreen);
                 _host.PlayerActions?.RestoreSimPlayer();
 
-                var placeName = territory?.PlaceName.ValueNullable?.Name.ExtractText() ?? "未知区域";
-                _host.LogSim($"已返回真实区域：{placeName} ({territoryId})");
+                if (reloadTerritory)
+                {
+                    var placeName = territory?.PlaceName.ValueNullable?.Name.ExtractText() ?? "未知区域";
+                    _host.LogSim($"已返回真实区域：{placeName} ({territoryId})");
+                }
 
                 return true;
             }
@@ -286,7 +292,7 @@ namespace Simulant.Core.Zone
             }
             catch (Exception ex)
             {
-                _host.LogError("返回真实区域失败：" + ex.Message);
+                _host.LogError("恢复原区域或角色状态失败：" + ex.Message);
                 return false;
             }
         }
@@ -303,29 +309,37 @@ namespace Simulant.Core.Zone
             }
         }
 
-        private void RecordInitialState(GameMain gameMain, int worldVersion)
+        internal void RecordInitialState()
         {
-            EnsureWorld(worldVersion);
-            var currentTerritoryId = gameMain.CurrentTerritoryTypeId.Get(); // CurrentTerritoryTypeId 切地图后更新有一定延迟，考虑换为 EventFramework 或 LayoutWorld.Active 中的来源
-
-            if (currentTerritoryId == 0)
-                throw new InvalidOperationException("当前真实地图尚未就绪，不能进入模拟区域。");
-
-            var me = _host.EntityProvider.GetMyself()
-                ?? throw new InvalidOperationException("无法记录返回位置，不能进入模拟区域。");
-            var initialPosition = me.Pos3D;
-            var initialJob = CapturePlayerJob(me);
+            uint territoryId;
+            Vector3 position;
 
             lock (_stateGate)
             {
-                EnsureWorld(worldVersion);
-                _initialLocation = (currentTerritoryId, initialPosition);
-                _initJobState = initialJob;
+                if (_initialState.HasValue)
+                    return;
+
+                territoryId = GameMain.Instance.ThrowIfNull().CurrentTerritoryTypeId.Get();
+                if (territoryId == 0)
+                    throw new InvalidOperationException("当前真实区域尚未就绪，无法记录开启防火墙前的状态。");
+
+                var player = _host.EntityProvider.GetMyself()
+                    ?? throw new InvalidOperationException("无法获取玩家实体，不能记录开启防火墙前的状态。");
+                position = player.Pos3D;
+                _initialState = (territoryId, position, CapturePlayerJob(player));
             }
 
-            _host.LogRuntime($"已记录真实地图：{currentTerritoryId}");
+            _host.LogRuntime($"已记录真实地图：{territoryId}");
+            _host.LogRuntime(FormattableString.Invariant($"已记录真实位置：{position.X}, {position.Y}, {position.Z}"));
+        }
 
-            _host.LogRuntime(FormattableString.Invariant($"已记录真实位置：{initialPosition.X}, {initialPosition.Y}, {initialPosition.Z}"));
+        internal void ClearInitialState()
+        {
+            lock (_stateGate)
+            {
+                _initialState = null;
+                _returnState = TerritoryReturnState.InPlace;
+            }
         }
 
         private void WaitForInitialTerritory(uint territoryId, int worldVersion)

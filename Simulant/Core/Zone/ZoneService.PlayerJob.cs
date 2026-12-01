@@ -24,44 +24,27 @@ namespace Simulant.Core.Zone
                 drawData.Weapon(WeaponSlot.OffHand).ModelId.Get().Value);
         }
 
-        private void RestorePlayerClass(int worldVersion)
+        private void RestorePlayerClass((Job Job, ulong Mainhand, ulong Offhand) original, int worldVersion)
         {
-            (Job Job, ulong Mainhand, ulong Offhand)? initJobState;
-            lock (_stateGate)
-            {
-                EnsureWorld(worldVersion);
-                initJobState = _initJobState;
-            }
-
-            if (!initJobState.HasValue)
-                return;
-
             GameInterop.Connection.RunInFrame(() =>
             {
                 EnsureWorld(worldVersion);
                 var player = _host.EntityProvider.GetMyself()
                     ?? throw new InvalidOperationException("无法获取玩家实体，不能恢复原职业。");
-                var original = initJobState.Value;
                 ChangePlayerClassJob(player, original.Job);
                 SetPlayerWeapons(player, original.Mainhand, original.Offhand);
             });
-
-            lock (_stateGate)
-            {
-                EnsureWorld(worldVersion);
-                _initJobState = null;
-            }
         }
 
         internal void ChangeSimPlayerClassJob(Character player, ClassJob classJob)
         {
             var job = (Job)classJob.RowId;
-            (Job Job, ulong Mainhand, ulong Offhand)? initJobState;
+            (Job Job, ulong Mainhand, ulong Offhand) initJobState;
             lock (_stateGate)
-                initJobState = _initJobState;
+                initJobState = (_initialState ?? throw new InvalidOperationException("尚未记录开启防火墙前的角色状态。")).JobState;
 
-            var (mainhand, offhand) = initJobState?.Job == job
-                ? (initJobState.Value.Mainhand, initJobState.Value.Offhand)
+            var (mainhand, offhand) = initJobState.Job == job
+                ? (initJobState.Mainhand, initJobState.Offhand)
                 : JobEquipment.GetWeapons(classJob);
             ChangePlayerClassJob(player, job);
             SetPlayerWeapons(player, mainhand, offhand);
@@ -69,6 +52,10 @@ namespace Simulant.Core.Zone
 
         private void ChangePlayerClassJob(Character player, Job job)
         {
+            var cast = player.Native.CastInfo;
+            if (cast.IsCasting)
+                player.ActorControl(ActorControlCategory.CancelCast, a2: cast.ActionType.Get(), a3: cast.ActionId.Get(), a4: 1);
+
             int worldVersion;
             lock (_stateGate)
             {

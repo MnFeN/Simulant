@@ -896,18 +896,6 @@ namespace Simulant.Core
                     TryCleanup("卸载时清理特效失败", VfxManager.Clear);
                     TryCleanup("卸载时释放实体资源失败", () => EntitySpawner?.Dispose());
 
-                    var returned = false;
-                    TryCleanup("卸载时返回真实区域失败", () =>
-                    {
-                        if (ZoneService?.HasPendingReturn == true && !ZoneService.ExitToInitialTerritory())
-                            throw new InvalidOperationException("尚未返回真实区域，防火墙保持原状。");
-
-                        returned = true;
-                    });
-
-                    if (!returned)
-                        ThrowIfFailed();
-
                     TryCleanup("卸载时关闭防火墙失败", () =>
                     {
                         if (FirewallService?.HasPendingCleanup == true)
