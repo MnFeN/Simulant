@@ -77,12 +77,12 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         /// </remarks>
         internal static float GetAnimationLock(ActionRequest request, uint actionId)
         {
-            if (request == null)
-                return 0f;
-            if (request.RequiresCast)
+            if (request?.RequiresCast == true)
                 return 0.1f;
+            if (SpecialAnimationLocks.TryGetValue(actionId, out var animationLock))
+                return animationLock;
 
-            return SpecialAnimationLocks.TryGetValue(actionId, out var animationLock) ? animationLock : 0.6f;
+            return request == null ? 0f : 0.6f;
         }
 
         internal static SimEntityManager Entities => PluginHost.Instance.PlayerActions.Entities;
@@ -202,7 +202,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 recipient.SetNetworkVitals(next);
         }
 
-        private static Character FindTarget(ActionRequest request)
+        internal static Character FindTarget(ActionRequest request)
             => request.TargetId is ulong id && id <= uint.MaxValue
                 ? PluginHost.Instance.EntityProvider.GetCharacters().FirstOrDefault(character => character.Id == id)
                 : null;
@@ -252,7 +252,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         internal static IEnumerable<Character> GetAreaEnemies(Character player, ActionRequest request,
             Vector2? areaOrigin = null, ActionArea? shape = null)
         {
-            var area = shape ?? ActionArea.FromAction(request.ActionId, player.HitboxRadius);
+            var area = shape ?? GetPlayerActionArea(request, player.HitboxRadius);
             var origin = areaOrigin ?? GetAreaOrigin(player, request);
             return GetAreaEnemies(area, origin, request.Facing);
         }
@@ -264,10 +264,18 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         internal static IEnumerable<Character> GetPartyInRange(Character player, ActionRequest request,
             Vector2? areaOrigin = null, ActionArea? shape = null)
         {
-            var area = shape ?? ActionArea.FromAction(request.ActionId, player.HitboxRadius);
+            var area = shape ?? GetPlayerActionArea(request, player.HitboxRadius);
             var origin = areaOrigin ?? GetAreaOrigin(player, request);
             return GetPartyCandidates(player)
                 .Where(member => area.Contains(member.Pos, origin, request.Facing));
+        }
+
+        private static ActionArea GetPlayerActionArea(ActionRequest request, float hitboxRadius)
+        {
+            var action = GetAction(request);
+            // 玩家技能的扇形通常没有 Omen 行，缺少预兆时按 90 度的完整张角判定。
+            var cone = (action.CastType == 3 || action.CastType == 13) && action.Omen.RowId == 0;
+            return ActionArea.FromAction(request.ActionId, hitboxRadius, coneAngleDegrees: cone ? (float?)90 : null);
         }
 
         private static Vector2 GetAreaOrigin(Character player, ActionRequest request, Character selectedTarget = null)
@@ -361,14 +369,14 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         }
 
         internal static void SpawnActionPet(Character owner, uint baseId, uint nameId, byte petId,
-            Action<SimActor> onReady, double duration = 0, uint displayFlags = 0x4000B)
+            Action<SimActor> onReady, double duration = 0, uint displayFlags = 0x4000B, Vector3? position = null)
         {
             Entities.SpawnPet(owner, new NetworkNpcSpawnSpec
             {
                 BNpcBaseId = baseId,
                 BNpcNameId = nameId,
                 PetId = petId,
-                Pos = owner.Pos3D,
+                Pos = position ?? owner.Pos3D,
                 Heading = owner.Heading,
                 Level = owner.Level,
                 Targetable = false,
@@ -422,7 +430,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             var minimumMp = costType == 4
                 ? ActionManager.GetActionCost(request.ActionType, request.ActionId, 1, 1, 1, 0)
                 : 0;
-            cost = costType == 3 || costType == 4 || costType == 12 || costType == 51
+            // 70 是均衡派生魔法的魔力消耗，仍由原生函数按当前技能计算。
+            cost = costType == 3 || costType == 4 || costType == 12 || costType == 51 || costType == 70
                 ? ActionManager.GetActionCost(request.ActionType, request.ActionId, 1, 0, 1, 0)
                 : 0;
             if (player.MP >= Math.Max(minimumMp, cost))
@@ -516,12 +525,13 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
         /// <summary>按国服回放的 0x3E 效果项记录量谱变化。调用方负责写入职业量谱字段。</summary>
         internal static void AddGaugeEffect(List<ActionEffect> effects, ushort resource, byte amount,
-            bool atSource = true)
+            bool atSource = true, byte secondaryAmount = 0)
         {
             effects.Add(new ActionEffect
             {
                 Type = 0x3E,
                 Param0 = amount,
+                Param1 = secondaryAmount,
                 Param4 = atSource ? (byte)0x80 : (byte)0,
                 Value = resource
             });
@@ -542,11 +552,15 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
         internal static void RemoveStatus<TStatusEnum>(Character player, TStatusEnum status)
             where TStatusEnum : struct, Enum
+            => RemoveStatus(player, player, status);
+
+        /// <summary>移除指定来源施加在目标上的状态，并清理本机会话的状态记录。</summary>
+        internal static void RemoveStatus<TStatusEnum>(Character source, Character target, TStatusEnum status)
+            where TStatusEnum : struct, Enum
         {
             var statusId = Convert.ToUInt16(status);
-            // 状态可能在开启防火墙前已生效。移除本机角色自身施加的状态后清理模拟记录。
-            player.ActorControl(ActorControlCategory.LoseEffect, a1: statusId, a3: player.Id);
-            Entities.RemoveStatus(Entities.Attach(player), statusId);
+            target.ActorControl(ActorControlCategory.LoseEffect, a1: statusId, a3: source.Id);
+            Entities.RemoveStatus(Entities.Attach(target), statusId);
         }
 
         internal static void ConsumeStatusStack<TStatusEnum>(Character player, TStatusEnum status)
@@ -634,7 +648,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
         /// <summary>以施法者为目标附加状态，使用目标状态效果。</summary>
         internal static void AddSelfStatus<TStatusEnum>(Character player, List<ActionEffect> effects, TStatusEnum status,
-            float seconds, ushort effectParam = 0, byte param = 0, bool breaksOnDamage = false)
+            float seconds, ushort effectParam = 0, ushort param = 0, bool breaksOnDamage = false)
             where TStatusEnum : struct, Enum
             => AddTargetStatus(player, player, effects, status, seconds, effectParam, param, breaksOnDamage);
 
@@ -654,9 +668,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         /// <summary>观察自己施加的模拟状态。每次成功结算只调用一次 onAction，目标是该状态的持有者。</summary>
         internal static bool ObserveStatus<TStatusEnum>(Character player, Character target, TStatusEnum status,
             Action<Character, PlayerActionResult> onAction = null, Action<Character> onBreak = null,
-            Action<Character> onExpire = null, Action<Character> onTick = null)
+            Action<Character> onExpire = null, Action<Character> onTick = null, Action<Character, uint> onDamage = null)
             where TStatusEnum : struct, Enum
-            => Entities.ObserveStatus(player, target, status, onAction, onBreak, onExpire, onTick);
+            => Entities.ObserveStatus(player, target, status, onAction, onBreak, onExpire, onTick, onDamage);
 
         /// <summary>仅模拟指定护盾被击破，可用于不扣本机血量的练习。</summary>
         internal static bool BreakShield<TStatusEnum>(Character target, TStatusEnum status)
