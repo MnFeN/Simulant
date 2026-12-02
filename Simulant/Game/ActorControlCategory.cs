@@ -2,7 +2,7 @@ namespace Simulant.Game
 {
     /// <summary>ActorControl 系列的控制子类别，供原生分发函数使用。</summary>
     /// <remarks>
-    /// 按国服 7.58（2026.11.03）客户端研究核对；数值是 category，不是数据包 opcode。<br />
+    /// 国服/国际服 7.58。<br />
     /// a1–a4 中未列出的参数在该版本不使用；“待确认”不表示未使用。<br />
     /// a5–a8 及独立 targetId 必须通过完整的 HandleActorControl 入口传入；四参实体入口不能代替。<br />
     /// 坐标采用客户端 X、Y、Z（Y 为高度）；压缩坐标解码为值 × 2000 / 65535 − 1000 米，

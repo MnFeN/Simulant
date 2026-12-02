@@ -14,7 +14,7 @@ namespace Simulant.Game.FFCS.Client.Game.Object
         public static EventObjectManager Instance
             => InstancePtr.As<EventObjectManager>();
 
-        // FFCS 未声明，已在国服 2026.11.03.0000.0000 核对。
+        // FFCS 未声明。国服/国际服 7.58。
         // 从 EventFramework.SetTerritoryTypeId 的区域初始化调用方，向前找集中清理各对象管理器的调用。
         // 在该函数内，找到以 EventObjectManager.Instance 为 this 的调用。
         // 该入口逐个回收 EventObjects 槽位中的对象，解除场景组绑定并刷新 GameObjectManager 对象表。

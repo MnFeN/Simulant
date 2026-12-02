@@ -11,8 +11,9 @@ namespace Simulant.Game.FFCS.STD
         internal IntPtr Head;
         internal long LongCount;
 
-        // 本机客户端 2026.11.03.0000.0000，LayoutManager::GetLayoutInstance（RVA 0x71DF50）。
-        // 此处是 byte/ulong 键、指针值的 MSVC x64 节点特化，保留键的两种宽度。
+        // 国服/国际服 7.58。
+        // 由 LayoutWorld.GetLayoutInstance 跟到 LayoutManager.GetLayoutInstance。
+        // 外层树比较 byte 键，内层树比较 ulong 键，两层均从节点 +0x28 取指针值。
         [StructLayout(LayoutKind.Explicit, Size = 0x30)]
         internal struct PointerNode
         {

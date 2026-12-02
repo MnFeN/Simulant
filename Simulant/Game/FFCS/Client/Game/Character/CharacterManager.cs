@@ -38,7 +38,7 @@ namespace Simulant.Game.FFCS.Client.Game.Character
         internal MemoryArray<IntPtr> BattleCharas => Ptr.ArrayField<IntPtr>(0x50, BattleCharaCount);
 
         // FFCS 未声明 C# 绑定，ida/data.yml 命名为 DeleteCharacterAtIndex。
-        // 国服 2026.11.03.0000.0000、国际服 2026.03.17.0000.0000：
+        // 国服/国际服 7.58。
         // 从 PacketDispatcher.HandleDespawnCharacterPacket 的末尾跳转定位，入口从 CharacterManager 的指定槽位回收角色。
         [SigPattern("0F B6 17 48 8D 0D ? ? ? ? 48 8B 5C 24 ? 48 83 C4 ? 5F E9 * * * *")]
         internal static IntPtr DeleteCharacterAtIndexFuncPtr { get; set; }

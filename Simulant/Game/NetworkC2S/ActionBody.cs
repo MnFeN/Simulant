@@ -3,9 +3,9 @@ using System.Runtime.InteropServices;
 
 namespace Simulant.Game.NetworkC2S
 {
-    // 国服 7.58（2026.11.03.0000.0000），FFCS 未定义。
-    // 从 ActionManager.UseActionLocation 的三个构包分支核对。
-    // 三种请求共用前部字段，按描述符中的长度选择尾部布局。CastProc 取自 GetAdjustedCastTime 的 outOptProc。
+    // FFCS 未声明。国服/国际服 7.58。
+    // 从 ActionManager.UseActionLocation 的三个构包分支核对正文，按描述符长度选取尾部布局。
+    // CastProc 取自 GetAdjustedCastTime 的 outOptProc，opcode 由各客户端的构包指令确定。
     /// <summary>三种技能请求的正文布局。</summary>
     [StructLayout(LayoutKind.Explicit, Size = Size)]
     internal struct ActionBody

@@ -4,15 +4,13 @@ using System;
 
 namespace Simulant.Game
 {
-    // FFCS 未声明这两个入口。签名来自 Brio 的 SGLService，并与国服 2026.11.03.0000.0000 对照。
+    // FFCS 未声明这两个入口。国服/国际服 7.58。签名来自 Brio 的 SGLService。
     // https://github.com/Etheirys/Brio/blob/199a13077ddc18d74a794a69c5d04f6fbd4d4a63/Brio/Game/Core/SGLService.cs
     internal static class SharedGroupLayoutInterop
     {
-        // RVA 0x7987C0
         [SigPattern("E8 * * * * 48 89 04 ? C6 44")]
         private static IntPtr CreateWorldObjectFuncPtr { get; set; }
 
-        // RVA 0x7989E0
         [SigPattern("48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B 19 48 8B F9 48 8B F2")]
         private static IntPtr DestroyWorldObjectFuncPtr { get; set; }
 
@@ -21,7 +19,7 @@ namespace Simulant.Game
         /// · instanceKey 写入 ILayoutInstance.Id.InstanceKey，传 0 时由函数合成。<br />
         /// · transform 和 sgbPath 分别为初始变换及场景组资源路径。<br />
         /// · a5 在核对的客户端函数体中未读取，原生调用点可见空字符串。<br />
-        /// · active 为初始启用状态，RVA 0x6FCC2D 将其传给 SetActive。<br />
+        /// · active 为初始启用状态，构造后的初始化函数将其传给 SetActive。<br />
         /// · generatedKeyBits 仅在合成键时按位或入键值。<br />
         /// · worldObjectType 参与键合成及注册判断，低四位写入 ILayoutInstance.Flags1。<br />
         /// · layer 为可选 LayerManager 指针，用于覆盖按键查到的活动层。<br />

@@ -13,7 +13,7 @@ namespace Simulant.Game.FFCS.Client.Game.Character
         // _weaponData 从 0x10 起，共 3 项。按各槽位取得对应内嵌对象的视图。
         internal DrawObjectData Weapon(WeaponSlot slot) => Ptr.As<DrawObjectData>(0x10 + (int)slot * DrawObjectData.Size);
 
-        // 2026.11.03.0000.0000：
+        // 国服/国际服 7.58。
         // 在 HandleGearsetDrawDataPacket 中核对主副手调用，武器模型按 64 位值传入。
         // 入口使用槽位索引乘 0x70 后读取 _weaponData。
         [SigPattern("E8 * * * * 4C 8B 45 7F")]

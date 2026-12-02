@@ -4,7 +4,8 @@ namespace Simulant.Game.FFCS.Client.Game.Network
 {
     // ActorCastPacket，无基类。
     // https://github.com/aers/FFXIVClientStructs/blob/80cb4a7b7e11a6702e2eb8839afd301a918c638e/FFXIVClientStructs/FFXIV/Client/Game/Network/ActorCastPacket.cs
-    // 国服 2026.11.03.0000.0000：从 PacketDispatcher.HandleActorCastPacket 的查表、读条和预兆调用核对字段。
+    // 国服/国际服 7.58。
+    // 沿 PacketDispatcher.HandleActorCastPacket 的查表、读条和预兆调用核对字段。
     [StructLayout(LayoutKind.Explicit, Size = 0x20)]
     public struct ActorCastPacket
     {

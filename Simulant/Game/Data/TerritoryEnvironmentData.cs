@@ -82,7 +82,9 @@ namespace Simulant.Game.Data
             var groups = instance?.ContentDirectorManagedSG;
             if (content?.GetValueOrDefault<PublicContent>() is PublicContent publicContent)
             {
-                // 公共副本通过 Unknown0 引用 ContentDirectorManagedSG，已与国服场景的 LayoutId 核对。
+                // 国服/国际服 7.58。
+                // PublicContent.Unknown0 引用 ContentDirectorManagedSG，
+                // 子行的 LayoutId 可在对应区域的 SharedGroup 放置中核对。
                 // https://github.com/MnFeN/Hyperborea/blob/a5f30dbeb7d6d7e8f653ceda65c90315fff31feb/Hyperborea/MapEffectResolver.cs#L96-L106
                 groups = new SubrowRef<ContentDirectorManagedSG>(publicContent.ExcelPage.Module, publicContent.Unknown0,
                     publicContent.ExcelPage.Language);

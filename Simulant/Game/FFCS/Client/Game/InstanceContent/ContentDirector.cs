@@ -33,7 +33,8 @@ namespace Simulant.Game.FFCS.Client.Game.InstanceContent
 
         public uint GetMaxLevel() => Ptr.CallVFunc<uint>(305);
 
-        // 7.58 中副本和公共副本的 331 槽均读取时限字段并将分钟换算为秒。
+        // 国服/国际服 7.58。
+        // InstanceContentDirector 和 PublicContentDirector 的虚槽 331 读取各自的时限并将分钟换算为秒。
         /// <summary>获取副本时限，单位为秒。</summary>
         public uint GetContentTimeMax() => Ptr.CallVFunc<uint>(331);
 
@@ -59,7 +60,8 @@ namespace Simulant.Game.FFCS.Client.Game.InstanceContent
             public MemoryField<ushort> State => Ptr.Field<ushort>(0x08);
             public MemoryField<byte> Flags => Ptr.Field<byte>(0x0A);
 
-            // FFCS 未声明。国服 2026.11.03.0000.0000 从 ContentDirector.PlayMapEffectTimeline 的调用处追到场地更新，
+            // FFCS 未声明。国服/国际服 7.58。
+            // 从 ContentDirector.PlayMapEffectTimeline 的调用处追到场地更新，
             // 遍历 MapEffects 时检查 Flags 的 bit 0 并用 State 补播，成功后清除 bit 0 并置此位。
             internal MemoryBitField IsTimelineApplied => Ptr.BitField(0x0A, 1);
         }

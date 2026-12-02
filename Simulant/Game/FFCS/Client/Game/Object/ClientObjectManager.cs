@@ -89,9 +89,10 @@ namespace Simulant.Game.FFCS.Client.Game.Object
             => DeleteObjectByIndexFuncPtr.Call(Ptr, idx, param);
 
         // FFCS 未声明 C# 绑定，ida/data.yml 命名为 DeleteAllObjects。
-        // 国服 2026.11.03.0000.0000、国际服 2026.03.17.0000.0000：
-        // 从 EventFramework.SetTerritoryTypeId 的区域初始化调用方回溯。集中清理函数在 CharacterManager 之后
-        // 传入 ClientObjectManager，遍历本地对象槽位，回收可随切区释放的对象并从 GameObjectManager 移除。
+        // 国服/国际服 7.58。
+        // 从 EventFramework.SetTerritoryTypeId 的区域初始化调用方回溯。
+        // 集中清理函数在 CharacterManager 之后传入 ClientObjectManager，
+        // 遍历本地对象槽位，回收可随切区释放的对象并从 GameObjectManager 移除。
         [SigPattern("E8 * * * * 48 8D 0D ? ? ? ? E8 ? ? ? ? 48 8D 0D ? ? ? ? E8 ? ? ? ? E8 ? ? ? ? 48 85 C0 74 ?")]
         internal static IntPtr DeleteAllObjectsFuncPtr { get; set; }
 

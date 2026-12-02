@@ -4,8 +4,9 @@ namespace Simulant.Game.FFCS.Client.Game.Network
 {
     // MapEffectPacket，无基类。
     // https://github.com/aers/FFXIVClientStructs/blob/80cb4a7b7e11a6702e2eb8839afd301a918c638e/FFXIVClientStructs/FFXIV/Client/Game/Network/MapEffectPacket.cs
-    // 2026.11.03.0000.0000：从 PacketDispatcher.HandleMapEffectPacket 沿 EventFramework 转发核对字段，
-    // EventId 与当前副本事件 ID 比较，Index、State、TimelineIndex 随后传入 ContentDirector.ApplyMapEffect。
+    // 国服/国际服 7.58。
+    // 沿 PacketDispatcher 的场地效果入口跟到 EventFramework。
+    // 原生函数将 EventId 与当前副本事件 ID 比较，再将 Index、State、TimelineIndex 传入 ContentDirector.ApplyMapEffect。
     [StructLayout(LayoutKind.Explicit, Size = 0x10)]
     public struct MapEffectPacket
     {

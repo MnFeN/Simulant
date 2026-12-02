@@ -81,7 +81,8 @@ namespace Simulant.Game.FFCS.Client.Network
             => HandleActorMovePacketFuncPtr.ThrowIfZero("网络角色移动函数尚未定位。")
                 .Call<IntPtr>(objectId, RemoteInput.Struct(actorMovePayload));
 
-        // AnoMech 1646a706；已在国服客户端核对入口，瞬移同时清除旧移动并更新本机角色状态。
+        // 国服/国际服 7.58。签名来自 AnoMech 1646a706。
+        // 沿瞬移入口的尾跳核对，原生函数清除旧移动并更新本机角色状态。
         [SigPattern("4C 8B C2 8B D1 48 8D 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC 48 89 5C 24 08 57 48 83 EC 20 4C 63 05")]
         public static IntPtr HandleActorSetPosPacketFuncPtr { get; set; }
 

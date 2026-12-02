@@ -1253,7 +1253,7 @@ namespace Simulant.Replay
             },
         };
 
-        // 7.58 对照实录与该客户端的回放分发函数，避免同 opcode 的上游别名被误用于回放。
+        // 国服 7.58 的表项对照实际录制和该客户端的回放分发函数，按实际负载确定同 opcode 的名称。
         private static readonly Dictionary<ushort, string> China758Opcodes = new Dictionary<ushort, string>
         {
             [0x00AE] = "ActorMove",

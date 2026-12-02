@@ -24,7 +24,7 @@ namespace Simulant.Game.FFCS.Client.Game.Character
         public MemoryField<ushort> BaseOverride => Ptr.Field<ushort>(0x2E6); // Forces base animation when character is in a Normal or AnimLock state
         public MemoryField<ushort> LipsOverride => Ptr.Field<ushort>(0x2E8); // Forces the character lips to play timeline
 
-        // FFCS 未声明。7.58（2026.11.03.0000.0000）：
+        // FFCS 未声明。国服/国际服 7.58。
         // 从 DrawDataContainer.HandleGearsetDrawDataPacket 沿加载主副手后的 TimelineContainer 调用定位。
         // 该入口读取两个武器对象的动画类别，在类别变化时更新角色模型使用的动画资源。
         [SigPattern("E8 * * * * E8 ?? ?? ?? ?? 48 8B 56 08 48 8B C8 E8 ?? ?? ?? ?? 48 8B 8C 24")]

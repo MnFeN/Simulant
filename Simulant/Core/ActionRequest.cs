@@ -15,7 +15,8 @@ namespace Simulant.Core
         StatusOff
     }
 
-    // 国服 PetAction 表的指令行号。
+    // 国服/国际服 7.58。
+    // PetAction 指令行号。
     internal enum PetCommand : uint
     {
         回收 = 1,

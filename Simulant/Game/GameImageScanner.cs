@@ -14,13 +14,11 @@ namespace Simulant.Game
     internal sealed class GameImageScanner
     {
         
-        // 取自国服 ffxiv_dx11.exe 2026.11.03.0000.0000 的 Framework 初始化例程，下文地址均为该版本的 RVA。
-        // 初始化例程（0xCF450）批量注册 Framework 任务。
-        // 0xD0598 调用任务注册函数（0x61590），通过 RCX、EDX、R8 分别传入任务管理器、槽位 0x25、任务对象。
-        // 前后的注册槽位为 0x09 和 0x27。
-        // 0xD056E 的 LEA 取 UI 更新回调（0xD4330）的地址，0xD057C 将其存入任务对象的 +0x18 字段。
-        // 末尾 E8 ? ? ? ? 匹配注册调用。
-        // 版本更新后可从 Framework 初始化时的任务注册调用重新追踪回调字段，并检查目标对 Framework.UIModule 的访问。
+        // 国服/国际服 7.58。
+        // 沿 Framework 初始化中的任务注册调用定位 UI 更新回调。
+        // 注册调用通过 RCX、EDX、R8 分别传入任务管理器、槽位 0x25 和任务对象，相邻槽位为 0x09 和 0x27。
+        // 前面的 LEA 取得回调地址，随后将其存入任务对象的 +0x18。末尾 E8 匹配注册调用。
+        // 版本更新后可沿同一流程核对回调，并检查它对 Framework.UIModule 的访问。
         /// <summary>
         /// 游戏入口函数，选用了与 PostNamazu 不同的以免冲突。
         /// </summary>

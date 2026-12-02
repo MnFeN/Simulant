@@ -154,8 +154,9 @@ namespace Simulant.Game.FFCS.Client.Game
 
         /// <summary>查询客户端计算的技能消耗，返回值的单位由技能的消耗类型决定。</summary>
         /// <remarks>
-        /// 国服 7.58（2026.11.03.0000.0000）：从 ActionManager.CheckActionResources 的魔力比较分支进入本函数，
-        /// 可核对类型 4 使用第四参 a4 = 1 取得最低魔力。a4 = 0 时，本函数读取当前魔力计算实际消耗。
+        /// 国服/国际服 7.58。
+        /// 由 ActionManager.CheckActionResources 的魔力比较分支进入本函数。
+        /// 类型 4 传 a4 = 1 时取最低魔力，传 a4 = 0 时结合当前魔力计算实际消耗。
         /// </remarks>
         internal static int GetActionCost(ActionType actionType, uint actionId, byte a3, byte a4, byte a5, byte a6)
             => GetActionCostFuncPtr.Call<int>(actionType, actionId, a3, a4, a5, a6);

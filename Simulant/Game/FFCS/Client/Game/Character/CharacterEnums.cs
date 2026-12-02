@@ -45,8 +45,9 @@ namespace Simulant.Game.FFCS.Client.Game.Character
         SGE = 40,
         VPR = 41,
         PCT = 42,
-        BST = 43, // FFCS 未声明此枚举；国服 2026.11.03.0000.0000 的 ClassJob 表第 43 行。
+        BST = 43,
         _44 = 44,
+        _45 = 45,
     }
 
     // LogMessages for errors starting at 7700

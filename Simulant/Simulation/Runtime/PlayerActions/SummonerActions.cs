@@ -465,8 +465,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     break;
             }
 
-            // 国服 7.58 从 GetAdjustedActionId 的召唤师替换分支可见，毁荡在召唤计时期间
-            // 读取当前宠物类型和量谱阶段。下一轮阶段在宝石兽返回时写入。
+            // 国服/国际服 7.58。
+            // GetAdjustedActionId 查询的替换表由召唤师量谱更新。
+            // 毁荡的替换分支检查召唤计时、当前宠物和量谱阶段。本地在宝石兽返回时写入下一轮阶段。
             gauge.AetherFlags.Set((flags & ~亚灵神CycleMask) | current | ElementalArcanum);
             gauge.SummonTimer.Set(15000);
             _亚灵神Action = action;

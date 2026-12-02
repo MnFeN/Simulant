@@ -20,7 +20,7 @@ namespace Simulant.Game
         [Patch(5)]
         internal static IntPtr OnReceivePacketFuncPtr { get; set; }
 
-        // FFCS 未声明，国服 2026.11.03.0000.0000。
+        // FFCS 未声明。国服/国际服 7.58。
         // NetworkModule.UpdateZoneClient 取出区域包后，通过 PacketReceiverCallback 的主虚表槽 1 调用本入口。
         // 本入口把 this 调整到 +0x08 的 PacketDispatcher 子对象，经其 Zone 虚表槽 1 尾跳到 OnReceivePacket。
         // 签名包含了后一个函数的指令，以区分同形转发。
@@ -35,9 +35,9 @@ namespace Simulant.Game
         [Patch(15)]
         public static IntPtr OnSendPacketFuncPtr { get; set; }
 
-        // FFCS 未声明，国服 2026.11.03.0000.0000。
+        // FFCS 未声明。国服/国际服 7.58。
         // 从 ActionManager.UseActionLocation 的构包函数沿 NetworkModuleProxy 转发进入 NetworkModule，
-        // 确认 rdx 仍是发包描述符，ZoneClient.SendPacket 的 末参分别为 0 和 1。
+        // 确认 rdx 仍是发包描述符，两个入口传给 ZoneClient.SendPacket 的末参分别为 0 和 1。
         // 普通发送的签名用紧随其后的立即发送入口区分其他同形函数。
         [SigPattern("48 83 EC 38 48 8B 89 ?? ?? ?? ?? 48 85 C9 74 0F C6 44 24 20 00 E8 ?? ?? ?? ?? 48 83 C4 38 C3 32 C0 48 83 C4 38 C3 " +
             "CC CC CC CC CC CC CC CC CC CC 48 83 EC 38 48 8B 89 ?? ?? ?? ?? 48 85 C9 74 0F C6 44 24 20 01")]
@@ -54,7 +54,7 @@ namespace Simulant.Game
         public static IntPtr HeartBeatOpcodeLocatePtr { get; set; }
         public static ushort HeartBeatOpcode => HeartBeatOpcodeLocatePtr.Read<ushort>(0x4);
 
-        // FFCS 未声明，国服 2026.11.03.0000.0000。
+        // FFCS 未声明。国服/国际服 7.58。
         // 从 NetworkModule 的区域更新出发，跟踪读取 ZoneClient 状态后将 90002 写入下线参数的分支。
         // 该分支随后调用 LogoutCallback.OnLogout，再进入区域和聊天连接回收。
         // 通配下线参数的栈偏移和 NetworkModule 成员位移，保留原因码与分支布局。

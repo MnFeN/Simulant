@@ -19,7 +19,7 @@ namespace Simulant.Core.Firewall
 
         /// <summary> ExecuteCommand 和 ExecuteLocationCommand 包的长度。 </summary>
         private const byte ExecuteCommandRequestsLength = IpcHeaderSize + ExecuteCommandBody.Size;
-        // 国服 2026.11.03.0000.0000。/statusoff 和状态栏取消都进入 StatusManager.ExecuteStatusOff。
+        // 国服/国际服 7.58。/statusoff 和状态栏取消均通过 StatusManager.ExecuteStatusOff 提交命令 104。
         private const uint StatusOffCommand = 104;
         private const uint CancelCastCommand = 105;
         private const uint PetOrderCommand = 1800;

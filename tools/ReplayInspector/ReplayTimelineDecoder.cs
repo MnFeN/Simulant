@@ -14,7 +14,7 @@ namespace Simulant.Replay
         Unresolved
     }
 
-    /// <summary>将 7.58 回放记录归一化为时间轴事件，并维护窗口起点的实体和场地快照。</summary>
+    /// <summary>将国服 7.58 回放记录归一化为时间轴事件，并维护窗口起点的实体和场地快照。</summary>
     internal sealed partial class ReplayTimelineDecoder
     {
         private const uint NoActor = 0xE0000000;
@@ -528,7 +528,8 @@ namespace Simulant.Replay
                 var items = new List<ReplayActionEffect>();
                 for (var j = 0; j < 8; j++)
                 {
-                    // 7.58 回放结算入口传入正文 +0x2A，与 0x28 长度的内存 Header 有两字节间隔。
+                    // 国服/国际服 7.58 的原生回放分发均从正文 +0x2A 取效果块。
+                    // 内存 Header 长 0x28，正文在两者之间留有两字节。
                     var at = 0x2A + i * 64 + j * 8;
                     if (b[at] != 0)
                     {

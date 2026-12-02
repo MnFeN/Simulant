@@ -23,8 +23,9 @@ namespace Simulant.Game.FFCS.Client.Game
         [SigPattern("48 8D 57 10 48 8D 0D ? ? ? ? E8 * * * * E9 ? ? ? ? 4C 8D 47 10 8B D6")]
         internal static IntPtr ApplyGaugePacketFuncPtr { get; set; }
 
-        // FFCS 未声明。国服 2026.11.03.0000.0000 的 16 字节 ActorGauge 负载。
-        // 跟踪上述入口用来比较 ClassJobId 的首字节，后续量谱数据按职业解释。
+        // FFCS 未声明。国服/国际服 7.58。
+        // 原生入口读取负载首字节并与 ClassJobId 比较。
+        // 封送缓冲区沿用国服 7.58 回放中 16 字节的 ActorGauge 负载。
         [StructLayout(LayoutKind.Explicit, Size = 0x10)]
         private struct GaugePacket
         {

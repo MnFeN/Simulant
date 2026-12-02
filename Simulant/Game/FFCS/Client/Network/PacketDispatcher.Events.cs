@@ -4,7 +4,8 @@ namespace Simulant.Game.FFCS.Client.Network
 {
     public partial struct PacketDispatcher
     {
-        // 国服 7.58。EventStart/EventFinish 的参数来自回放分发到两个独立原生函数的调用点。
+        // 国服/国际服 7.58。
+        // 回放分发调用各自的 EventStart 和 EventFinish 原生入口，调用点可核对实参。
         [SigPattern("E8 * * * * 0F B6 8E ? ? ? ? 48 8D 41 01 48 83 F8 08")]
         public static IntPtr HandleEventStartPacketFuncPtr { get; set; }
 

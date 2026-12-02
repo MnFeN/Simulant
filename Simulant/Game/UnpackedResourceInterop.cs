@@ -83,7 +83,8 @@ namespace Simulant.Game
                         }
                     }
 
-                    // 国服散文件读取在关闭文件后把读取结果传给 FinishLoad。
+                    // 国服/国际服 7.58。
+                    // 散文件读取均在关闭文件后把读取结果传给 FinishLoad。
                     var finished = handle.FinishLoad(descriptor, readResult, 0);
                     handle.CompleteSyncLoad(false);
 

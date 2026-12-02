@@ -48,7 +48,8 @@ namespace Simulant.Core.Entity
             if (spec == null)
                 throw new ArgumentNullException(nameof(spec));
 
-            // 国服 HandleSpawnNpcPacket 在入生成队列前按 CommonSpawnData.SubKind 判断宠物，
+            // 国服/国际服 7.58。
+            // HandleSpawnNpcPacket 在入生成队列前按 CommonSpawnData.SubKind 判断宠物，
             // 宠物分支还会读取同一结构的 OwnerId。
             BeginSpawnNetworkCharacter(ObjectKind.BattleNpc, spec.Targetable,
                 index => spec.ToPacket(index, petOwnerId), PacketDispatcher.HandleSpawnNpcPacket, out request);

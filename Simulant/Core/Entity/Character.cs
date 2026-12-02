@@ -301,8 +301,10 @@ namespace Simulant.Core.Entity
             if (timelineId == 0)
                 throw new ArgumentOutOfRangeException(nameof(timelineId), "传送动画的时间轴编号不能为零。");
 
-            // 国服回放及客户端 0xF1 分支：a1 高 X、低高度，a2 高水平 Y、低面向。
-            // a3 高位标志沿用回返的 1；a4 仅用于服务器移动确认，本地模拟使用 0。
+            // 国服/国际服 7.58。
+            // HandleActorControl 的 0xF1 分支从 a1 高位取 X、低位取高度，
+            // 从 a2 高位取水平 Y、低位取面向。a3 高位标志沿用国服回返样本的 1，
+            // a4 是服务器移动确认序号，本地模拟使用 0。
             ActorControl(ActorControlCategory.WarpWithAnimation,
                 (uint)PacketCodec.EncodeUShortCoord(pos.X) << 16 | PacketCodec.EncodeUShortCoord(pos.Z),
                 (uint)PacketCodec.EncodeUShortCoord(pos.Y) << 16 | PacketCodec.EncodeUShortHeading(heading),

@@ -3,9 +3,9 @@ using System.Runtime.InteropServices;
 
 namespace Simulant.Game.NetworkC2S
 {
-    // 国服 7.58（2026.11.03.0000.0000），FFCS 未定义。
-    // 从 GameMain.ExecuteCommand 和 ExecuteLocationCommand 核对，
-    // 用 StatusManager.ExecuteStatusOff 与 ActionManager.UseAction 的 PetAction 分支确认参数用途。
+    // FFCS 未声明。国服/国际服 7.58。
+    // 从 GameMain.ExecuteCommand 和 ExecuteLocationCommand 核对正文。
+    // 取消状态和宠物指令的参数分别沿 StatusManager.ExecuteStatusOff 与 ActionManager.UseAction 核对。
     /// <summary>目标命令和坐标命令的正文布局。</summary>
     [StructLayout(LayoutKind.Explicit, Size = Size)]
     internal struct ExecuteCommandBody

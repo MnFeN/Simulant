@@ -27,9 +27,9 @@ namespace Simulant.Game.FFCS.Client.Game.UI
         public IntPtr Ptr { get; set; }
 
         // Offset 0x00: A single byte that indicates if auto-attack is active.
-        // 国服 7.58（2026.11.03.0000.0000）：从 HandleActorControl 的 AutoAttack 分支可核对，
-        // OnActorControl 的 this 指向 UIState 内此字节。AutoAttackState.Set 调用 SetImpl 时也传入同一地址，
-        // SetImpl 先更新此字节，再按参数决定是否发包。
+        // 国服/国际服 7.58：
+        // HandleActorControl 的 AutoAttack 分支把 UIState 内此字节传给 OnActorControl。
+        // AutoAttackState.Set 调用 SetImpl 时也传入同一地址。SetImpl 先更新此字节，再按参数决定是否发包。
         internal MemoryField<bool> IsAutoAttacking => Ptr.Field<bool>(0);
     }
 }

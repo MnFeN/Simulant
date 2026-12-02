@@ -127,7 +127,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             var before = ReadGauge(gauge);
             var after = before;
             int mpCost;
-            // 国服 Action 表以类型 96 或 92 保存绘灵色魔法的魔力消耗，每单位为 100 MP。
+            // 国服/国际服 7.58。
+            // Action 表以类型 96 或 92 保存绘灵色魔法的魔力消耗，每单位为 100 MP。
             if (row.PrimaryCostType == 96 || row.PrimaryCostType == 92)
             {
                 mpCost = row.PrimaryCostValue * 100;

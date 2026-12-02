@@ -8,7 +8,8 @@ namespace Simulant.Game.FFCS.Client.Graphics.Scene
     // https://github.com/aers/FFXIVClientStructs/blob/80cb4a7b7e11a6702e2eb8839afd301a918c638e/FFXIVClientStructs/FFXIV/Client/Graphics/Scene/Light.cs
     internal struct Light : IMemoryObject
     {
-        // FFCS 未声明。国服 2026.11.03 的灯光 SetColor 与强度更新入口共用此函数，更新渲染范围及剔除。
+        // FFCS 未声明。国服/国际服 7.58。
+        // 灯光 SetColor 与强度更新流程共用此函数，更新渲染范围及剔除。
         [SigPattern("40 53 48 83 EC 20 48 8B D9 48 8B 89 90 00 00 00 E8 ?? ?? ?? ?? 48 8B 03 48 8B CB 48 83 C4 20 5B 48 FF 60 30")]
         internal static IntPtr UpdateLightCullingFuncPtr { get; set; }
 

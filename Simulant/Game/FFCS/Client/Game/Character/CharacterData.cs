@@ -33,8 +33,9 @@ namespace Simulant.Game.FFCS.Client.Game.Character
         public MemoryBitField IsHostile => Ptr.BitField(0x34, 0);
         public MemoryBitField InCombat => Ptr.BitField(0x34, 1);
 
-        // FFCS 未声明。国服 7.58（2026.11.03.0000.0000）：从 PacketDispatcher.HandleStatusEffectListDoublePacket
-        // 进入共用的角色状态更新函数，跟踪负载中的 ClassJob。该入口写入 CharacterData.ClassJob，
+        // FFCS 未声明。国服/国际服 7.58。
+        // 沿 PacketDispatcher.HandleStatusEffectListDoublePacket 的共用角色状态更新函数跟踪负载中的 ClassJob。
+        // 该入口写入 CharacterData.ClassJob，
         // 职业变化时调用 FFCS 声明的 ClassJobChanged(from, to) 虚函数。
         [SigPattern("44 0F B6 49 2A 88 51 2A 44 3B CA 74 ? 48 8B 01 44 0F B6 C2")]
         internal static IntPtr SetClassJobFuncPtr { get; set; }

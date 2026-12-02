@@ -20,12 +20,23 @@ namespace Lumina.Excel.Sheets
         public uint RowOffset => offset;
         public uint RowId => row;
         public float Unknown0 => page.ReadFloat32(offset);
-        // 本地修正：按国服 7.57 的原生变身流程核对引用目标，更新生成定义时保留。
-        public global::Lumina.Excel.RowRef<Transformation> Transformation => new global::Lumina.Excel.RowRef<Transformation>(page.Module, (uint)page.ReadUInt16(offset + 4), page.Language);
-        public global::Lumina.Excel.Collection<global::Lumina.Excel.RowRef<ActionTimeline>> ActionTimeline => new global::Lumina.Excel.Collection<global::Lumina.Excel.RowRef<ActionTimeline>>(page, offset, offset, ActionTimelineCtor, 2);
-        public global::Lumina.Excel.RowRef<ActionTimeline> InitialTimeline => new global::Lumina.Excel.RowRef<ActionTimeline>(page.Module, (uint)page.ReadUInt16(offset + 10), page.Language);
 
-        private static global::Lumina.Excel.RowRef<ActionTimeline> ActionTimelineCtor(global::Lumina.Excel.ExcelPage page, uint parentOffset, uint offset, uint i) => new global::Lumina.Excel.RowRef<ActionTimeline>(page.Module, (uint)page.ReadUInt16(offset + 6 + i * 2), page.Language);
-        static public StanceChange Create(global::Lumina.Excel.ExcelPage page, uint offset, uint row) => new StanceChange(page, offset, row);
+        // 根据客户端的变身流程修正以下三处映射，重新生成时保留。
+        // +0x04 将 ushort Unknown1 改为 RowRef<Transformation> Transformation，引用目标形态。
+        // 国服/国际服 7.58 的非零 Transformation 引用均可从资源表解析。
+        public global::Lumina.Excel.RowRef<Transformation> Transformation 
+            => new global::Lumina.Excel.RowRef<Transformation>(page.Module, (uint)page.ReadUInt16(offset + 4), page.Language);
+        // +0x06 和 +0x08 原为 Action 集合中的两个 RowRef<Action>。
+        // 改为 ActionTimeline 集合中的两个 RowRef<ActionTimeline>，引用变身动画。
+        public global::Lumina.Excel.Collection<global::Lumina.Excel.RowRef<ActionTimeline>> ActionTimeline 
+            => new global::Lumina.Excel.Collection<global::Lumina.Excel.RowRef<ActionTimeline>>(page, offset, offset, ActionTimelineCtor, 2);
+        // +0x0A 将 ushort Unknown2 改为 RowRef<ActionTimeline> InitialTimeline，引用初始动画。
+        public global::Lumina.Excel.RowRef<ActionTimeline> InitialTimeline
+            => new global::Lumina.Excel.RowRef<ActionTimeline>(page.Module, (uint)page.ReadUInt16(offset + 10), page.Language);
+
+        private static global::Lumina.Excel.RowRef<ActionTimeline> ActionTimelineCtor(global::Lumina.Excel.ExcelPage page, uint parentOffset, uint offset, uint i) 
+            => new global::Lumina.Excel.RowRef<ActionTimeline>(page.Module, (uint)page.ReadUInt16(offset + 6 + i * 2), page.Language);
+        static public StanceChange Create(global::Lumina.Excel.ExcelPage page, uint offset, uint row) 
+            => new StanceChange(page, offset, row);
     }
 }

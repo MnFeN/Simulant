@@ -417,7 +417,9 @@ namespace Simulant.Core.Party
         {
             var data = ReadExact(_uiState + 8, Hate.Size);
 
-            // 国服当前收包函数只写成员与人数，不更新 0x104 的目标 ID；选中目标已在发送前核对。
+            // 国服/国际服 7.58。
+            // HandleUpdateHatePacket 只写成员和人数，0x104 的目标 ID 保留原值。
+            // 选中目标已在发送前核对。
             if (BitConverter.ToInt32(data, 0x100) != packet.MemberCount)
                 return false;
 

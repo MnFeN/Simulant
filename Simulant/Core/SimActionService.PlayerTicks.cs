@@ -133,7 +133,8 @@ namespace Simulant.Core
 
             var manager = JobGaugeManager.Instance();
             var gauge = manager.BlackMage;
-            // 从国服 GetActionCost 的黑魔法师分支可核对：量谱的有符号属性值大于零表示星极火。
+            // 国服/国际服 7.58。
+            // GetActionCost 的黑魔法师分支按有符号数比较 ElementStance，大于零表示星极火。
             return manager.ClassJobId.Get() == (byte)Job.BLM && manager.CurrentGauge == gauge.Ptr &&
                 gauge.ElementStance.Get() > 0;
         }

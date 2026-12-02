@@ -10,9 +10,10 @@ namespace Simulant.Core
 {
     internal sealed partial class SimActionService
     {
-        // 7.58 中 GetActionStatus 把当前技能的 Action.UnlockLink 和 a4 = true 传给
-        // UIState.IsUnlockLinkUnlockedOrQuestCompleted。
-        // 编号小于 0x10000 时直接查对应的普通解锁位；
+        // 国服/国际服 7.58。
+        // GetActionStatus 以当前技能的 Action.UnlockLink 和 a4 = true
+        // 调用 UIState.IsUnlockLinkUnlockedOrQuestCompleted。
+        // 编号小于 0x10000 时直接查对应的普通解锁位。
         // 编号大于等于 0x10000 时进入任务分支，先检查解锁表中字节索引 30 的位 5（均从 0 起）。
         // 该位为 1 时直接返回 true，跳过对该技能指定任务的完成记录查询。
         // PlayerState 检查 Trait.Quest 时，同样在该全局位为 1 时提前返回 true。
@@ -130,8 +131,8 @@ namespace Simulant.Core
             }
 
             player.SetNetworkVitals(hp, mp, level, syncedLevel);
-            // 7.58 的 GetActionStatus 沿技能可用性检查进入 IsRoleAction 分支。
-            // GetClassJobLevel(..., false) 读取职业等级表，降同步时以原本的 CurrentLevel 为下限。
+            // 国服/国际服 7.58。GetActionStatus 下游的 IsRoleAction 分支通过 GetClassJobLevel(..., false)
+            // 读取未同步的职业等级。本地写入同步等级时以原本的 CurrentLevel 为下限。
             state._classJobLevels[index].Set(Math.Max(currentLevel, (short)level));
             state.SetSyncedLevel(syncedLevel);
         }

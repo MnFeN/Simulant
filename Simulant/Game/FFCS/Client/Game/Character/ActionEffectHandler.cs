@@ -79,7 +79,11 @@ namespace Simulant.Game.FFCS.Client.Game.Character
         /// <param name="header">Details of the action.</param>
         /// <param name="effects">Per-target effect list array. Contains header->NumTargets elements.</param>
         /// <param name="targetEntityIds">Per-target effect id array. Contains header->NumTargets elements.</param>
-        /// <remarks>项目封送按同一顺序复制效果块和目标 ID。国服回放 ActionEffect1/8/16/24/32 的分发入口传入这两段数组，接收函数按 NumTargets 逐项读取。</remarks>
+        /// <remarks>
+        /// 国服/国际服 7.58。
+        /// ActionEffect1/8/16/24/32 的实时和回放分发传入效果块和目标 ID 数组，
+        /// 接收函数按 NumTargets 逐项读取。项目封送沿用同一顺序。
+        /// </remarks>
         internal static void Receive(uint casterEntityId, IntPtr casterPtr, in Vector3 targetPos, in Header header,
             ReadOnlySpan<TargetEffects> effects, ReadOnlySpan<GameObjectId> targetEntityIds)
         {
@@ -94,7 +98,7 @@ namespace Simulant.Game.FFCS.Client.Game.Character
                 effectInput, targetInput);
         }
 
-        // 国服 ActionEffect32 负载和原生接收队列均以 32 为容量上限。
+        // 国服/国际服 7.58 的 ActionEffect32 负载和原生接收队列均以 32 为容量上限。
         internal const int MaxTargets = 32;
     }
 }

@@ -21,9 +21,9 @@ namespace Simulant.Game.FFCS.Client.LayoutEngine.Group
         internal MemoryField<uint> PrefabFlags2 => Ptr.Field<uint>(0x12C);
         internal MemoryArray<byte> TimelineIndices => Ptr.ArrayField<byte>(0x154, TimelineSlotCount);
 
-        // 本机客户端 2026.11.03.0000.0000 反汇编补充。
-        // RVA 0x7060B0 / 0x706920 成功查到时间轴后写入 +0x138 的低四位，并设置 PrefabFlags2 的 bit 0。
-        // 构造函数（RVA 0x6FC730）清除此标记。FFCS 的 PlayingTimelineIndex（+0x16D）用于加载前排队。
+        // FFCS 未声明。国服/国际服 7.58。
+        // PlayTimeline 及处理待播放时间轴的入口在查到时间轴后写入 +0x138 的低四位，并设置 PrefabFlags2 的 bit 0。
+        // 构造函数清除此标记。FFCS 的 PlayingTimelineIndex（+0x16D）用于加载前排队。
         internal const uint LastStartedTimelineFlag = 1;
         internal MemoryField<uint> LastStartedTimelineState => Ptr.Field<uint>(0x138);
     }
