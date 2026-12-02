@@ -41,8 +41,6 @@ namespace Simulant.Content.U7a.Presets
         protected virtual uint HelperNameId => 0;
         protected virtual double OpeningAdvance => 0;
         protected virtual double OpeningLeadIn => 0;
-        private readonly HashSet<uint> _mapChanges = new HashSet<uint>();
-        private int _mapChangesWorld;
         private readonly HashSet<int> _marked = new HashSet<int>();
         private readonly HashSet<MarkerType> _partyMarks = new HashSet<MarkerType>();
         private int _partyMarksWorld;
@@ -59,8 +57,6 @@ namespace Simulant.Content.U7a.Presets
 
         protected sealed override void BuildTimeline(SimTimeline timeline)
         {
-            _mapChanges.Clear();
-            _mapChangesWorld = _host.WorldGeneration;
             _marked.Clear();
             _failedSelf = false;
             _complete = false;
@@ -359,28 +355,9 @@ namespace Simulant.Content.U7a.Presets
         }
 
         protected void Map(uint index, ushort playTimelineMask, ushort? saveTimelineMask = null)
-        {
-            _mapChanges.Add(index);
-            PlayMapEffect(index, playTimelineMask, saveTimelineMask);
-        }
+            => PlayMapEffect(index, playTimelineMask, saveTimelineMask);
 
-        protected override void OnStop()
-        {
-            try
-            {
-                ClearPartyMarks();
-            }
-            finally
-            {
-                if (_mapChangesWorld == _host.WorldGeneration)
-                    foreach (var slot in _mapChanges)
-                    {
-                        var original = slot < _preset.Phase.MapEffectFlags.Count ? _preset.Phase.MapEffectFlags[(int)slot] : null;
-                        if (original.HasValue)
-                            PlayMapEffect(slot, original.Value);
-                    }
-            }
-        }
+        protected override void OnStop() => ClearPartyMarks();
 
         protected void MarkOffender(int slot)
         {

@@ -89,7 +89,7 @@ namespace Simulant.Content.U7b.Presets
         private int _mistakes;
         private int[] _jumpTargets;
         private double _origin;
-        private bool _environmentChanged;
+        private bool _weatherChanged;
 
         [SimOption]
         internal int PlayerSlot { get; set; }
@@ -214,54 +214,15 @@ namespace Simulant.Content.U7b.Presets
             actor.Execute(action, hitTargets);
         }
 
-        private void MapEffect(uint index, ushort timeline)
-        {
-            _environmentChanged = true;
-
-            // 原始 101 行在 0x12 的动画 4 使用低位 1（00040001）。
-            PlayMapEffect(index, timeline, index == 0x12 && timeline == 4 ? (ushort?)1 : null);
-        }
-
         protected override void OnStop()
         {
-            if (!_environmentChanged)
+            if (!_weatherChanged)
                 return;
 
-            // 切地图或切进程会先使旧实体身份失效；不能把旧副本的清理写进新的世界。
-            if (_casters[0] == null || !_casters[0].Entity.IsAlive)
-            {
-                _environmentChanged = false;
-                return;
-            }
-
-            List<Exception> errors = null;
-
-            // 使用阶段基础动画复位；包的 00020001/00080004 对应高 16 位的动画 2/8。
-            foreach (var index in new uint[] { 1, 2, 3, 4, 5, 6, 7, 8, 0x11, 0x12 })
-            {
-                try
-                {
-                    MapEffect(index, 4);
-                }
-                catch (Exception error)
-                {
-                    (errors ?? (errors = new List<Exception>())).Add(error);
-                }
-            }
-
-            try
-            {
+            // 切地图或切进程会先使旧实体身份失效。
+            if (_casters[0] != null && _casters[0].Entity.IsAlive)
                 _host.EnvironmentService.SetWeather(_preset.Phase.Weather, 0);
-            }
-            catch (Exception error)
-            {
-                (errors ?? (errors = new List<Exception>())).Add(error);
-            }
-
-            if (errors != null)
-                throw new AggregateException("遗弃末世场地复位失败。", errors);
-
-            _environmentChanged = false;
+            _weatherChanged = false;
         }
 
         private void CompleteMechanic()

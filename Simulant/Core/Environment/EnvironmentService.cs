@@ -167,7 +167,7 @@ namespace Simulant.Core.Environment
             });
         }
 
-        /// <summary>直接播放场地动画，仅用于恢复阶段初始状态和调试预览，不应用于模拟流程中。</summary>
+        /// <summary>直接播放场地动画，用于阶段初始化、模拟启停时还原初始状态和调试预览。机制演出使用 PlayMapEffect。</summary>
         internal bool PlayMapEffectDirect(uint slot, ushort playTimelineMask, bool logFailure = true)
             => PlayMapEffectDirect(EventFramework.Instance.ContentDirector, slot, playTimelineMask, logFailure);
 

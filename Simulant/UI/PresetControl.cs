@@ -246,7 +246,7 @@ namespace Simulant.UI
             try
             {
                 UpdateButtons();
-                if (retry && !await _host.ZoneService.EnterPhase(preset.Phase))
+                if (retry && !await _host.ZoneService.PreparePhase(preset.Phase, applyMapEffects: false))
                     return false;
 
                 int delay;
@@ -286,7 +286,7 @@ namespace Simulant.UI
                     _restartNotBefore = Math.Max(_restartNotBefore, session.RestartNotBefore);
 
                 if (_session?.HasPendingCleanup == true)
-                    _host?.LogError("模拟实体或场地标点尚未完全清理，已保留会话。请再次点击“停止”重试；清理完成前不能开始新模拟。");
+                    _host?.LogError("模拟实体或场地尚未完全清理，已保留会话。请再次点击“停止”重试；清理完成前不能开始新模拟。");
                 else
                     _session = null;
 
@@ -303,7 +303,7 @@ namespace Simulant.UI
             if (!_host.GameDataReady || _host.GameDataLoading)
                 return "数据尚未加载完成，请稍后开始模拟。";
 
-            if (_host.IsSwitchingTerritory || _preparingStart)
+            if (_host.IsSwitchingTerritory || _host.ZoneService.IsApplyingPhase || _preparingStart)
                 return "区域或模拟正在准备，请等待就绪后再开始。";
 
             if (!_host.FirewallEnabled)

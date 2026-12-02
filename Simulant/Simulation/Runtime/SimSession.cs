@@ -5,6 +5,7 @@ using Simulant.Core.Environment;
 using Simulant.Simulation.Mechanics;
 using Simulant.Simulation.Timeline;
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.ExceptionServices;
 using System.Threading;
@@ -31,7 +32,9 @@ namespace Simulant.Simulation.Runtime
         private int _cleanupRequired;
         private int _failureRetained;
         private volatile bool _waymarksPendingCleanup;
-        private int _waymarkWorld;
+        private volatile IReadOnlyList<ushort?> _initialMapEffects;
+        private int _nextMapEffectToRestore;
+        private int _environmentWorld;
         private volatile bool _disposed;
         private bool _roundStarted;
         private int _stopping;
@@ -40,7 +43,8 @@ namespace Simulant.Simulation.Runtime
 
         public int RandomSeed { get; }
         public bool IsRunning => _scheduler?.IsRunning == true;
-        internal bool HasPendingCleanup => _entityManager.HasPendingCleanup || _waymarksPendingCleanup || Volatile.Read(ref _failureRetained) != 0;
+        internal bool HasPendingCleanup => _entityManager.HasPendingCleanup || _waymarksPendingCleanup ||
+            _initialMapEffects != null || Volatile.Read(ref _failureRetained) != 0;
         internal long RestartNotBefore => _wipeStartedAt == 0 ? 0 : _wipeStartedAt + Stopwatch.Frequency / 2;
 
         internal static int DelayMillisecondsUntil(long timestamp)
@@ -66,6 +70,15 @@ namespace Simulant.Simulation.Runtime
             RandomSeed = randomSeed ?? (BitConverter.ToInt32(Guid.NewGuid().ToByteArray(), 0) & int.MaxValue);
             _logic = (SimLogicBase)Activator.CreateInstance(preset.SimLogicType, _host, preset);
             _logic.EntityManager = _entityManager;
+            _logic.FinishTimeline = () =>
+            {
+                if (Volatile.Read(ref _failureRetained) != 0)
+                    return;
+
+                _scheduler.Cancel();
+                // 自然收尾时保留场地标点，显式停止时再清除并发送重开通知。
+                Cleanup(clearWaymarks: false);
+            };
         }
 
         public void Start()
@@ -81,14 +94,16 @@ namespace Simulant.Simulation.Runtime
                 if (IsRunning)
                     throw new InvalidOperationException("SimSession 已在运行中。");
 
+                var world = _host.WorldGeneration;
                 StopCore();
 
                 if (_disposed)
                     throw new ObjectDisposedException(nameof(SimSession));
 
                 if (HasPendingCleanup)
-                    throw new InvalidOperationException("上次模拟的实体或场地标点尚未完全清理，请先停止并重试清理。");
+                    throw new InvalidOperationException("上次模拟的实体或场地尚未完全清理，请先停止并重试清理。");
 
+                _environmentWorld = world;
                 WaitUntil(RestartNotBefore);
                 _wipeStartedAt = 0;
 
@@ -107,12 +122,17 @@ namespace Simulant.Simulation.Runtime
                     _entityManager.PlayerBehavior = _host.Configuration.SimulatedParty.Copy();
                     _entityManager.SelfJudgementAdvance = _host.Configuration.SimLatency;
                     _logic.Prepare();
-                    var waymarks = _preset.Waymarks;
 
+                    _initialMapEffects = _preset.InitialMapEffects;
+                    _nextMapEffectToRestore = 0;
+                    var slot = 0;
+                    if (!ApplyInitialMapEffects(ref slot))
+                        throw new OperationCanceledException("模拟所属区域已变更。");
+
+                    var waymarks = _preset.Waymarks;
                     if (waymarks != null)
                     {
                         // 写入中途失败也要清理标点。
-                        _waymarkWorld = _host.WorldGeneration;
                         _waymarksPendingCleanup = true;
                         GameMarkers.PlaceWaymarks(waymarks);
                     }
@@ -260,7 +280,20 @@ namespace Simulant.Simulation.Runtime
                 Thread.Sleep(delay);
         }
 
-        private void Cleanup()
+        private bool ApplyInitialMapEffects(ref int slot)
+        {
+            var effects = _initialMapEffects;
+            for (; slot < effects.Count; slot++)
+            {
+                if (_environmentWorld != _host.WorldGeneration)
+                    return false;
+                if (effects[slot] is ushort mask && !_host.EnvironmentService.PlayMapEffectDirect((uint)slot, mask, logFailure: false))
+                    throw new InvalidOperationException($"无法应用场地效果（槽位 0x{slot:X2}，动画 0x{mask:X}）。");
+            }
+            return _environmentWorld == _host.WorldGeneration;
+        }
+
+        private void Cleanup(bool clearWaymarks = true)
         {
             Interlocked.Exchange(ref _failureRetained, 0);
 
@@ -273,11 +306,24 @@ namespace Simulant.Simulation.Runtime
             }
             finally
             {
-                if (_waymarksPendingCleanup)
+                // 机制回收也可能播放场地效果，等它完成后再恢复初始状态。
+                if (_initialMapEffects != null && (!_entityManager.HasPendingCleanup || _environmentWorld != _host.WorldGeneration))
                 {
                     try
                     {
-                        if (_waymarkWorld == _host.WorldGeneration)
+                        ApplyInitialMapEffects(ref _nextMapEffectToRestore);
+                        _initialMapEffects = null;
+                    }
+                    catch (Exception ex)
+                    {
+                        _host.LogError("恢复模拟场地效果失败，请再次停止模拟重试：" + ex);
+                    }
+                }
+                if (clearWaymarks && _waymarksPendingCleanup)
+                {
+                    try
+                    {
+                        if (_environmentWorld == _host.WorldGeneration)
                             GameMarkers.ClearWaymarks();
                         _waymarksPendingCleanup = false;
                     }

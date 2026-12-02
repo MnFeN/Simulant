@@ -12,7 +12,11 @@ namespace Simulant.Core.Zone
 {
     internal sealed partial class ZoneService
     {
-        public async Task<bool> EnterPhase(PhaseData phaseData)
+        internal bool IsApplyingPhase => _phaseApplication.IsPending;
+
+        public Task<bool> EnterPhase(PhaseData phaseData) => PreparePhase(phaseData, applyMapEffects: true);
+
+        internal async Task<bool> PreparePhase(PhaseData phaseData, bool applyMapEffects)
         {
             try
             {
@@ -20,7 +24,7 @@ namespace Simulant.Core.Zone
                     throw new InvalidOperationException("当前不在模拟区域中，无法进入阶段。");
 
                 var openingEntrance = _openingEntrance;
-                var applied = await ApplyPhaseData(phaseData);
+                var applied = await ApplyPhaseData(phaseData, applyMapEffects);
                 await openingEntrance;
                 return applied;
             }
@@ -35,7 +39,7 @@ namespace Simulant.Core.Zone
             }
         }
 
-        private Task<bool> ApplyPhaseData(PhaseData phaseData)
+        private Task<bool> ApplyPhaseData(PhaseData phaseData, bool applyMapEffects)
         {
             int worldVersion;
             uint territoryId;
@@ -139,15 +143,18 @@ namespace Simulant.Core.Zone
                     SetSpawn(token);
             }, Apply, Ready, async token =>
             {
-                // 地图就绪后，副本的部分场地组仍可能在加载。
-                await _phaseApplication.ApplyMapEffectsAsync(mapEffectFlags, (slot, mask) =>
+                if (applyMapEffects)
                 {
-                    CheckCurrent(token);
-                    return _host.EnvironmentService.PlayMapEffectDirect(slot, mask, logFailure: false);
-                }, token);
+                    // 地图就绪后，副本的部分场地组仍可能在加载。
+                    await _phaseApplication.ApplyMapEffectsAsync(mapEffectFlags, (slot, mask) =>
+                    {
+                        CheckCurrent(token);
+                        return _host.EnvironmentService.PlayMapEffectDirect(slot, mask, logFailure: false);
+                    }, token);
+                }
 
                 CheckCurrent(token);
-                _host.LogVerbose(FormattableString.Invariant($"[场地初始化] 区域 {territoryId}，{clock.Elapsed.TotalSeconds:F3} 秒：地图已就绪，已提交阶段「{phaseData.Name}」的天气、BGM 和场地效果。"));
+                _host.LogVerbose(FormattableString.Invariant($"[场地初始化] 区域 {territoryId}，{clock.Elapsed.TotalSeconds:F3} 秒：阶段「{phaseData.Name}」已就绪。"));
             });
         }
     }

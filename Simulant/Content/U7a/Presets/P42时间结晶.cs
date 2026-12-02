@@ -121,7 +121,6 @@ namespace Simulant.Content.U7a.Presets
         private readonly ReturnPoint[] _returnPoints = new ReturnPoint[8];
         private readonly bool[] _cleansed = new bool[8], _taken = new bool[4];
         private readonly int[] _headHits = new int[2];
-        private readonly HashSet<uint> _mapChanges = new HashSet<uint>();
         private readonly HashSet<int> _marked = new HashSet<int>();
         private int[] _firstFront;
         private bool _markersOwned;
@@ -298,33 +297,18 @@ namespace Simulant.Content.U7a.Presets
             => EntityManager.Mark((MarkerType)(number - 1), id);
 
         private void Map(uint index, ushort animation)
-        {
-            _mapChanges.Add(index);
-            PlayMapEffect(index, animation);
-        }
+            => PlayMapEffect(index, animation);
 
         protected override void OnStop()
         {
-            if (_gaia == null || !_gaia.IsActive)
+            if (!_markersOwned || _gaia == null || !_gaia.IsActive)
                 return;
 
             var failures = new List<Exception>();
-
-            if (_markersOwned)
-                for (var i = 1; i <= 4; i++)
-                    try
-                    {
-                        EntityManager.Mark((MarkerType)(i - 1), SimCombatLog.NoTarget);
-                    }
-                    catch (Exception ex)
-                    {
-                        failures.Add(ex);
-                    }
-
-            foreach (var index in _mapChanges.ToArray())
+            for (var i = 1; i <= 4; i++)
                 try
                 {
-                    Map(index, index == 0x28 || index == 0x29 || index == 0x2E ? (ushort)2 : (ushort)4);
+                    EntityManager.Mark((MarkerType)(i - 1), SimCombatLog.NoTarget);
                 }
                 catch (Exception ex)
                 {
@@ -332,10 +316,9 @@ namespace Simulant.Content.U7a.Presets
                 }
 
             if (failures.Count != 0)
-                throw new AggregateException("时间结晶标记与场地复位失败。", failures);
+                throw new AggregateException("时间结晶标记清除失败。", failures);
 
             _markersOwned = false;
-            _mapChanges.Clear();
         }
 
         private void Report(MechanicError error, MechanicResult result = null)

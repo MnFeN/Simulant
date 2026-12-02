@@ -19,16 +19,21 @@ namespace Simulant.Content.U7b.Presets
 
             timeline.At(0, () =>
             {
-                MapEffect(0x11, 8);
+                PlayMapEffect(0x11, 8);
                 _casters[0].Cast(ActionId.遗弃末世);
             }, "遗弃末世读条");
 
-            timeline.At(6.961, () => MapEffect(0x11, 2), "遗弃末世全屏效果");
-            timeline.At(7.9, () => _host.EnvironmentService.SetWeather(89, 2), "遗弃末世天气变化");
+            timeline.At(6.961, () => PlayMapEffect(0x11, 2), "遗弃末世全屏效果");
+            timeline.At(7.9, () =>
+            {
+                _weatherChanged = true;
+                _host.EnvironmentService.SetWeather(89, 2);
+            }, "遗弃末世天气变化");
 
             timeline.At(8.568, () =>
             {
-                MapEffect(0x12, 4);
+                // 原始 101 行在 0x12 的动画 4 使用低位 1（00040001）。
+                PlayMapEffect(0x12, 4, 1);
 
                 for (var slot = 0; slot < 8; slot++)
                 {
@@ -56,12 +61,7 @@ namespace Simulant.Content.U7b.Presets
                 CompleteMechanic();
             }, "制裁之光检查剩余层数");
 
-            timeline.At(116.043, () =>
-            {
-                OnStop();
-                EntityManager.Clear();
-                Scheduler.Cancel();
-            }, "回收遗弃末世实体与状态");
+            timeline.At(116.043, FinishTimeline, "回收遗弃末世实体与状态");
 
             // 使用显式原点，使移动的绝对截止时刻与整条机制轴一致。
             Scheduler.Schedule(_origin, () => Play(timeline), "播放遗弃末世时间轴");

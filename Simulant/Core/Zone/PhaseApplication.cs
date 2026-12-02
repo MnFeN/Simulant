@@ -18,6 +18,15 @@ namespace Simulant.Core.Zone
             _delay = delay ?? Task.Delay;
         }
 
+        internal bool IsPending
+        {
+            get
+            {
+                lock (_gate)
+                    return _pending != null;
+            }
+        }
+
         internal void Cancel()
         {
             lock (_gate)

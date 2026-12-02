@@ -192,11 +192,7 @@ namespace Simulant.Content.U6b.Presets
                 _host.LogSim($"[宇宙天箭] 流程结束，共 {_mistakes} 项失误，3 秒后回收模拟实体。");
             }, "天箭结果提示");
 
-            timeline.At(finish + 4, () =>
-            {
-                EntityManager.Clear();
-                Scheduler.Cancel();
-            }, "回收天箭模拟小队");
+            timeline.At(finish + 4, FinishTimeline, "回收天箭模拟小队");
 
             Scheduler.Schedule(_origin, () => Play(timeline), "开始天箭时间轴");
         }

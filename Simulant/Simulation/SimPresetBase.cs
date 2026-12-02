@@ -20,6 +20,8 @@ namespace Simulant.Simulation
         public abstract string Author { get; }
         public abstract DateTime LastUpdated { get; }
         public abstract PhaseData Phase { get; }
+        /// <summary>启动和停止模拟时应用的场地效果，默认取对应阶段；空槽位跳过。</summary>
+        public virtual IReadOnlyList<ushort?> InitialMapEffects => Phase.MapEffectFlags;
         /// <summary>开始模拟时放置、停止时清除的本地场地标点；不需要标点时保持 null。</summary>
         public virtual WaymarkLayout Waymarks => null;
         public abstract string Description { get; }

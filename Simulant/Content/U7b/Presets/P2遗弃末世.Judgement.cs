@@ -22,8 +22,8 @@ namespace Simulant.Content.U7b.Presets
                 Check = players => players.Any(player => _stacks[player.Slot] == 0) ? "踩塔者已没有咏唱危机层数。" : null,
                 Started = context =>
                 {
-                    MapEffect(round.TowerMapIndices[tower], 2);
-                    context.ScheduleAfter(3.03, () => MapEffect(round.TowerMapIndices[tower], 8), "塔动画转换");
+                    PlayMapEffect(round.TowerMapIndices[tower], 2);
+                    context.ScheduleAfter(3.03, () => PlayMapEffect(round.TowerMapIndices[tower], 8), "塔动画转换");
                 },
                 Visual = result => Effect(8 + tower, result.Center, 0, result.Success ? ActionId.光之波动 : ActionId.光之大波动, result.HitActors),
                 Failed = result => ReportTowerFailure(index, tower, result),
