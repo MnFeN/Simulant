@@ -1,3 +1,4 @@
+using Simulant.Content.U7a.Abilities;
 using Simulant.Core;
 using Simulant.Game;
 using Simulant.Simulation.Geometry;
@@ -393,7 +394,7 @@ namespace Simulant.Content.U7a.Presets
                     {
                         var helper = _fight.Helper(side + 6, position);
                         helper.ExecuteActionEffect(ActionId.光爆, _fight.Party[slot], 0, result.HitActors, 8, 2.1f);
-                        _fight.EntityManager.MarkUnderfilledStack(result.HitActors.ToArray(), 4, _fight.Oracle);
+                        死亡刻印.ApplyIfUnderfilled(result, 4, _fight.Oracle);
                         _fight.ClearStatus(slot, StatusId.强光之兆);
                         GrantStacks(result, helper);
                     }, expected);

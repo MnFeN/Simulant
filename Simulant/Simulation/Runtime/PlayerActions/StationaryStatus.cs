@@ -30,7 +30,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 _scheduled = null;
                 _origin = (player.Pos, player.Heading);
                 player.ActorControl(ActorControlCategory.AutoAttack, 0);
-                ObserveStatus(player, player, _status, onAction: (_, result) =>
+                ObserveStatus(player, _status, onAction: (_, result) =>
                 {
                     if (!result.IsAutoAttack)
                         Stop(player);
@@ -58,7 +58,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 return;
 
             var (pos, heading) = _origin.Value;
-            if (!TryGetStatus(player, player, _status, out _))
+            if (!TryGetStatus(player, _status, out _))
                 Reset();
             else if (player.HP == 0 || player.Native.CastInfo.IsCasting ||
                 Vector2.DistanceSquared(pos, player.Pos) > 0.0001f ||

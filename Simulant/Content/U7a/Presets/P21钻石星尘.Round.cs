@@ -318,8 +318,8 @@ namespace Simulant.Content.U7a.Presets
                 _reflection.ActorControl(ActorControlCategory.StanceChange, 17);
                 _fight.Oracle.ActorControl(ActorControlCategory.StanceChange, 44);
                 _fight.Oracle.ActorControl(ActorControlCategory.SetModelAttributes, 252);
-                _fight.EntityManager.SetStatus(_reflection, WeaponState, 17.4f, 0x21C, _reflection);
-                _fight.EntityManager.SetStatus(_fight.Oracle, WeaponState, 17.4f, 0x222, _fight.Oracle);
+                _reflection.SetStatus(WeaponState, 17.4f, 0x21C);
+                _fight.Oracle.SetStatus(WeaponState, 17.4f, 0x222);
                 if (_fight._host.ZoneService.ContentDirectorId == 0x800375BF)
                     _fight.Party[_fight.Self].ActorControlSelf(ActorControlCategory.DirectorUpdate, 0x800375BF, 0x80000027,
                         4, 2, 12809, _fight.Oracle.Id);
@@ -395,8 +395,8 @@ namespace Simulant.Content.U7a.Presets
                 {
                     for (var slot = 0; slot < 8; slot++)
                         _fight.ClearStatus(slot, ThinIce);
-                    _fight.EntityManager.RemoveStatus(_reflection, WeaponState);
-                    _fight.EntityManager.RemoveStatus(_fight.Oracle, WeaponState);
+                    _reflection.RemoveStatus(WeaponState);
+                    _fight.Oracle.RemoveStatus(WeaponState);
                     _fight.Map(23, 0x40, 1);
                     _fight.Oracle.ActorSetPos(new Vector3(Center, 0), (float)Math.PI);
                     _fight.Oracle.SetTargetable(true);

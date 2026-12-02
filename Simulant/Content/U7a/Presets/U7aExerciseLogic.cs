@@ -174,9 +174,9 @@ namespace Simulant.Content.U7a.Presets
         }
 
         protected void Status(int slot, StatusId status, float seconds, ushort param = 0)
-            => EntityManager.SetStatus(Party[slot], status, seconds, param, Oracle);
+            => Party[slot].SetStatus(status, seconds, param, Oracle);
 
-        protected void ClearStatus(int slot, StatusId status) => EntityManager.RemoveStatus(Party[slot], status);
+        protected void ClearStatus(int slot, StatusId status) => Party[slot].RemoveStatus(status);
 
         protected void Icon(int slot, uint icon) => Party[slot].ActorControl(ActorControlCategory.TargetIcon, icon, Party[slot].Id);
 
@@ -288,7 +288,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 TargetEffect(target, action, target, result.HitActors);
                 if (action == ActionId.黑暗狂水_分摊 || action == ActionId.黑暗神圣)
-                    EntityManager.MarkUnderfilledStack(result.HitActors.ToArray(), stack.RequiredPlayers ?? stack.MinPlayers.Value, Oracle);
+                    死亡刻印.ApplyIfUnderfilled(result, stack.RequiredPlayers ?? stack.MinPlayers.Value, Oracle);
             };
             stack.Failed = result => Report(result.DescribeFailure(stack.Name, expected, target)
                 .WithAttribution(Responsible(result, expected, target), target == Self ? "可能是自身站歪了" : null), result);

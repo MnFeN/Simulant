@@ -39,6 +39,44 @@ namespace Simulant.Simulation.Runtime
         public uint Id => Entity.Id;
         public IntPtr Address => Entity.Address;
 
+        /// <inheritdoc cref="SetStatus(ushort, float, ushort, SimActor)"/>
+        public void SetStatus<TStatusEnum>(TStatusEnum statusId, float seconds, ushort param = 0, SimActor source = null)
+            where TStatusEnum : struct, Enum
+            => SetStatus(Convert.ToUInt16(statusId), seconds, param, source);
+
+        /// <summary>
+        /// 施加或刷新本会话的状态。同编号、同来源时，覆盖已有状态的时长和参数。
+        /// 同编号状态需要同时存在并独立计时时，通过 <paramref name="source"/> 分别指定各自的施加者。
+        /// 省略来源时由自身施加，<paramref name="seconds"/> 为 0 时常驻。
+        /// 对层数型状态，<paramref name="param"/> 是写入后的层数。
+        /// </summary>
+        public void SetStatus(ushort statusId, float seconds, ushort param = 0, SimActor source = null)
+            => Manager.SetStatus(this, statusId, seconds, param, source);
+
+        /// <inheritdoc cref="AdjustStatusStacks(ushort, int, float?, SimActor)"/>
+        public int AdjustStatusStacks<TStatusEnum>(TStatusEnum statusId, int delta, float? seconds = null, SimActor source = null)
+            where TStatusEnum : struct, Enum
+            => AdjustStatusStacks(Convert.ToUInt16(statusId), delta, seconds, source);
+
+        /// <summary>
+        /// 按 <paramref name="delta"/> 增减单份机制状态的层数，返回新层数。
+        /// 首次加层会施加状态，减至零时移除。传入时长会刷新计时。
+        /// 省略时长或来源时沿用已有状态的值。首次施加时默认常驻且由自身施加。
+        /// </summary>
+        public int AdjustStatusStacks(ushort statusId, int delta, float? seconds = null, SimActor source = null)
+            => Manager.AdjustStatusStacks(this, statusId, delta, seconds, source);
+
+        /// <inheritdoc cref="RemoveStatus(ushort, SimActor)"/>
+        public void RemoveStatus<TStatusEnum>(TStatusEnum statusId, SimActor source = null) where TStatusEnum : struct, Enum
+            => RemoveStatus(Convert.ToUInt16(statusId), source);
+
+        /// <summary>
+        /// 移除一条状态。省略来源时，按客户端状态表的顺序移除首条同编号状态。
+        /// 同编号状态并存时，通过 <paramref name="source"/> 指定要移除的状态的施加者。
+        /// </summary>
+        public void RemoveStatus(ushort statusId, SimActor source = null)
+            => Manager.RemoveStatus(Entity, statusId, source?.Id);
+
         /// <summary>扣除已经判定的伤害，返回实际损失的生命值。</summary>
         public uint TakeDamage(uint damage)
         {
@@ -68,11 +106,11 @@ namespace Simulant.Simulation.Runtime
 
             Entity.SetNetworkVitals(hp, mp);
             ActorControl(ActorControlCategory.RaiseAnimation);
-            Manager?.RemoveStatus(this, GeneralStatusId.复活);
+            RemoveStatus(GeneralStatusId.复活);
 
             var playerActions = PluginHost.Instance?.PlayerActions.Entities;
             if (!ReferenceEquals(playerActions, Manager))
-                playerActions?.RemoveStatus(this, GeneralStatusId.复活);
+                playerActions?.ReconcileCancelledStatus(Entity, (ushort)GeneralStatusId.复活, null);
             return true;
         }
 

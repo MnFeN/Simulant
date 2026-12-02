@@ -288,10 +288,10 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                         return true;
                     ChangeMp(player, -shieldCost);
                     AddTargetStatus(player, target, effects, StatusId.至黑之夜, 7, breaksOnDamage: true);
-                    ObserveStatus(player, target, StatusId.至黑之夜, onBreak: _ =>
+                    ObserveStatus(target, StatusId.至黑之夜, player, onBreak: _ =>
                     {
                         GetGauge().DarkArtsState.Set(1);
-                        ApplyStatus(player, player, StatusId.暗技, 0);
+                        ApplyStatus(player, StatusId.暗技, 0);
                     });
                     break;
                 case ActionId.献奉:
@@ -302,7 +302,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 case ActionId.暗影卫:
                     AddSelfStatus(player, effects, StatusId.暗影卫, 15);
                     AddSelfStatus(player, effects, StatusId.影卫, 20, param: 50);
-                    ObserveStatus(player, player, StatusId.影卫, onExpire: member => RestoreHp(member, 30000));
+                    ObserveStatus(player, StatusId.影卫, onExpire: member => RestoreHp(member, 30000));
                     break;
                 default:
                     return false;

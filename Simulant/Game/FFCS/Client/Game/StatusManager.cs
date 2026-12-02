@@ -50,24 +50,28 @@ namespace Simulant.Game.FFCS.Client.Game
         public uint GetSourceId(int statusIndex)
             => GetSourceIdFuncPtr.Call<uint>(Ptr, statusIndex);
 
-        [SigPattern("66 85 D2 0F 84 ? ? ? ? 48 89 5C 24 ? 48 89 6C 24 ?")]
-        public static IntPtr AddStatusFuncPtr { get; set; }
+        // 非模拟层移除状态使用 ActorControl；添加状态使用 SetStatus（需注意帧锁）。
+        // 模拟层统一使用 SimActor 的方法。
 
-        public void AddStatus(ushort statusId, ushort param = 0, IntPtr u3 = default)
-            => AddStatusFuncPtr.Call(Ptr, statusId, param, u3);
+        // [SigPattern("66 85 D2 0F 84 ? ? ? ? 48 89 5C 24 ? 48 89 6C 24 ?")]
+        // public static IntPtr AddStatusFuncPtr { get; set; }
 
-        [SigPattern("83 FA 3C 73 ? 53 48 83 EC 30 48 8B D9")] // INLINED
-        public static IntPtr RemoveStatusFuncPtr { get; set; }
+        // public void AddStatus(ushort statusId, ushort param = 0, IntPtr u3 = default)
+        //     => AddStatusFuncPtr.Call(Ptr, statusId, param, u3);
 
-        public void RemoveStatus(int statusIndex, byte u2 = 0)
-            => RemoveStatusFuncPtr.Call(Ptr, statusIndex, u2); // u2 always appears to be 0
+        //[SigPattern("83 FA 3C 73 ? 53 48 83 EC 30 48 8B D9")] // INLINED
+        //public static IntPtr RemoveStatusFuncPtr { get; set; }
+
+        //public void RemoveStatus(int statusIndex, byte u2 = 0)
+        //    => RemoveStatusFuncPtr.Call(Ptr, statusIndex, u2); // u2 always appears to be 0
 
         [SigPattern("E8 * * * * 40 0A F0 48 8D 5B")]
         public static IntPtr SetStatusFuncPtr { get; set; }
 
         /// <summary>设置状态；返回编号或来源是否改变，仅刷新时间、参数时返回 false，并非设置失败。</summary>
-        public bool SetStatus(int statusIndex, ushort statusId, float remaining, ushort param, GameObjectId sourceObject, bool refreshFlags) // 原生按值接收完整 64 位身份；object[] 不会触发 GameObjectId 到 ulong 的隐式转换。
-        => SetStatusFuncPtr.Call<bool>(Ptr, statusIndex, statusId, remaining, param, sourceObject.Id, refreshFlags);
+        public bool SetStatus(int statusIndex, ushort statusId, float remaining, ushort param, GameObjectId sourceObject, bool refreshFlags) 
+            // 原生按值接收完整 64 位身份；object[] 不会触发 GameObjectId 到 ulong 的隐式转换。
+            => SetStatusFuncPtr.Call<bool>(Ptr, statusIndex, statusId, remaining, param, sourceObject.Id, refreshFlags);
     }
 
     public struct Status : IMemoryObject

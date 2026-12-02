@@ -37,7 +37,7 @@ namespace Simulant.Content.U7b.Presets
 
                 for (var slot = 0; slot < 8; slot++)
                 {
-                    SetTrouble(slot);
+                    Party[slot].SetStatus(TroubleStatus, 30, (ushort)_stacks[slot], _casters[0]);
                     ApplyMarker(slot, _markers[slot]);
                 }
             }, "四层咏唱危机与初始钢扇分摊点名");

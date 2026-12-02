@@ -306,7 +306,7 @@ namespace Simulant.Simulation.Runtime
                 _scheduler.Schedule(releaseTime + TankLimitBreakFirstStatusDelay + index * TankLimitBreakStatusInterval, () =>
                 {
                     if (member.IsActive && source.IsActive)
-                        SetStatus(member, status, duration, 0, source);
+                        member.SetStatus(status, duration, source: source);
                 }, "施加坦克极限技减伤");
             }
         }

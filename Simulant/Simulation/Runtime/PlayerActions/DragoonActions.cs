@@ -287,7 +287,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     break;
                 case ActionId.龙剑:
                     AddSelfStatus(player, effects, StatusId.龙剑, 5);
-                    ObserveStatus(player, player, StatusId.龙剑, onAction: (member, result) =>
+                    ObserveStatus(player, StatusId.龙剑, onAction: (member, result) =>
                     {
                         if (result.IsWeaponskill && result.DamagedTargets.Count != 0)
                         {

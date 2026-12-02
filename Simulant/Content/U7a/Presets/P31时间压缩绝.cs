@@ -113,7 +113,7 @@ namespace Simulant.Content.U7a.Presets
                         {
                             var actor = _hourglasses[direction];
                             Map(_plan.HourglassMapSlot(direction), 0x200);
-                            EntityManager.SetStatus(actor, StatusId.沙漏_旋转, 0, (ushort)(_plan.Spins[direction] < 0 ? 0x15C : 0x10D), actor);
+                            actor.SetStatus(StatusId.沙漏_旋转, 0, (ushort)(_plan.Spins[direction] < 0 ? 0x15C : 0x10D));
                         }
                 }, "沙漏旋转方向与读条");
                 timeline.At(casts[round], () =>
@@ -127,7 +127,7 @@ namespace Simulant.Content.U7a.Presets
                     // 2970 是常驻旋转标记，按回放的移除包主动结束。
                     for (var direction = 0; direction < 8; direction++)
                         if (P31时间压缩绝Plan.HourglassWave(direction) == wave)
-                            EntityManager.RemoveStatus(_hourglasses[direction], StatusId.沙漏_旋转);
+                            _hourglasses[direction].RemoveStatus(StatusId.沙漏_旋转);
                 }, "移除沙漏旋转方向标记");
                 timeline.At(hits[round], () => LockLasers(wave), "锁定最近玩家并引导激光");
                 // 第一段之后固定等两秒，再让下一轮分散者穿出；不检测激光是否已经离开。

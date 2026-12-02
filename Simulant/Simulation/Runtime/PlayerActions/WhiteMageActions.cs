@@ -150,7 +150,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     AddSelfStatus(player, effects, StatusId.神速咏唱, 15,
                         effectParam: unchecked((byte)-神速咏唱Haste));
                     _神速咏唱Haste.Apply(player, 神速咏唱Haste);
-                    ObserveStatus(player, player, StatusId.神速咏唱, onExpire: _ => _神速咏唱Haste.Clear());
+                    ObserveStatus(player, StatusId.神速咏唱, onExpire: _ => _神速咏唱Haste.Clear());
                     AddSourceStatus(player, effects, StatusId.闪飒预备, 30, param: 3);
                     break;
                 case ActionId.闪飒:
@@ -264,9 +264,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 case ActionId.节制:
                     AddDelayedSourceStatus(player, effects, StatusId.节制, 20, () =>
                     {
-                        ApplyStatus(player, player, StatusId.神爱抚预备, 30);
+                        ApplyStatus(player, StatusId.神爱抚预备, 30);
                         Refresh节制(player);
-                        ObserveStatus(player, player, StatusId.节制, onTick: Refresh节制);
+                        ObserveStatus(player, StatusId.节制, onTick: Refresh节制);
                     });
                     effects.Add(CreateStatusEffect((ushort)StatusId.神爱抚预备, atSource: true));
                     break;
@@ -309,7 +309,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     foreach (var hit in hits)
                     {
                         AddTargetStatus(player, hit.Target, hit.Effects, StatusId.神爱抚, 10, breaksOnDamage: true);
-                        ObserveStatus(player, hit.Target, StatusId.神爱抚,
+                        ObserveStatus(hit.Target, StatusId.神爱抚, player,
                             onBreak: member => Add神爱环Regen(player, member), onExpire: member => Add神爱环Regen(player, member));
                     }
                     RemoveStatus(player, StatusId.神爱抚预备);
@@ -352,7 +352,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             var origin = player.Pos;
             foreach (var member in GetPartyCandidates(player))
                 if (Vector2.DistanceSquared(origin, member.Pos) <= 50 * 50)
-                    ApplyStatus(player, member, StatusId.节制减伤, 5);
+                    ApplyStatus(member, StatusId.节制减伤, 5, source: player);
         }
 
         private static void PlaceBell(Character player, ActionRequest request)
@@ -388,7 +388,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         private static void HealWithBell(SimEntityManager.GroundEffect effect)
         {
             var player = effect.Source;
-            var stacks = TryGetStatus(player, player, StatusId.礼仪之铃, out var status) ? status.Param.Get() : 5;
+            var stacks = TryGetStatus(player, StatusId.礼仪之铃, out var status) ? status.Param : 5;
             var hits = CreateHits(GetPartyCandidates(player).Where(effect.Contains));
             foreach (var hit in hits)
             {

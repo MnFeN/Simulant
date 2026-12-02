@@ -113,15 +113,12 @@ namespace Simulant.Content.U7b.Presets
             // 只有本轮判定全部通过，才更新实际入塔者的层数与后续点名。
             foreach (var slot in _triggered[index])
             {
-                if (_stacks[slot] > 0)
-                    _stacks[slot]--;
-
-                _markers[slot] = _stacks[slot] == 0 ? ForsakenMarker.None : _plan.Rounds[index].MarkersAfter[slot];
+                _markers[slot] = _stacks[slot] <= 1 ? ForsakenMarker.None : _plan.Rounds[index].MarkersAfter[slot];
                 ApplyMarker(slot, _markers[slot]);
             }
 
             for (var slot = 0; slot < 8; slot++)
-                SetTrouble(slot);
+                _stacks[slot] = Party[slot].AdjustStatusStacks(TroubleStatus, _triggered[index].Contains(slot) ? -1 : 0, 30, _casters[0]);
 
             _host.LogSim($"[遗弃末世] 第 {index + 1}/8 轮完成；剩余层数 {string.Join("、", Enumerable.Range(0, 8).Select(slot => Roles[slot] + ":" + _stacks[slot]))}。");
         }
@@ -233,7 +230,7 @@ namespace Simulant.Content.U7b.Presets
                         .WithDetail("仅凭受伤次数无法确定责任人，需结合各次伤害的位置与点名检查"));
 
                 _lastMagicHit[slot] = now;
-                EntityManager.SetStatus(Party[slot], StatusId.魔法受伤加重, 1.96f, 0, _casters[0]);
+                Party[slot].SetStatus(StatusId.魔法受伤加重, 1.96f, 0, _casters[0]);
             }
         }
 

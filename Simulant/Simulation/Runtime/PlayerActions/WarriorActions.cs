@@ -215,7 +215,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     break;
                 case ActionId.戮罪:
                     AddSelfStatus(player, effects, StatusId.戮罪, 15, param: 100);
-                    ObserveStatus(player, player, StatusId.戮罪,
+                    ObserveStatus(player, StatusId.戮罪,
                         onExpire: member => ApplyHoTDoT(player, member, StatusId.讨罪, 15, 7500, isHealing: true));
                     break;
                 case ActionId.摆脱:
@@ -230,8 +230,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     break;
                 case ActionId.原初的血气:
                     AddSourceStatus(player, effects, StatusId.原初的血气, 8, param: 400);
-                    AddTargetStatus(player, player, effects, StatusId.原初的血潮, 4);
-                    AddTargetStatus(player, player, effects, StatusId.原初的血烟, 20, breaksOnDamage: true);
+                    AddSelfStatus(player, effects, StatusId.原初的血潮, 4);
+                    AddSelfStatus(player, effects, StatusId.原初的血烟, 20, breaksOnDamage: true);
                     ObserveWeaponskillHealing(player, player, StatusId.原初的血气);
                     break;
                 case ActionId.原初的勇猛:
@@ -273,26 +273,26 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 return TrySpendGauge(player, request, GetGauge().BeastGauge, 50);
 
             ConsumeStatusStack(player, StatusId.原初的解放);
-            var stack = TryGetStatus(player, player, StatusId.原初的搏动, out var 原初的搏动Status) ? 原初的搏动Status.Param.Get() + 1 : 1;
+            var stack = TryGetStatus(player, StatusId.原初的搏动, out var 原初的搏动Status) ? 原初的搏动Status.Param + 1 : 1;
             if (stack == 3)
             {
                 RemoveStatus(player, StatusId.原初的搏动);
-                ApplyStatus(player, player, StatusId.原初的怒震预备, 30);
+                ApplyStatus(player, StatusId.原初的怒震预备, 30);
             }
             else
-                ApplyStatus(player, player, StatusId.原初的搏动, 30, (ushort)stack);
+                ApplyStatus(player, StatusId.原初的搏动, 30, (ushort)stack);
             return true;
         }
 
         private static void Extend战场风暴(Character player, List<ActionEffect> effects, float seconds)
         {
-            var remaining = TryGetStatus(player, player, StatusId.战场风暴, out var 战场风暴Status) ? 战场风暴Status.RemainingTime.Get() : 0;
+            var remaining = TryGetStatus(player, StatusId.战场风暴, out var 战场风暴Status) ? 战场风暴Status.RemainingTime : 0;
             AddSourceStatus(player, effects, StatusId.战场风暴, Math.Min(60, remaining + seconds));
         }
 
         private static void ObserveWeaponskillHealing(Character player, Character target, StatusId status)
         {
-            ObserveStatus(player, target, status, onAction: (member, result) =>
+            ObserveStatus(target, status, player, onAction: (member, result) =>
             {
                 if (result.IsWeaponskill)
                     foreach (var _ in result.DamagedTargets)

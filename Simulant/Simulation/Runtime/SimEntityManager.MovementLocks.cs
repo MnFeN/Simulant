@@ -22,7 +22,7 @@ namespace Simulant.Simulation.Runtime
             if (_acceptingEntities && !_isClearing)
                 foreach (var status in _statuses)
                     if (status.LockMovement && now < status.ExpiresAt && status.Participant.IsActive &&
-                        MatchesStatus(status.Actor.Native.StatusManager.GetStatus(status.Slot), status))
+                        status.TryGetParam(out _))
                         locked.Add(status.Participant);
 
             foreach (var actor in _movementLockedActors)

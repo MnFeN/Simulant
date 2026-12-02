@@ -167,6 +167,8 @@ namespace Simulant.Content.U7a
 
     internal enum StatusId : ushort
     {
+        死亡刻印 = 4372,
+
         // P1-3
         浮游拘束 = 2304,
         魔法受伤加重 = 2941,

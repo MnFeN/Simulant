@@ -230,7 +230,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     gauge.OverheatTimeRemaining.Set(10000);
                     gauge.TimerActive.Set((byte)(gauge.TimerActive.Get() | OverheatTimer));
                     AddSourceStatus(player, effects, StatusId.过热, 10, param: 5);
-                    ObserveStatus(player, player, StatusId.过热, onExpire: _ => ClearOverheat());
+                    ObserveStatus(player, StatusId.过热, onExpire: _ => ClearOverheat());
                     break;
                 case ActionId.热冲击:
                 case ActionId.烈焰弹:
@@ -256,7 +256,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     _野火Hits = 0;
                     AddTargetStatus(player, target, effects, StatusId.野火_目标, 10);
                     AddSourceStatus(player, effects, StatusId.野火, 10, effectParam: 0xE800);
-                    ObserveStatus(player, target, StatusId.野火_目标, onAction: (victim, result) =>
+                    ObserveStatus(target, StatusId.野火_目标, player, onAction: (victim, result) =>
                     {
                         if (result.IsWeaponskill && result.DamagedTargets.Any(enemy => enemy.Identity == victim.Identity))
                             _野火Hits = Math.Min(_野火Hits + 1, 6);
@@ -273,7 +273,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     target = _野火Target;
                     if (target != null)
                     {
-                        RemoveStatus(player, target, StatusId.野火_目标);
+                        RemoveStatus(target, StatusId.野火_目标, player);
                         Detonate(player, target, effects);
                     }
                     else

@@ -99,7 +99,7 @@ namespace Simulant.Content.U7a.Presets
         {
             // 两份回放均以辅助施法者的击倒状态锁住全队，解除后才开放 Boss。
             foreach (var actor in Party)
-                EntityManager.SetStatus(actor, OpeningStun, OpeningStunSeconds, OpeningStunParam, Helpers[0]);
+                actor.SetStatus(OpeningStun, OpeningStunSeconds, OpeningStunParam, Helpers[0]);
             EntityManager.ShowLimitBreakGauge(Party[Self], 3, 30_000);
 
             Scheduler.ScheduleAfter(OpeningStunSeconds,

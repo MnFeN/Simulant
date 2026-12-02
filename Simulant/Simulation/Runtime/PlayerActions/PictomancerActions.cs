@@ -283,7 +283,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                         break;
                     case ActionId.坦培拉涂层:
                         AddSourceStatus(player, effects, StatusId.坦培拉涂层, 10, breaksOnDamage: true);
-                        ObserveStatus(player, player, StatusId.坦培拉涂层,
+                        ObserveStatus(player, StatusId.坦培拉涂层,
                             onBreak: _ => ReduceCooldown(ActionId.坦培拉涂层, 60));
                         break;
                     case ActionId.油性坦培拉涂层:
@@ -292,7 +292,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                         RemoveStatus(player, StatusId.坦培拉涂层);
                         foreach (var hit in hits)
                             AddTargetStatus(player, hit.Target, hit.Effects, StatusId.油性坦培拉涂层, 10, breaksOnDamage: true);
-                        ObserveStatus(player, player, StatusId.油性坦培拉涂层,
+                        ObserveStatus(player, StatusId.油性坦培拉涂层,
                             onBreak: _ => ReduceCooldown(ActionId.坦培拉涂层, 30));
                         break;
                 }
@@ -406,11 +406,11 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
             var actor = Entities.Attach(player);
             if (!Entities.TryGetOwnedStatus(actor, StatusId.绘画装置, out _, out var seconds) || seconds < 0.5f)
-                Entities.SetStatus(actor, StatusId.绘画装置, 5, 0, actor);
+                actor.SetStatus(StatusId.绘画装置, 5);
         }
 
         private static void RemoveInspiration(Character player)
-            => Entities.RemoveStatus(Entities.Attach(player), StatusId.绘画装置);
+            => RemoveStatus(player, StatusId.绘画装置);
 
         private static void ConsumeInspiration(Character player, List<ActionEffect> effects)
         {
@@ -440,11 +440,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         }
 
         private static ushort GetStacks(Character player, StatusId status)
-        {
-            var statuses = player.Native.StatusManager;
-            var index = statuses.GetStatusIndex((ushort)status, player.Id);
-            return index < 0 ? (ushort)0 : statuses.GetStatus(index).Param.Get();
-        }
+            => TryGetStatus(player, status, out var current) ? current.Param : (ushort)0;
 
         private static (byte Palette, byte Paint, CanvasFlags Canvases, CreatureFlags Depictions) ReadGauge(PictomancerGauge gauge)
             => (gauge.PalleteGauge.Get(), gauge.Paint.Get(), gauge.CanvasFlags.Get(), gauge.CreatureFlags.Get());

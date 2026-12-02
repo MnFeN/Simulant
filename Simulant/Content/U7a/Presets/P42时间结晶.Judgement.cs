@@ -32,7 +32,7 @@ namespace Simulant.Content.U7a.Presets
             mechanic.Visual = result =>
             {
                 if (action == ActionId.黑暗狂水_分摊 || action == ActionId.黑暗神圣)
-                    EntityManager.MarkUnderfilledStack(result.HitActors.ToArray(), expected.Length, _gaia);
+                    死亡刻印.ApplyIfUnderfilled(result, expected.Length, _gaia);
                 if (visual != null)
                     visual(result);
                 else

@@ -196,7 +196,7 @@ namespace Simulant.Content.U7a.Presets
             if (wave == 0)
                 Helper(0, _lockedPositions[wave]).ExecuteActionEffect(ActionId.浮游拘束_追加, player, 0, null, 1, 1.1f);
             // 原生效果中另有拘束分支；Status 2304 本身没有 LockMovement 位。
-            EntityManager.SetStatus(player, Fetters, FettersDuration, 0xC8, actor, lockMovement: true);
+            EntityManager.SetMovementLockStatus(player, (ushort)Fetters, FettersDuration, 0xC8, actor);
             player.SuspendBehavior(FettersDuration);
         }
 

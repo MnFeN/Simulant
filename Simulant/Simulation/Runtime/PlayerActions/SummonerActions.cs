@@ -373,13 +373,13 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     AddHealing(target, effects, 10000);
                     AddTargetStatus(player, target, effects, StatusId.苏生之炎, 30, effectParam: 75);
                     AddWeaponCombo(effects, action);
-                    ObserveStatus(player, target, StatusId.苏生之炎,
+                    ObserveStatus(target, StatusId.苏生之炎, player,
                         onExpire: member => Start苏生之炎Regen(player, member), onTick: member =>
                         {
                             if (member.HP * 4L >= member.MaxHP * 3L)
                                 return;
 
-                            Entities.RemoveStatus(Entities.Attach(member), StatusId.苏生之炎);
+                            RemoveStatus(member, StatusId.苏生之炎, player);
                             Start苏生之炎Regen(player, member);
                         });
                     break;

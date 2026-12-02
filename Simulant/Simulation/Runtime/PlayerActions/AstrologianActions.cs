@@ -199,7 +199,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     {
                         AddWeaponCombo(effects, action);
                         var synastry = GetPartyCandidates(player).FirstOrDefault(member =>
-                            TryGetStatus(player, member, StatusId.星位合图_目标, out _));
+                            TryGetStatus(member, StatusId.星位合图_目标, out _, player));
                         if (synastry != null)
                             RestoreHp(synastry, healing * 4 / 10);
                     }
@@ -228,9 +228,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                             AddHoTDoT(player, hit.Target, hit.Effects, StatusId.天星冲日, 15, 2500, isHealing: true);
                         if (helios)
                         {
-                            if (TryGetStatus(player, hit.Target, StatusId.天宫图, out _))
+                            if (TryGetStatus(hit.Target, StatusId.天宫图, out _, player))
                             {
-                                RemoveStatus(player, hit.Target, StatusId.天宫图);
+                                RemoveStatus(hit.Target, StatusId.天宫图, player);
                                 AddHoroscope(player, hit.Target, hit.Effects, enhanced: true);
                             }
                             if (neutral && isAspected)
@@ -338,7 +338,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                         {
                             foreach (var hit in wheelHits)
                                 if (hit.Target.IsAlive && hit.Target.HP != 0)
-                                    ApplyStatus(player, hit.Target, StatusId.命运之轮_减伤, 10);
+                                    ApplyStatus(hit.Target, StatusId.命运之轮_减伤, 10, source: player);
                             wheel = Entities.PlaceGroundAreaEffect(player, request, 18, 379, 8, onTick: null);
                             RefreshWheel(player, wheel);
                         });
@@ -363,11 +363,11 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     break;
                 case ActionId.天宫图_治疗:
                     hits = CreateHits(GetPartyInRange(player, request).Where(member =>
-                        TryGetStatus(player, member, StatusId.天宫图, out _) || TryGetStatus(player, member, StatusId.阳星天宫图, out _)));
+                        TryGetStatus(member, StatusId.天宫图, out _, player) || TryGetStatus(member, StatusId.阳星天宫图, out _, player)));
                     foreach (var hit in hits)
                     {
-                        var enhanced = TryGetStatus(player, hit.Target, StatusId.阳星天宫图, out _);
-                        RemoveStatus(player, hit.Target, enhanced ? StatusId.阳星天宫图 : StatusId.天宫图);
+                        var enhanced = TryGetStatus(hit.Target, StatusId.阳星天宫图, out _, player);
+                        RemoveStatus(hit.Target, enhanced ? StatusId.阳星天宫图 : StatusId.天宫图, player);
                         AddHealing(hit.Target, hit.Effects, enhanced ? 10000u : 5000u);
                     }
                     break;
@@ -375,7 +375,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))
                         return true;
                     AddTargetStatus(player, target, effects, StatusId.擢升, 8, effectParam: 0xF6);
-                    ObserveStatus(player, target, StatusId.擢升, onExpire: member => ResolveHeal(player, member, ActionId.擢升, 12500));
+                    ObserveStatus(target, StatusId.擢升, player, onExpire: member => ResolveHeal(player, member, ActionId.擢升, 12500));
                     break;
                 case ActionId.大宇宙:
                     var cosmos = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 40).ToList();
@@ -385,17 +385,17 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                         AddTargetStatus(player, member, status, StatusId.大宇宙, 15, effectParam: 0x8000);
                         cosmos.Add((member, status));
                         _大宇宙Damage[member.Identity] = 0;
-                        ObserveStatus(player, member, StatusId.大宇宙, onDamage: (recipient, hp) => _大宇宙Damage[recipient.Identity] += hp,
+                        ObserveStatus(member, StatusId.大宇宙, player, onDamage: (recipient, hp) => _大宇宙Damage[recipient.Identity] += hp,
                             onExpire: recipient => ResolveHeal(player, recipient, ActionId.小宇宙, MicrocosmosAmount(recipient)));
                     }
                     hits = cosmos;
                     break;
                 case ActionId.小宇宙:
                     hits = CreateHits(GetPartyInRange(player, request)
-                        .Where(member => TryGetStatus(player, member, StatusId.大宇宙, out _)));
+                        .Where(member => TryGetStatus(member, StatusId.大宇宙, out _, player)));
                     foreach (var hit in hits)
                     {
-                        RemoveStatus(player, hit.Target, StatusId.大宇宙);
+                        RemoveStatus(hit.Target, StatusId.大宇宙, player);
                         AddHealing(hit.Target, hit.Effects, MicrocosmosAmount(hit.Target));
                     }
                     break;
@@ -445,7 +445,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         {
             var status = enhanced ? StatusId.阳星天宫图 : StatusId.天宫图;
             AddTargetStatus(player, target, effects, status, enhanced ? 30 : 10);
-            ObserveStatus(player, target, status, onExpire: member =>
+            ObserveStatus(target, status, player, onExpire: member =>
                 ResolveHeal(player, member, ActionId.天宫图_治疗, enhanced ? 10000u : 5000u));
         }
 
@@ -453,7 +453,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         {
             foreach (var member in GetPartyCandidates(player).Where(wheel.Contains))
             {
-                if (TryGetStatus(player, member, StatusId.命运之轮_回复, out var regen) && regen.RemainingTime.Get() > 13)
+                if (TryGetStatus(member, StatusId.命运之轮_回复, out var regen, player) && regen.RemainingTime > 13)
                     continue;
                 ApplyHoTDoT(player, member, StatusId.命运之轮_回复, 15, 2500, isHealing: true);
             }
@@ -482,7 +482,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 if (entities.TryGetGroundEffect(player, ActionId.地星, out var current) && ReferenceEquals(field, current))
                 {
                     RemoveStatus(player, StatusId.地星主宰);
-                    ApplyStatus(player, player, StatusId.巨星主宰, 10);
+                    ApplyStatus(player, StatusId.巨星主宰, 10);
                 }
             }, "强化地星");
         }

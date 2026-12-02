@@ -59,7 +59,7 @@ namespace Simulant.Content.U7a.Presets
         protected void RefreshStatus(int slot, StatusId id, float duration, SimActor source, ushort param = 0)
         {
             ClearStatus(slot, id);
-            EntityManager.SetStatus(Party[slot], id, duration, param, source);
+            Party[slot].SetStatus(id, duration, param, source);
         }
 
         protected void Vulnerability(MechanicResult result, SimActor source, float duration)

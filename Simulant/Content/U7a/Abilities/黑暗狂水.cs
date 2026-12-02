@@ -10,7 +10,7 @@ namespace Simulant.Content.U7a.Abilities
 
         internal static AreaMechanic CreateStack(SimEntityManager entities, string name, int target, IEnumerable<int> expected)
         {
-            entities.RemoveStatus(entities.Party[target], StatusId.延迟咏唱黑暗狂水);
+            entities.Party[target].RemoveStatus(StatusId.延迟咏唱黑暗狂水);
             return new AreaMechanic(name, ActionArea.FromAction(ActionId.黑暗狂水_分摊), centerSlot: target)
             {
                 RequiredPlayers = 4,

@@ -68,8 +68,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             昏乱 = 1203,
             醒梦 = 1204,
             亲疏自行 = 1209,
-            真北 = 1250,
-            死亡刻印 = 4372
+            真北 = 1250
         }
 
         // 国服营救的 ActionEffect 使用 0x20，Value 指向 Attract 表的第 72 行。
@@ -109,7 +108,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     break;
                 case ActionId.醒梦:
                     AddSelfStatus(player, effects, StatusId.醒梦, 21);
-                    ObserveStatus(player, player, StatusId.醒梦, onTick: member => ChangeMp(member, 550));
+                    ObserveStatus(player, StatusId.醒梦, onTick: member => ChangeMp(member, 550));
                     break;
                 case ActionId.铁壁:
                     // 国服效果参数低字节为减伤 -20。94 级特性把高字节的受治疗提高量设为 15。
@@ -170,10 +169,10 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     foreach (var hit in hits)
                     {
                         AddTargetStatus(player, hit.Target, hit.Effects, StatusId.速行, 30, param: 20);
-                        ObserveStatus(player, hit.Target, StatusId.速行, onTick: member =>
+                        ObserveStatus(hit.Target, StatusId.速行, player, onTick: member =>
                         {
                             if (member.Native.InCombat.Get())
-                                Entities.RemoveStatus(Entities.Attach(member), StatusId.速行);
+                                RemoveStatus(member, StatusId.速行, player);
                         });
                     }
                     break;
@@ -259,10 +258,10 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 actor?.StopActiveCast();
 
             if (status == StatusId.睡眠 || status == StatusId.止步)
-                ObserveStatus(player, target, status, onAction: (member, result) =>
+                ObserveStatus(target, status, player, onAction: (member, result) =>
                 {
                     if (result.DamagedTargets.Any(damaged => damaged.Identity == member.Identity))
-                        Entities.RemoveStatus(Entities.Attach(member), status);
+                        RemoveStatus(member, status, player);
                 });
         }
 

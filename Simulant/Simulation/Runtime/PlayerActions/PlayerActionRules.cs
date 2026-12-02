@@ -510,18 +510,13 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         internal static void GainGauge(MemoryField<byte> gauge, int amount, int maximum = 100)
             => gauge.Set((byte)Math.Min(maximum, gauge.Get() + amount));
 
-        internal static void ApplyStatus<TStatusEnum>(Character source, Character target, TStatusEnum status, float seconds,
-            ushort param = 0) where TStatusEnum : struct, Enum
-            => Entities.SetStatus(Entities.Attach(target), status, seconds, param, Entities.Attach(source));
+        internal static void ApplyStatus<TStatusEnum>(Character target, TStatusEnum status, float seconds,
+            ushort param = 0, Character source = null) where TStatusEnum : struct, Enum
+            => Entities.Attach(target).SetStatus(status, seconds, param, source == null ? null : Entities.Attach(source));
 
-        internal static bool TryGetStatus<TStatusEnum>(Character source, Character target, TStatusEnum status,
-            out Status native) where TStatusEnum : struct, Enum
-        {
-            var manager = target.Native.StatusManager;
-            var index = manager.GetStatusIndex(Convert.ToUInt16(status), source.Id);
-            native = index < 0 ? default : manager.GetStatus(index);
-            return index >= 0;
-        }
+        internal static bool TryGetStatus<TStatusEnum>(Character target, TStatusEnum status,
+            out (ushort Param, float RemainingTime) snapshot, Character source = null) where TStatusEnum : struct, Enum
+            => target.TryGetStatus(Convert.ToUInt16(status), out snapshot, source);
 
         /// <summary>按国服回放的 0x3E 效果项记录量谱变化。调用方负责写入职业量谱字段。</summary>
         internal static void AddGaugeEffect(List<ActionEffect> effects, ushort resource, byte amount,
@@ -550,41 +545,23 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             return false;
         }
 
-        internal static void RemoveStatus<TStatusEnum>(Character player, TStatusEnum status)
-            where TStatusEnum : struct, Enum
-            => RemoveStatus(player, player, status);
-
         /// <summary>移除指定来源施加在目标上的状态，并清理本机会话的状态记录。</summary>
-        internal static void RemoveStatus<TStatusEnum>(Character source, Character target, TStatusEnum status)
+        internal static void RemoveStatus<TStatusEnum>(Character target, TStatusEnum status, Character source = null)
+            where TStatusEnum : struct, Enum
+            => Entities.RemoveStatus(target, Convert.ToUInt16(status), (source ?? target).Id);
+
+        internal static void ConsumeStatusStack<TStatusEnum>(Character target, TStatusEnum status, Character source = null)
             where TStatusEnum : struct, Enum
         {
             var statusId = Convert.ToUInt16(status);
-            target.ActorControl(ActorControlCategory.LoseEffect, a1: statusId, a3: source.Id);
-            Entities.RemoveStatus(Entities.Attach(target), statusId);
-        }
-
-        internal static void ConsumeStatusStack<TStatusEnum>(Character player, TStatusEnum status)
-            where TStatusEnum : struct, Enum
-        {
-            var statusId = Convert.ToUInt16(status);
-            var statuses = player.Native.StatusManager;
-            var slot = statuses.GetStatusIndex(statusId, player.Id);
-            if (slot < 0)
-                return;
-
-            var stacks = statuses.GetStatus(slot).Param.Get();
-            if (stacks <= 1)
-            {
-                RemoveStatus(player, status);
-                return;
-            }
-
-            var actor = Entities.Attach(player);
-            var next = (ushort)(stacks - 1);
-            if (Entities.TryGetOwnedStatus(actor, status, out _, out var remaining))
-                Entities.SetStatus(actor, status, remaining, next, actor);
+            var actor = Entities.Attach(target);
+            if (!Entities.TryGetOwnedStatus(actor, statusId, out var stacks, out var remaining, source ?? target))
+                target.ConsumeStatusStack(statusId, source);
+            else if (stacks <= 1)
+                RemoveStatus(target, status, source);
             else
-                player.ActorControl(ActorControlCategory.UpdateEffect, (uint)slot, statusId, next);
+                actor.SetStatus(statusId, remaining, (ushort)(stacks - 1),
+                    source == null ? null : Entities.Attach(source));
         }
 
         /// <summary>附加施法者状态。状态表保留完整的 16 位参数，结算效果的 Param2 携带其低字节。</summary>
@@ -592,8 +569,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             float seconds, ushort param = 0, ushort effectParam = 0, bool breaksOnDamage = false) where TStatusEnum : struct, Enum
         {
             var actor = Entities.Attach(player);
-            Entities.SetStatus(actor, status, seconds, param, actor, lockMovement: null, breaksOnDamage: breaksOnDamage);
-            effects.Add(CreateStatusEffect(Convert.ToUInt16(status), param, effectParam, atSource: true));
+            effects.Add(Entities.SetActionStatus(actor, actor, status, seconds, param, effectParam, breaksOnDamage, atSource: true));
         }
 
         /// <summary>记录技能结算的自身状态效果项，延时施加状态后执行生效逻辑。</summary>
@@ -607,7 +583,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 if (!player.IsAlive || player.HP == 0)
                     return;
 
-                ApplyStatus(player, player, status, seconds, param);
+                ApplyStatus(player, status, seconds, param);
                 onApply();
             }, "施加延迟生效的自身状态");
         }
@@ -666,11 +642,11 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         }
 
         /// <summary>观察自己施加的模拟状态。每次成功结算只调用一次 onAction，目标是该状态的持有者。</summary>
-        internal static bool ObserveStatus<TStatusEnum>(Character player, Character target, TStatusEnum status,
+        internal static bool ObserveStatus<TStatusEnum>(Character target, TStatusEnum status, Character source = null,
             Action<Character, PlayerActionResult> onAction = null, Action<Character> onBreak = null,
             Action<Character> onExpire = null, Action<Character> onTick = null, Action<Character, uint> onDamage = null)
             where TStatusEnum : struct, Enum
-            => Entities.ObserveStatus(player, target, status, onAction, onBreak, onExpire, onTick, onDamage);
+            => Entities.ObserveStatus(source ?? target, target, status, onAction, onBreak, onExpire, onTick, onDamage);
 
         /// <summary>仅模拟指定护盾被击破，可用于不扣本机血量的练习。</summary>
         internal static bool BreakShield<TStatusEnum>(Character target, TStatusEnum status)
@@ -690,8 +666,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         internal static void ApplyHoTDoT<TStatusEnum>(Character source, Character target, TStatusEnum status,
             float seconds, ushort amount, bool isHealing = false, ushort param = 0) where TStatusEnum : struct, Enum
         {
-            ApplyStatus(source, target, status, seconds, param);
-            ObserveStatus(source, target, status,
+            ApplyStatus(target, status, seconds, param, source);
+            ObserveStatus(target, status, source,
                 onTick: statusTarget => ApplyPeriodicEffect(source, statusTarget, status, amount, isHealing));
         }
 
@@ -707,7 +683,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             {
                 foreach (var member in GetPartyCandidates(player).Where(field.Contains))
                 {
-                    ApplyStatus(player, member, memberStatus, 5);
+                    ApplyStatus(member, memberStatus, 5, source: player);
                     if (healingAmount != 0)
                         ApplyPeriodicEffect(player, member, healingStatus, healingAmount, isHealing: true);
                 }
@@ -736,7 +712,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         {
             const GeneralActions.StatusId status = GeneralActions.StatusId.复活;
             // 国服复活结算先附加 60 秒状态，效果槽记录 Param1 = 20、Param2 = 8。
-            Entities.SetStatus(Entities.Attach(target), status, 60, 8, Entities.Attach(player));
+            ApplyStatus(target, status, 60, 8, player);
             effects.Add(new ActionEffect
             {
                 Type = 0x0E,

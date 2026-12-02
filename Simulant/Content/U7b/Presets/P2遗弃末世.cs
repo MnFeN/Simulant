@@ -185,24 +185,16 @@ namespace Simulant.Content.U7b.Presets
         private void ApplyMarker(int slot, ForsakenMarker marker)
         {
             for (var id = StatusId.咏唱危机_分摊; id <= StatusId.咏唱危机_扇形; id++)
-                EntityManager.RemoveStatus(Party[slot], id);
+                Party[slot].RemoveStatus(id);
 
             if (marker == ForsakenMarker.None)
                 return;
 
             var status = marker == ForsakenMarker.Stack ? StatusId.咏唱危机_分摊 :
                 marker == ForsakenMarker.Circle ? StatusId.咏唱危机_圆形 : StatusId.咏唱危机_扇形;
-            EntityManager.SetStatus(Party[slot], status, 0, 0, _casters[0]);
+            Party[slot].SetStatus(status, 0, 0, _casters[0]);
             // 头标本身使用原生收包入口；第二参数是被点名者 ID。
             Party[slot].ActorControl(ActorControlCategory.TargetIcon, (uint)marker, Party[slot].Id);
-        }
-
-        private void SetTrouble(int slot)
-        {
-            if (_stacks[slot] == 0)
-                EntityManager.RemoveStatus(Party[slot], TroubleStatus);
-            else
-                EntityManager.SetStatus(Party[slot], TroubleStatus, 30, (ushort)_stacks[slot], _casters[0]);
         }
 
         private void Effect(int helper, Vector2 position, float heading, ActionId action, IEnumerable<SimActor> hitTargets = null)

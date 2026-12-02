@@ -225,7 +225,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     AddSourceStatus(player, effects, StatusId.血壤, 30);
                     AddAmmo(player, effects, 3);
                     AddSourceStatus(player, effects, StatusId.心有灵狮, 30);
-                    ObserveStatus(player, player, StatusId.血壤, onExpire: _ =>
+                    ObserveStatus(player, StatusId.血壤, onExpire: _ =>
                     {
                         var ammo = GetGauge().Ammo;
                         ammo.Set(Math.Min((byte)3, ammo.Get()));
@@ -301,7 +301,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     if (target != player && HasStatus(player, StatusId.残暴弹))
                         AddTargetStatus(player, target, effects, StatusId.残暴弹, 30, breaksOnDamage: true);
                     AddTargetStatus(player, target, effects, StatusId.刚玉之净, 20, param: 50);
-                    ObserveStatus(player, target, StatusId.刚玉之净, onExpire: member => RestoreHp(member, 22500));
+                    ObserveStatus(target, StatusId.刚玉之净, player, onExpire: member => RestoreHp(member, 22500));
                     break;
                 default:
                     return false;
@@ -314,7 +314,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             if (ready != 0)
             {
                 if (hits?.Length == 0)
-                    ApplyStatus(player, player, ready, 10);
+                    ApplyStatus(player, ready, 10);
                 else
                     AddSourceStatus(player, hits == null ? effects : hits[0].Effects, ready, 10);
             }

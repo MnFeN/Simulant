@@ -339,7 +339,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 if (!continueManaStacks)
                     GetGauge().ManaStacks.Set(0);
                 if (request.RequiresCast)
-                    ApplyStatus(player, player, StatusId.连续咏唱, 15);
+                    ApplyStatus(player, StatusId.连续咏唱, 15);
                 else if (request.CastProc != ActionManager.CastTimeProc.Acceleration && HasStatus(player, StatusId.连续咏唱))
                     RemoveStatus(player, StatusId.连续咏唱);
                 if (request.CastProc == ActionManager.CastTimeProc.Acceleration)

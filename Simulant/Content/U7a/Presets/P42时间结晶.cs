@@ -267,8 +267,8 @@ namespace Simulant.Content.U7a.Presets
         private static float Heading(Vector2 direction) => (float)Math.Atan2(direction.X, direction.Y);
         private void Effect(int helper, ActionId action, int target, IEnumerable<SimActor> hitTargets = null)
             => Helper(helper, Party[target].Pos).ExecuteActionEffect(action, Party[target], hitTargets: hitTargets);
-        private void Status(int slot, StatusId id, float seconds) => EntityManager.SetStatus(Party[slot], id, seconds, 0, _gaia);
-        private void ClearStatus(int slot, StatusId id) => EntityManager.RemoveStatus(Party[slot], id);
+        private void Status(int slot, StatusId id, float seconds) => Party[slot].SetStatus(id, seconds, 0, _gaia);
+        private void ClearStatus(int slot, StatusId id) => Party[slot].RemoveStatus(id);
 
         private void Assign()
         {

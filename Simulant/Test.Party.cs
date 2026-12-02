@@ -3,7 +3,6 @@ using Simulant.Game;
 using Simulant.Game.FFCS.Client.Game;
 using Simulant.Game.FFCS.Client.Game.Character;
 using Simulant.Game.FFCS.Client.Game.Group;
-using Simulant.Game.FFCS.Client.Game.Object;
 using Simulant.Game.FFCS.Client.Network;
 using Simulant.Simulation.Runtime;
 using System;
@@ -19,10 +18,6 @@ namespace Simulant
         private void BeginPartyTest(EntityBehaviorRun run)
         {
             EnsureEntityTestReady();
-
-            if (StatusManager.SetStatusFuncPtr == IntPtr.Zero || StatusManager.RemoveStatusFuncPtr == IntPtr.Zero)
-                throw new InvalidOperationException("状态设置或移除函数尚未定位，无法运行小队列表测试。");
-
             var source = _host.EntityProvider.GetMyself();
 
             if (source == null || !source.IsAlive)
@@ -132,8 +127,6 @@ namespace Simulant
             // 只操作本次生成的两名玩家；索引 0 是借用的自身，不修改其血量或状态。
             var first = members[1];
             var second = members[2];
-            var firstStatusSlot = FindEmptyPartyTestStatusSlot(first);
-            var secondStatusSlot = FindEmptyPartyTestStatusSlot(second);
             boss.Entity.ActorControl(ActorControlCategory.SetBattle, 1);
             SetPartyTestBossTarget(boss, first);
             run.Entities.SetPartyEnmity(boss, 5, 100, 90, 70, 60, 50, 40, 30);
@@ -143,8 +136,8 @@ namespace Simulant
             {
                 first.Entity.SetNetworkVitals(2500);
                 second.Entity.SetNetworkVitals(5000);
-                SetPartyTestStatus(first, firstStatusSlot, PartyTestRegen, 30);
-                SetPartyTestStatus(second, secondStatusSlot, PartyTestWeakness, 30);
+                first.SetStatus(PartyTestRegen, 30);
+                second.SetStatus(PartyTestWeakness, 30);
                 LogEntityTest(run, "第一阶段：测试骑士降至 25% 血并获得“再生”，测试白魔降至 50% 血并获得“衰弱”。请观察小队血条和状态图标。");
                 CheckPartyTestVitals(run, first, second, 2500, 5000, PartyTestRegen, PartyTestWeakness,
                     "首次血量和状态已写入模拟玩家");
@@ -154,9 +147,9 @@ namespace Simulant
             {
                 first.Entity.SetNetworkVitals(7500);
                 second.Entity.SetNetworkVitals(2000);
-                RemovePartyTestStatus(first, firstStatusSlot, PartyTestRegen);
-                RemovePartyTestStatus(second, secondStatusSlot, PartyTestWeakness);
-                SetPartyTestStatus(second, secondStatusSlot, PartyTestRegen, 30);
+                first.RemoveStatus(PartyTestRegen);
+                second.RemoveStatus(PartyTestWeakness);
+                second.SetStatus(PartyTestRegen, 30);
                 SetPartyTestBossTarget(boss, second);
                 run.Entities.SetPartyEnmity(boss, 10, 40, 100, 90, 80, 70, 60, 50);
                 LogEntityTest(run, "第二阶段：测试骑士改为 75% 血且移除状态，测试白魔改为 20% 血并换成“再生”；测试白魔的仇恨变为 100，测试骑士变为 40。");
@@ -168,7 +161,7 @@ namespace Simulant
             {
                 first.Entity.SetNetworkVitals(first.Entity.MaxHP);
                 second.Entity.SetNetworkVitals(second.Entity.MaxHP);
-                RemovePartyTestStatus(second, secondStatusSlot, PartyTestRegen);
+                second.RemoveStatus(PartyTestRegen);
                 LogEntityTest(run, "第三阶段：两名测试玩家恢复满血，本次添加的状态已移除；三十秒时恢复原小队并回收测试角色。");
                 CheckPartyTestVitals(run, first, second, 10000, 10000, 0, 0,
                     "模拟玩家已恢复满血并移除测试状态");
@@ -178,54 +171,8 @@ namespace Simulant
                 "恢复原小队并结束小队列表测试");
         }
 
-        private static int FindEmptyPartyTestStatusSlot(SimActor actor)
-        {
-            var statuses = actor.Entity.Native.StatusManager;
-
-            // 小队包包含前 30 项；测试也限制在这些槽中，避免把截断当成刷新失败。
-            for (var i = 0; i < 30; i++)
-                if (statuses.GetStatus(i).StatusId.Get() == 0)
-                    return i;
-
-            throw new InvalidOperationException("模拟玩家没有可用于小队测试的空状态槽。");
-        }
-
         private static void SetPartyTestBossTarget(SimActor boss, SimActor target)
             => PacketDispatcher.HandleActorControl(boss.Id, ActorControlCategory.SetTarget, 0, 0, 0, 0, 0, 0, 0, 0, target.Id, 0);
-
-        private static void SetPartyTestStatus(SimActor actor, int slot, ushort statusId, float remaining)
-        {
-            var statuses = actor.Entity.Native.StatusManager;
-
-            if (statuses.GetStatus(slot).StatusId.Get() != 0)
-                throw new InvalidOperationException("小队测试的状态槽已被占用，拒绝覆盖其他状态。");
-
-            statuses.SetStatus(slot, statusId, remaining, 0, new GameObjectId
-            {
-                ObjectId = actor.Id
-            }, true);
-
-            if (statuses.GetStatus(slot).StatusId.Get() != statusId)
-                throw new InvalidOperationException("原生状态设置后未读到预期的测试状态。");
-        }
-
-        private static void RemovePartyTestStatus(SimActor actor, int slot, ushort expectedStatusId)
-        {
-            var statuses = actor.Entity.Native.StatusManager;
-            var status = statuses.GetStatus(slot);
-            var statusId = status.StatusId.Get();
-
-            if (statusId == 0)
-                return;
-
-            if (statusId != expectedStatusId || status.SourceObject.Get().ObjectId != actor.Id)
-                throw new InvalidOperationException("小队测试状态已被替换，拒绝移除不属于本次测试的状态。");
-
-            statuses.RemoveStatus(slot);
-
-            if (statuses.GetStatus(slot).StatusId.Get() != 0)
-                throw new InvalidOperationException("原生状态移除后测试状态仍然存在。");
-        }
 
         private void CheckPartyTestVitals(EntityBehaviorRun run, SimActor first, SimActor second,
             uint firstHp, uint secondHp, ushort firstStatus, ushort secondStatus, string description)

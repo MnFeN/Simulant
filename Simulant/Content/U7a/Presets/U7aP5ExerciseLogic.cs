@@ -110,8 +110,8 @@ namespace Simulant.Content.U7a.Presets
         protected void ApplyStatus(int slot, StatusId id, float duration, SimActor source)
         {
             // 连续误吃或同时命中两道光束时，后一次的施法者可能不同。
-            EntityManager.RemoveStatus(Party[slot], id);
-            EntityManager.SetStatus(Party[slot], id, duration, 0, source);
+            Party[slot].RemoveStatus(id);
+            Party[slot].SetStatus(id, duration, 0, source);
         }
     }
 }

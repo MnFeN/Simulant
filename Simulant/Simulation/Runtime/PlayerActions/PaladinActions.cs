@@ -367,7 +367,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             var rearHeading = player.Heading + (float)Math.PI;
             foreach (var member in GetPartyCandidates(player))
                 if (member.Identity != player.Identity && passage.Contains(member.Pos, origin, rearHeading))
-                    ApplyStatus(player, member, StatusId.武装, 5);
+                    ApplyStatus(member, StatusId.武装, 5, source: player);
         }
 
         private static void ConsumeHolySpellProc(Character player, ActionRequest request)

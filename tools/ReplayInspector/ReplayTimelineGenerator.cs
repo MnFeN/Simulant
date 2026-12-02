@@ -93,13 +93,13 @@ namespace Simulant.Replay
             _writer.WriteLine("        private void SetStatus(int target, ushort id, float seconds, ushort param, int source)");
             _writer.WriteLine("        {");
             _writer.WriteLine("            if (Actor(target) is SimActor actor && Actor(source) is SimActor caster)");
-            _writer.WriteLine("                _entities.SetStatus(actor, id, seconds, param, caster);");
+            _writer.WriteLine("                actor.SetStatus(id, seconds, param, caster);");
             _writer.WriteLine("        }");
             _writer.WriteLine();
             _writer.WriteLine("        private void RemoveStatus(int target, ushort id)");
             _writer.WriteLine("        {");
             _writer.WriteLine("            if (Actor(target) is SimActor actor)");
-            _writer.WriteLine("                _entities.RemoveStatus(actor, id);");
+            _writer.WriteLine("                actor.RemoveStatus(id);");
             _writer.WriteLine("        }");
             _writer.WriteLine();
             _writer.WriteLine("        internal void AppendTo(SimTimeline timeline)");
