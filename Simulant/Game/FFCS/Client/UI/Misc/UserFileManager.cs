@@ -9,9 +9,9 @@ namespace Simulant.Game.FFCS.Client.UI.Misc
     {
         public IntPtr Ptr { get; set; }
 
-        // FFCS 未声明。国服 7.58（2026.11.03.0000.0000）：
+        // FFCS 未声明。国服/国际服 7.58。
         // 沿 UIInputData.LoadDefaultKeybind 追到资源请求，入口以此指针记录未完成的读取。
-        // 实测默认键位资源读入后清零。
+        // 国服实测默认键位资源读入后清零。
         internal MemoryField<IntPtr> PendingResourceHandle => Ptr.Field<IntPtr>(0x08);
 
         // Client::UI::Misc::UserFileManager::UserFileEvent
