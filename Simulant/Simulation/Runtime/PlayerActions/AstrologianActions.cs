@@ -375,7 +375,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))
                         return true;
                     AddTargetStatus(player, target, effects, StatusId.擢升, 8, effectParam: 0xF6);
-                    ObserveStatus(target, StatusId.擢升, player, onExpire: member => ResolveHeal(player, member, ActionId.擢升, 12500));
+                    ObserveStatus(target, StatusId.擢升, player, onExpire: member =>
+                        ApplyPeriodicEffect(player, member, StatusId.擢升, 12500, isHealing: true));
                     break;
                 case ActionId.大宇宙:
                     var cosmos = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 40).ToList();
@@ -386,7 +387,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                         cosmos.Add((member, status));
                         _大宇宙Damage[member.Identity] = 0;
                         ObserveStatus(member, StatusId.大宇宙, player, onDamage: (recipient, hp) => _大宇宙Damage[recipient.Identity] += hp,
-                            onExpire: recipient => ResolveHeal(player, recipient, ActionId.小宇宙, MicrocosmosAmount(recipient)));
+                            onExpire: recipient =>
+                                ApplyPeriodicEffect(player, recipient, StatusId.大宇宙, MicrocosmosAmount(recipient), isHealing: true));
                     }
                     hits = cosmos;
                     break;
@@ -446,7 +448,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             var status = enhanced ? StatusId.阳星天宫图 : StatusId.天宫图;
             AddTargetStatus(player, target, effects, status, enhanced ? 30 : 10);
             ObserveStatus(target, status, player, onExpire: member =>
-                ResolveHeal(player, member, ActionId.天宫图_治疗, enhanced ? 10000u : 5000u));
+                ApplyPeriodicEffect(player, member, status, enhanced ? 10000u : 5000u, isHealing: true));
         }
 
         private static void RefreshWheel(Character player, SimEntityManager.GroundEffect wheel)
@@ -489,25 +491,24 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
         private static void ExplodeStar(Character player, SimEntityManager.GroundEffect star, bool empowered)
         {
-            var action = empowered ? ActionId.星体爆炸 : ActionId.星体破裂;
             var entities = Entities;
-            var origin = new Vector2(star.Position.X, star.Position.Y);
-            var hits = CreateHits(GetAreaEnemies(star.Area, origin)
-                .OrderBy(target => Vector2.DistanceSquared(target.Pos, origin))
-                .Concat(GetPartyCandidates(player).Where(star.Contains)));
-            foreach (var hit in hits)
-                if (IsEnemy(hit.Target))
-                    AddDamage(hit.Effects, action, WeaponAttackType);
-                else
-                    AddHealing(hit.Target, hit.Effects, empowered ? 18000u : 13500u);
-            if (star.Visual is Character visual)
+            if (star.Visual is Character visual && visual.IsAlive)
             {
+                var action = empowered ? ActionId.星体爆炸 : ActionId.星体破裂;
+                var origin = new Vector2(star.Position.X, star.Position.Y);
+                var hits = CreateHits(GetAreaEnemies(star.Area, origin)
+                    .OrderBy(target => Vector2.DistanceSquared(target.Pos, origin))
+                    .Concat(GetPartyCandidates(player).Where(star.Contains)));
+                foreach (var hit in hits)
+                    if (IsEnemy(hit.Target))
+                        AddDamage(hit.Effects, action, WeaponAttackType);
+                    else
+                        AddHealing(hit.Target, hit.Effects, empowered ? 18000u : 13500u);
+
                 entities.ResolvePetAction(entities.Attach(visual), action, visual, hits);
                 star.Visual = null;
                 entities.Scheduler.ScheduleAfter(0.6, () => entities.Delete(visual), "回收地星");
             }
-            else
-                entities.ResolveActionResults(player, null, player, action, hits, positionOverride: star.Position);
 
             RemoveStatus(player, StatusId.地星主宰);
             RemoveStatus(player, StatusId.巨星主宰);
@@ -519,16 +520,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             _大宇宙Damage.TryGetValue(member.Identity, out var damage);
             _大宇宙Damage.Remove(member.Identity);
             return (uint)Math.Min(member.MaxHP, 5000 + damage / 2);
-        }
-
-        private static void ResolveHeal(Character player, Character member, ActionId action, uint healing)
-        {
-            if (member.HP == 0)
-                return;
-
-            var effects = new List<ActionEffect>();
-            AddHealing(member, effects, healing);
-            Entities.ResolveActionResults(player, null, member, action, new[] { (member, effects) });
         }
     }
 }

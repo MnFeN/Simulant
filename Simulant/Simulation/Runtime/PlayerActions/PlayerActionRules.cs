@@ -690,13 +690,12 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             }
         }
 
-        internal static void ApplyPeriodicEffect<TStatusEnum>(Character source, Character target, TStatusEnum statusId,
-            ushort amount, bool isHealing)
+        internal static void ApplyPeriodicEffect<TStatusEnum>(Character source, Character target, TStatusEnum statusId, uint amount, bool isHealing)
             where TStatusEnum : struct, Enum
             => ApplyPeriodicEffect(source, target, Convert.ToUInt16(statusId), amount, isHealing);
 
         /// <summary>向单个目标结算一次持续伤害或治疗，状态和地面效果共用。</summary>
-        internal static void ApplyPeriodicEffect(Character source, Character target, ushort statusId, ushort amount, bool isHealing)
+        internal static void ApplyPeriodicEffect(Character source, Character target, ushort statusId, uint amount, bool isHealing)
         {
             if (target.HP == 0)
                 return;

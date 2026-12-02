@@ -387,6 +387,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
         private static void HealWithBell(SimEntityManager.GroundEffect effect)
         {
+            if (!(effect.Visual is Character bell) || !bell.IsAlive)
+                return;
+
             var player = effect.Source;
             var stacks = TryGetStatus(player, StatusId.礼仪之铃, out var status) ? status.Param : 5;
             var hits = CreateHits(GetPartyCandidates(player).Where(effect.Contains));
@@ -396,16 +399,13 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 AddWeaponCombo(hit.Effects, ActionId.礼仪之铃结束治疗);
             }
 
-            var caster = effect.Visual as Character ?? player;
             const float animationLock = 1.1f;
-            Entities.ResolveActionResults(caster, null, caster, ActionId.礼仪之铃结束治疗, hits, animationLockOverride: animationLock);
-            if (effect.Visual != null)
-            {
-                // 先保留铃作为治疗演出的来源，动作结束后再回收。停止模拟时由实体管理器回收。
-                var entities = Entities;
-                entities.Scheduler.ScheduleAfter(animationLock, () => entities.Delete(caster), "回收完成治疗的礼仪之铃");
-                effect.Visual = null;
-            }
+            var entities = Entities;
+            entities.ResolveActionResults(bell, null, bell, ActionId.礼仪之铃结束治疗, hits, animationLockOverride: animationLock);
+
+            // 先保留铃作为治疗演出的来源，动作结束后再回收。停止模拟时由实体管理器回收。
+            entities.Scheduler.ScheduleAfter(animationLock, () => entities.Delete(bell), "回收完成治疗的礼仪之铃");
+            effect.Visual = null;
         }
 
         private static void Add神爱环Regen(Character player, Character target)
