@@ -82,8 +82,10 @@ namespace Simulant.Core.Firewall
 
         public void Disable()
         {
-            if ((IsEnabled || _host.ZoneService.HasPendingReturn) && !_host.ZoneService.ExitToInitialTerritory())
+            var zone = _host.ZoneService;
+            if ((zone.HasPendingReturn || (IsEnabled && !zone.HasOfflinePractice)) && !zone.ExitToInitialTerritory())
                 throw new InvalidOperationException("未能恢复开启防火墙前的区域或角色状态，防火墙保持原状。");
+            zone.ExitOfflinePractice();
             try
             {
                 lock (_gate)

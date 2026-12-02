@@ -25,10 +25,5 @@ namespace Simulant.Game.FFCS.Client.UI.Agent
         internal MemoryField<bool> IsLoggedIn => Ptr.Field<bool>(0x12D8);
         // set in ZoneLoginCallbackInterface_OnZoneLogin (+0x38)
         internal MemoryField<bool> IsLoggedIntoZone => Ptr.Field<bool>(0x12D9);
-
-        // FFCS 未声明。国服/国际服 7.58。
-        // Lobby 的 Update 虚函数在阶段 19 回到标题场景前清零此字节，随后加载默认键位。
-        // 国服实测标题空闲时为 0。
-        internal MemoryField<byte> Unk12DC => Ptr.Field<byte>(0x12DC);
     }
 }

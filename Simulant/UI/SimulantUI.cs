@@ -291,7 +291,7 @@ namespace Simulant.UI
             var pluginReady = _host.PluginReady && !_host.IsInitializing;
             var firewallEnabled = _host.FirewallEnabled;
             var firewallReady = pluginReady && firewallEnabled;
-            var firewallPending = _host.FirewallService?.HasPendingCleanup == true;
+            var firewallPending = _host.FirewallService?.HasPendingCleanup == true || _host.ZoneService?.HasOfflinePractice == true;
             lblConnection.Text = _host.IsInitializing ? "正在连接" : pluginReady ? "游戏已连接" : "未连接";
             lblConnection.ForeColor = pluginReady ? WorkbenchTheme.Accent : WorkbenchTheme.Muted;
 
@@ -306,7 +306,7 @@ namespace Simulant.UI
             cbxPhase.Enabled = gameDataReady && !_switchingTerritory;
 
             // 插件初始化完成：允许防火墙和调试
-            chkToggleFirewall.Enabled = !_host.IsInitializing && (pluginReady || firewallPending);
+            chkToggleFirewall.Enabled = !_host.IsInitializing && !_switchingTerritory && (pluginReady || firewallPending);
             // 保留清理入口，状态文字以防火墙实际启用状态为准。
             SetFirewallToggleChecked(firewallPending);
             UpdateFirewallButton(firewallEnabled);
@@ -325,14 +325,14 @@ namespace Simulant.UI
         #region Firewall
         private bool _updatingFirewallToggle;
 
-        private void chkToggleFirewall_CheckedChanged(object sender, EventArgs e)
+        private async void chkToggleFirewall_CheckedChanged(object sender, EventArgs e)
         {
             if (_updatingFirewallToggle)
                 return;
 
             if (chkToggleFirewall.Checked)
             {
-                TryEnableFirewall();
+                await TryEnableFirewallAsync();
             }
             else
             {
@@ -340,18 +340,57 @@ namespace Simulant.UI
             }
         }
 
-        private void TryEnableFirewall()
+        private async Task TryEnableFirewallAsync()
         {
             var firewall = _host.FirewallService;
+            var zone = _host.ZoneService;
+            var fromTitle = false;
             try
             {
+                if (zone.IsAtTitle())
+                {
+                    var connection = GameInterop.Connection;
+                    _switchingTerritory = true;
+                    try
+                    {
+                        UpdateControlStates();
+                        if (await zone.CanEnterOfflinePracticeFromTitleAsync(connection))
+                        {
+                            var choice = MessageBox.Show(this,
+                                "读入最近保存的角色配置？\n选择「否」将继续使用虚拟角色自己的配置。",
+                                "进入离线练习", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+                            if (choice == DialogResult.Cancel || connection != GameInterop.Connection)
+                                return;
+
+                            fromTitle = true;
+                            _host.LogSim("正在从标题界面进入离线练习……");
+                            if (!await zone.EnterOfflinePracticeAsync(choice == DialogResult.Yes))
+                                return;
+                        }
+                    }
+                    finally
+                    {
+                        _switchingTerritory = false;
+                    }
+                }
+
                 firewall.Enable();
                 _host.LogSim("防火墙已成功开启。");
             }
             catch (Exception ex)
             {
                 _host.LogError("防火墙开启失败：" + ex.Message);
-                SetFirewallToggleChecked(firewall.HasPendingCleanup);
+                if (fromTitle && zone.HasOfflinePractice)
+                {
+                    try
+                    {
+                        firewall.Disable();
+                    }
+                    catch (Exception cleanupError)
+                    {
+                        _host.LogError("离线进场失败后未能返回标题，请重试关闭防火墙：" + cleanupError.Message);
+                    }
+                }
             }
             finally
             {

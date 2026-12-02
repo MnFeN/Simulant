@@ -473,7 +473,7 @@ namespace Simulant.Core
             Studio = new Environment.StudioService(this);
             EntityRegistry = new EntityRegistry();
             EntityProvider = new EntityProvider(EntityRegistry,
-                () => XivPluginInterop.plugin?.DataRepository.GetCurrentPlayerID() ?? 0);
+                () => ZoneService.OfflinePlayerId ?? XivPluginInterop.plugin?.DataRepository.GetCurrentPlayerID() ?? 0);
             EntitySpawner = new EntitySpawner(EntityRegistry, EntityProvider, LogError, () => CanRunDebug);
             PartyService = new Party.SimPartyService(this);
             DebugTest = new Test(this);
@@ -881,6 +881,7 @@ namespace Simulant.Core
                     });
 
                     // 资源清理失败可留待重试，但不能阻止返回真实环境并恢复通信。
+                    TryCleanup("卸载时取消离线进场失败", () => ZoneService?.CancelOfflineEntry());
                     TryCleanup("卸载时取消阶段等待失败", () => ZoneService?.CancelPendingPhase());
 
                     TryCleanup("卸载时关闭更新提示失败", () =>
@@ -898,7 +899,7 @@ namespace Simulant.Core
 
                     TryCleanup("卸载时关闭防火墙失败", () =>
                     {
-                        if (FirewallService?.HasPendingCleanup == true)
+                        if (FirewallService?.HasPendingCleanup == true || ZoneService?.HasOfflinePractice == true)
                             FirewallService.Disable();
                     });
 
@@ -1101,6 +1102,7 @@ namespace Simulant.Core
                 Studio?.StopTracking();
                 VfxManager.InvalidateProcess();
                 Volatile.Write(ref _entityZoneId, _subscribedXivPlugin?.DataRepository?.GetCurrentTerritoryID() ?? 0);
+                ZoneService?.InvalidateOfflinePractice();
                 ZoneService?.InvalidateWorld();
                 PartyService?.InvalidateWorld();
                 EntitySpawner?.ResetWorld();

@@ -25,5 +25,21 @@ namespace Simulant.Utils
         public static bool TryParseHexInt(this string s, out int result)
             => int.TryParse(s, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out result);
 
+        /// <summary>将十六进制字符串解析为 <see cref="ulong"/>。</summary>
+        public static ulong ParseHexULong(this string s)
+            => ulong.Parse(s, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+
+        /// <summary>尝试将十六进制字符串解析为 <see cref="ulong"/>。</summary>
+        public static bool TryParseHexULong(this string s, out ulong result)
+            => ulong.TryParse(s, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out result);
+
+        /// <summary>将十六进制字符串解析为 <see cref="long"/>。</summary>
+        public static long ParseHexLong(this string s)
+            => long.Parse(s, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+
+        /// <summary>尝试将十六进制字符串解析为 <see cref="long"/>。</summary>
+        public static bool TryParseHexLong(this string s, out long result)
+            => long.TryParse(s, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out result);
+
     }
 }

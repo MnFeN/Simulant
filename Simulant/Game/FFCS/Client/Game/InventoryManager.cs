@@ -43,14 +43,5 @@ namespace Simulant.Game.FFCS.Client.Game
 
         internal uint GetEquippedItemIdForSlot(int slotId)
             => GetEquippedItemIdForSlotFuncPtr.Call<uint>(Ptr, slotId);
-
-        // FFCS 未声明。国服/国际服 7.58。
-        // 从 GetInventoryContainer 的交叉引用找到此调用方。
-        // 它写入 InventoryContainer.IsLoaded，置位时还处理该容器在待处理树中的记录。
-        [SigPattern("48 89 5C 24 ? 48 89 74 24 ? 57 48 83 EC 20 41 0F B6 D8 8B FA 48 8B F1 E8 ? ? ? ? 88 58 ?")]
-        internal static IntPtr SetInventoryContainerLoadedFuncPtr { get; set; }
-
-        internal void SetInventoryContainerLoaded(InventoryType inventoryType, bool isLoaded)
-            => SetInventoryContainerLoadedFuncPtr.Call(Ptr, inventoryType, isLoaded);
     }
 }

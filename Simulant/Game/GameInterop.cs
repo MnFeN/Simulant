@@ -30,6 +30,11 @@ namespace Simulant.Game
         /// <summary>用预扫结果连接游戏进程，并在建立原生调用前校验运行中的入口。</summary>
         internal static void Connect(Process process, IntPtr imageBase, GameImageScan image, Action<string> logWarning)
         {
+            // 解析插件会复用 Process，SimuMagic 初始化时直接读取 Threads[0]。
+            process.Refresh();
+            if (process.Threads.Count == 0)
+                throw new InvalidOperationException($"解析插件绑定的 FF14 进程（PID {process.Id}）线程数为 0，无法连接。请确认解析插件绑定的游戏进程。");
+
             var entry = imageBase + image.EntryRva;
             if (RestoreFrameEntry(process, entry, image.EntryBytes))
                 logWarning("检测到疑似 ACT 异常退出留下的内存跳转，已自动恢复框架 UI 更新入口的原始指令。");
