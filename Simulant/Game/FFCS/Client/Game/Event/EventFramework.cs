@@ -1,9 +1,11 @@
 ﻿using System;
 using Simulant.Game.FFCS.Client.Game.InstanceContent;
+using Simulant.Game.FFCS.Client.Game.Network;
 
 namespace Simulant.Game.FFCS.Client.Game.Event
 {
     // Client::Game::Event::EventFramework
+    // https://github.com/aers/FFXIVClientStructs/blob/80cb4a7b7e11a6702e2eb8839afd301a918c638e/FFXIVClientStructs/FFXIV/Client/Game/Event/EventFramework.cs
     // ctor "E8 ?? ?? ?? ?? 48 89 05 ?? ?? ?? ?? 48 83 C4 28 E9"
     public struct EventFramework : IMemoryObject
     {
@@ -25,6 +27,31 @@ namespace Simulant.Game.FFCS.Client.Game.Event
 
         // [FieldOffset(0x160)] public LuaActorModule LuaActorModule;
         public MemoryField<int> LoadState => Ptr.Field<int>(0x3F18); //0=Exd, 1=EventHandler, 2=Director, 3=LuaActor, 4=EventScene, 5=Idle?, 6=Ready?
+
+        // FFCS 未声明。国服/国际服 7.58。
+        // 客户端的 MapEffect 处理分四层。
+        //
+        // PacketDispatcher.HandleMapEffectPacket(packet)
+        // FFCS 有定义，但签名延伸至后面的函数，不稳定，出现过国服与国际服不匹配的情况。
+        //
+        //   -> EventFramework.HandleEnvironmentControl(packet)
+        //      FFCS 未定义，此处的函数，也是可达鸭旧版脚本的 Hook 入口。获取 ContentDirector 实例调用下层。
+        //
+        //      -> ContentDirector.ApplyMapEffect(slot, saveTimelineMask, playTimelineMask)
+        //         FFCS 有定义。
+        //
+        //         -> ContentDirector.PlayMapEffectTimeline(slot, timelineMask)
+        //            按单个掩码尝试播放时间轴，用于本项目初始化阶段。
+
+        // 沿用可达鸭的签名，可达鸭称为 HandleEnvironmentControlPacket。
+        // 签名从 PacketDispatcher.HandleMapEffectPacket 末尾的 E9 解析到本入口。
+        [SigPattern("E9 * * * * CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC " +
+            "40 53 48 83 EC 20 48 8B D9 E8 ?? ?? ?? ?? 48 8B C8 E8 ?? ?? ?? ?? 48 85 C0 74 10")]
+        internal static IntPtr HandleMapEffectPacketFuncPtr { get; set; }
+
+        internal void HandleMapEffectPacket(MapEffectPacket packet)
+            => HandleMapEffectPacketFuncPtr.ThrowIfZero("原生场地效果函数尚未定位。")
+                .Call(Ptr, RemoteInput.Struct(packet));
 
         [SigPattern("E8 * * * * 33 D2 48 8B D8 48 85 C0 0F 84")]
         public static IntPtr GetContentDirectorFuncPtr { get; set; }

@@ -101,16 +101,12 @@ namespace Simulant.Game.FFCS.Client.Network
             => HandleActorCastPacketFuncPtr.ThrowIfZero("原生读条函数尚未定位。")
                 .Call(entityId, RemoteInput.Struct(packet));
 
-        // 入口取得 EventFramework 实例并转发原包指针，
-        // 转发目标从 EventFramework.ContentDirector 取得当前副本，
-        // 核对包内 EventId 后调用 ContentDirector.ApplyMapEffect。
-        [SigPattern("E8 * * * * B0 ?? 48 8B 5C 24 ?? 48 8B 74 24 ?? 48 83 C4 ?? 5F C3 48 8B CB E8 ?? ?? ?? ?? B0 ?? 48 8B 5C 24 ?? 48 8B 74 24 ?? 48 83 C4 ?? 5F C3 48 8B CB E8 ?? ?? ?? ?? B0 ?? 48 8B 5C 24 ?? 48 8B 74 24 ?? 48 83 C4 ?? 5F C3 48 8B CB E8 ?? ?? ?? ?? B0 ?? 48 8B 5C 24 ?? 48 8B 74 24 ?? 48 83 C4 ?? 5F C3 0F B6 7B")]
-        public static IntPtr HandleMapEffectPacketFuncPtr { get; set; }
+        // 改为使用 EventFramework 层的入口。
+        // 签名为 7.58 国服，与 7.58 国际服不符。
+        // [SigPattern("E8 * * * * B0 ?? 48 8B 5C 24 ?? 48 8B 74 24 ?? 48 83 C4 ?? 5F C3 48 8B CB E8 ?? ?? ?? ?? B0 ?? 48 8B 5C 24 ?? 48 8B 74 24 ?? 48 83 C4 ?? 5F C3 48 8B CB E8 ?? ?? ?? ?? B0 ?? 48 8B 5C 24 ?? 48 8B 74 24 ?? 48 83 C4 ?? 5F C3 48 8B CB E8 ?? ?? ?? ?? B0 ?? 48 8B 5C 24 ?? 48 8B 74 24 ?? 48 83 C4 ?? 5F C3 0F B6 7B")]
+        // public static IntPtr HandleMapEffectPacketFuncPtr { get; set; }
+        // public static void HandleMapEffectPacket(MapEffectPacket packet);
 
-        /// <summary>使用收包的子函数调用 MapEffect。</summary>
-        public static void HandleMapEffectPacket(MapEffectPacket packet)
-            => HandleMapEffectPacketFuncPtr.ThrowIfZero("原生场地效果函数尚未定位。")
-                .Call(RemoteInput.Struct(packet));
 
         // 收包函数 ActorControl 等分支调用的函数
         // ActorControl 中 a5 后传参均固定为 0 (targetId 为 0xE0000000)

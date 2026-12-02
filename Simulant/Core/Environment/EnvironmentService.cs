@@ -5,7 +5,6 @@ using Simulant.Game.FFCS.Client.Game.InstanceContent;
 using Simulant.Game.FFCS.Client.Game.Network;
 using Simulant.Game.FFCS.Client.Graphics.Environment;
 using Simulant.Game.FFCS.Client.LayoutEngine;
-using Simulant.Game.FFCS.Client.Network;
 using Simulant.Game.FFCS.Client.System.Framework;
 using System;
 
@@ -151,14 +150,15 @@ namespace Simulant.Core.Environment
         /// </remarks>
         internal void PlayMapEffect(uint directorId, uint slot, ushort playTimelineMask, ushort saveTimelineMask)
         {
-            EventFramework.Instance.ContentDirector
+            var eventFramework = EventFramework.Instance;
+            eventFramework.ContentDirector
                 .ThrowIfNull($"当前地图中不存在 ContentDirector，无法播放场地动画（槽位 {slot}，动画 {playTimelineMask}）。");
 
             // ContentDirector.ApplyMapEffect 的优先播放分支会先按索引访问槽位，再检查 ItemCount。
             if (slot >= ContentDirector.MapEffectList.Capacity)
                 throw new ArgumentOutOfRangeException(nameof(slot), $"指定的 MapEffect 槽位 #{slot} 超出范围 {ContentDirector.MapEffectList.Capacity}。");
 
-            PacketDispatcher.HandleMapEffectPacket(new MapEffectPacket
+            eventFramework.HandleMapEffectPacket(new MapEffectPacket
             {
                 EventId = directorId,
                 State = saveTimelineMask,

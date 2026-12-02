@@ -10,15 +10,13 @@ namespace Simulant.Game
         // → PacketReceiverCallback 主虚表槽 1 → ForwardZonePacketFuncPtr
         // → PacketDispatcher 的 Zone 虚表槽 1 → OnReceivePacketFuncPtr
 
-        // Hyperborea
-        // 国服 2026.11.03.0000.0000：
-        // 沿 PacketDispatcher 构造函数写入的 Zone 虚表第 1 项核对 OnReceivePacket。
-        // 保留本体签名和首条 mov 的覆盖范围。
-        // 包头字段位移通配，签名在保存参数寄存器后结束。
-        // 现因 OmenTools 冲突而改为 ForwardZonePacketFuncPtr 入口。
-        [SigPattern("48 89 5C 24 ?? 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? B8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 2B E0 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 85 ?? ?? ?? ?? 45 0F B7 78 ?? 4D 8B E8 8B F2 48 8B F9")]
-        [Patch(5)]
-        internal static IntPtr OnReceivePacketFuncPtr { get; set; }
+        // 国服 7.58 的签名；国际服 7.58 未命中，更换了保存包头和参数的寄存器。
+        // 两版都可沿 PacketDispatcher 构造函数写入的 Zone 虚表槽 1 找到 OnReceivePacket（见 Hyperborea）。
+        // 为避免与 OmenTools 冲突，收包 Hook 已改用 ForwardZonePacketFuncPtr。
+        
+        //[SigPattern("48 89 5C 24 ?? 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? B8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 2B E0 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 85 ?? ?? ?? ?? 45 0F B7 78 ?? 4D 8B E8 8B F2 48 8B F9")]
+        //[Patch(5)]
+        //internal static IntPtr OnReceivePacketFuncPtr { get; set; }
 
         // FFCS 未声明。国服/国际服 7.58。
         // NetworkModule.UpdateZoneClient 取出区域包后，通过 PacketReceiverCallback 的主虚表槽 1 调用本入口。
