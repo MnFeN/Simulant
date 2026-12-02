@@ -10,6 +10,7 @@ using Simulant.Game.FFCS.Client.Network;
 using Simulant.Game.FFCS.Client.System.Framework;
 using Simulant.Game.FFCS.Client.UI;
 using Simulant.Game.FFCS.Client.UI.Agent;
+using Simulant.Game.FFCS.Client.UI.Info;
 using Simulant.Game.FFCS.Client.UI.Misc;
 using System;
 using System.Diagnostics;
@@ -295,6 +296,9 @@ namespace Simulant.Core.Zone
         {
             var ui = Framework.Instance.UIModule;
             var uiInterface = ui.Ptr.As<UIModuleInterface>();
+            // 完成离线会话的名单同步，通知小队界面和角色管理器刷新显示
+            // 否则队友显示不出来，游戏内名字会显示为“其他游戏角色”
+            uiInterface.GetInfoModule().GetInfoProxyById(InfoProxyId.Blacklist).EndRequest();
             JobGaugeManager.Instance().InitializeGauge(OfflineJob);
             uiInterface.HandlePacket(UIModulePacketType.ClassJobChange, (uint)OfflineJob, IntPtr.Zero);
             var hotbar = uiInterface.GetRaptureHotbarModule();

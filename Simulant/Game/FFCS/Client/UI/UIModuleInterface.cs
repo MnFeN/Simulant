@@ -1,3 +1,4 @@
+using Simulant.Game.FFCS.Client.UI.Info;
 using Simulant.Game.FFCS.Client.UI.Misc;
 using System;
 
@@ -17,6 +18,9 @@ namespace Simulant.Game.FFCS.Client.UI
 
         internal AddonConfig GetAddonConfig() 
             => Ptr.CallVFunc<IntPtr>(19).As<AddonConfig>();
+
+        internal InfoModule GetInfoModule()
+            => Ptr.CallVFunc<IntPtr>(35).As<InfoModule>();
 
         internal UIInputData GetUIInputData() 
             => Ptr.CallVFunc<IntPtr>(81).As<UIInputData>();
