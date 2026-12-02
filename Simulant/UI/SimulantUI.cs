@@ -198,6 +198,9 @@ namespace Simulant.UI
             System.Action action;
             switch (command?.Trim().ToLowerInvariant())
             {
+                case "logout":
+                    action = () => Framework.Instance.UIModule.AgentModule.Lobby.LogoutCallbackInterface.OnLogout();
+                    break;
                 case "start":
                     action = presetControl.StartCurrentSession;
                     break;

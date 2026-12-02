@@ -10,6 +10,9 @@ namespace Simulant.Game.FFCS.Application.Network
     {
         public IntPtr Ptr { get; set; }
 
+        /// <summary>项目便捷重载，使用正常登出参数返回标题画面。</summary>
+        internal void OnLogout() => OnLogout(new LogoutParams { Code = 10000 });
+
         internal void OnLogout(LogoutParams logoutParams)
             => Ptr.CallVFunc(1, RemoteInput.Struct(logoutParams));
 

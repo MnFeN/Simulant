@@ -2,7 +2,6 @@ using Lumina.Excel.Sheets;
 using Simulant.Core.Entity;
 using Simulant.Game;
 using Simulant.Game.Data;
-using Simulant.Game.FFCS.Application.Network;
 using Simulant.Game.FFCS.Client.Game;
 using Simulant.Game.FFCS.Client.Game.Control;
 using Simulant.Game.FFCS.Client.Game.Network;
@@ -151,7 +150,7 @@ namespace Simulant.Core.Zone
                 lobby = Framework.Instance.UIModule.AgentModule.Lobby.ThrowIfNull("无法获取大厅状态。");
                 // 进场可能在 ZoneInit 前失败，此时仍在标题，但已写入本机 ID。
                 if (!IsLoggingOut(lobby) && (!IsAtTitle() || Control.Instance().LocalPlayerEntityId == OfflineEntityId))
-                    lobby.LogoutCallbackInterface.OnLogout(new LogoutCallbackInterface.LogoutParams { Code = 10000 });
+                    lobby.LogoutCallbackInterface.OnLogout();
             });
 
             var clock = Stopwatch.StartNew();
