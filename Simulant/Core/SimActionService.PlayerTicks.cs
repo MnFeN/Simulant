@@ -35,10 +35,10 @@ namespace Simulant.Core
 
                 if (player != null && player.HP != 0)
                 {
-                    if (ReferenceEquals(PluginHost.Instance, _host))
-                        JobActionsBase.For(player.Job)?.OnUpdate(player);
+                    var actions = ReferenceEquals(PluginHost.Instance, _host) ? JobActionsBase.For(player.Job) : null;
+                    actions?.OnUpdate(player);
                     if (now >= nextAttack && TryAutoAttack(entities, player))
-                        nextAttack = now + AutoAttackInterval;
+                        nextAttack = now + (actions?.GetAutoAttackInterval(player, AutoAttackInterval) ?? AutoAttackInterval);
                 }
 
                 if (scheduler.IsRunning)
@@ -117,26 +117,13 @@ namespace Simulant.Core
             // todo: 治疗职业回蓝关联信仰（或直接用配置选项）
             var hp = (uint)Math.Min(maxHp, (ulong)currentHp + maxHp / (inCombat ? 100u : 10u));
             var mp = currentMp;
-            if (!HasAstralFire(player))
+            if (!PlayerActionRules.HasAstralFire(player))
                 mp = (uint)Math.Min(maxMp, (ulong)currentMp + (inCombat ? 200u : 600u));
             if (hp == currentHp && mp == currentMp)
                 return;
 
             player.SetNetworkVitals(hp, checked((ushort)mp));
             entities.CombatLog?.HealthAndMana(player);
-        }
-
-        private static bool HasAstralFire(Character player)
-        {
-            if (player.Job != Job.BLM || JobGaugeManager.InstancePtr == IntPtr.Zero)
-                return false;
-
-            var manager = JobGaugeManager.Instance();
-            var gauge = manager.BlackMage;
-            // 国服/国际服 7.58。
-            // GetActionCost 的黑魔法师分支按有符号数比较 ElementStance，大于零表示星极火。
-            return manager.ClassJobId.Get() == (byte)Job.BLM && manager.CurrentGauge == gauge.Ptr &&
-                gauge.ElementStance.Get() > 0;
         }
     }
 }

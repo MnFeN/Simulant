@@ -108,7 +108,11 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     break;
                 case ActionId.醒梦:
                     AddSelfStatus(player, effects, StatusId.醒梦, 21);
-                    ObserveStatus(player, StatusId.醒梦, onTick: member => ChangeMp(member, 550));
+                    ObserveStatus(player, StatusId.醒梦, onTick: member =>
+                    {
+                        if (!HasAstralFire(member))
+                            ChangeMp(member, 550);
+                    });
                     break;
                 case ActionId.铁壁:
                     // 国服效果参数低字节为减伤 -20。94 级特性把高字节的受治疗提高量设为 15。

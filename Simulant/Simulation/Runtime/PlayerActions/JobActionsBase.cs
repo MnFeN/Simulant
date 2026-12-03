@@ -55,6 +55,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         {
         }
 
+        internal virtual double GetAutoAttackInterval(Character player, double interval) => interval;
+
         internal virtual void OnAutoAttack()
         {
         }

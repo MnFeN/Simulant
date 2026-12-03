@@ -102,6 +102,18 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             return gauge.As<TGauge>();
         }
 
+        internal static bool HasAstralFire(Character player)
+        {
+            if (player.Job != Job.BLM || JobGaugeManager.InstancePtr == IntPtr.Zero)
+                return false;
+
+            var manager = JobGaugeManager.Instance();
+            var gauge = manager.BlackMage;
+            // 国服/国际服 7.58。
+            // GetActionCost 的黑魔法师分支按有符号数比较 ElementStance，大于零表示星极火。
+            return manager.ClassJobId == (byte)Job.BLM && manager.CurrentGauge == gauge.Ptr && gauge.ElementStance > 0;
+        }
+
         internal static void ResolvePlayerAction<TActionEnum>(Character player, ActionRequest request,
             Character animationTarget, List<ActionEffect> effects, TActionEnum actionId,
             IReadOnlyList<(Character Target, List<ActionEffect> Effects)> areaHits = null)
