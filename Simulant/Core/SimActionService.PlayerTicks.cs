@@ -36,7 +36,7 @@ namespace Simulant.Core
                 if (player != null && player.HP != 0)
                 {
                     if (ReferenceEquals(PluginHost.Instance, _host))
-                        JobActions.For(player.Job)?.OnUpdate(player);
+                        JobActionsBase.For(player.Job)?.OnUpdate(player);
                     if (now >= nextAttack && TryAutoAttack(entities, player))
                         nextAttack = now + AutoAttackInterval;
                 }

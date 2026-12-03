@@ -10,9 +10,10 @@ using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandle
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
 using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 
-namespace Simulant.Simulation.Runtime.PlayerActions
+namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
-    internal sealed class AstrologianActions : JobActions<AstrologianActions, AstrologianGauge, AstrologianActions.StatusId>
+    [DevState(Job.AST, DevState.Unchecked)]
+    internal sealed class AstrologianActions : JobActionsBase<AstrologianActions, AstrologianGauge, AstrologianActions.StatusId>
     {
         private enum ActionId : uint
         {
@@ -105,7 +106,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         private readonly StationaryStatus<StatusId> _命运之轮 = new StationaryStatus<StatusId>(StatusId.命运之轮);
         private readonly Dictionary<EntityIdentity, ulong> _大宇宙Damage = new Dictionary<EntityIdentity, ulong>();
 
-        private AstrologianActions() : base(Job.AST)
+        private AstrologianActions()
         {
         }
 

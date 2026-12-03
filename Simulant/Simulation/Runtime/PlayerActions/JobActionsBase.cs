@@ -10,21 +10,27 @@ using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
 namespace Simulant.Simulation.Runtime.PlayerActions
 {
     /// <summary>本机玩家的职业技能结算及其模拟生命周期。</summary>
-    internal abstract class JobActions
+    internal abstract class JobActionsBase
     {
-        // 遍历 JobActions<,,> 泛型的职业子类，构造字典
-        private static readonly Dictionary<Job, JobActions> ByJob = typeof(JobActions).Assembly.GetTypes()
+        private static readonly Dictionary<Job, (Type Type, DevState State)> JobTypes = typeof(JobActionsBase).Assembly.GetTypes()
             .Where(type => type.BaseType?.IsGenericType == true
-                && type.BaseType.GetGenericTypeDefinition() == typeof(JobActions<,,>))
-            .Select(type => (JobActions)type.GetProperty("Instance", 
-                BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.FlattenHierarchy).GetValue(null))
-            .ToDictionary(jobActions => jobActions.ClassJob);
+                && type.BaseType.GetGenericTypeDefinition() == typeof(JobActionsBase<,,>))
+            .Select(type => (Type: type, Attribute: GetDevStateAttribute(type)))
+            .ToDictionary(entry => entry.Attribute.Job, entry => (entry.Type, entry.Attribute.State));
 
-        protected Job ClassJob { get; }
+        // 首次取用职业行为时统一创建单例，完成动画锁登记。
+        private static readonly Lazy<Dictionary<Job, JobActionsBase>> Instances =
+            new Lazy<Dictionary<Job, JobActionsBase>>(() => JobTypes.ToDictionary(entry => entry.Key,
+                entry => (JobActionsBase)Activator.CreateInstance(entry.Value.Type, nonPublic: true)));
 
-        protected JobActions(Job job) => ClassJob = job;
+        protected static DevStateAttribute GetDevStateAttribute(Type type)
+            => type.GetCustomAttribute<DevStateAttribute>()
+                ?? throw new InvalidOperationException($"职业类 {type.Name} 缺少 {nameof(DevStateAttribute)} 特性。");
 
-        internal static JobActions For(Job job) => ByJob.TryGetValue(job, out var actions) ? actions : null;
+        internal static JobActionsBase For(Job job) => Instances.Value.TryGetValue(job, out var actions) ? actions : null;
+
+        internal static DevState GetDevState(Job job)
+            => JobTypes.TryGetValue(job, out var entry) ? entry.State : DevState.NotImplemented;
 
         /// <summary>处理职业技能请求。未实现的技能返回 false。</summary>
         internal abstract bool TryHandleAction(ActionRequest request);
@@ -54,9 +60,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         }
     }
 
-    /// <summary>为每个职业实现提供单例、量谱和开战状态清理。</summary>
-    internal abstract class JobActions<TJob, TGauge, TStatus> : JobActions
-        where TJob : JobActions<TJob, TGauge, TStatus>
+    /// <summary>为每个职业实现提供量谱访问和开战状态清理。</summary>
+    internal abstract class JobActionsBase<TJob, TGauge, TStatus> : JobActionsBase
+        where TJob : JobActionsBase<TJob, TGauge, TStatus>
         where TGauge : struct, IMemoryObject
         where TStatus : struct, Enum
     {
@@ -65,17 +71,36 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             .Where(field => !field.IsDefined(typeof(KeepOnSimStartAttribute), inherit: false))
             .Select(field => Convert.ToUInt16(field.GetRawConstantValue())));
 
-        /// <summary>由泛型类型初始化时调用职业类的私有无参构造函数，只创建一次。</summary>
-        internal static TJob Instance { get; } = (TJob)Activator.CreateInstance(typeof(TJob), nonPublic: true);
-
-        protected JobActions(Job job) : base(job)
-        {
-        }
+        internal static Job ClassJob { get; } = GetDevStateAttribute(typeof(TJob)).Job;
 
         protected TGauge GetGauge() => PlayerActionRules.GetGauge<TGauge>(ClassJob);
 
         internal sealed override void ClearStatusesOnSimStart(SimEntityManager entities, Character player)
             => entities.ClearPlayerStatuses(player, StatusesToClear);
+    }
+
+    internal enum DevState
+    {
+        /// <summary> 已验证无明显问题。</summary>
+        Checked,
+        /// <summary> 已实现，但缺乏完整验证。</summary>
+        Unchecked,
+        /// <summary> 未实现，或实现未完成。</summary>
+        NotImplemented
+    }
+
+    /// <summary>声明职业编号和开发进度，供职业注册和悬浮窗配色使用。</summary>
+    [AttributeUsage(AttributeTargets.Class, Inherited = false)]
+    internal sealed class DevStateAttribute : Attribute
+    {
+        internal Job Job { get; }
+        internal DevState State { get; }
+
+        public DevStateAttribute(Job job, DevState state)
+        {
+            Job = job;
+            State = state;
+        }
     }
 
     /// <summary>开始模拟时保留此职业状态。</summary>

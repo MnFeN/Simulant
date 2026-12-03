@@ -11,9 +11,10 @@ using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandle
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
 using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 
-namespace Simulant.Simulation.Runtime.PlayerActions
+namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
-    internal sealed class MachinistActions : JobActions<MachinistActions, MachinistGauge, MachinistActions.StatusId>
+    [DevState(Job.MCH, DevState.Unchecked)]
+    internal sealed class MachinistActions : JobActionsBase<MachinistActions, MachinistGauge, MachinistActions.StatusId>
     {
         private enum ActionId : uint
         {
@@ -84,7 +85,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         private SimActor _人偶;
         private bool _超档;
 
-        private MachinistActions() : base(Job.MCH)
+        private MachinistActions()
         {
             AddSpecialAnimationLock(ActionId.滚轮冲, 1.6f);
             AddSpecialAnimationLock(ActionId.铁臂拳, 1.6f);

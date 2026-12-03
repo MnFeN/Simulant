@@ -12,9 +12,10 @@ using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandle
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
 using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 
-namespace Simulant.Simulation.Runtime.PlayerActions
+namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
-    internal sealed class WhiteMageActions : JobActions<WhiteMageActions, WhiteMageGauge, WhiteMageActions.StatusId>
+    [DevState(Job.WHM, DevState.Checked)]
+    internal sealed class WhiteMageActions : JobActionsBase<WhiteMageActions, WhiteMageGauge, WhiteMageActions.StatusId>
     {
         private enum ActionId : uint
         {
@@ -83,7 +84,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         private const byte BellPetId = 33;
         private readonly PlayerHaste _神速咏唱Haste = new PlayerHaste();
 
-        private WhiteMageActions() : base(Job.WHM)
+        private WhiteMageActions()
         {
         }
 

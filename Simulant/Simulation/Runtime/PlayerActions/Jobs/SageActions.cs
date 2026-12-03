@@ -9,9 +9,10 @@ using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandle
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
 using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 
-namespace Simulant.Simulation.Runtime.PlayerActions
+namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
-    internal sealed class SageActions : JobActions<SageActions, SageGauge, SageActions.StatusId>
+    [DevState(Job.SGE, DevState.Unchecked)]
+    internal sealed class SageActions : JobActionsBase<SageActions, SageGauge, SageActions.StatusId>
     {
         private enum ActionId : uint
         {
@@ -95,7 +96,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         private const byte WeaponAttackType = 3;
         private const short AddersgallInterval = 20000;
 
-        private SageActions() : base(Job.SGE)
+        private SageActions()
         {
         }
 

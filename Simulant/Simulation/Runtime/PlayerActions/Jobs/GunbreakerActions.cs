@@ -8,9 +8,10 @@ using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandle
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
 using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 
-namespace Simulant.Simulation.Runtime.PlayerActions
+namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
-    internal sealed class GunbreakerActions : JobActions<GunbreakerActions, GunbreakerGauge, GunbreakerActions.StatusId>
+    [DevState(Job.GNB, DevState.Unchecked)]
+    internal sealed class GunbreakerActions : JobActionsBase<GunbreakerActions, GunbreakerGauge, GunbreakerActions.StatusId>
     {
         private enum ActionId : uint
         {
@@ -83,7 +84,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         };
         private SimScheduledAction _comboExpiry;
 
-        private GunbreakerActions() : base(Job.GNB)
+        private GunbreakerActions()
         {
             // 国服回放中的三段烈牙连击使用各自的回包动画锁。
             AddSpecialAnimationLock(ActionId.烈牙, 0.70f);

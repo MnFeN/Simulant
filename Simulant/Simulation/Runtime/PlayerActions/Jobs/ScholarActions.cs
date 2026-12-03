@@ -10,9 +10,10 @@ using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandle
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
 using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 
-namespace Simulant.Simulation.Runtime.PlayerActions
+namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
-    internal sealed class ScholarActions : JobActions<ScholarActions, ScholarGauge, ScholarActions.StatusId>
+    [DevState(Job.SCH, DevState.Unchecked)]
+    internal sealed class ScholarActions : JobActionsBase<ScholarActions, ScholarGauge, ScholarActions.StatusId>
     {
         private enum ActionId : uint
         {
@@ -104,7 +105,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         private Character _契约Target;
         private double _nextFairyHeal;
 
-        private ScholarActions() : base(Job.SCH)
+        private ScholarActions()
         {
         }
 

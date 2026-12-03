@@ -20,7 +20,7 @@ namespace Simulant.Core
         private SimScheduler _scheduler;
         private SimEntityManager _entities;
         private SimEntityManager _encounterEntities;
-        private JobActions _jobActions;
+        private JobActionsBase _jobActions;
         private ActionRequest _lastActionRequest;
         private (EntityIdentity Player, uint Sequence, Vector2 Position)? _castOrigin;
         private (EntityIdentity Player, ActionRequest Request)? _pendingCast;
@@ -282,7 +282,7 @@ namespace Simulant.Core
                 _scheduler.ScheduleAfter(0, () => ExecuteCapturedAction(player, request), "结算本机技能请求");
         }
 
-        private JobActions SelectJobActions(Job job) => _jobActions = JobActions.For(job);
+        private JobActionsBase SelectJobActions(Job job) => _jobActions = JobActionsBase.For(job);
 
         private void ExecuteCapturedAction(Character player, ActionRequest request)
         {
@@ -354,7 +354,7 @@ namespace Simulant.Core
                         ? _host.EntityProvider.GetMyself()
                         : null;
 
-                    var canWritePlayerState = player != null && ReferenceEquals(jobActions, JobActions.For(player.Job));
+                    var canWritePlayerState = player != null && ReferenceEquals(jobActions, JobActionsBase.For(player.Job));
                     jobActions.OnSimEnd(canWritePlayerState);
                 }
             }

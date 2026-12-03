@@ -9,9 +9,10 @@ using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandle
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
 using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 
-namespace Simulant.Simulation.Runtime.PlayerActions
+namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
-    internal sealed class DancerActions : JobActions<DancerActions, DancerGauge, DancerActions.StatusId>
+    [DevState(Job.DNC, DevState.Unchecked)]
+    internal sealed class DancerActions : JobActionsBase<DancerActions, DancerGauge, DancerActions.StatusId>
     {
         private enum ActionId : uint
         {
@@ -93,7 +94,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         private readonly Random _random = new Random();
         private readonly StationaryStatus<StatusId> _即兴表演 = new StationaryStatus<StatusId>(StatusId.即兴表演);
 
-        private DancerActions() : base(Job.DNC)
+        private DancerActions()
         {
         }
 

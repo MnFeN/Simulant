@@ -7,9 +7,10 @@ using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandle
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
 using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 
-namespace Simulant.Simulation.Runtime.PlayerActions
+namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
-    internal sealed class DragoonActions : JobActions<DragoonActions, DragoonGauge, DragoonActions.StatusId>
+    [DevState(Job.DRG, DevState.Unchecked)]
+    internal sealed class DragoonActions : JobActionsBase<DragoonActions, DragoonGauge, DragoonActions.StatusId>
     {
         private enum ActionId : uint
         {
@@ -61,7 +62,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         private const byte WeaponAttackType = 2;
         private SimScheduledAction _红莲龙血Expiry;
 
-        private DragoonActions() : base(Job.DRG)
+        private DragoonActions()
         {
             // 国服回放的位移动作使用技能各自的动画锁。
             AddSpecialAnimationLock(ActionId.回避跳跃, 0.8f);

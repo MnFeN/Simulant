@@ -11,9 +11,10 @@ using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandle
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
 using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 
-namespace Simulant.Simulation.Runtime.PlayerActions
+namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
-    internal sealed class PaladinActions : JobActions<PaladinActions, PaladinGauge, PaladinActions.StatusId>
+    [DevState(Job.PLD, DevState.Checked)]
+    internal sealed class PaladinActions : JobActionsBase<PaladinActions, PaladinGauge, PaladinActions.StatusId>
     {
         private enum ActionId : uint
         {
@@ -85,7 +86,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         private readonly StationaryStatus<StatusId> _武装戍卫 = new StationaryStatus<StatusId>(StatusId.武装戍卫);
         private SimScheduledAction _悔罪ComboExpiry;
 
-        private PaladinActions() : base(Job.PLD)
+        private PaladinActions()
         {
         }
 

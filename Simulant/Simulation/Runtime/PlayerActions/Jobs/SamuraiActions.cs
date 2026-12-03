@@ -6,9 +6,10 @@ using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandle
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
 using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 
-namespace Simulant.Simulation.Runtime.PlayerActions
+namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
-    internal sealed class SamuraiActions : JobActions<SamuraiActions, SamuraiGauge, SamuraiActions.StatusId>
+    [DevState(Job.SAM, DevState.Unchecked)]
+    internal sealed class SamuraiActions : JobActionsBase<SamuraiActions, SamuraiGauge, SamuraiActions.StatusId>
     {
         private enum ActionId : uint
         {
@@ -75,7 +76,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         private readonly StationaryStatus<StatusId> _默想 = new StationaryStatus<StatusId>(StatusId.默想);
         private readonly PlayerHaste _风花 = new PlayerHaste();
 
-        private SamuraiActions() : base(Job.SAM)
+        private SamuraiActions()
         {
             AddSpecialAnimationLock(ActionId.必杀剑_夜天, 0.8f);
         }

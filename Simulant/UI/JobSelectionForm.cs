@@ -1,8 +1,8 @@
 using Lumina.Excel.Sheets;
 using Simulant.Game.Data;
 using Simulant.Game.FFCS.Client.Game.Character;
+using Simulant.Simulation.Runtime.PlayerActions;
 using System;
-using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Linq;
@@ -14,28 +14,6 @@ namespace Simulant.UI
     {
         // 带边框的职业图标从 062101 开始，编号对应 ClassJob 行号。
         private const int JobIconBase = 62100;
-
-        private enum ImplementationStatus
-        {
-            Unimplemented,
-            Untested,
-            Implemented
-        }
-
-        private static readonly Dictionary<Job, ImplementationStatus> JobStatuses = new Dictionary<Job, ImplementationStatus>
-        {
-            [Job.PLD] = ImplementationStatus.Implemented,
-            [Job.WAR] = ImplementationStatus.Implemented,
-            [Job.DRK] = ImplementationStatus.Implemented,
-            [Job.GNB] = ImplementationStatus.Implemented,
-            [Job.WHM] = ImplementationStatus.Implemented,
-            [Job.AST] = ImplementationStatus.Untested,
-            [Job.DRG] = ImplementationStatus.Implemented,
-            [Job.MCH] = ImplementationStatus.Untested,
-            [Job.SMN] = ImplementationStatus.Implemented,
-            [Job.RDM] = ImplementationStatus.Untested,
-            [Job.PCT] = ImplementationStatus.Implemented
-        };
 
         private static readonly (int JobType, string Name)[] Roles =
         {
@@ -100,13 +78,13 @@ namespace Simulant.UI
                 Anchor = AnchorStyles.Left,
                 Margin = new Padding(0, spacing, 0, spacing)
             };
-            var implemented = MakeLabel("已实现", WorkbenchTheme.SmallFont, WorkbenchTheme.Green);
-            var untested = MakeLabel("未测试", WorkbenchTheme.SmallFont, WorkbenchTheme.Yellow);
+            var checkedLabel = MakeLabel("已检查", WorkbenchTheme.SmallFont, WorkbenchTheme.Green);
+            var uncheckedLabel = MakeLabel("未检查", WorkbenchTheme.SmallFont, WorkbenchTheme.Yellow);
             var legendMargin = new Padding(0, 0, spacing * 4, 0);
-            implemented.Margin = legendMargin;
-            untested.Margin = legendMargin;
-            legend.Controls.Add(implemented);
-            legend.Controls.Add(untested);
+            checkedLabel.Margin = legendMargin;
+            uncheckedLabel.Margin = legendMargin;
+            legend.Controls.Add(checkedLabel);
+            legend.Controls.Add(uncheckedLabel);
             legend.Controls.Add(MakeLabel("未实现", WorkbenchTheme.SmallFont, WorkbenchTheme.Red));
             layout.Controls.Add(legend, 0, 1);
             layout.SetColumnSpan(legend, 2);
@@ -145,7 +123,7 @@ namespace Simulant.UI
                 foreach (var row in jobs[jobType])
                 {
                     var job = (Job)row.RowId;
-                    JobStatuses.TryGetValue(job, out var status);
+                    var status = JobActionsBase.GetDevState(job);
                     var tile = new PickerButton
                     {
                         Text = row.Name.ExtractText(),
@@ -218,13 +196,13 @@ namespace Simulant.UI
                 Margin = Padding.Empty
             };
 
-        private static Color StatusColor(ImplementationStatus status)
+        private static Color StatusColor(DevState status)
         {
             switch (status)
             {
-                case ImplementationStatus.Implemented:
+                case DevState.Checked:
                     return WorkbenchTheme.Green;
-                case ImplementationStatus.Untested:
+                case DevState.Unchecked:
                     return WorkbenchTheme.Yellow;
                 default:
                     return WorkbenchTheme.Red;

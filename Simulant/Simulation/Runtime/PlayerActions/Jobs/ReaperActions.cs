@@ -9,9 +9,10 @@ using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandle
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
 using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 
-namespace Simulant.Simulation.Runtime.PlayerActions
+namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
-    internal sealed class ReaperActions : JobActions<ReaperActions, ReaperGauge, ReaperActions.StatusId>
+    [DevState(Job.RPR, DevState.Unchecked)]
+    internal sealed class ReaperActions : JobActionsBase<ReaperActions, ReaperGauge, ReaperActions.StatusId>
     {
         private enum ActionId : uint
         {
@@ -84,7 +85,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         private const byte WeaponAttackType = 1;
         private SimScheduledAction _夜游魂Expiry;
 
-        private ReaperActions() : base(Job.RPR)
+        private ReaperActions()
         {
         }
 

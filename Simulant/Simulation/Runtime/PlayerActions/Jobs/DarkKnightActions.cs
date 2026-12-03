@@ -10,9 +10,10 @@ using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandle
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
 using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 
-namespace Simulant.Simulation.Runtime.PlayerActions
+namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
-    internal sealed class DarkKnightActions : JobActions<DarkKnightActions, DarkKnightGauge, DarkKnightActions.StatusId>
+    [DevState(Job.DRK, DevState.Unchecked)]
+    internal sealed class DarkKnightActions : JobActionsBase<DarkKnightActions, DarkKnightGauge, DarkKnightActions.StatusId>
     {
         private enum ActionId : uint
         {
@@ -81,7 +82,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         private const byte WeaponAttackType = 1;
         private Character _lastEnemy;
 
-        private DarkKnightActions() : base(Job.DRK)
+        private DarkKnightActions()
         {
         }
 

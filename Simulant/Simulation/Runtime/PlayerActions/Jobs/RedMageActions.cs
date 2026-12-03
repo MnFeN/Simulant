@@ -8,9 +8,10 @@ using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandle
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
 using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 
-namespace Simulant.Simulation.Runtime.PlayerActions
+namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
-    internal sealed class RedMageActions : JobActions<RedMageActions, RedMageGauge, RedMageActions.StatusId>
+    [DevState(Job.RDM, DevState.Unchecked)]
+    internal sealed class RedMageActions : JobActionsBase<RedMageActions, RedMageGauge, RedMageActions.StatusId>
     {
         private enum ActionId : uint
         {
@@ -81,7 +82,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         private const byte WeaponAttackType = 2;
         private readonly Random _random = new Random();
 
-        private RedMageActions() : base(Job.RDM)
+        private RedMageActions()
         {
             AddSpecialAnimationLock(ActionId.移转, 0.8f);
         }

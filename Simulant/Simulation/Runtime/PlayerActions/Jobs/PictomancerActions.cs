@@ -13,9 +13,10 @@ using ActionRow = Lumina.Excel.Sheets.Action;
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
 using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 
-namespace Simulant.Simulation.Runtime.PlayerActions
+namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
-    internal sealed class PictomancerActions : JobActions<PictomancerActions, PictomancerGauge, PictomancerActions.StatusId>
+    [DevState(Job.PCT, DevState.Unchecked)]
+    internal sealed class PictomancerActions : JobActionsBase<PictomancerActions, PictomancerGauge, PictomancerActions.StatusId>
     {
         private enum ActionId : uint
         {
@@ -84,7 +85,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         private const string StarryFieldCircle = "s5p5_general_blue_01e1";
         private const byte MagicAttack = 5;
 
-        private PictomancerActions() : base(Job.PCT)
+        private PictomancerActions()
         {
             AddSpecialAnimationLock(ActionId.速涂, 0.8f);
         }
