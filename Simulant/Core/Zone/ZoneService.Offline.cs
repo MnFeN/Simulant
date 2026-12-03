@@ -84,6 +84,7 @@ namespace Simulant.Core.Zone
                 var data = GameDataService.Instance;
                 var spawn = CreateOfflinePlayerSpawn(data);
                 var setup = CreateOfflinePlayerSetup(data);
+                var questFlags = CreateOfflineQuestCompletionFlags(data);
                 var stats = CreateOfflinePlayerStats(data);
 
                 var gameDirectory = Path.GetDirectoryName(connection.Image.File.Path);
@@ -124,7 +125,7 @@ namespace Simulant.Core.Zone
                 token.ThrowIfCancellationRequested();
                 PacketDispatcher.HandleSpawnPlayerPacket(OfflineEntityId, spawn);
                 await WaitUntil(() => !Control.Instance().LocalPlayer.IsNull() && WarpInfo.Instance().State == 0 && lobby.LobbyUpdateStage == 1, "本机角色与入区界面就绪");
-                InFrame(FinishOfflineEntry);
+                InFrame(() => FinishOfflineEntry(data, questFlags));
                 _host.CompleteEntityWorldChange();
             });
         }
@@ -150,7 +151,9 @@ namespace Simulant.Core.Zone
                 lobby = Framework.Instance.UIModule.AgentModule.Lobby.ThrowIfNull("无法获取大厅状态。");
                 // 进场可能在 ZoneInit 前失败，此时仍在标题，但已写入本机 ID。
                 if (!IsLoggingOut(lobby) && (!IsAtTitle() || Control.Instance().LocalPlayerEntityId == OfflineEntityId))
+                {
                     lobby.LogoutCallbackInterface.OnLogout();
+                }
             });
 
             var clock = Stopwatch.StartNew();
@@ -224,10 +227,6 @@ namespace Simulant.Core.Zone
 
         private static unsafe PlayerSetupPacket CreateOfflinePlayerSetup(GameDataService data)
         {
-            var index = data.GetSheet<ClassJob>().GetRow((uint)OfflineJob).ExpArrayIndex;
-            if ((uint)index >= 35)
-                throw new InvalidOperationException("骑士的职业等级索引超出本机角色初始化范围。");
-
             var setup = new PlayerSetupPacket
             {
                 ContentId = OfflineCharacterProfile.SimCharacterId,
@@ -238,12 +237,66 @@ namespace Simulant.Core.Zone
                 Tribe = 1,
                 ClassJobId = (byte)OfflineJob
             };
-            setup.ClassJobLevels[index] = OfflineLevel;
+
+            for (var i = 0; i < PlayerSetupPacket.ClassJobLevelCount; i++)
+                setup.ClassJobLevels[i] = OfflineLevel;
+
+            new Span<byte>(setup.OrnamentUnlocks, PlayerSetupPacket.OrnamentUnlockByteCount).Fill(byte.MaxValue);
+            new Span<byte>(setup.GlassesStyleUnlocks, PlayerSetupPacket.GlassesStyleUnlockByteCount).Fill(byte.MaxValue);
+            new Span<byte>(setup.AetheryteUnlocks, PlayerSetupPacket.AetheryteUnlockByteCount).Fill(byte.MaxValue);
+            new Span<byte>(setup.HowToUnlocks, PlayerSetupPacket.HowToUnlockByteCount).Fill(byte.MaxValue);
+            new Span<byte>(setup.OrchestrionRollUnlocks, PlayerSetupPacket.OrchestrionRollUnlockByteCount).Fill(byte.MaxValue);
+
+            // 客户端按置位数统计持有数量，这三组只填写现有的收藏条目。
+            var mounts = new Span<byte>(setup.MountUnlocks, PlayerSetupPacket.MountUnlockByteCount);
+            foreach (var mount in data.GetSheet<Mount>())
+                if (mount.RowId != 0 && mount.ModelChara.RowId != 0)
+                    SetOfflineUnlock(mounts, (uint)mount.Order);
+
+            var companions = new Span<byte>(setup.CompanionUnlocks, PlayerSetupPacket.CompanionUnlockByteCount);
+            foreach (var companion in data.GetSheet<Companion>())
+                if (companion.RowId != 0 && companion.Model.RowId != 0)
+                    SetOfflineUnlock(companions, companion.RowId);
+
+            // IsTripleTriadCardUnlocked 使用卡片数据的 Unknown0 索引。
+            var cards = new Span<byte>(setup.TripleTriadCardUnlocks, PlayerSetupPacket.TripleTriadCardUnlockByteCount);
+            foreach (var card in data.GetSheet<TripleTriadCardResident>())
+                if (card.RowId != 0 && card.TripleTriadCardRarity.RowId != 0)
+                    SetOfflineUnlock(cards, card.Unknown0);
+
+            for (var i = 0; i < PlayerSetupPacket.UnlockLinkByteCount; i++)
+                setup.UnlockLinks[i] = byte.MaxValue;
+
+            for (var i = 0; i < PlayerSetupPacket.InstanceContentUnlockByteCount; i++)
+                setup.InstanceContentUnlocks[i] = byte.MaxValue;
+            for (var i = 0; i < PlayerSetupPacket.MiscContentUnlockByteCount; i++)
+                setup.MiscContentUnlocks[i] = byte.MaxValue;
+
             var name = PacketCodec.EncodeActorName(OfflineName);
             for (var i = 0; i < name.Length; i++)
                 setup.Name[i] = name[i];
 
             return setup;
+        }
+
+        private static void SetOfflineUnlock(Span<byte> flags, uint index)
+        {
+            var offset = (int)(index >> 3);
+            if (offset < flags.Length)
+                flags[offset] |= (byte)(1 << (int)(index & 7));
+        }
+
+        private static unsafe QuestCompletionFlags CreateOfflineQuestCompletionFlags(GameDataService data)
+        {
+            var completion = new QuestCompletionFlags();
+            foreach (var quest in data.GetSheet<Quest>())
+            {
+                var questId = (ushort)quest.RowId;
+                var offset = questId >> 3;
+                if (questId != 0 && offset < QuestCompletionFlags.ByteCount)
+                    completion.Flags[offset] |= (byte)(0x80 >> (questId & 7));
+            }
+            return completion;
         }
 
         private static unsafe PlayerStatsPacket CreateOfflinePlayerStats(GameDataService data)
@@ -291,7 +344,7 @@ namespace Simulant.Core.Zone
             control.LocalPlayerEntityId.Set(OfflineEntityId);
         }
 
-        private static void FinishOfflineEntry()
+        private static void FinishOfflineEntry(GameDataService data, QuestCompletionFlags questFlags)
         {
             var ui = Framework.Instance.UIModule;
             var uiInterface = ui.Ptr.As<UIModuleInterface>();
@@ -305,8 +358,16 @@ namespace Simulant.Core.Zone
                 hotbar.LoadSavedHotbar((uint)OfflineJob, index);
 
             uiInterface.GetAddonConfig().ApplyHudLayout();
-            SetPlayerMainhand(OfflineEntityId, JobEquipment.Sets[OfflineJob].MainhandItemId);
+            var equipment = JobEquipment.Sets[OfflineJob];
+            SetPlayerWeaponItems(OfflineEntityId, equipment.MainhandItemId, equipment.OffhandItemId);
             PacketDispatcher.HandleActorControl(OfflineEntityId, ActorControlCategory.ZoneIn, 0, 0, 0, 0, 0, 0, 0, 0, EmptyEntityId, 0);
+
+            foreach (var item in data.GetSheet<McGuffin>())
+                if (item.RowId != 0 && item.RowId <= byte.MaxValue && item.UIData.RowId != 0)
+                    PacketDispatcher.HandleActorControl(OfflineEntityId, ActorControlCategory.UnlockMcGuffin, 0, item.RowId, 1, 0, 0, 0, 0, 0, EmptyEntityId, 0);
+
+            PacketDispatcher.HandleQuestCompletionFlags(questFlags);
+            uiInterface.EnableChatInput();
             ui.FadeMiddle(false, 1);
         }
     }

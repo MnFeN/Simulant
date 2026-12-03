@@ -19,6 +19,15 @@ namespace Simulant.Game.FFCS.Client.Network
         internal static void HandlePlayerSetupPacket(uint targetId, PlayerSetupPacket packet)
             => HandlePlayerSetupPacketFuncPtr.Call(targetId, RemoteInput.Struct(packet));
 
+        // FFCS 未声明。国服 7.58、7.59，国际服 7.58。
+        // 从 Zone IPC 的任务完成记录分支定位接收位图和长度的调用。
+        // 它填充 QuestManager._completedQuests，并通过 RaptureAtkModule 请求刷新主菜单。
+        [SigPattern("48 83 EC 28 4C 8B C1 48 81 FA ? ? ? ? 0F 85 ? ? ? ? 48 8D 05 ? ? ? ? B9 05 00 00 00")]
+        internal static IntPtr HandleQuestCompletionFlagsFuncPtr { get; set; }
+
+        internal static void HandleQuestCompletionFlags(QuestCompletionFlags flags)
+            => HandleQuestCompletionFlagsFuncPtr.Call(RemoteInput.Struct(flags), (ulong)QuestCompletionFlags.ByteCount);
+
         // FFCS 未声明。国服/国际服 7.58。
         // Zone IPC 分发的 PlayerClassInfo 分支直接调用此入口。
         // 它更新 PlayerState 的职业和等级，并向 UIModule 发出 ClassJobChange 通知。

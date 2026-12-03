@@ -25,6 +25,12 @@ namespace Simulant.Game.FFCS.Client.UI
         internal UIInputData GetUIInputData() 
             => Ptr.CallVFunc<IntPtr>(81).As<UIInputData>();
 
+        // FFCS 未声明。国服 7.58、7.59，国际服 7.58。
+        // AgentLobby 原生登出使用虚槽 2 清除输入掩码，该入口按 ushort 掩码更新 UIInputModule。
+        // 沿 UIInputModule 检查 CMD_CHAT 的路径确认掩码 2 控制聊天键位。
+        internal void EnableChatInput()
+            => Ptr.CallVFunc(2, (ushort)2, true);
+
         internal void HandlePacket(UIModulePacketType type, uint uintParam, IntPtr packet)
             => Ptr.CallVFunc(125, (int)type, uintParam, packet);
     }

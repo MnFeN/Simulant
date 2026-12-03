@@ -3061,6 +3061,12 @@ namespace Simulant.Game
         ShowTreasureItem = 0x0835,
 
         /// <summary>
+        /// 更新重要物品的解锁状态。<br />
+        /// a2 为 McGuffin 行号，a3 非零解锁，零取消解锁。
+        /// </summary>
+        UnlockMcGuffin = 0x08CB,
+
+        /// <summary>
         /// FATE 对象交互资格。<br />
         /// a1：对象 EntityId。<br />
         /// a2：<br />
