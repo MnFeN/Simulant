@@ -339,6 +339,7 @@ namespace Simulant.Core.Zone
             {
                 _initialState = null;
                 _originalMainhand = null;
+                _originalOffhand = null;
                 _returnState = TerritoryReturnState.InPlace;
             }
         }

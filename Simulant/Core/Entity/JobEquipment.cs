@@ -42,7 +42,7 @@ namespace Simulant.Core.Entity
                 [Job.PCT] = (841, 51020, 0), // 绘灵法师；幻境圆笔·秘影
             };
 
-        internal static (ulong Mainhand, ulong Offhand, uint MainhandItemId) GetWeapons(ClassJob job)
+        internal static (ulong Mainhand, ulong Offhand, uint MainhandItemId, uint OffhandItemId) GetWeapons(ClassJob job)
         {
             if (Sets.TryGetValue((Job)job.RowId, out var set))
                 return GetWeapons(set.MainhandItemId, set.OffhandItemId);
@@ -71,22 +71,22 @@ namespace Simulant.Core.Entity
             return GetWeapons(weapon.Value.RowId, job.ItemStartingWeaponOffHand.RowId);
         }
 
-        private static (ulong Mainhand, ulong Offhand, uint MainhandItemId) GetWeapons(uint mainhandItemId, uint offhandItemId)
+        private static (ulong Mainhand, ulong Offhand, uint MainhandItemId, uint OffhandItemId) GetWeapons(uint mainhandItemId, uint offhandItemId)
         {
             var items = GameDataService.Instance.GetSheet<Item>();
             var mainhand = items.GetRow(mainhandItemId);
             var offhand = items.GetRowOrDefault(offhandItemId)?.ModelMain ?? 0;
-            return (mainhand.ModelMain, offhand != 0 ? offhand : mainhand.ModelSub, mainhandItemId);
+            return (mainhand.ModelMain, offhand != 0 ? offhand : mainhand.ModelSub, mainhandItemId, offhandItemId);
         }
 
-        // 将当前物品数据转成原生更新包，供模拟切职后还原主手的完整数据（镶嵌等）。
-        internal static unsafe InventoryItemPacket CaptureMainhand()
+        // 将当前物品数据转成原生更新包，供模拟切职后还原装备的完整数据（镶嵌等）。
+        internal static unsafe InventoryItemPacket CaptureEquippedItem(ushort slot)
         {
-            var item = InventoryManager.Instance().GetInventoryContainer(InventoryType.EquippedItems).GetInventorySlot(0);
+            var item = InventoryManager.Instance().GetInventoryContainer(InventoryType.EquippedItems).GetInventorySlot(slot);
             var packet = new InventoryItemPacket
             {
                 InventoryType = (ushort)InventoryType.EquippedItems,
-                Slot = 0,
+                Slot = slot,
                 Quantity = item.GetQuantity(),
                 ItemId = item.ItemId,
                 CrafterContentId = item.CrafterContentId,
@@ -113,7 +113,7 @@ namespace Simulant.Core.Entity
             if (!Sets.TryGetValue(job, out var set))
                 return false;
 
-            var (mainhand, offhand, _) = GetWeapons(set.MainhandItemId, set.OffhandItemId);
+            var (mainhand, offhand, _, _) = GetWeapons(set.MainhandItemId, set.OffhandItemId);
             common.MainhandWeaponModel = mainhand;
             common.OffhandWeaponModel = offhand;
 

@@ -17,8 +17,12 @@ namespace Simulant.Core.Zone
 {
     internal sealed partial class ZoneService
     {
+        private const ushort MainhandInventorySlot = 0;
+        private const ushort OffhandInventorySlot = 1;
+
         private bool _playerJobChangePending;
         private InventoryItemPacket? _originalMainhand;
+        private InventoryItemPacket? _originalOffhand;
 
         private static (Job Job, ulong Mainhand, ulong Offhand) CapturePlayerJob(Character player)
         {
@@ -44,11 +48,8 @@ namespace Simulant.Core.Zone
             SetPlayerWeapons(player, original.Mainhand, original.Offhand);
             lock (_stateGate)
             {
-                if (_originalMainhand is InventoryItemPacket mainhand)
-                {
-                    PacketDispatcher.HandleInventoryItemUpdatePacket(player.Id, mainhand);
-                    _originalMainhand = null;
-                }
+                RestorePlayerWeaponItem(player.Id, ref _originalMainhand);
+                RestorePlayerWeaponItem(player.Id, ref _originalOffhand);
             }
         }
 
@@ -70,11 +71,14 @@ namespace Simulant.Core.Zone
                 }
 
                 lock (_stateGate)
-                    _originalMainhand = _originalMainhand ?? JobEquipment.CaptureMainhand();
+                {
+                    _originalMainhand = _originalMainhand ?? JobEquipment.CaptureEquippedItem(MainhandInventorySlot);
+                    _originalOffhand = _originalOffhand ?? JobEquipment.CaptureEquippedItem(OffhandInventorySlot);
+                }
 
                 ChangePlayerClassJob(player, job);
                 SetPlayerWeapons(player, weapons.Mainhand, weapons.Offhand);
-                SetPlayerMainhand(player.Id, weapons.MainhandItemId);
+                SetPlayerWeaponItems(player.Id, weapons.MainhandItemId, weapons.OffhandItemId);
             });
         }
 
@@ -111,15 +115,30 @@ namespace Simulant.Core.Zone
             }
         }
 
-        private static void SetPlayerMainhand(uint playerId, uint itemId)
-            => PacketDispatcher.HandleInventoryItemUpdatePacket(playerId, new InventoryItemPacket
+        private static void RestorePlayerWeaponItem(uint playerId, ref InventoryItemPacket? original)
+        {
+            if (original is InventoryItemPacket item)
             {
-                InventoryType = (ushort)InventoryType.EquippedItems,
-                Slot = 0,
-                Quantity = 1,
-                ItemId = itemId,
-                Condition = 30000
-            });
+                PacketDispatcher.HandleInventoryItemUpdatePacket(playerId, item);
+                original = null;
+            }
+        }
+
+        private static void SetPlayerWeaponItems(uint playerId, uint mainhandItemId, uint offhandItemId)
+        {
+            void SetItem(ushort slot, uint itemId)
+                => PacketDispatcher.HandleInventoryItemUpdatePacket(playerId, new InventoryItemPacket
+                {
+                    InventoryType = (ushort)InventoryType.EquippedItems,
+                    Slot = slot,
+                    Quantity = itemId == 0 ? 0u : 1u,
+                    ItemId = itemId,
+                    Condition = itemId == 0 ? (ushort)0 : (ushort)30000
+                });
+
+            SetItem(MainhandInventorySlot, mainhandItemId);
+            SetItem(OffhandInventorySlot, offhandItemId);
+        }
 
         private static void SetPlayerWeapons(Character player, ulong mainhand, ulong offhand)
         {

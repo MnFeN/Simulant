@@ -238,7 +238,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         private static SimActor FindEncounterActor(Character target)
             => PluginHost.Instance.PlayerActions.EncounterEntities?.FindActor(target);
 
-        private static void AddControlStatus(Character player, Character target, List<ActionEffect> effects,
+        internal static void AddControlStatus(Character player, Character target, List<ActionEffect> effects,
             StatusId status, float duration, byte param = 0)
         {
             var actor = FindEncounterActor(target);

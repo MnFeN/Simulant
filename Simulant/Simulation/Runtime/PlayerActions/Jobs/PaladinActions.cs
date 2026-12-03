@@ -20,9 +20,11 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         {
             先锋剑 = 9,
             暴乱剑 = 15,
+            盾牌猛击 = 16,
             战逃反应 = 20,
             壁垒 = 22,
             厄运流转 = 23,
+            投盾 = 24,
             保护 = 27,
             钢铁信念 = 28,
             神圣领域 = 30,
@@ -119,6 +121,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
                     AddDamage(effects, request);
                     AddWeaponCombo(effects, action);
+                    Set悔罪ComboStep(player, 0);
                     break;
                 case ActionId.暴乱剑:
                     if (!TryGetEnemy(player, request, out target))
@@ -130,6 +133,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         AddMpRecovery(player, effects, 1000);
                         AddWeaponCombo(effects, action, comboSucceeded: true);
                     }
+                    Set悔罪ComboStep(player, 0);
                     break;
                 case ActionId.王权剑:
                     if (!TryGetEnemy(player, request, out target))
@@ -142,11 +146,13 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         AddSourceStatus(player, effects, StatusId.神圣魔法效果提高, 30);
                         AddWeaponCombo(effects, action, comboSucceeded: true);
                     }
+                    Set悔罪ComboStep(player, 0);
                     break;
                 case ActionId.全蚀斩:
                     areaHits = AddAreaDamage(player, request);
                     if (areaHits.Length != 0)
                         AddWeaponCombo(areaHits[0].Effects, action);
+                    Set悔罪ComboStep(player, 0);
                     break;
                 case ActionId.日珥斩:
                     areaHits = AddAreaDamage(player, request);
@@ -156,6 +162,24 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         AddSourceStatus(player, areaHits[0].Effects, StatusId.神圣魔法效果提高, 30);
                         AddWeaponCombo(areaHits[0].Effects, action, comboSucceeded: true);
                     }
+                    Set悔罪ComboStep(player, 0);
+                    break;
+                case ActionId.投盾:
+                    if (!TryGetEnemy(player, request, out target))
+                        return true;
+
+                    AddDamage(effects, request);
+                    break;
+                case ActionId.盾牌猛击:
+                    if (!TryGetEnemyInRange(player, request, out target))
+                        return true;
+
+                    AddDamage(effects, request);
+                    GeneralActions.AddControlStatus(player, target, effects, GeneralActions.StatusId.眩晕, 6);
+                    var combo = ActionManager.Instance.Combo;
+                    combo.Timer.Set(0);
+                    combo.Action.Set(0);
+                    Set悔罪ComboStep(player, 0);
                     break;
                 case ActionId.战逃反应:
                     // 国服回放中战逃反应直接对自身附加状态，并以来源效果附加沥血剑预备。
@@ -244,7 +268,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     ChangeMp(player, -mpCost);
                     ConsumeStatusStack(player, StatusId.安魂祈祷);
                     RemoveStatus(player, StatusId.悔罪预备);
-                    Advance悔罪Combo(player, 1);
+                    Set悔罪ComboStep(player, 1);
                     break;
                 case ActionId.信念之剑:
                     if (!TryGetEnemySpell(player, request, out target, out mpCost) ||
@@ -255,7 +279,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     AddSourceHealing(player, areaHits[0].Effects, SpellHealing);
                     ChangeMp(player, -mpCost);
                     ConsumeStatusStack(player, StatusId.安魂祈祷);
-                    Advance悔罪Combo(player, 2);
+                    Set悔罪ComboStep(player, 2);
                     break;
                 case ActionId.真理之剑:
                     if (!TryGetEnemySpell(player, request, out target, out mpCost) ||
@@ -266,7 +290,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     AddSourceHealing(player, areaHits[0].Effects, SpellHealing);
                     ChangeMp(player, -mpCost);
                     ConsumeStatusStack(player, StatusId.安魂祈祷);
-                    Advance悔罪Combo(player, 3);
+                    Set悔罪ComboStep(player, 3);
                     break;
                 case ActionId.英勇之剑:
                     if (!TryGetEnemySpell(player, request, out target, out mpCost) ||
@@ -278,7 +302,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     ChangeMp(player, -mpCost);
                     ConsumeStatusStack(player, StatusId.安魂祈祷);
                     AddSourceStatus(player, areaHits[0].Effects, StatusId.荣耀之剑预备, 30);
-                    Advance悔罪Combo(player, 0);
+                    Set悔罪ComboStep(player, 0);
                     break;
                 case ActionId.荣耀之剑:
                     if (!TryGetEnemy(player, request, out target) || !RequireStatus(player, request, StatusId.荣耀之剑预备))
@@ -393,9 +417,13 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             return false;
         }
 
-        private void Advance悔罪Combo(Character player, byte next)
+        private void Set悔罪ComboStep(Character player, byte next)
         {
             var gauge = GetGauge();
+            // 仅有悔罪预备时尚未进入连段，无需更新量谱。
+            if (next == 0 && gauge.ConfiteorComboStep == 0)
+                return;
+
             // 国服回放中，悔罪、信念之剑、真理之剑各同步 30 秒及阶段 1、2、3，英勇之剑归零。
             // 从 JobGaugeManager 的骑士对象沿技能可用性虚函数可见只比较连段阶段，忠义值无需修改。
             gauge.ConfiteorComboTimer.Set(next == 0 ? (ushort)0 : ComboDurationMilliseconds);
