@@ -127,6 +127,7 @@ namespace Simulant.UI
         {
             var menu = new ContextMenuStripEx(components) { ShowImageMargin = false };
             menu.Items.Add("配置", null, btnConfiguration_Click);
+            menu.Items.Add("解除卡死", null, (_, __) => _host.ResetPlayerConditions());
             var update = new ToolStripMenuItem("更新");
             update.DropDownItems.Add("检查更新", null, async (_, __) => await _host.Updater.CheckAsync());
             update.DropDownItems.Add("安装更新", null, async (_, __) => await _host.Updater.InstallAsync());
@@ -209,6 +210,9 @@ namespace Simulant.UI
                     break;
                 case "retry":
                     action = presetControl.RetryCurrentSession;
+                    break;
+                case "fix":
+                    action = _host.ResetPlayerConditions;
                     break;
                 case "a":
                 case "action":

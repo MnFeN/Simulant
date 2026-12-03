@@ -33,6 +33,9 @@ namespace Simulant.Game.FFCS.Client.UI
 
         internal void HandlePacket(UIModulePacketType type, uint uintParam, IntPtr packet)
             => Ptr.CallVFunc(125, (int)type, uintParam, packet);
+
+        internal void ToggleUi(UiFlags flags, bool enable, bool disableTransition = true)
+            => Ptr.CallVFunc(159, (int)flags, enable, disableTransition);
     }
 
     internal enum UIModulePacketType

@@ -1,6 +1,7 @@
 ﻿using System;
 using Simulant.Game.FFCS.Client.Game.InstanceContent;
 using Simulant.Game.FFCS.Client.Game.Network;
+using Simulant.Game.FFCS.STD;
 
 namespace Simulant.Game.FFCS.Client.Game.Event
 {
@@ -27,6 +28,32 @@ namespace Simulant.Game.FFCS.Client.Game.Event
 
         // [FieldOffset(0x160)] public LuaActorModule LuaActorModule;
         public MemoryField<int> LoadState => Ptr.Field<int>(0x3F18); //0=Exd, 1=EventHandler, 2=Director, 3=LuaActor, 4=EventScene, 5=Idle?, 6=Ready?
+
+        // FFCS 未声明。国服 7.59。
+        // 从 TargetSystem.OpenObjectInteraction 的事件忙判定定位队列长度。
+        // 沿 PacketDispatcher.HandleEventFinishPacket 核对队首读取和出队，每个块存一个 EventState。
+        internal StdDeque ActiveEvents => Ptr.Read<StdDeque>(0x3F58);
+
+        internal EventState EventState1 => Ptr.As<EventState>(0x3F80);
+        internal EventState EventState2 => Ptr.As<EventState>(0x3FE0);
+
+        /// <summary>
+        /// When EventHandlerSelector is active, this function is used to select specific event handler to interact with.
+        /// </summary>
+        /// <param name="index">Index of the option in EventHandlerSelector singleton.</param>
+        [SigPattern("E8 * * * * 89 AE ? ? ? ? 80 BE")]
+        internal static IntPtr InteractWithHandlerFromSelectorFuncPtr { get; set; }
+
+        internal void InteractWithHandlerFromSelector(int index)
+            => InteractWithHandlerFromSelectorFuncPtr.Call(Ptr, index);
+
+        // FFCS 未声明。国服 7.59。
+        // 从 PacketDispatcher.HandleEventFinishPacket 跟踪到收尾队列，再沿事件更新找到消费入口。
+        // 该入口逐项恢复 TargetSystem 的交互状态并移除已结束记录。
+        [SigPattern("48 89 5C 24 ? 57 48 83 EC ? 48 83 B9 ? ? ? ? 00 48 8B D9 BF 00 00 00 E0")]
+        internal static IntPtr ClearFinishedEventsFuncPtr { get; set; }
+
+        internal void ClearFinishedEvents() => ClearFinishedEventsFuncPtr.Call(Ptr);
 
         // FFCS 未声明。国服/国际服 7.58。
         // 客户端的 MapEffect 处理分四层。

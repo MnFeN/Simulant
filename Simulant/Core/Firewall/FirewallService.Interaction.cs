@@ -9,7 +9,7 @@ namespace Simulant.Core.Firewall
         private Patch _interactionPatch;
 
         private static Patch CreateObjectInteractionPatch()
-            => Patch.Overwrite(() => TargetSystem.InteractWithObjectFuncPtr, Patch.ReturnZero);
+            => Patch.Overwrite(() => TargetSystem.InteractWithObjectFuncPtr, Patch.ReturnZero, warnOnByteMismatch: false);
 
         private void EnableInteractionHook()
         {

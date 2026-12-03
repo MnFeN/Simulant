@@ -28,4 +28,20 @@ namespace Simulant.Game.FFCS.Client.UI
         internal void FadeMiddle(bool toBlack, uint frames)
             => Ptr.CallVFunc(toBlack ? 149 : 148, 0u, frames, 1u, (byte)0, 0u);
     }
+
+    [Flags]
+    internal enum UiFlags
+    {
+        None = 0,
+        Shortcuts = 1 << 0, // disable ui shortcuts
+        Hud = 1 << 1,
+        Nameplates = 1 << 2,
+        Chat = 1 << 3,
+        ActionBars = 1 << 4,
+        Unk32 = 1 << 5, // same as 1 ?
+        TargetInfo = 1 << 6, // + disable system menu / ESC key
+
+        // 项目组合掩码，用于统一恢复临时隐藏的界面。
+        All = Shortcuts | Hud | Nameplates | Chat | ActionBars | Unk32 | TargetInfo
+    }
 }

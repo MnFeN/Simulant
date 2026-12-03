@@ -25,6 +25,9 @@ namespace Simulant.Game
         /// <summary>直接覆写模式下补齐 NOP 后的完整字节。</summary>
         private readonly byte[] _overwriteBytes;
 
+        /// <summary>是否通过回调记录覆写范围的字节差异。</summary>
+        private readonly bool _warnOnByteMismatch;
+
         /// <summary>代码洞模式下的总分配字节数，包含调用方预留的数据区。</summary>
         private readonly int _caveSize;
 
@@ -80,8 +83,9 @@ namespace Simulant.Game
         /// <summary>创建直接覆写补丁，在构造时用 NOP 补齐剩余覆盖范围。</summary>
         /// <param name="ptrSelector">直接引用静态地址属性的表达式。该属性用 <see cref="SigPatternAttribute"/> 定位，并用 <see cref="PatchAttribute"/> 声明覆盖范围。</param>
         /// <param name="overwriteBytes">从覆盖范围起点开始写入的机器码。省略、传空值或空数组时整段填 NOP。</param>
-        internal static Patch Overwrite(Expression<Func<IntPtr>> ptrSelector, byte[] overwriteBytes = null)
-            => new Patch(ptrSelector, overwriteBytes);
+        /// <param name="warnOnByteMismatch">字节不一致时是否生成警告日志。</param>
+        internal static Patch Overwrite(Expression<Func<IntPtr>> ptrSelector, byte[] overwriteBytes = null, bool warnOnByteMismatch = true)
+            => new Patch(ptrSelector, overwriteBytes, warnOnByteMismatch: warnOnByteMismatch);
 
         /// <summary>创建代码洞补丁。启用时先写入代码洞，再将目标入口改为跳转。</summary>
         /// <param name="ptrSelector">直接引用静态地址属性的表达式。该属性用 <see cref="SigPatternAttribute"/> 定位，并用 <see cref="PatchAttribute"/> 声明覆盖范围。</param>
@@ -91,13 +95,15 @@ namespace Simulant.Game
             => new Patch(ptrSelector, null, caveSize, buildCave ?? throw new ArgumentNullException(nameof(buildCave)));
 
         /// <summary>捕获当前内存实例和目标属性，准备覆写字节，启用时绑定地址。</summary>
-        private Patch(Expression<Func<IntPtr>> ptrSelector, byte[] overwriteBytes = null, int caveSize = 0, Func<Patch, byte[]> buildCave = null)
+        private Patch(Expression<Func<IntPtr>> ptrSelector, byte[] overwriteBytes = null, int caveSize = 0,
+            Func<Patch, byte[]> buildCave = null, bool warnOnByteMismatch = true)
         {
             Memory = GameInterop.Connection?.Memory;
             _ptrProperty = (PropertyInfo)((MemberExpression)ptrSelector.Body).Member;
             _metadata = _ptrProperty.GetCustomAttribute<PatchAttribute>()
                 ?? throw new InvalidOperationException($"属性 {_ptrProperty.Name} 缺少 [Patch] 标注。");
             _overwriteBytes = buildCave == null ? PadWithNops(overwriteBytes ?? Array.Empty<byte>(), _metadata.Length) : null;
+            _warnOnByteMismatch = warnOnByteMismatch;
             _caveSize = caveSize;
             _buildCave = buildCave;
         }
@@ -264,7 +270,7 @@ namespace Simulant.Game
             var length = expected.Count;
             var actual = Memory.ReadBytes(target, length);
 
-            if (!actual.SequenceEqual(expected))
+            if ((logWarning == null || _warnOnByteMismatch) && !actual.SequenceEqual(expected))
             {
                 var actualWithContext = actual;
                 try

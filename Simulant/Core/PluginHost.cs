@@ -5,7 +5,13 @@ using Simulant.Core.Zone;
 using Simulant.Game;
 using Simulant.Game.Data;
 using Simulant.Game.FFCS.Client.Game;
+using Simulant.Game.FFCS.Client.Game.Event;
 using Simulant.Game.FFCS.Client.Game.UI;
+using Simulant.Game.FFCS.Client.Network;
+using Simulant.Game.FFCS.Client.System.Framework;
+using Simulant.Game.FFCS.Client.UI;
+using Simulant.Game.FFCS.Component.GUI;
+using GameControl = Simulant.Game.FFCS.Client.Game.Control.Control;
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
 using TerritoryType = Lumina.Excel.Sheets.TerritoryType;
 using Simulant.Simulation.Runtime;
@@ -215,6 +221,129 @@ namespace Simulant.Core
         {
             lock (_initLock)
                 PlayerActions.ChangeSimPlayerJob(job, level);
+        }
+
+        /// <summary>
+        /// 用于统一尝试解除预期行为以外的操作（如切换职业、排本、小水晶传送等）造成的防火墙状态卡死。
+        /// </summary>
+        internal void ResetPlayerConditions()
+        {
+            try
+            {
+                var connection = GameInterop.Connection ?? throw new InvalidOperationException("游戏已断开连接。");
+                connection.RunInFrame(() =>
+                {
+                    var conditions = Conditions.Instance();
+                    conditions.Normal.Set(true);
+                    conditions.Dead.Set(false);
+                    conditions.Crafting.Set(false);
+                    conditions.Gathering.Set(false);
+                    conditions.MeldingMateria.Set(false);
+                    conditions.AnimLock.Set(false);
+                    conditions.Carrying.Set(false);
+                    conditions.RidingPillion.Set(false);
+                    conditions.InThatPosition.Set(false);
+                    conditions.Occupied.Set(false);
+                    conditions.Casting.Set(false);
+                    conditions.SufferingStatusAffliction.Set(false);
+                    conditions.SufferingStatusAffliction2.Set(false);
+                    conditions.Occupied30.Set(false);
+                    conditions.OccupiedInEvent.Set(false);
+                    conditions.OccupiedInQuestEvent.Set(false);
+                    conditions.Occupied33.Set(false);
+                    conditions.OccupiedInCutSceneEvent.Set(false);
+                    conditions.TradeOpen.Set(false);
+                    conditions.Occupied38.Set(false);
+                    conditions.Occupied39.Set(false);
+                    conditions.ExecutingCraftingAction.Set(false);
+                    conditions.PreparingToCraft.Set(false);
+                    conditions.ExecutingGatheringAction.Set(false);
+                    conditions.Fishing.Set(false);
+                    conditions.BetweenAreas.Set(false);
+                    conditions.Jumping.Set(false);
+                    conditions.UsingChocoboTaxi.Set(false);
+                    conditions.OccupiedSummoningBell.Set(false);
+                    conditions.BetweenAreas51.Set(false);
+                    conditions.SystemError.Set(false);
+                    conditions.LoggingOut.Set(false);
+                    conditions.MountOrOrnamentTransition.Set(false);
+                    conditions.WatchingCutscene.Set(false);
+                    conditions.Jumping61.Set(false);
+                    conditions.SufferingStatusAffliction63.Set(false);
+                    conditions.Mounting.Set(false);
+                    conditions.CarryingItem.Set(false);
+                    conditions.BeingMoved.Set(false);
+                    conditions.Mounting71.Set(false);
+                    conditions.SufferingStatusAffliction72.Set(false);
+                    conditions.SufferingStatusAffliction73.Set(false);
+                    conditions.WatchingCutscene78.Set(false);
+                    conditions.Casting87.Set(false);
+                    conditions.MountImmobile.Set(false);
+
+                    var ui = Framework.Instance.UIModule.Ptr.As<UIModuleInterface>();
+                    try
+                    {
+                        ClearInteraction(ui);
+                    }
+                    finally
+                    {
+                        ui.ToggleUi(UiFlags.All, true);
+                    }
+                });
+                LogRuntime("已重置角色、交互和界面操作限制。如果卡死是因为防火墙未开启时的操作，建议小退。");
+            }
+            catch (Exception error)
+            {
+                LogWarning("解除卡死失败：" + error.Message);
+            }
+        }
+
+        private static void ClearInteraction(UIModuleInterface ui)
+        {
+            var events = EventFramework.Instance.ThrowIfNull();
+            try
+            {
+                var selector = EventHandlerSelector.Instance();
+                uint addonId = selector.AddonId;
+                if (addonId != 0)
+                    ui.GetRaptureAtkModule2().Ptr.As<AtkModuleInterface>().CloseAddon(addonId);
+                if (selector.OptionsCount != 0)
+                    events.InteractWithHandlerFromSelector(-1);
+
+                EventId pendingId = events.EventState1.EventId;
+                if (pendingId.Id != 0)
+                    PacketDispatcher.HandleActorControl(GameControl.Instance().LocalPlayerEntityId,
+                        ActorControlCategory.EndInteraction, 0, 0, 0, 0, 0, 0, 0, 0, 0xE0000000, 0);
+
+                // 先结束等待切入的事件，避免当前事件结束后又开始一个场景。
+                CancelInteraction(events.EventState2);
+
+                var queue = events.ActiveEvents;
+                while (queue.MySize != 0)
+                {
+                    var head = queue.GetBlock(queue.MyOff).As<EventState>();
+                    var cancelled = CancelInteraction(head);
+                    var next = events.ActiveEvents;
+                    if (next.MySize >= queue.MySize)
+                        throw new InvalidOperationException($"客户端未能结束交互事件 0x{cancelled:X8}。");
+
+                    queue = next;
+                }
+            }
+            finally
+            {
+                events.ClearFinishedEvents();
+            }
+        }
+
+        private static uint CancelInteraction(EventState state)
+        {
+            // 沿用客户端本地取消事件时的结束结果。
+            const uint cancelResult = 1;
+            EventId id = state.EventId;
+            if (id.Id != 0)
+                PacketDispatcher.HandleEventFinishPacket(id.Id, state.CurrentEvent, state.CurrentEventParam, cancelResult);
+            return id.Id;
         }
 
         internal Firewall.FirewallService FirewallService;
