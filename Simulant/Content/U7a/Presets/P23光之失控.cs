@@ -31,14 +31,14 @@ namespace Simulant.Content.U7a.Presets
             new ComboBoxOption<LightRampantStrategy>(nameof(LightRampantLogic.Strategy), "光之暴走解法",
                 LightRampantStrategy.GreyNine, new Map<LightRampantStrategy>
                 {
-                    [LightRampantStrategy.GreyNine] = "南北向六角星（MMW / 灰九）",
-                    [LightRampantStrategy.Mmw] = "斜向六角星（MMW，THD）"
-                }, hint: 
-                    "· 正向六角星：\n" +
+                    [LightRampantStrategy.GreyNine] = "斜向六角星　（MMW / 灰九）",
+                    [LightRampantStrategy.Mmw] = "南北向六角星（MMW，THD）"
+                }, hint:
+                    "· 斜向六角星（灰九）\n" +
                     "　初始正八方站位，以正北为起点，顺时针为 MT、D4、ST、D2、H2、D1、H1、D3\n" +
                     "　六名连线玩家依次踩 C、1、2、4、3、A\n\n" +
-                    "· 斜向六角星：\n" +
-                    "　初始斜八方站位，以正西为起点，顺时针为 MT、ST、H1、H2、D4、D3、D2、D1" +
+                    "· 南北向六角星（THD）\n" +
+                    "　初始斜八方站位，以西偏北为起点，顺时针为 MT、ST、H1、H2、D4、D3、D2、D1\n" +
                     "　六名连线玩家依次踩 1、C、2、4、A、3"),
             new ComboBoxOption<LightRampantAssignment>(nameof(LightRampantLogic.Assignment), "初始点名",
                 LightRampantAssignment.Random, new Map<LightRampantAssignment>
