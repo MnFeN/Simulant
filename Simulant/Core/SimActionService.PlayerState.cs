@@ -54,11 +54,7 @@ namespace Simulant.Core
                     ?? throw new InvalidOperationException("无法获取玩家实体，不能切换职业。");
                 ResetCore(endingSimulation: true, keepEncounter: true);
 
-                GameInterop.Connection.RunInFrame(() =>
-                {
-                    _host.FirewallService.DrainActionRequests(out _);
-                    _host.ZoneService.ChangeSimPlayerClassJob(player, classJob);
-                });
+                _host.ZoneService.ChangeSimPlayerClassJob(player, classJob);
 
                 EnsureScheduler();
                 PrepareSimPlayer(level);

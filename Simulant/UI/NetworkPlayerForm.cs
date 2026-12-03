@@ -182,8 +182,8 @@ namespace Simulant.UI
         private void UpdateEquipmentHint()
         {
             var job = (Job)(_job.SelectedIndex + 1);
-            _equipmentHint.Text = _jobEquipment.Checked && JobEquipment.HasSet(job)
-                ? "使用该职业的幻境·秘影武器与 99 级蓝装护甲，保留自身饰品与眼镜。"
+            _equipmentHint.Text = _jobEquipment.Checked && JobEquipment.Sets.ContainsKey(job)
+                ? "使用该职业的幻境·秘影武器与 99 级左侧蓝装护甲。"
                 : "复制自身全部装备；武器外观可能与所选职业不同。";
         }
 

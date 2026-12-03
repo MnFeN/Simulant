@@ -30,7 +30,6 @@ namespace Simulant.Core.Zone
         private const uint EmptyEntityId = 0xE0000000;
         private const Job OfflineJob = Job.PLD;
         private const byte OfflineLevel = 100;
-        private const uint OfflineMainhand = 51000;
         private const string OfflineName = "Simulant";
 
         private readonly PhaseApplication _offlineEntry = new PhaseApplication();
@@ -306,14 +305,7 @@ namespace Simulant.Core.Zone
                 hotbar.LoadSavedHotbar((uint)OfflineJob, index);
 
             uiInterface.GetAddonConfig().ApplyHudLayout();
-            PacketDispatcher.HandleInventoryItemUpdatePacket(OfflineEntityId, new InventoryItemPacket
-            {
-                InventoryType = (ushort)InventoryType.EquippedItems,
-                Slot = 0,
-                Quantity = 1,
-                ItemId = OfflineMainhand,
-                Condition = 30000
-            });
+            SetPlayerMainhand(OfflineEntityId, JobEquipment.Sets[OfflineJob].MainhandItemId);
             PacketDispatcher.HandleActorControl(OfflineEntityId, ActorControlCategory.ZoneIn, 0, 0, 0, 0, 0, 0, 0, 0, EmptyEntityId, 0);
             ui.FadeMiddle(false, 1);
         }

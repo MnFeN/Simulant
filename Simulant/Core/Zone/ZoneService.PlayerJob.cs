@@ -2,7 +2,9 @@ using Lumina.Excel.Sheets;
 using Simulant.Core.Entity;
 using Simulant.Game;
 using Simulant.Game.FFCS.Client.Game;
+using Simulant.Game.FFCS.Client.Game.Network;
 using Simulant.Game.FFCS.Client.Game.UI;
+using Simulant.Game.FFCS.Client.Network;
 using Simulant.Game.FFCS.Client.System.Framework;
 using Simulant.Game.FFCS.Client.UI;
 using System;
@@ -16,6 +18,7 @@ namespace Simulant.Core.Zone
     internal sealed partial class ZoneService
     {
         private bool _playerJobChangePending;
+        private InventoryItemPacket? _originalMainhand;
 
         private static (Job Job, ulong Mainhand, ulong Offhand) CapturePlayerJob(Character player)
         {
@@ -31,9 +34,22 @@ namespace Simulant.Core.Zone
                 EnsureWorld(worldVersion);
                 var player = _host.EntityProvider.GetMyself()
                     ?? throw new InvalidOperationException("无法获取玩家实体，不能恢复原职业。");
-                ChangePlayerClassJob(player, original.Job);
-                SetPlayerWeapons(player, original.Mainhand, original.Offhand);
+                RestorePlayerClass(player, original);
             });
+        }
+
+        private void RestorePlayerClass(Character player, (Job Job, ulong Mainhand, ulong Offhand) original)
+        {
+            ChangePlayerClassJob(player, original.Job);
+            SetPlayerWeapons(player, original.Mainhand, original.Offhand);
+            lock (_stateGate)
+            {
+                if (_originalMainhand is InventoryItemPacket mainhand)
+                {
+                    PacketDispatcher.HandleInventoryItemUpdatePacket(player.Id, mainhand);
+                    _originalMainhand = null;
+                }
+            }
         }
 
         internal void ChangeSimPlayerClassJob(Character player, ClassJob classJob)
@@ -43,11 +59,23 @@ namespace Simulant.Core.Zone
             lock (_stateGate)
                 initJobState = (_initialState ?? throw new InvalidOperationException("尚未记录开启防火墙前的角色状态。")).JobState;
 
-            var (mainhand, offhand) = initJobState.Job == job
-                ? (initJobState.Mainhand, initJobState.Offhand)
-                : JobEquipment.GetWeapons(classJob);
-            ChangePlayerClassJob(player, job);
-            SetPlayerWeapons(player, mainhand, offhand);
+            var weapons = initJobState.Job == job ? default : JobEquipment.GetWeapons(classJob);
+            GameInterop.Connection.RunInFrame(() =>
+            {
+                _host.FirewallService.DrainActionRequests(out _);
+                if (initJobState.Job == job)
+                {
+                    RestorePlayerClass(player, initJobState);
+                    return;
+                }
+
+                lock (_stateGate)
+                    _originalMainhand = _originalMainhand ?? JobEquipment.CaptureMainhand();
+
+                ChangePlayerClassJob(player, job);
+                SetPlayerWeapons(player, weapons.Mainhand, weapons.Offhand);
+                SetPlayerMainhand(player.Id, weapons.MainhandItemId);
+            });
         }
 
         private void ChangePlayerClassJob(Character player, Job job)
@@ -82,6 +110,16 @@ namespace Simulant.Core.Zone
                 _playerJobChangePending = false;
             }
         }
+
+        private static void SetPlayerMainhand(uint playerId, uint itemId)
+            => PacketDispatcher.HandleInventoryItemUpdatePacket(playerId, new InventoryItemPacket
+            {
+                InventoryType = (ushort)InventoryType.EquippedItems,
+                Slot = 0,
+                Quantity = 1,
+                ItemId = itemId,
+                Condition = 30000
+            });
 
         private static void SetPlayerWeapons(Character player, ulong mainhand, ulong offhand)
         {

@@ -338,6 +338,7 @@ namespace Simulant.Core.Zone
             lock (_stateGate)
             {
                 _initialState = null;
+                _originalMainhand = null;
                 _returnState = TerritoryReturnState.InPlace;
             }
         }
