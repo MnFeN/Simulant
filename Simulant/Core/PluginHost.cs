@@ -6,6 +6,7 @@ using Simulant.Game;
 using Simulant.Game.Data;
 using Simulant.Game.FFCS.Client.Game;
 using Simulant.Game.FFCS.Client.Game.Event;
+using Simulant.Game.FFCS.Client.Game.Object;
 using Simulant.Game.FFCS.Client.Game.UI;
 using Simulant.Game.FFCS.Client.Network;
 using Simulant.Game.FFCS.Client.System.Framework;
@@ -288,6 +289,13 @@ namespace Simulant.Core
                     finally
                     {
                         ui.ToggleUi(UiFlags.All, true); // 部分交互状态会隐藏快捷栏等 UI，这里直接恢复所有 UI 的显示
+
+                        var player = EntityProvider.GetMyself();
+                        if (player != null)
+                        {
+                            player.Native.RenderFlags.Set(VisibilityFlags.None);
+                            player.Redraw();
+                        }
                     }
                 });
                 LogRuntime("已尝试解除卡死。如果仍卡在空中，可传送至鼠标指向位置（默认分号键）。如果卡死是因为防火墙未开启时的操作，建议小退。");
