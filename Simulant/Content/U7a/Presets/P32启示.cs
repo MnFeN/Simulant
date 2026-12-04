@@ -44,10 +44,13 @@ namespace Simulant.Content.U7a.Presets
                 [ApocalypseSolution.SingleJP] = "单分组：H21 > T21 > D1-4（日服）",
                 [ApocalypseSolution.SingleBalanced] = "单分组：自动分配每组双近双远（含头顶标点）"
             }),
-            new CheckBoxOption(nameof(ApocalypseLogic.SwapSpreadPositions), "地火分散同组左右互换点位", false,
-                "地火分散时，同组四个点位的分配在不同攻略中可能有所出入。\n\n" +
-                "如果你认为地火分散时，同组近战两人或远程两人的点位与你的预期不同，可切换此选项令同组的两对站位互换。\n\n" +
+            new CheckBoxOption(nameof(ApocalypseLogic.SwapMeleeSpread), "地火分散同组近战点位互换", false,
+                "交换每组靠外的两个地火分散点，以分组换位后分到的点位为准。\n\n" +
+                "地火分散时，同组四个点位的分配在不同攻略中可能有所出入。\n" +
+                "如果你认为地火分散时，同组近战两人的点位与你的预期不同，可切换此选项令同组的两人站位互换。\n\n" +
                 "注意，单分组攻略换位后存在灵性分配站位的弊端，不属于此选项范畴。比如此选项不会使换到另一组的近战挤走 T 的位置。"),
+            new CheckBoxOption(nameof(ApocalypseLogic.SwapRangedSpread), "地火分散同组远程点位互换", false,
+                "交换每组靠外的两个地火分散点，以分组换位后分到的点位为准，详见前一选项。"),
             new ComboBoxOption<ApocalypseReference>(nameof(ApocalypseLogic.HalfReference), "地火分散划分半场的方式", ApocalypseReference.GroupSafe, new Map<ApocalypseReference>
             {
                 [ApocalypseReference.FirstFire] = "初始地火基准，然后反向找安全区（美服）",
@@ -81,7 +84,8 @@ namespace Simulant.Content.U7a.Presets
     internal sealed class ApocalypseLogic : U7aExerciseLogic
     {
         [SimOption] public ApocalypseSolution Solution { get; set; }
-        [SimOption] public bool SwapSpreadPositions { get; set; }
+        [SimOption] public bool SwapMeleeSpread { get; set; }
+        [SimOption] public bool SwapRangedSpread { get; set; }
         [SimOption] public ApocalypseReference HalfReference { get; set; }
         [SimOption] public ApocalypseHalf Half { get; set; }
         [SimOption] public BaitTank BaitTank { get; set; }
@@ -100,7 +104,7 @@ namespace Simulant.Content.U7a.Presets
 
         protected override void PreparePlan() => _plan = new P32启示Plan(Self, Initial, Solution, HalfReference, Half,
             StartDirection, Rotation, Random, GameDataService.Instance.GetSheet<Lumina.Excel.Sheets.Action>().GetRow(40289).EffectRange,
-            BaitTank, SwapSpreadPositions, EqualGroups);
+            BaitTank, SwapMeleeSpread, SwapRangedSpread, EqualGroups);
 
         protected override SimPosition InitialPartyPosition(int slot)
             => _plan.IsSingleGroup ? _plan.Preposition(slot) : base.InitialPartyPosition(slot);

@@ -60,7 +60,7 @@ namespace Simulant.Content.U7a.Presets
 
         internal P32启示Plan(int self, ApocalypseDebuff debuff, ApocalypseSolution solution, ApocalypseReference reference, ApocalypseHalf half,
             ExerciseDirection start, ExerciseTurn turn, Random random, float spiritTakerRadius, BaitTank tank = BaitTank.MT,
-            bool swapSpreadPositions = false, bool equalGroups = true)
+            bool swapMeleeSpreadPositions = false, bool swapRangedSpreadPositions = false, bool equalGroups = true)
         {
             _spiritTakerRadius = spiritTakerRadius;
             IsSingleGroup = solution > ApocalypseSolution.DoubleNA;
@@ -126,8 +126,8 @@ namespace Simulant.Content.U7a.Presets
                 }
             }
 
-            if (swapSpreadPositions)
-                for (var slot = 0; slot < 8; slot++)
+            for (var slot = 0; slot < 8; slot++)
+                if (SpreadIndices[slot] < 2 ? swapMeleeSpreadPositions : swapRangedSpreadPositions)
                     SpreadIndices[slot] ^= 1;
 
             StartDirection = (int)start.ResolveRandom(random);
