@@ -335,6 +335,7 @@ namespace Simulant.Core.Zone
             var control = Control.Instance();
             control.LocalPlayerEntityId.Set(OfflineEntityId);
             Framework.Instance.UIModule.Ptr.As<UIModuleInterface>().GetRaptureAtkModule2().ChangeUIScene(GameUIScene.GameMain);
+            LobbyState.Instance().StopBgm();
             lobby.LobbyUIStage.Set(1);
             lobby.LobbyUpdateStage.Set(16);
             lobby.ZoneLoginCallbackInterface.OnZoneLogin();
