@@ -241,8 +241,16 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     break;
                 case ActionId.戮罪:
                     AddSelfStatus(player, effects, StatusId.戮罪, 15, param: 100);
-                    ObserveStatus(player, StatusId.戮罪,
-                        onExpire: member => ApplyHoTDoT(player, member, StatusId.讨罪, 15, 7500, isHealing: true));
+                    var regenGranted = false;
+                    Action<Character> grantRegen = member =>
+                    {
+                        if (regenGranted)
+                            return;
+
+                        regenGranted = true;
+                        ApplyHoTDoT(player, member, StatusId.讨罪, 15, 7500, isHealing: true);
+                    };
+                    ObserveStatus(player, StatusId.戮罪, onDamage: (member, _) => grantRegen(member), onExpire: grantRegen);
                     break;
                 case ActionId.摆脱:
                     hits = CreateHits(GetPartyInRange(player, request));

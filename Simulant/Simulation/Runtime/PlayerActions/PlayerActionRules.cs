@@ -644,6 +644,28 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             where TStatusEnum : struct, Enum
             => Entities.ObserveStatus(source ?? target, target, status, onAction, onBreak, onExpire, onTick, onDamage);
 
+        /// <summary>在状态生效、受击后检查半血条件，到期时结算尚未触发的治疗。</summary>
+        internal static void AddLowHpHeal<TStatusEnum>(Character source, Character target, List<ActionEffect> effects,
+            TStatusEnum status, float seconds, Action<Character> heal)
+            where TStatusEnum : struct, Enum
+        {
+            AddTargetStatus(source, target, effects, status, seconds, param: 50, onApply: () =>
+            {
+                ObserveStatus(target, status, source, onDamage: (member, _) => TryHeal(member), onExpire: heal);
+                TryHeal(target);
+            });
+
+            void TryHeal(Character member)
+            {
+                var hp = member.HP;
+                if (hp == 0 || 2UL * hp >= member.MaxHP)
+                    return;
+
+                RemoveStatus(member, status, source);
+                heal(member);
+            }
+        }
+
         /// <summary>仅模拟指定护盾被击破，可用于不扣本机血量的练习。</summary>
         internal static bool BreakShield<TStatusEnum>(Character target, TStatusEnum status)
             where TStatusEnum : struct, Enum

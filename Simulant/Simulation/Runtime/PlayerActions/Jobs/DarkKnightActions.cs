@@ -312,8 +312,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     break;
                 case ActionId.暗影卫:
                     AddSelfStatus(player, effects, StatusId.暗影卫, 15);
-                    AddSelfStatus(player, effects, StatusId.影卫, 20, param: 50);
-                    ObserveStatus(player, StatusId.影卫, onExpire: member => RestoreHp(member, 30000));
+                    AddLowHpHeal(player, player, effects, StatusId.影卫, 20, member => RestoreHp(member, 30000));
                     break;
                 default:
                     return false;

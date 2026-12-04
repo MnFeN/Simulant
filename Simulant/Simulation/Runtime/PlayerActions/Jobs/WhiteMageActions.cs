@@ -42,6 +42,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             豪圣 = 25860,
             水流幕 = 25861,
             礼仪之铃 = 25862,
+            礼仪之铃受击治疗 = 25863,
             礼仪之铃结束治疗 = 25864,
             提前结束礼仪之铃 = 28509,
             以太变移 = 37008,
@@ -80,6 +81,10 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         private const uint 庇护所AreaObject = 1771;
         private const float 庇护所Radius = 15;
         private const byte BellPetId = 33;
+        private const ushort BellInitialStacks = 5;
+        private const float BellDuration = 20;
+        private const double BellTriggerInterval = 1;
+        private const float BellHealAnimationLock = 1.1f;
         private readonly PlayerHaste _神速咏唱Haste = new PlayerHaste();
 
         protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
@@ -298,13 +303,11 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     AddWeaponCombo(effects, action);
                     break;
                 case ActionId.礼仪之铃:
-                    AddSourceStatus(player, effects, StatusId.礼仪之铃, 20, param: 5);
-                    AddGaugeEffect(effects, 157, 0);
-                    ResolveGroundPlacement(player, request, effects);
-                    PlaceBell(player, request);
+                    PlaceBell(player, request, effects);
                     return true;
                 case ActionId.提前结束礼仪之铃:
-                    if (!Entities.TryGetGroundEffect(player, ActionId.礼仪之铃, out var bell))
+                    if (!Entities.TryGetGroundEffect(player, ActionId.礼仪之铃, out var bell) ||
+                        !TryGetStatus(player, StatusId.礼仪之铃, out var bellStatus))
                     {
                         player.RejectActionResult(request, 572);
                         return true;
@@ -315,7 +318,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     ResolvePlayerAction(player, request, player, effects);
                     try
                     {
-                        HealWithBell(bell);
+                        FinishBell(bell, bellStatus.Param);
                         RemoveStatus(player, StatusId.礼仪之铃);
                     }
                     finally
@@ -376,10 +379,19 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     ApplyStatus(member, StatusId.节制减伤, 5, source: player);
         }
 
-        private static void PlaceBell(Character player, ActionRequest request)
+        private static void PlaceBell(Character player, ActionRequest request, List<ActionEffect> effects)
         {
-            var bell = Entities.PlaceGroundEffect(player, request, 20, ActionArea.Circle(20), onExpire: HealWithBell);
             var entities = Entities;
+            SimEntityManager.GroundEffect bell = null;
+            var stacks = (int)BellInitialStacks;
+            var nextTrigger = 0d;
+            AddSourceStatus(player, effects, StatusId.礼仪之铃, BellDuration, param: BellInitialStacks);
+            ObserveStatus(player, StatusId.礼仪之铃, onDamage: (_, __) => TriggerBell());
+            AddGaugeEffect(effects, 157, 0);
+            ResolveGroundPlacement(player, request, effects);
+            bell = entities.PlaceGroundEffect(player, request, BellDuration, ActionArea.Circle(20),
+                onExpire: effect => FinishBell(effect, stacks));
+
             // 国服回放里铃是 SubKind 为 Pet 的网络角色。OwnerId 为放置者，出生坐标是地面落点。
             entities.SpawnPet(player, new NetworkNpcSpawnSpec
             {
@@ -404,27 +416,59 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 // 提前结束的 Action.SecondaryCostType 分支读取本机 PetInfo。白魔视角的回放在放铃后同步 Pet 33。
                 entities.RegisterPlayerPet(player, pet, BellPetId);
             });
+
+            void TriggerBell()
+            {
+                var now = entities.Scheduler.ElapsedSeconds;
+                if (now < nextTrigger ||
+                    !entities.TryGetGroundEffect(player, ActionId.礼仪之铃, out var current) || !ReferenceEquals(current, bell) ||
+                    !(bell.Visual is Character pet) || !pet.IsAlive)
+                    return;
+
+                nextTrigger = now + BellTriggerInterval;
+                stacks = entities.Attach(player).AdjustStatusStacks(StatusId.礼仪之铃, -1);
+                try
+                {
+                    HealWithBell(bell, pet, ActionId.礼仪之铃受击治疗, 10000);
+                }
+                finally
+                {
+                    if (stacks == 0)
+                    {
+                        RetireBell(bell, pet);
+                        entities.RemoveGroundEffect(player, ActionId.礼仪之铃);
+                    }
+                }
+            }
         }
 
-        private static void HealWithBell(SimEntityManager.GroundEffect effect)
+        private static void FinishBell(SimEntityManager.GroundEffect effect, int stacks)
         {
             if (!(effect.Visual is Character bell) || !bell.IsAlive)
                 return;
 
-            var player = effect.Source;
-            var stacks = TryGetStatus(player, StatusId.礼仪之铃, out var status) ? status.Param : 5;
-            var hits = CreateHits(GetPartyCandidates(player).Where(effect.Contains));
+            if (stacks > 0)
+                HealWithBell(effect, bell, ActionId.礼仪之铃结束治疗, 5000u * (uint)stacks);
+            RetireBell(effect, bell);
+        }
+
+        private static void HealWithBell(SimEntityManager.GroundEffect effect, Character bell, ActionId action, uint healing)
+        {
+            var hits = CreateHits(GetPartyCandidates(effect.Source).Where(effect.Contains));
             foreach (var hit in hits)
             {
-                AddHealing(hit.Target, hit.Effects, (uint)(5000 * stacks));
-                AddWeaponCombo(hit.Effects, ActionId.礼仪之铃结束治疗);
+                AddHealing(hit.Target, hit.Effects, healing);
+                AddWeaponCombo(hit.Effects, action);
             }
 
-            var entities = Entities;
-            entities.ResolveActionResults(bell, null, bell, ActionId.礼仪之铃结束治疗, hits);
+            Entities.ResolveActionResults(bell, null, bell, action, hits, animationLockOverride: BellHealAnimationLock);
+        }
 
+        private static void RetireBell(SimEntityManager.GroundEffect effect, Character bell)
+        {
+            var entities = Entities;
             // 先保留铃作为治疗演出的来源，动作结束后再回收。停止模拟时由实体管理器回收。
-            entities.Scheduler.ScheduleAfter(1.1f, () => entities.Delete(bell), "回收完成治疗的礼仪之铃");
+            entities.Scheduler.ScheduleAfter(BellHealAnimationLock, () => entities.Delete(bell), "回收完成治疗的礼仪之铃");
             effect.Visual = null;
         }
 

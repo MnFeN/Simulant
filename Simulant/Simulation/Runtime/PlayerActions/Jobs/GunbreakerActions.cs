@@ -323,8 +323,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     AddTargetStatus(player, target, effects, StatusId.刚玉之清, 4);
                     if (target != player && HasStatus(player, StatusId.残暴弹))
                         AddTargetStatus(player, target, effects, StatusId.残暴弹, 30, breaksOnDamage: true);
-                    AddTargetStatus(player, target, effects, StatusId.刚玉之净, 20, param: 50);
-                    ObserveStatus(target, StatusId.刚玉之净, player, onExpire: member => RestoreHp(member, 22500));
+                    AddLowHpHeal(player, target, effects, StatusId.刚玉之净, 20, member => RestoreHp(member, 22500));
                     break;
                 default:
                     return false;

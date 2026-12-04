@@ -300,21 +300,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true) || !SpendFlow(player, request, free))
                         return true;
                     var excog = free ? 30000u : 20000u;
-                    AddTargetStatus(player, target, effects, StatusId.深谋远虑之策, 45, param: 50);
+                    AddLowHpHeal(player, target, effects, StatusId.深谋远虑之策, 45,
+                        member => ResolveHeal(player, member, ActionId.深谋远虑之策, excog));
                     AddFairyGauge(player, effects);
-                    ObserveStatus(target, StatusId.深谋远虑之策, player, onDamage: (member, _) =>
-                    {
-                        if (member.HP > 0 && 2UL * member.HP < member.MaxHP)
-                        {
-                            RemoveStatus(member, StatusId.深谋远虑之策, player);
-                            ResolveHeal(player, member, ActionId.深谋远虑之策, excog);
-                        }
-                    }, onExpire: member => ResolveHeal(player, member, ActionId.深谋远虑之策, excog));
-                    if (2UL * target.HP < target.MaxHP)
-                    {
-                        RemoveStatus(target, StatusId.深谋远虑之策, player);
-                        AddHealing(target, effects, excog);
-                    }
                     break;
                 case ActionId.野战治疗阵:
                     if (!SpendFlow(player, request))
