@@ -157,18 +157,7 @@ namespace Simulant.Core.Entity
                 ApplyNpcEquipment(ref packet.Common, ReadRow<NpcEquip>(baseRow.NpcEquip.RowId, "战斗 NPC 装备"));
 
             if (!ModelCharaId.HasValue && customize == null && baseRow.BNpcCustomize.RowId != 0)
-            {
-                var row = ReadRow<BNpcCustomize>(baseRow.BNpcCustomize.RowId, "战斗 NPC 外观");
-                customize = new byte[]
-                {
-                    checked((byte)row.Race.RowId), row.Gender, row.BodyType, row.Height,
-                    checked((byte)row.Tribe.RowId), row.Face, row.HairStyle, row.HairHighlight,
-                    row.SkinColor, row.EyeHeterochromia, row.HairColor, row.HairHighlightColor,
-                    row.FacialFeature, row.FacialFeatureColor, row.Eyebrows, row.EyeColor,
-                    row.EyeShape, row.Nose, row.Jaw, row.Mouth, row.LipColor, row.BustOrTone1,
-                    row.ExtraFeature1, row.ExtraFeature2OrBust, row.FacePaint, row.FacePaintColor
-                };
-            }
+                customize = EncodeCustomize(ReadRow<BNpcCustomize>(baseRow.BNpcCustomize.RowId, "战斗 NPC 外观"));
 
             // 输入数组只复制到此次包的固定缓冲区，不保存引用，也不改写可复用的生成参数。
             for (var i = 0; i < nameBytes.Length; i++)
@@ -189,7 +178,18 @@ namespace Simulant.Core.Entity
             return packet;
         }
 
-        private static unsafe void ApplyNpcEquipment(ref CommonSpawnData common, NpcEquip row)
+        internal static byte[] EncodeCustomize(BNpcCustomize row)
+            => new byte[]
+            {
+                checked((byte)row.Race.RowId), row.Gender, row.BodyType, row.Height,
+                checked((byte)row.Tribe.RowId), row.Face, row.HairStyle, row.HairHighlight,
+                row.SkinColor, row.EyeHeterochromia, row.HairColor, row.HairHighlightColor,
+                row.FacialFeature, row.FacialFeatureColor, row.Eyebrows, row.EyeColor,
+                row.EyeShape, row.Nose, row.Jaw, row.Mouth, row.LipColor, row.BustOrTone1,
+                row.ExtraFeature1, row.ExtraFeature2OrBust, row.FacePaint, row.FacePaintColor
+            };
+
+        internal static unsafe void ApplyNpcEquipment(ref CommonSpawnData common, NpcEquip row)
         {
             if (common.MainhandWeaponModel == 0)
                 common.MainhandWeaponModel = row.ModelMainHand | (ulong)row.DyeMainHand.RowId << 48 | (ulong)row.Dye2MainHand.RowId << 56;

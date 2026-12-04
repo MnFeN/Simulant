@@ -61,6 +61,15 @@ namespace Simulant.Game
         [Patch(3, offset: 8)]
         internal static IntPtr ZoneDisconnectBranchPtr { get; set; }
 
+        // FFCS 未声明。国服、国际服 7.59。
+        // 从 CharacterBase.Create 的玩家绘制调用者进入捏脸修正函数。
+        // 复制 26 字节后在 E8 ? ? ? ? 处调用有效性检查，若有异常数据则调用后修正，无异常（true）时直接返回。
+        // Hook 用于将 NPC 外观应用于自身，防止 NPC 的脸型、肤色、发型被校正。
+        [SigPattern("F2 0F 10 4A ? 0F 11 01 F2 0F 11 49 ? 66 89 41 ? 49 8B C8 " +
+            "E8 ? ? ? ? 0F B6 E8 84 C0 0F 85 ? ? ? ?")]
+        [Patch(5, offset: 20)]
+        internal static IntPtr PlayerCustomizeValidationCallPtr { get; set; }
+
         // 从 ActionManager.UseActionLocation 沿普通动作分支进入构包函数，跟踪其交给区域发送包装的缓冲区。
         // 确认缓冲头写入 opcode 和长度，正文 +0x10 写完整目标身份，+0x18 写 extraParam。
         // 三条签名都从 mov dword ptr [rsp+20h], imm32 开始，opcode 是指令 +4 的低 16 位，

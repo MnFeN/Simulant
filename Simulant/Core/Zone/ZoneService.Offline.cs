@@ -27,6 +27,7 @@ namespace Simulant.Core.Zone
     {
         private const ushort OfflineInn = 177;
         private const uint OfflineEntityId = 0x10000001;
+        internal const uint SimulantAppearanceBaseId = 17207;
         private const uint EmptyEntityId = 0xE0000000;
         private const Job OfflineJob = Job.PLD;
         private const byte OfflineLevel = 100;
@@ -82,8 +83,10 @@ namespace Simulant.Core.Zone
                 }, token, stage);
 
                 var data = GameDataService.Instance;
-                var spawn = CreateOfflinePlayerSpawn(data);
-                var setup = CreateOfflinePlayerSetup(data);
+                var npc = data.GetSheet<BNpcBase>().GetRow(SimulantAppearanceBaseId);
+                var customize = npc.BNpcCustomize.Value;
+                var spawn = CreateOfflinePlayerSpawn(data, npc, customize);
+                var setup = CreateOfflinePlayerSetup(data, customize);
                 var questFlags = CreateOfflineQuestCompletionFlags(data);
                 var stats = CreateOfflinePlayerStats(data);
 
@@ -210,22 +213,33 @@ namespace Simulant.Core.Zone
             return stage == 18 || stage == 19;
         }
 
-        private static SpawnPlayerPacket CreateOfflinePlayerSpawn(GameDataService data)
+        private static SpawnPlayerPacket CreateOfflinePlayerSpawn(GameDataService data, BNpcBase npc, BNpcCustomize customize)
         {
             var point = TerritorySpawnData.Scan(data, data.GetSheet<TerritoryType>().GetRow(OfflineInn)).Recommended
                 ?? throw new InvalidOperationException("后桅旅店没有可用的本机出生点。");
-            // 中原之民男性，与 PlayerSetup 中的种族、部族和性别一致。
+            // 模型和服装来自 Simulant，手中的武器按当前职业加载。
+            var (mainhand, offhand, _, _) = JobEquipment.GetWeapons(data.GetSheet<ClassJob>().GetRow((uint)OfflineJob));
             var appearance = new PlayerAppearanceSnapshot
             {
-                Customize = new byte[] { 1, 0, 1, 50, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 50, 1, 0, 0, 0 }
+                Customize = NetworkNpcSpawnSpec.EncodeCustomize(customize),
+                MainhandWeaponModel = mainhand,
+                OffhandWeaponModel = offhand
             };
-            var spawn = new NetworkPlayerSpawnSpec { Job = OfflineJob, Level = OfflineLevel, Name = OfflineName, Pos = point.Position }
-                .ToPacket(0, appearance);
+            var spawn = new NetworkPlayerSpawnSpec
+            {
+                Job = OfflineJob,
+                Level = OfflineLevel,
+                Name = OfflineName,
+                Pos = point.Position,
+                UseJobEquipment = false
+            }.ToPacket(0, appearance);
             spawn.ContentId = OfflineCharacterProfile.SimCharacterId;
+            spawn.Common.ModelChara = checked((ushort)npc.ModelChara.RowId);
+            NetworkNpcSpawnSpec.ApplyNpcEquipment(ref spawn.Common, npc.NpcEquip.Value);
             return spawn;
         }
 
-        private static unsafe PlayerSetupPacket CreateOfflinePlayerSetup(GameDataService data)
+        private static unsafe PlayerSetupPacket CreateOfflinePlayerSetup(GameDataService data, BNpcCustomize customize)
         {
             var setup = new PlayerSetupPacket
             {
@@ -233,8 +247,9 @@ namespace Simulant.Core.Zone
                 EntityId = OfflineEntityId,
                 MaxLevel = OfflineLevel,
                 MaxExpansion = 5,
-                Race = 1,
-                Tribe = 1,
+                Race = checked((byte)customize.Race.RowId),
+                Tribe = checked((byte)customize.Tribe.RowId),
+                Sex = customize.Gender,
                 ClassJobId = (byte)OfflineJob
             };
 
