@@ -17,7 +17,7 @@ namespace Simulant.Core.Zone
         private const string CharacterPrefix = "FFXIV_CHR";
         private const string HintFileName = "Simulant 仿生石虚拟角色配置";
 
-        internal static void Prepare(string gameDirectory, string documentsDirectory, bool importLatest)
+        internal static string Prepare(string gameDirectory, string documentsDirectory, bool importLatest)
         {
             var roots = new[] { gameDirectory, documentsDirectory } // 兼容国服目录（游戏目录下）和国际服目录（文档目录下）
                 .Where(path => !string.IsNullOrEmpty(path))
@@ -45,6 +45,9 @@ namespace Simulant.Core.Zone
 
             if (importLatest)
                 ImportDatFiles(FindLatestCharacterFolder(roots), simCharacterFolder);
+
+            var commonConfigPath = Path.Combine(simCharacterFolder, "COMMON.DAT");
+            return File.Exists(commonConfigPath) ? File.ReadAllText(commonConfigPath).TrimEnd('\0') : null;
         }
 
         /// <summary> 获取最近储存过配置的角色文件夹。 </summary>

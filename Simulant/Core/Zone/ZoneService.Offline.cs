@@ -101,7 +101,7 @@ namespace Simulant.Core.Zone
                     input.LoadDefaultKeybind(1, 0);
                 });
                 await WaitUntil(() => inputFiles.PendingResourceHandle.Get() == IntPtr.Zero, "默认键位资源加载");
-                await Task.Run(() => OfflineCharacterProfile.Prepare(gameDirectory, documentsDirectory, importLatestProfile), token);
+                var commonConfig = await Task.Run(() => OfflineCharacterProfile.Prepare(gameDirectory, documentsDirectory, importLatestProfile), token);
 
                 var loader = default(CharacterConfigLoader);
                 InFrame(() =>
@@ -119,6 +119,10 @@ namespace Simulant.Core.Zone
                 {
                     RequireOfflineTitle();
                     lobby = Framework.Instance.UIModule.AgentModule.Lobby.ThrowIfNull("无法获取大厅状态。");
+                    // 离线批量读取结束后，共通设置仍可能是标题界面的默认值。
+                    if (!string.IsNullOrEmpty(commonConfig))
+                        Framework.Instance.SystemConfig.UiConfig.LoadFromText(commonConfig);
+
                     // 一旦开始推进 Lobby，后续任一步失败都要走原生登出恢复标题。
                     _offlineConnection = connection;
                     StartOfflineLogin(lobby, setup, stats, spawn.Common.Position);

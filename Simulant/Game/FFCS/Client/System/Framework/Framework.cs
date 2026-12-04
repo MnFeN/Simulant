@@ -1,6 +1,7 @@
 ﻿using Simulant.Game.FFCS.Client.Network;
 using Simulant.Game.FFCS.Client.UI;
 using Simulant.Game.FFCS.Common.Component.BGCollision;
+using Simulant.Game.FFCS.Common.Configuration;
 using System;
 
 namespace Simulant.Game.FFCS.Client.System.Framework
@@ -17,6 +18,9 @@ namespace Simulant.Game.FFCS.Client.System.Framework
             => InstancePtrPtr.ReadPtr().As<Framework>();
 
         public IntPtr Ptr { get; set; }
+
+        // 取内嵌 Client::System::Configuration::SystemConfig 的基类视图。
+        internal SystemConfig SystemConfig => Ptr.As<SystemConfig>(0x10);
 
         // FFCS 未声明。国服/国际服 7.58。
         // 从格式串 FFXIV_CHR%016llX 找到批量读取入口，再沿该入口的交叉引用找到 Framework 的转发函数。
