@@ -120,6 +120,9 @@ namespace Simulant.UI
                 form.ShowDialog(this);
         }
 
+        private void btnResetPlayerConditions_Click(object sender, EventArgs e)
+            => _host.ResetPlayerConditions();
+
         private void btnMenu_Click(object sender, EventArgs e)
             => btnMenu.ContextMenuStrip.Show(btnMenu, 0, btnMenu.Height);
 
@@ -127,7 +130,6 @@ namespace Simulant.UI
         {
             var menu = new ContextMenuStripEx(components) { ShowImageMargin = false };
             menu.Items.Add("配置", null, btnConfiguration_Click);
-            menu.Items.Add("解除卡死", null, (_, __) => _host.ResetPlayerConditions());
             var update = new ToolStripMenuItem("更新");
             update.DropDownItems.Add("检查更新", null, async (_, __) => await _host.Updater.CheckAsync());
             update.DropDownItems.Add("安装更新", null, async (_, __) => await _host.Updater.InstallAsync());

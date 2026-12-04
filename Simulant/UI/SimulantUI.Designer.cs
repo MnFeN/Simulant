@@ -32,6 +32,7 @@ namespace Simulant.UI
             this.lblConnection = new LabelEx();
             this.btnInitPlugin = new ButtonEx();
             this.chkToggleFirewall = new CheckBoxEx();
+            this.btnResetPlayerConditions = new ButtonEx();
             this.btnMenu = new ButtonEx();
             this.workspace = new SplitContainerEx();
             this.splitMainV = new SplitContainerEx();
@@ -105,7 +106,7 @@ namespace Simulant.UI
             //
             // headerRow
             //
-            this.headerRow.ColumnCount = 6;
+            this.headerRow.ColumnCount = 7;
             this.headerRow.RowCount = 1;
             this.headerRow.Dock = DockStyle.Fill;
             this.headerRow.Margin = Padding.Empty;
@@ -115,6 +116,7 @@ namespace Simulant.UI
             this.headerRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 98F));
             this.headerRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 86F));
             this.headerRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 121F));
+            this.headerRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 86F));
             this.headerRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 64F));
             this.headerRow.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             this.headerRow.Controls.Add(this.mark, 0, 0);
@@ -122,7 +124,8 @@ namespace Simulant.UI
             this.headerRow.Controls.Add(this.lblConnection, 2, 0);
             this.headerRow.Controls.Add(this.btnInitPlugin, 3, 0);
             this.headerRow.Controls.Add(this.chkToggleFirewall, 4, 0);
-            this.headerRow.Controls.Add(this.btnMenu, 5, 0);
+            this.headerRow.Controls.Add(this.btnResetPlayerConditions, 5, 0);
+            this.headerRow.Controls.Add(this.btnMenu, 6, 0);
             //
             // mark
             //
@@ -196,12 +199,21 @@ namespace Simulant.UI
             this.chkToggleFirewall.Name = "chkToggleFirewall";
             this.chkToggleFirewall.CheckedChanged += new EventHandler(this.chkToggleFirewall_CheckedChanged);
             //
+            // btnResetPlayerConditions
+            //
+            this.btnResetPlayerConditions.Text = "解除卡死";
+            this.btnResetPlayerConditions.Dock = DockStyle.Fill;
+            this.btnResetPlayerConditions.Margin = new Padding(0, 5, 8, 5);
+            this.btnResetPlayerConditions.TabIndex = 2;
+            this.btnResetPlayerConditions.Name = "btnResetPlayerConditions";
+            this.btnResetPlayerConditions.Click += new EventHandler(this.btnResetPlayerConditions_Click);
+            //
             // btnMenu
             //
             this.btnMenu.Text = "菜单";
             this.btnMenu.Dock = DockStyle.Fill;
             this.btnMenu.Margin = new Padding(0, 5, 0, 5);
-            this.btnMenu.TabIndex = 2;
+            this.btnMenu.TabIndex = 3;
             this.btnMenu.Name = "btnMenu";
             this.btnMenu.Click += new EventHandler(this.btnMenu_Click);
             //
@@ -543,6 +555,7 @@ namespace Simulant.UI
         private LabelEx lblConnection;
         private ButtonEx btnInitPlugin;
         private CheckBoxEx chkToggleFirewall;
+        private ButtonEx btnResetPlayerConditions;
         private ButtonEx btnMenu;
         private SplitContainerEx workspace;
         private SplitContainerEx splitMainV;
