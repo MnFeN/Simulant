@@ -142,22 +142,25 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             => AddDamage(effects, request.ActionId, weaponAttackType);
 
         internal static void AddDamage<TActionEnum>(List<ActionEffect> effects, TActionEnum actionId,
-            byte weaponAttackType, ushort amount = DefaultDamage)
+            byte weaponAttackType, uint amount = DefaultDamage)
             where TActionEnum : struct, Enum
             => AddDamage(effects, Convert.ToUInt32(actionId), weaponAttackType, amount);
 
         internal static void AddDamage(List<ActionEffect> effects, uint actionId, byte weaponAttackType,
-            ushort amount = DefaultDamage)
+            uint amount = DefaultDamage)
         {
             var action = GameDataService.Instance.GetSheet<ActionRow>().GetRow(actionId);
             var attackType = unchecked((sbyte)action.AttackType.RowId);
             var damageType = attackType == -1 ? weaponAttackType : (int)attackType;
             // ActionEffect 的 Param1 低四位为伤害类型，高四位为属性。Param0 的直击和暴击位保持为零。
+            // Param4 的 0x40 表示伤害高位写入 Param3。
             effects.Add(new ActionEffect
             {
                 Type = 0x03,
                 Param1 = (byte)(((action.Aspect & 0x0F) << 4) | (damageType & 0x0F)),
-                Value = amount
+                Param3 = (byte)(amount >> 16),
+                Param4 = amount > ushort.MaxValue ? (byte)0x40 : (byte)0,
+                Value = (ushort)amount
             });
         }
 

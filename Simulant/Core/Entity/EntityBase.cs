@@ -139,7 +139,12 @@ namespace Simulant.Core.Entity
             set => Native.Scale.Set(value);
         }
 
-        public float HitboxRadius => Native.HitboxRadius;
+        public float HitboxRadius
+        {
+            get => Native.HitboxRadius;
+            internal set => Native.HitboxRadius.Set(value);
+        }
+
         /// <summary>客户端综合标志、加载状态等条件得出的可选中结果。</summary>
         public bool IsTargetable => Native.GetIsTargetable();
 
