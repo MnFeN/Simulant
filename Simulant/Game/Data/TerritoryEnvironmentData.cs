@@ -4,24 +4,28 @@ using Lumina.Excel.Sheets;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 
 namespace Simulant.Game.Data
 {
-    /// <summary>从当前客户端的场景文件解析区域天气和槽位绑定的 MapEffect 时间轴。</summary>
+    /// <summary>从当前客户端的场景文件解析区域天气、版型和场地组动画。</summary>
     internal sealed class TerritoryEnvironmentData
     {
-        internal TerritoryEnvironmentData(string name, WeatherChoice[] weather, Dictionary<int, MapEffectResource> mapEffects)
+        private TerritoryEnvironmentData(string name, WeatherChoice[] weather,
+            Dictionary<uint, (SharedGroupResource Resource, Vector3 Position)> sharedGroups, uint[] layerSetKeys)
         {
             Name = name;
             Weather = weather;
-            MapEffects = mapEffects;
+            SharedGroups = sharedGroups;
+            LayerSetKeys = layerSetKeys;
         }
 
         internal string Name { get; }
         internal WeatherChoice[] Weather { get; }
-        internal Dictionary<int, MapEffectResource> MapEffects { get; }
+        internal Dictionary<uint, (SharedGroupResource Resource, Vector3 Position)> SharedGroups { get; }
+        internal uint[] LayerSetKeys { get; }
 
-        internal static TerritoryEnvironmentData Load(GameDataService game, uint territoryId, (int Index, uint LayoutId)[] slots)
+        internal static TerritoryEnvironmentData Load(GameDataService game, uint territoryId)
         {
             var territory = game.GetSheet<TerritoryType>().GetRowOrDefault(territoryId);
             var name = territory?.PlaceName.ValueNullable?.Name.ExtractText();
@@ -35,28 +39,24 @@ namespace Simulant.Game.Data
                 return new WeatherChoice(id, row?.Name.ExtractText(), row?.Icon ?? 0);
             }).ToArray();
 
-            var resources = new Dictionary<int, MapEffectResource>();
-            if (slots.Length > 0)
+            var groups = new Dictionary<uint, (SharedGroupResource Resource, Vector3 Position)>();
+            var resources = new Dictionary<string, SharedGroupResource>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (layoutId, path, position) in layout.ReadSharedGroupPlacements())
             {
-                var paths = layout.ReadSharedGroups(slots.Select(slot => slot.LayoutId));
-                var timelines = new Dictionary<string, MapEffectTimeline[]>(StringComparer.OrdinalIgnoreCase);
-                foreach (var slot in slots)
+                if (groups.ContainsKey(layoutId))
+                    continue;
+                if (!resources.TryGetValue(path, out var resource))
                 {
-                    if (!paths.TryGetValue(slot.LayoutId, out var path))
-                        continue;
-
-                    if (!timelines.TryGetValue(path, out var states))
-                    {
-                        var sgb = new LayoutFile(game.GetFile<FileResource>(path)?.Data);
-                        states = ReadTimelines(sgb, sgb.SceneBody);
-                        timelines.Add(path, states);
-                    }
-
-                    resources.Add(slot.Index, new MapEffectResource(path, states));
+                    var sgb = new LayoutFile(game.GetFile<FileResource>(path)?.Data);
+                    resource = new SharedGroupResource(path, ReadTimelines(sgb, sgb.SceneBody));
+                    resources.Add(path, resource);
                 }
+                groups.Add(layoutId, (resource, position));
             }
 
-            return new TerritoryEnvironmentData(string.IsNullOrWhiteSpace(name) ? $"区域 {territoryId}" : name, weathers, resources);
+            var layerSetKeys = territory.HasValue ? layout.ReadLayerSetKeys(territory.Value) : Array.Empty<uint>();
+            return new TerritoryEnvironmentData(string.IsNullOrWhiteSpace(name) ? $"区域 {territoryId}" : name,
+                weathers, groups, layerSetKeys);
         }
 
         internal static (byte Weather, ushort Bgm, int RequiredMapEffectCount) ReadDefaults(GameDataService game, uint territoryId)
@@ -121,15 +121,15 @@ namespace Simulant.Game.Data
         private static bool IsWeatherId(uint id) => id > 0 && id < byte.MaxValue;
 
         // SGB 的 SCN1 配置保存 16 个状态位对应的时间轴编号，每条时间轴记录都有相对名称偏移。
-        private static MapEffectTimeline[] ReadTimelines(LayoutFile file, int scene)
+        private static SharedGroupTimeline[] ReadTimelines(LayoutFile file, int scene)
         {
             if (scene < 0)
-                return Array.Empty<MapEffectTimeline>();
+                return Array.Empty<SharedGroupTimeline>();
 
             var mappings = file.Follow(scene, scene + 0x20);
             const int bitCount = 16;
             if (!file.ContainsArray(mappings, 5 + bitCount, 1))
-                return Array.Empty<MapEffectTimeline>();
+                return Array.Empty<SharedGroupTimeline>();
 
             const int timelineSize = 44;
             var timelineTable = file.Follow(scene, scene + 0x10);
@@ -145,14 +145,14 @@ namespace Simulant.Game.Data
                 }
             }
 
-            var results = new List<MapEffectTimeline>();
+            var results = new List<SharedGroupTimeline>();
             for (var bit = 0; bit < bitCount; bit++)
             {
                 var subId = file.ByteAt(mappings + 5 + bit);
                 if (subId != 0)
                 {
                     names.TryGetValue(subId, out var name);
-                    results.Add(new MapEffectTimeline((ushort)(1 << bit), subId, name));
+                    results.Add(new SharedGroupTimeline((ushort)(1 << bit), subId, name));
                 }
             }
 
@@ -175,9 +175,9 @@ namespace Simulant.Game.Data
         internal int Icon { get; }
     }
 
-    internal sealed class MapEffectResource
+    internal sealed class SharedGroupResource
     {
-        internal MapEffectResource(string path, MapEffectTimeline[] timelines)
+        internal SharedGroupResource(string path, SharedGroupTimeline[] timelines)
         {
             Path = path;
             Timelines = timelines;
@@ -185,12 +185,12 @@ namespace Simulant.Game.Data
 
         internal string Path { get; }
         internal string Name => System.IO.Path.GetFileNameWithoutExtension(Path);
-        internal MapEffectTimeline[] Timelines { get; }
+        internal SharedGroupTimeline[] Timelines { get; }
     }
 
-    internal readonly struct MapEffectTimeline
+    internal readonly struct SharedGroupTimeline
     {
-        internal MapEffectTimeline(ushort mask, byte subId, string name)
+        internal SharedGroupTimeline(ushort mask, byte subId, string name)
         {
             Mask = mask;
             Name = string.IsNullOrWhiteSpace(name) ? $"时间轴 #{subId}" : name;

@@ -50,15 +50,36 @@ namespace Simulant.Core.Zone
                 ? scan.SelectCenters() : Array.Empty<Vector3>();
         }
 
+        internal static IEnumerable<Vector3> FindForLayerSet(GameDataService data, TerritoryLayoutData layout,
+            uint layerSetKey, LayerCommon.Layer[] layers)
+        {
+            var focus = FindActivityBounds(layerSetKey, layers) ??
+                FindBounds(layout.ReadBackgroundLayers(layerSetKey)
+                    .Where(layer => layer.LayerSetReferencedList.ReferencedType == LayerSetReferencedType.Include &&
+                        layer.LayerSetReferences.Length == 1)
+                    .SelectMany(layer => layer.InstanceObjects)
+                    .Where(item => item.Object is LayerCommon.BGInstanceObject));
+            if (!focus.HasValue)
+                return Array.Empty<Vector3>();
+
+            var scan = new MapCenterSpawn();
+            return scan.Read(data, layout, layerSetKey, layers, focus, 1600f)
+                ? scan.SelectCenters() : Array.Empty<Vector3>();
+        }
+
         private static (Vector3 Min, Vector3 Max)? FindActivityBounds(uint layerSetKey, LayerCommon.Layer[] layers)
         {
             if (layerSetKey == 0)
                 return null;
 
-            var anchors = layers.Where(layer => layer.LayerSetReferencedList.ReferencedType == LayerSetReferencedType.Include)
+            return FindBounds(layers.Where(layer => layer.LayerSetReferencedList.ReferencedType == LayerSetReferencedType.Include)
                 .SelectMany(layer => layer.InstanceObjects)
-                .Where(item => item.Object is LayerCommon.EventInstanceObject || item.Object is LayerCommon.EventRangeInstanceObject)
-                .Select(item => item.Transform.Translation)
+                .Where(item => item.Object is LayerCommon.EventInstanceObject || item.Object is LayerCommon.EventRangeInstanceObject));
+        }
+
+        private static (Vector3 Min, Vector3 Max)? FindBounds(IEnumerable<LayerCommon.InstanceObject> instances)
+        {
+            var anchors = instances.Select(item => item.Transform.Translation)
                 .Select(position => new Vector3(position.X, position.Y, position.Z))
                 .Where(IsFinite)
                 .Distinct().ToArray();

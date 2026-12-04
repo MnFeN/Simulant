@@ -16,7 +16,9 @@ namespace Simulant.Game.FFCS.Client.Game
         internal MemoryField<bool> ConnectedToZone => Ptr.Field<bool>(0x40FE);
         public MemoryField<uint> TerritoryLoadState => Ptr.Field<uint>(0x4100); // 1：加载中，2：已加载，3：卸载中。
         public MemoryField<uint> CurrentTerritoryTypeId => Ptr.Field<uint>(0x4108);
+        internal MemoryField<uint> CurrentTerritoryFilterKey => Ptr.Field<uint>(0x4110);
         public MemoryField<ushort> CurrentContentFinderConditionId => Ptr.Field<ushort>(0x4114);
+        internal MemoryField<uint> TransitionTerritoryFilterKey => Ptr.Field<uint>(0x411C);
 
         // from Hyperborea, 对照 IDA 修改了参数
         [SigPattern("40 55 56 41 54 41 56 41 57 48 81 EC ? ? ? ? 48 8B 05 ? ? ? ? 48 33 C4 48 89 44 24")]

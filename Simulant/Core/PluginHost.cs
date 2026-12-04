@@ -283,14 +283,14 @@ namespace Simulant.Core
                     var ui = Framework.Instance.UIModule.Ptr.As<UIModuleInterface>();
                     try
                     {
-                        ClearInteraction(ui);
+                        ClearInteraction(ui); // 清除当前队列中的交互，如点击场景实体、NPC 后正在等待网络数据的交互状态
                     }
                     finally
                     {
-                        ui.ToggleUi(UiFlags.All, true);
+                        ui.ToggleUi(UiFlags.All, true); // 部分交互状态会隐藏快捷栏等 UI，这里直接恢复所有 UI 的显示
                     }
                 });
-                LogRuntime("已重置角色、交互和界面操作限制。如果卡死是因为防火墙未开启时的操作，建议小退。");
+                LogRuntime("已尝试解除卡死。如果仍卡在空中，可传送至鼠标指向位置（默认分号键）。如果卡死是因为防火墙未开启时的操作，建议小退。");
             }
             catch (Exception error)
             {
@@ -1305,6 +1305,8 @@ namespace Simulant.Core
 
             _ui?.OnEntityWorldChanged();
         }
+
+        internal void RefreshSpawnPointPicker() => _ui?.RefreshSpawnPointPicker();
 
         internal void Log(LogType type, string message)
         {

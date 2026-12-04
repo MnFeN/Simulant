@@ -122,7 +122,7 @@ namespace Simulant.Core.Zone
                     throw new OperationCanceledException("地图操作所属的世界已经失效。");
         }
 
-        public bool TryEnterTerritory(int territoryId, int storyProgress = 0)
+        public bool TryEnterTerritory(int territoryId)
         {
             CancelPendingPhase();
 
@@ -164,7 +164,7 @@ namespace Simulant.Core.Zone
                     }
                 }
 
-                LoadTerritoryInternal(territoryId, territory, worldVersion, storyProgress);
+                LoadTerritoryInternal(territoryId, territory, worldVersion);
 
                 lock (_stateGate)
                 {
@@ -384,19 +384,22 @@ namespace Simulant.Core.Zone
         {
             var game = GameMain.Instance.ThrowIfNull();
             var world = LayoutWorld.Instance();
-            var layout = world.IsNull() ? default(LayoutManager) : world.ActiveLayout;
+            var layout = world.IsNull() ? default : world.ActiveLayout;
             var loadState = game.TerritoryLoadState.Get();
             var currentTerritory = game.CurrentTerritoryTypeId.Get();
-            var layoutTerritory = layout.IsNull() ? 0 : layout.TerritoryTypeId.Get();
+            var layoutTerritory = layout.IsNull() ? 0u : layout.TerritoryTypeId;
+            var layerFilterKey = layout.IsNull() ? 0u : layout.LayerFilterKey;
             var initState = layout.IsNull() ? -1 : layout.InitState.Get();
             state = $"地图加载状态={loadState}，当前区域={currentTerritory}；"
-                + (layout.IsNull() ? "场地尚不存在" : $"场地区域={layoutTerritory}，初始化状态={initState}");
-            return territoryId != 0 && loadState == 2 && currentTerritory == territoryId
-                && layoutTerritory == territoryId && initState == 7;
+                + (layout.IsNull() ? "场地尚不存在" : $"场地区域={layoutTerritory}，版型={layerFilterKey}，初始化状态={initState}");
+
+            // 原生按指定版型加载时，LayoutManager 的区域编号为 0。
+            var matchingLayout = layoutTerritory == territoryId ||
+                (layoutTerritory == 0 && layerFilterKey != 0 && layerFilterKey == game.CurrentTerritoryFilterKey);
+            return territoryId != 0 && loadState == 2 && currentTerritory == territoryId && matchingLayout && initState == 7;
         }
 
-        private void LoadTerritoryInternal(int territoryId, TerritoryType? territory, int worldVersion, int storyProgress = 0,
-            bool exitingSimulation = false)
+        private void LoadTerritoryInternal(int territoryId, TerritoryType? territory, int worldVersion, bool exitingSimulation = false)
         {
             EnsureWorld(worldVersion);
             _entranceApplication.Cancel();
@@ -405,13 +408,13 @@ namespace Simulant.Core.Zone
                 _spawnData = null;
 
             _host.PrepareEntityWorldChange((uint)territoryId, exitingSimulation);
-            GameInterop.Connection.RunInFrame(() => SwitchTerritoryInFrame(territoryId, territory, worldVersion, storyProgress));
+            GameInterop.Connection.RunInFrame(() => SwitchTerritoryInFrame(territoryId, territory, worldVersion));
             EnsureWorld(worldVersion);
             _host.CompleteEntityWorldChange();
             _host.PlayerActions.ResetCooldowns();
         }
 
-        private void SwitchTerritoryInFrame(int territoryId, TerritoryType? territory, int worldVersion, int storyProgress)
+        private void SwitchTerritoryInFrame(int territoryId, TerritoryType? territory, int worldVersion)
         {
             EnsureWorld(worldVersion);
             var player = _host.EntityProvider.GetMyself()
@@ -466,7 +469,7 @@ namespace Simulant.Core.Zone
 
             _host.LogVerbose($"LoadZone: {territoryId}");
             EnsureWorld(worldVersion);
-            GameMain.Instance.ThrowIfNull().LoadZone((uint)territoryId, storyProgress);
+            GameMain.Instance.ThrowIfNull().LoadZone((uint)territoryId);
 
             _host.LogVerbose($"SetTerritoryTypeId: {territoryId}");
             EnsureWorld(worldVersion);

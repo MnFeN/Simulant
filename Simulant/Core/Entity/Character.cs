@@ -275,7 +275,9 @@ namespace Simulant.Core.Entity
         }
 
         /// <summary>通过原生瞬移处理同步角色、显示对象与移动状态；位置使用 ACT 坐标。</summary>
-        public void ActorSetPos(Vector3 pos, float heading)
+        public void ActorSetPos(Vector3 pos, float heading) => ActorSetPos(pos, heading, null);
+
+        internal void ActorSetPos(Vector3 pos, float heading, uint? layerFilterKey)
         {
             if (float.IsNaN(pos.X) || float.IsInfinity(pos.X) ||
                 float.IsNaN(pos.Y) || float.IsInfinity(pos.Y) ||
@@ -285,6 +287,8 @@ namespace Simulant.Core.Entity
             PacketDispatcher.HandleActorSetPosPacket(Native.EntityId, new ActorSetPosPacket
             {
                 Rotation = PacketCodec.EncodeUShortHeading(heading),
+                // 客户端把不同的版型号视为切换请求，普通瞬移沿用当前的过渡版型号。
+                TransitionTerritoryFilterKey = layerFilterKey ?? GameMain.Instance.TransitionTerritoryFilterKey,
                 Position = new Vector3(pos.X, pos.Z, pos.Y)
             });
         }

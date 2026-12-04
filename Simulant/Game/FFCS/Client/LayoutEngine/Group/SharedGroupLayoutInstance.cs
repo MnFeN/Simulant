@@ -26,5 +26,20 @@ namespace Simulant.Game.FFCS.Client.LayoutEngine.Group
         // 构造函数清除此标记。FFCS 的 PlayingTimelineIndex（+0x16D）用于加载前排队。
         internal const uint LastStartedTimelineFlag = 1;
         internal MemoryField<uint> LastStartedTimelineState => Ptr.Field<uint>(0x138);
+
+        [SigPattern("E8 * * * * EB ?? 41 80 F9")]
+        internal static IntPtr StopTimelineFuncPtr { get; set; }
+
+        [SigPattern("E8 * * * * 0F B6 B6")]
+        internal static IntPtr PlayTimelineFuncPtr { get; set; }
+
+        /// <summary> Stops this timeline's playback. </summary>
+        /// <param name="index">Index into TimelineIndices.</param>
+        internal bool StopTimeline(uint index) => StopTimelineFuncPtr.Call<bool>(Ptr, index);
+
+        /// <summary> Start playing this timeline. </summary>
+        /// <param name="index">Index into TimelineIndices.</param>
+        /// <param name="a1"></param>
+        internal bool PlayTimeline(uint index, uint a1) => PlayTimelineFuncPtr.Call<bool>(Ptr, index, a1);
     }
 }

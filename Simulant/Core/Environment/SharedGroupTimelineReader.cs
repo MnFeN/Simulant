@@ -8,7 +8,7 @@ using System.Collections.Generic;
 
 namespace Simulant.Core.Environment
 {
-    /// <summary>从场景 SharedGroup 读取 MapEffect 正在播放和最近启动的时间轴。</summary>
+    /// <summary>查找已加载的 SharedGroup 场地组并读取正在播放和最近启动的时间轴。</summary>
     internal sealed class SharedGroupTimelineReader
     {
         private readonly ExternalProcessMemory _memory;
@@ -33,18 +33,28 @@ namespace Simulant.Core.Environment
             return groups == IntPtr.Zero ? IntPtr.Zero : _memory.Read<StdMap>(groups).Head;
         }
 
-        internal (ushort Playing, ushort? LastStarted)? ReadPlayback(uint layoutId)
+        internal bool HasInstance(uint layoutId) => FindSharedGroup(layoutId) != IntPtr.Zero;
+
+        private IntPtr FindSharedGroup(uint layoutId)
         {
             // LayoutWorld::FindInstance searches both layouts by (LayoutId << 32) | SubId.
             var key = (ulong)layoutId << 32;
             var groupAddress = FindValue(_activeGroups, key);
-            if (groupAddress == IntPtr.Zero)
-                groupAddress = FindValue(_globalGroups, key);
-            if (groupAddress == IntPtr.Zero)
-                return null;
+            return groupAddress != IntPtr.Zero ? groupAddress : FindValue(_globalGroups, key);
+        }
 
-            var group = groupAddress.As<SharedGroupLayoutInstance>();
-            if (_memory.Read<StdVector>(group.Instances.Instances.Ptr).IsEmpty)
+        internal SharedGroupLayoutInstance FindLoadedGroup(uint layoutId)
+        {
+            var group = FindSharedGroup(layoutId).As<SharedGroupLayoutInstance>();
+            return !group.IsNull() && !_memory.Read<StdVector>(group.Instances.Instances.Ptr).IsEmpty ? group : default;
+        }
+
+        internal (ushort Playing, ushort? LastStarted)? ReadPlayback(uint layoutId)
+            => ReadPlayback(FindLoadedGroup(layoutId));
+
+        internal (ushort Playing, ushort? LastStarted)? ReadPlayback(SharedGroupLayoutInstance group)
+        {
+            if (group.IsNull())
                 return null;
 
             if (!group.TimelineIndices.TryGet(_memory, out var indices))

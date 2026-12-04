@@ -5,6 +5,7 @@ using Lumina.Excel.Sheets;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 
 namespace Simulant.Game.Data
 {
@@ -63,6 +64,9 @@ namespace Simulant.Game.Data
         }
 
         internal uint ReadLayerSetKey(TerritoryType territory)
+            => ReadLayerSetKeys(territory).FirstOrDefault();
+
+        internal uint[] ReadLayerSetKeys(TerritoryType territory)
         {
             var file = File;
             var scene = file.SceneBody;
@@ -71,9 +75,10 @@ namespace Simulant.Game.Data
             var records = file.Follow(table + 4, table);
             const int recordSize = 28;
             if (!file.ContainsArray(records, count, recordSize))
-                return 0;
+                return Array.Empty<uint>();
 
-            uint territoryKey = 0;
+            var keys = new List<(uint Key, bool ExactContent)>();
+            var contentId = territory.ContentFinderCondition.RowId;
             for (var i = 0; i < count; i++)
             {
                 var record = records + i * recordSize;
@@ -83,12 +88,11 @@ namespace Simulant.Game.Data
 
                 var key = unchecked((uint)file.Int32(record));
                 var cfc = file.UInt16(record + 14);
-                if (cfc == territory.ContentFinderCondition.RowId)
-                    return key;
-                if (cfc == 0 && territoryKey == 0)
-                    territoryKey = key;
+                if (cfc == contentId || (cfc == 0 && key != 0))
+                    keys.Add((key, cfc == contentId));
             }
-            return territoryKey;
+
+            return keys.OrderByDescending(entry => entry.ExactContent).Select(entry => entry.Key).Distinct().ToArray();
         }
 
         private IEnumerable<string> ReadReferencedLayers()
@@ -116,10 +120,23 @@ namespace Simulant.Game.Data
         {
             var matches = new Dictionary<uint, string>();
             var wanted = new HashSet<uint>(layoutIds);
-            foreach (var path in ReadReferencedLayers())
+            if (wanted.Count == 0)
+                return matches;
+
+            foreach (var (layoutId, Path, _pos) in ReadSharedGroupPlacements())
             {
+                if (wanted.Remove(layoutId))
+                    matches.Add(layoutId, Path);
                 if (wanted.Count == 0)
                     break;
+            }
+            return matches;
+        }
+
+        internal IEnumerable<(uint LayoutId, string Path, Vector3 Position)> ReadSharedGroupPlacements()
+        {
+            foreach (var path in ReadReferencedLayers())
+            {
                 var layerFile = new LayoutFile(_game.GetFile<FileResource>(path)?.Data);
                 if (!layerFile.HasTag(12, "LGP1"))
                     continue;
@@ -130,7 +147,7 @@ namespace Simulant.Game.Data
                 if (!layerFile.ContainsArray(layers, layerCount, 4))
                     continue;
 
-                for (var layerIndex = 0; layerIndex < layerCount && wanted.Count > 0; layerIndex++)
+                for (var layerIndex = 0; layerIndex < layerCount; layerIndex++)
                 {
                     var layer = layerFile.Follow(layers, layers + layerIndex * 4);
                     var entries = layerFile.Follow(layer, layer + 8);
@@ -144,21 +161,18 @@ namespace Simulant.Game.Data
                         if (entry < 0 || layerFile.Int32(entry) != (int)LayerEntryType.SharedGroup)
                             continue;
 
-                        var id = unchecked((uint)layerFile.Int32(entry + 4));
-                        if (!wanted.Contains(id))
-                            continue;
-
                         var sgb = layerFile.StringAt(layerFile.Follow(entry, entry + 48));
                         if (sgb.EndsWith(".sgb", StringComparison.OrdinalIgnoreCase))
                         {
-                            matches.Add(id, sgb);
-                            wanted.Remove(id);
+                            var id = unchecked((uint)layerFile.Int32(entry + 4));
+                            // 位置按 ACT 的坐标约定返回，Z 为高度。
+                            var position = new Vector3(layerFile.Float32(entry + 12), layerFile.Float32(entry + 20),
+                                layerFile.Float32(entry + 16));
+                            yield return (id, sgb, position);
                         }
                     }
                 }
             }
-
-            return matches;
         }
     }
 }

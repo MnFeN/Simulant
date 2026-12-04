@@ -27,12 +27,18 @@ namespace Simulant.UI
             Text = "窗口置顶", Style = CheckBoxStyle.Switch, Dock = DockStyle.Right, Width = 130, Margin = Padding.Empty
         };
         private readonly ButtonEx _refresh = new ButtonEx { Text = "刷新", Dock = DockStyle.Right, Width = 76, Margin = Padding.Empty };
+        private readonly FlowLayoutPanel _sceneVariants = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill, AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, 8), Visible = false
+        };
+        private readonly ComboBoxEx _sceneVariant = new ComboBoxEx { DropDownStyle = ComboBoxStyle.DropDownList, Width = 128 };
 
         private LiveEnvironment _shown;
         private GameDataService _gameData;
         private EditorResources _resources;
         private bool _hasSnapshot;
         private bool _loading;
+        private bool _switchingSceneVariant;
         private bool _reloadRequested;
         private int _weatherId = -1;
 
@@ -58,6 +64,13 @@ namespace Simulant.UI
             header.Controls.Add(_keepOnTop);
             header.Controls.Add(_refresh);
 
+            _sceneVariants.Controls.Add(new LabelEx
+            {
+                Text = "场景版型", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, 5, 0)
+            });
+            _sceneVariants.Controls.Add(_sceneVariant);
+            _sceneVariant.SelectionChangeCommitted += ApplySceneVariant;
+
             _tabs.TabPages.Add(BuildWeatherTab());
             _tabs.TabPages.Add(BuildMapTab());
             _studioTab = BuildStudioTab();
@@ -66,17 +79,19 @@ namespace Simulant.UI
             RefreshCollisionResults();
             _tabs.SelectedIndexChanged += (_, __) =>
             {
-                RefreshMapEffects();
+                RefreshSceneAnimations();
                 RefreshStudioState();
             };
 
             var root = MakeRows();
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 64));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
             root.Controls.Add(header, 0, 0);
-            root.Controls.Add(_tabs, 0, 1);
-            root.Controls.Add(_feedback, 0, 2);
+            root.Controls.Add(_sceneVariants, 0, 1);
+            root.Controls.Add(_tabs, 0, 2);
+            root.Controls.Add(_feedback, 0, 3);
             Controls.Add(root);
 
             _poll.Tick += (_, __) =>
@@ -214,10 +229,10 @@ namespace Simulant.UI
             => grid.Rows.GetRowsHeight(DataGridViewElementStates.Visible) + grid.ColumnHeadersHeight > height
                 ? SystemInformation.VerticalScrollBarWidth : 0;
 
-        /// <summary>区域或副本槽列表变化时重读资源。常规刷新读取生效的天气及 MapEffect 页中的槽位。</summary>
+        /// <summary>区域或副本槽列表变化时重读资源。常规刷新读取生效的天气和场地动画。</summary>
         private async void UpdateView(bool reload = false)
         {
-            if (_loading)
+            if (_loading || _switchingSceneVariant)
             {
                 _reloadRequested |= reload;
                 return;
@@ -233,10 +248,8 @@ namespace Simulant.UI
                     LiveEnvironment region = default;
                     return (environment != null && environment.TryReadCurrent(out region), region);
                 });
-                if (IsDisposed || Disposing)
-                {
+                if (IsDisposed || Disposing || _switchingSceneVariant)
                     return;
-                }
 
                 if (!available)
                 {
@@ -247,9 +260,25 @@ namespace Simulant.UI
                 }
 
                 var game = GameDataService.Instance;
-                if (_hasSnapshot && _shown.IsSameLayout(current) && ReferenceEquals(game, _gameData) && !reload)
+                if (_resources != null && _shown.IsSameMapEffectList(current) && ReferenceEquals(game, _gameData) && !reload)
                 {
-                    _shown = current;
+                    var changed = _shown.LayerFilterKey != current.LayerFilterKey;
+                    if (changed)
+                    {
+                        var slots = await Task.Run(() => ReadSlots(current));
+                        if (IsDisposed || Disposing || _switchingSceneVariant ||
+                            !environment.TryReadCurrent(out var live) || !current.IsSameLayout(live))
+                            return;
+
+                        _shown = live;
+                        _sceneVariant.SelectedIndex = CurrentSceneVariant(_resources.Data.LayerSetKeys);
+                        SetSceneAnimationTargets(slots);
+                    }
+                    else
+                    {
+                        _shown = current;
+                    }
+
                     RefreshCurrent();
                     return;
                 }
@@ -264,7 +293,7 @@ namespace Simulant.UI
                 var loaded = await Task.Run(() =>
                 {
                     var slots = ReadSlots(current);
-                    var resources = EditorResources.Load(game, current.TerritoryId, slots);
+                    var resources = EditorResources.Load(game, current.TerritoryId);
                     try
                     {
                         var matches = environment.TryReadCurrent(out var live) && current.IsSameLayout(live);
@@ -277,7 +306,7 @@ namespace Simulant.UI
                     }
                 });
                 pendingResources = loaded.Resources;
-                if (IsDisposed || Disposing)
+                if (IsDisposed || Disposing || _switchingSceneVariant)
                 {
                     return;
                 }
@@ -335,7 +364,8 @@ namespace Simulant.UI
                 resources.Icons.TryGetValue(item.Icon, out var icon);
                 _weather.Rows[_weather.Rows.Add(icon, item.Name, item.Id)].Tag = item;
             }
-            ShowMapSlots(slots);
+            SetSceneAnimationTargets(slots);
+            ShowSceneVariants(resources.Data.LayerSetKeys);
 
             if (_weather.Rows.Count > 0)
             {
@@ -369,15 +399,71 @@ namespace Simulant.UI
                 if (_resources?.Data.Weather.Length == 0)
                     _weatherNow.Text += "   ·   当前区域没有可选天气";
             }
-            RefreshMapEffects();
+            RefreshSceneAnimations();
+            RefreshSceneVariantAvailability();
         }
 
-        private void RefreshEffectInput()
-            => _mask.Enabled = _resources != null && _inspectedSlot != null && !_applyingEffects;
+        private void ShowSceneVariants(uint[] keys)
+        {
+            _sceneVariant.Items.Clear();
+            _sceneVariants.Visible = keys.Length > 1;
+            if (keys.Length <= 1)
+                return;
+
+            for (var index = 0; index < keys.Length; index++)
+                _sceneVariant.Items.Add(index == 0 ? $"{keys[index]} （默认）" : keys[index].ToString());
+
+            var textWidth = _sceneVariant.Items.Cast<string>().Max(text => TextRenderer.MeasureText(text, _sceneVariant.Font).Width);
+            _sceneVariant.Width = Math.Max(128, textWidth + 30);
+            _sceneVariant.DropDownWidth = Math.Max(_sceneVariant.Width, textWidth + SystemInformation.VerticalScrollBarWidth + 16);
+            _sceneVariant.SelectedIndex = CurrentSceneVariant(keys);
+        }
+
+        private int CurrentSceneVariant(uint[] keys)
+            => _shown.LayerFilterKey == 0 ? 0 : Array.IndexOf(keys, _shown.LayerFilterKey);
+
+        private void RefreshSceneVariantAvailability()
+            => _sceneVariant.Enabled = !_switchingSceneVariant && !_applyingEffects && _resources != null &&
+                _host.FirewallEnabled && _host.ZoneService.IsInSimulatedTerritory && !_host.IsSwitchingTerritory;
+
+        private async void ApplySceneVariant(object sender, EventArgs e)
+        {
+            var keys = _resources?.Data.LayerSetKeys;
+            var index = _sceneVariant.SelectedIndex;
+            if (keys == null || index < 0 || index == CurrentSceneVariant(keys))
+                return;
+
+            var key = index == 0 ? 0u : keys[index];
+            var territoryId = _shown.TerritoryId;
+            _switchingSceneVariant = true;
+            RefreshSceneVariantAvailability();
+            RefreshEffectInput();
+            try
+            {
+                await Task.Run(() => _host.ZoneService.SwitchSceneVariantAsync(territoryId, key));
+                _host.RefreshSpawnPointPicker();
+                if (!IsDisposed && !Disposing)
+                    SetFeedback("已切换场景版型。");
+            }
+            catch (Exception error)
+            {
+                if (!IsDisposed && !Disposing)
+                {
+                    _sceneVariant.SelectedIndex = CurrentSceneVariant(keys);
+                    SetFeedback("切换场景版型失败。", error);
+                }
+            }
+            finally
+            {
+                _switchingSceneVariant = false;
+                if (!IsDisposed && !Disposing)
+                    RefreshEffectInput();
+            }
+        }
 
         private void ApplyWeather(DataGridViewRow row)
         {
-            if (_resources == null || !_hasSnapshot || !(row?.Tag is WeatherChoice choice))
+            if (_switchingSceneVariant || _resources == null || !_hasSnapshot || !(row?.Tag is WeatherChoice choice))
                 return;
 
             try
@@ -398,8 +484,11 @@ namespace Simulant.UI
             _hasSnapshot = false;
             _gameData = null;
             _weather.Rows.Clear();
+            _animationTargets = Array.Empty<(int? Index, uint LayoutId)>();
             _inspectedSlot = null;
             _slots.Rows.Clear();
+            _sceneVariants.Visible = false;
+            _sceneVariant.Items.Clear();
             ShowSlotDetails(null);
             _resources?.Dispose();
             _resources = null;
@@ -443,9 +532,9 @@ namespace Simulant.UI
 
             private EditorResources(TerritoryEnvironmentData data) => Data = data;
 
-            internal static EditorResources Load(GameDataService game, uint territory, (int Index, uint LayoutId)[] slots)
+            internal static EditorResources Load(GameDataService game, uint territory)
             {
-                var resources = new EditorResources(TerritoryEnvironmentData.Load(game, territory, slots));
+                var resources = new EditorResources(TerritoryEnvironmentData.Load(game, territory));
                 try
                 {
                     foreach (var iconId in resources.Data.Weather.Select(weather => weather.Icon).Where(id => id > 0).Distinct())

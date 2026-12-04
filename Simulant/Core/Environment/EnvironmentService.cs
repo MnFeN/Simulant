@@ -5,6 +5,7 @@ using Simulant.Game.FFCS.Client.Game.InstanceContent;
 using Simulant.Game.FFCS.Client.Game.Network;
 using Simulant.Game.FFCS.Client.Graphics.Environment;
 using Simulant.Game.FFCS.Client.LayoutEngine;
+using Simulant.Game.FFCS.Client.LayoutEngine.Group;
 using Simulant.Game.FFCS.Client.System.Framework;
 using System;
 
@@ -46,6 +47,7 @@ namespace Simulant.Core.Environment
                 return false;
 
             var territory = game.CurrentTerritoryTypeId.Get();
+            uint layerFilterKey = game.CurrentTerritoryFilterKey;
             var manager = EnvManager.Instance;
             if (territory == 0 || manager.IsNull())
                 return false;
@@ -56,10 +58,10 @@ namespace Simulant.Core.Environment
             var count = list.IsNull() ? 0 : Math.Min((int)list.ItemCount.Get(), ContentDirector.MapEffectList.Capacity);
             var weather = manager.ActiveWeather.Get();
             if (game.TerritoryLoadState.Get() != 2 || territory != game.CurrentTerritoryTypeId.Get() ||
-                !ReferenceEquals(connection, GameInterop.Connection))
+                layerFilterKey != game.CurrentTerritoryFilterKey || !ReferenceEquals(connection, GameInterop.Connection))
                 return false;
 
-            current = new LiveEnvironment(connection, territory, manager, weather, director, list, count);
+            current = new LiveEnvironment(connection, territory, layerFilterKey, manager, weather, director, list, count);
             return true;
         }
 
@@ -73,48 +75,51 @@ namespace Simulant.Core.Environment
             return true;
         }
 
-        /// <summary>读取槽位保存的状态、场景正在播放的位和最近启动位。</summary>
-        internal (ushort? Recorded, ushort? Playing, ushort? LastStarted)?[] ReadMapEffectPlayback(LiveEnvironment shown, (int Index, uint LayoutId)[] slots)
+        /// <summary>读取当前场景已加载的动画及其播放状态，副本槽位同时提供记录状态。</summary>
+        internal (ushort? Recorded, ushort? Playing, ushort? LastStarted)?[] ReadSceneAnimationPlayback(LiveEnvironment shown,
+            (int? Index, uint LayoutId)[] targets)
         {
-            var result = new (ushort? Recorded, ushort? Playing, ushort? LastStarted)?[slots.Length];
             var connection = GameInterop.Connection;
             if (connection == null || !TryReadCurrent(out var current) || !shown.IsSameLayout(current))
-                return result;
+                return null;
 
             var memory = connection.Memory;
             var worldAddress = LayoutWorld.InstancePtrPtr;
             var world = worldAddress == IntPtr.Zero ? default : memory.Read<IntPtr>(worldAddress).As<LayoutWorld>();
             var active = world.IsNull() ? default : world.ActiveLayout;
             var global = active.IsNull() ? default : world.GlobalLayout;
-            if (!ReferenceEquals(GameInterop.Connection, connection))
-                return result;
+            if (active.IsNull() || memory.Read<int>(active.InitState.Ptr) < 7 || !ReferenceEquals(GameInterop.Connection, connection))
+                return null;
 
-            var reader = !active.IsNull() && memory.Read<int>(active.InitState.Ptr) >= 7
-                ? new SharedGroupTimelineReader(memory, active, global)
-                : null;
-            for (var i = 0; i < slots.Length; i++)
+            var reader = new SharedGroupTimelineReader(memory, active, global);
+            var result = new (ushort? Recorded, ushort? Playing, ushort? LastStarted)?[targets.Length];
+            for (var i = 0; i < targets.Length; i++)
             {
-                var slot = slots[i];
-                if (slot.Index >= current.SlotCount)
-                    continue;
+                var target = targets[i];
+                ushort? recorded = null;
+                if (target.Index is int index)
+                {
+                    if (index >= current.SlotCount || !reader.HasInstance(target.LayoutId))
+                        continue;
+                    var item = current.MapEffects.GetItem(index);
+                    if (memory.Read<uint>(item.LayoutId.Ptr) != target.LayoutId)
+                        continue;
+                    var state = memory.Read<ushort>(item.State.Ptr);
+                    if (state != 0 || item.IsTimelineApplied.Get())
+                        recorded = state;
+                }
 
-                var item = current.MapEffects.GetItem(slot.Index);
-                if (memory.Read<uint>(item.LayoutId.Ptr) != slot.LayoutId)
-                    continue;
-
-                var state = memory.Read<ushort>(item.State.Ptr);
-                ushort? recorded = state != 0 || item.IsTimelineApplied.Get()
-                    ? (ushort?)state : null;
-                var playback = reader?.ReadPlayback(slot.LayoutId);
-                result[i] = (recorded, playback?.Playing, playback?.LastStarted);
+                var playback = reader.ReadPlayback(target.LayoutId);
+                if (target.Index.HasValue || playback.HasValue)
+                    result[i] = (recorded, playback?.Playing, playback?.LastStarted);
             }
 
             return ReferenceEquals(GameInterop.Connection, connection) &&
                 TryReadCurrent(out var after) && current.IsSameLayout(after) &&
-                (world.IsNull() || memory.Read<IntPtr>(worldAddress) == world.Ptr &&
-                    world.ActiveLayout.Ptr == active.Ptr && (reader == null || world.GlobalLayout.Ptr == global.Ptr)) &&
+                memory.Read<IntPtr>(worldAddress) == world.Ptr &&
+                world.ActiveLayout.Ptr == active.Ptr && world.GlobalLayout.Ptr == global.Ptr &&
                 ReferenceEquals(GameInterop.Connection, connection)
-                ? result : new (ushort? Recorded, ushort? Playing, ushort? LastStarted)?[slots.Length];
+                ? result : null;
         }
 
         internal static bool TryReadDefaultMapEffects(ContentDirector director, int requiredCount, out ushort?[] flags)
@@ -127,14 +132,55 @@ namespace Simulant.Core.Environment
             var count = Math.Min((int)list.ItemCount.Get(), ContentDirector.MapEffectList.Capacity);
             if (count < requiredCount)
                 return false;
+            if (count == 0)
+                return true;
 
+            var groups = ReadCurrentSharedGroups();
+            if (groups == null)
+                return false;
+
+            // 控制器的槽位表可以覆盖同一区域的多套版型，默认初始化只处理当前场景中的组。
             var defaults = new ushort?[count];
             for (var slot = 0; slot < count; slot++)
-                if (list.GetItem(slot).LayoutId.Get() != 0)
+            {
+                uint layoutId = list.GetItem(slot).LayoutId;
+                if (layoutId != 0 && groups.HasInstance(layoutId))
                     defaults[slot] = 4;
+            }
 
             flags = defaults;
             return true;
+        }
+
+        private static SharedGroupTimelineReader ReadCurrentSharedGroups()
+        {
+            var world = LayoutWorld.Instance();
+            var active = world.IsNull() ? default : world.ActiveLayout;
+            return active.IsNull() ? null : new SharedGroupTimelineReader(GameInterop.Connection.Memory, active, world.GlobalLayout);
+        }
+
+        /// <summary>预览当前场景的动画。普通场地组的掩码为零时停止正在播放的时间轴。</summary>
+        internal bool ApplySceneAnimation(LiveEnvironment shown, int? slot, uint layoutId, ushort mask)
+        {
+            if (!TryReadCurrent(out var current) || !shown.IsSameLayout(current))
+                return false;
+            if (slot is int index)
+                return index < current.SlotCount && current.MapEffects.GetItem(index).LayoutId == layoutId &&
+                    PlayMapEffectDirect(current.Director, (uint)index, mask);
+
+            var reader = ReadCurrentSharedGroups();
+            var group = reader?.FindLoadedGroup(layoutId) ?? default;
+            if (group.IsNull())
+                return false;
+            var stop = mask == 0;
+            var timelines = stop ? reader.ReadPlayback(group)?.Playing : mask;
+            if (!timelines.HasValue)
+                return false;
+            var applied = true;
+            for (var bit = 0; bit < SharedGroupLayoutInstance.TimelineSlotCount; bit++)
+                if ((timelines.Value & (1 << bit)) != 0)
+                    applied &= stop ? group.StopTimeline((uint)bit) : group.PlayTimeline((uint)bit, 0);
+            return applied;
         }
 
         /// <summary>
@@ -175,11 +221,15 @@ namespace Simulant.Core.Environment
         {
             // 原生入口直接读取 MapEffects 的槽位，调用前确认槽位已配置。
             var effects = director.IsNull() || slot >= ContentDirector.MapEffectList.Capacity ? default : director.MapEffects;
-            bool success = !effects.IsNull() && slot < effects.ItemCount.Get() && effects.GetItem((int)slot).LayoutId.Get() != 0 &&
-                director.PlayMapEffectTimeline(slot, playTimelineMask);
+            var layoutId = !effects.IsNull() && slot < effects.ItemCount.Get() ? (uint)effects.GetItem((int)slot).LayoutId : 0u;
+            var success = layoutId != 0 && director.PlayMapEffectTimeline(slot, playTimelineMask);
 
             if (!success && logFailure)
-                _host.LogWarning($"播放场地动画失败（槽位 {slot}，动画 {playTimelineMask}）。");
+            {
+                var missing = layoutId != 0 && ReadCurrentSharedGroups()?.HasInstance(layoutId) == false;
+                var reason = missing ? $"当前场景未加载对应场地组（布局 ID {layoutId}）" : "播放场地动画失败";
+                _host.LogWarning($"{reason}（槽位 {slot}，动画 {playTimelineMask}）。");
+            }
 
             return success;
         }
@@ -201,11 +251,12 @@ namespace Simulant.Core.Environment
     {
         private readonly GameConnection _connection;
 
-        internal LiveEnvironment(GameConnection connection, uint territoryId, EnvManager manager, byte weatherId,
+        internal LiveEnvironment(GameConnection connection, uint territoryId, uint layerFilterKey, EnvManager manager, byte weatherId,
             ContentDirector director, ContentDirector.MapEffectList mapEffects, int slotCount)
         {
             _connection = connection;
             TerritoryId = territoryId;
+            LayerFilterKey = layerFilterKey;
             Manager = manager;
             WeatherId = weatherId;
             Director = director;
@@ -214,6 +265,7 @@ namespace Simulant.Core.Environment
         }
 
         internal uint TerritoryId { get; }
+        internal uint LayerFilterKey { get; }
         internal EnvManager Manager { get; }
         internal byte WeatherId { get; }
         internal ContentDirector Director { get; }
@@ -223,7 +275,9 @@ namespace Simulant.Core.Environment
         internal bool IsSameRegion(LiveEnvironment other) => ReferenceEquals(_connection, other._connection) &&
             TerritoryId == other.TerritoryId && Manager.Ptr == other.Manager.Ptr;
 
-        internal bool IsSameLayout(LiveEnvironment other) => IsSameRegion(other) &&
+        internal bool IsSameMapEffectList(LiveEnvironment other) => IsSameRegion(other) &&
             Director.Ptr == other.Director.Ptr && MapEffects.Ptr == other.MapEffects.Ptr && SlotCount == other.SlotCount;
+
+        internal bool IsSameLayout(LiveEnvironment other) => LayerFilterKey == other.LayerFilterKey && IsSameMapEffectList(other);
     }
 }

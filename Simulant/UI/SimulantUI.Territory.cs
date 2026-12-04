@@ -18,6 +18,17 @@ namespace Simulant.UI
         private (uint TerritoryId, int Generation)? _spawnPickerWorld;
         private int _spawnPickerRequest;
 
+        internal void RefreshSpawnPointPicker()
+        {
+            if (IsHandleCreated)
+                BeginInvoke(new System.Action(() =>
+                {
+                    _spawnPickerWorld = null;
+                    var available = GameDataAvailable && _host.PluginReady && !_host.IsInitializing && _host.FirewallEnabled;
+                    UpdateSpawnPointPicker(available, !_switchingTerritory);
+                }));
+        }
+
         private void UpdateSpawnPointPicker(bool available, bool canMove)
         {
             spawnPicker.Visible = available;

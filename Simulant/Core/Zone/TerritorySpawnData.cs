@@ -25,13 +25,13 @@ namespace Simulant.Core.Zone
         internal SpawnPoint Recommended => Points.Length == 0 ? null : Points[0];
 
         /// <summary>Scans the active zone layers and ranks the available player spawn points.</summary>
-        internal static TerritorySpawnData Scan(GameDataService data, TerritoryType territory)
+        internal static TerritorySpawnData Scan(GameDataService data, TerritoryType territory, uint layerFilterKey = 0)
         {
             if (territory.RowId == GreenScreenStage.TerritoryId)
                 return new TerritorySpawnData(Array.Empty<uint>(), new[] { new SpawnPoint(GreenScreenPosition, SpawnPointSource.GreenScreen) });
 
             var layout = new TerritoryLayoutData(data, territory.Bg.ExtractText());
-            var layerSetKey = layout.ReadLayerSetKey(territory);
+            var layerSetKey = layerFilterKey != 0 ? layerFilterKey : layout.ReadLayerSetKey(territory);
             var layers = layout.ReadPlacementLayers(layerSetKey);
             var (barrierIds, circles) = EntranceBarrier.Scan(layout, territory, layerSetKey, layers);
             var content = territory.ContentFinderCondition.ValueNullable?.Content;
@@ -110,6 +110,11 @@ namespace Simulant.Core.Zone
 
             foreach (var warp in data.GetSheet<Warp>().Where(row => row.TerritoryType.RowId == territory.RowId && row.PopRange.RowId != 0))
                 Add(FindPop(warp.PopRange.RowId), SpawnPointSource.Warp);
+
+            // 指定版型可能与通用出生点分处不同场地，优先在所选版型的活动范围内寻找可站立地面。
+            if (layerFilterKey != 0 && points.Count == 0 && popRanges.Length == 0)
+                foreach (var center in MapCenterSpawn.FindForLayerSet(data, layout, layerSetKey, layers))
+                    Add(center, SpawnPointSource.MapCenter);
 
             // 有些独立场景（包括任务战斗）直接把玩家落点存在 Level 表里。
             var levelSpawns = data.GetSheet<Level>().Where(row =>

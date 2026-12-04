@@ -1,10 +1,12 @@
 using Simulant.Game;
 using Simulant.Game.Data;
 using Simulant.Game.FFCS.Client.Game;
+using Simulant.Game.FFCS.Client.Graphics.Environment;
 using Simulant.Game.FFCS.Client.LayoutEngine;
 using System;
 using System.Diagnostics;
 using System.Numerics;
+using System.Threading;
 using System.Threading.Tasks;
 using TerritoryType = Lumina.Excel.Sheets.TerritoryType;
 
@@ -72,13 +74,61 @@ namespace Simulant.Core.Zone
             }
         }
 
-        private void PlacePlayer(Vector3 position, Action checkCurrent)
+        internal async Task SwitchSceneVariantAsync(uint territoryId, uint layerFilterKey)
+        {
+            var connection = GameInterop.Connection ?? throw new InvalidOperationException("游戏已断开连接。");
+            var worldGeneration = _host.WorldGeneration;
+            var data = GameDataService.Instance;
+            var territory = data.GetSheet<TerritoryType>().GetRow(territoryId);
+            var spawns = TerritorySpawnData.Scan(data, territory, layerFilterKey);
+            byte weather = 0;
+
+            void CheckCurrent()
+            {
+                if (!_host.FirewallEnabled || !IsInSimulatedTerritory ||
+                    _host.WorldGeneration != worldGeneration || !ReferenceEquals(connection, GameInterop.Connection))
+                    throw new OperationCanceledException("场景切换所属的模拟区域已失效。");
+            }
+
+            connection.RunInFrame(() =>
+            {
+                CheckCurrent();
+                if (!IsMapReady(territoryId, out _))
+                    throw new InvalidOperationException("请等待当前区域加载完成，再切换版型。");
+
+                weather = EnvManager.Instance.ActiveWeather;
+                PlacePlayer(spawns.Recommended?.Position, CheckCurrent, layerFilterKey);
+                lock (_stateGate)
+                    _spawnData = spawns;
+            });
+
+            bool Ready()
+            {
+                CheckCurrent();
+                return IsMapReady(territoryId, out _) && GameMain.Instance.CurrentTerritoryFilterKey == layerFilterKey;
+            }
+
+            await _phaseApplication.WaitUntilAsync(_ => Ready(), CancellationToken.None, "目标版型就绪");
+            if (weather == 0)
+                weather = TerritoryEnvironmentData.ReadDefaults(data, territoryId).Weather;
+
+            if (weather != 0)
+                connection.RunInFrame(() =>
+                {
+                    if (!Ready())
+                        throw new OperationCanceledException("恢复天气时目标版型已变化。");
+
+                    _host.EnvironmentService.SetWeather(weather);
+                });
+        }
+
+        private void PlacePlayer(Vector3? position, Action checkCurrent, uint? layerFilterKey = null)
         {
             checkCurrent();
             var me = _host.EntityProvider.GetMyself() ?? throw new InvalidOperationException("无法获取玩家实体，不能设置出生点。");
             checkCurrent();
             // 这里直接设置 Pos 可能卡在半空中，实测 ActorSetPos 可以防止角色卡住
-            me.ActorSetPos(position, me.Heading);
+            me.ActorSetPos(position ?? me.Pos3D, me.Heading, layerFilterKey);
         }
 
         private Task PrepareSpawns(TerritoryType? territory, int worldVersion)

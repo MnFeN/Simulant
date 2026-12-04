@@ -15,6 +15,7 @@ namespace Simulant.Game.Data
             => offset >= 0 && offset <= _data.Length && count >= 0 && count <= (_data.Length - offset) / size;
 
         internal int Int32(int offset) => ContainsArray(offset, 1, 4) ? BitConverter.ToInt32(_data, offset) : 0;
+        internal float Float32(int offset) => BitConverter.ToSingle(_data, offset);
         internal ushort UInt16(int offset) => BitConverter.ToUInt16(_data, offset);
         internal byte ByteAt(int offset) => _data[offset];
 
