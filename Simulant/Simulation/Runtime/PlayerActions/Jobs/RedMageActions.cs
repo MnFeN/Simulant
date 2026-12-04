@@ -100,9 +100,14 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 [(ActionId.抗死, StatusId.抗死)] = (0.63f, true),
             };
 
+        protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
+            new Dictionary<ActionId, float>
+            {
+                [ActionId.移转] = 0.8f,
+            };
+
         private RedMageActions()
         {
-            AddSpecialAnimationLock(ActionId.移转, 0.8f);
         }
 
         internal override void OnSimStart()

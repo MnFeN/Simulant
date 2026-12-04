@@ -119,21 +119,27 @@ namespace Simulant.Simulation.Runtime
                 var delay = GeneralActions.TryGetActionStatusDelay(actionId, group.Key, out var generalDelay)
                     ? generalDelay
                     : batch.JobActions?.GetActionStatusDelay(actionId, group.Key) ?? StatusDelayInfo.DefaultInitDelay;
-                var firstApplyAt = resolvedAt + delay.InitDelay;
                 if (!delay.HasGap)
                 {
-                    ScheduleStatusesAt(firstApplyAt, group);
+                    ScheduleStatusesAt(resolvedAt + delay.InitDelay, group);
                     continue;
                 }
 
                 var targets = group.GroupBy(status => status.Target.Entity.Identity)
                     .OrderBy(target => target.Min(status => GetActionStatusTargetIndex(status.HitEffects, hits)));
-                var index = 0;
-                foreach (var target in targets)
-                {
-                    ScheduleStatusesAt(firstApplyAt + index * ActionStatusTargetInterval, target);
-                    index++;
-                }
+                ScheduleActionStatusTargets(resolvedAt, delay, targets, ScheduleStatusesAt);
+            }
+        }
+
+        private static void ScheduleActionStatusTargets<TTarget>(double resolvedAt, StatusDelayInfo delay,
+            IEnumerable<TTarget> targets, Action<double, TTarget> scheduleAt)
+        {
+            var applyAt = resolvedAt + delay.InitDelay;
+            var interval = delay.HasGap ? ActionStatusTargetInterval : 0;
+            foreach (var target in targets)
+            {
+                scheduleAt(applyAt, target);
+                applyAt += interval;
             }
         }
 

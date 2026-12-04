@@ -55,23 +55,19 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         internal const ushort ComboDurationMilliseconds = 30000;
         private const ushort DefaultDamage = 10000;
 
-        /// <summary>按结算技能编号保存特殊瞬发动画锁，单位为秒。</summary>
-        private static readonly Dictionary<uint, float> SpecialAnimationLocks = new Dictionary<uint, float>();
-
-        /// <summary>由职业单例的构造函数按技能枚举登记特殊瞬发动画锁。</summary>
-        /// <remarks>职业初始化时登记，每个技能编号登记一次。</remarks>
-        internal static void AddSpecialAnimationLock<TActionId>(TActionId actionId, float animationLock)
-            where TActionId : struct, Enum
-            => SpecialAnimationLocks.Add(Convert.ToUInt32(actionId), animationLock);
+        /// <summary>按结算技能编号汇总的特殊动画锁，单位为秒。</summary>
+        private static readonly IReadOnlyDictionary<uint, float> SpecialAnimationLocks =
+            JobActionsBase.InitializeSpecialAnimationLocks();
 
         internal static float GetAnimationLock<TActionEnum>(ActionRequest request, TActionEnum actionId)
             where TActionEnum : struct, Enum
             => GetAnimationLock(request, Convert.ToUInt32(actionId));
 
-        /// <summary>为本机技能回包选择动画锁。读条用 0.1 秒，瞬发优先查特殊值，默认 0.6 秒。</summary>
+        /// <summary>选择技能结算包头中的动画锁值，单位为秒。</summary>
         /// <remarks>
-        /// ActionEffectHandler.Receive 的本机技能结算分支读取 Header.AnimationLock 并更新本机计时器。
-        /// 默认值取自实战回包，例如圣灵读条和瞬发。特殊值可用 ACT 21/22 行或原生回放的技能结算核对。
+        /// 有请求的读条结算用 0.1 秒，其余结算按实际技能编号查表。
+        /// 缺少表项时统一用 0.6 秒，包括无请求的宠物和附带结算。
+        /// ActionEffectHandler.Receive 在本机结算分支按请求序号和强制标志更新本机计时器。
         /// </remarks>
         internal static float GetAnimationLock(ActionRequest request, uint actionId)
         {
@@ -80,7 +76,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             if (SpecialAnimationLocks.TryGetValue(actionId, out var animationLock))
                 return animationLock;
 
-            return request == null ? 0f : 0.6f;
+            return 0.6f;
         }
 
         internal static SimEntityManager Entities => PluginHost.Instance.PlayerActions.Entities;

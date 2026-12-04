@@ -134,6 +134,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 // 阳星的阳星天宫图只有一个偏长样本，使用缺省值。
             };
 
+        protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
+            new Dictionary<ActionId, float>();
+
         private AstrologianActions()
         {
         }

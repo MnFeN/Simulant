@@ -13,25 +13,38 @@ namespace Simulant.Simulation.Runtime.PlayerActions
     /// <summary>本机玩家的职业技能结算及其模拟生命周期。</summary>
     internal abstract class JobActionsBase
     {
+        /// <summary>
+        /// 获取所有职业泛型子类的信息。
+        /// </summary>
         private static readonly Dictionary<Job, (Type Type, DevState State)> JobTypes = typeof(JobActionsBase).Assembly.GetTypes()
-            .Where(type => type.BaseType?.IsGenericType == true
-                && type.BaseType.GetGenericTypeDefinition() == typeof(JobActionsBase<,,,>))
+            .Where(type => type.BaseType?.IsGenericType == true && type.BaseType.GetGenericTypeDefinition() == typeof(JobActionsBase<,,,>))
             .Select(type => (Type: type, Attribute: GetDevStateAttribute(type)))
             .ToDictionary(entry => entry.Attribute.Job, entry => (entry.Type, entry.Attribute.State));
 
-        // 首次取用职业行为时统一创建单例，完成动画锁登记。
-        private static readonly Lazy<Dictionary<Job, JobActionsBase>> Instances =
-            new Lazy<Dictionary<Job, JobActionsBase>>(() => JobTypes.ToDictionary(entry => entry.Key,
-                entry => (JobActionsBase)Activator.CreateInstance(entry.Value.Type, nonPublic: true)));
+        /// <summary> 各职业子类实例，全局唯一。 </summary>
+        private static readonly Dictionary<Job, JobActionsBase> Instances = JobTypes.ToDictionary(entry => entry.Key,
+            entry => (JobActionsBase)Activator.CreateInstance(entry.Value.Type, nonPublic: true));
 
         protected static DevStateAttribute GetDevStateAttribute(Type type)
             => type.GetCustomAttribute<DevStateAttribute>()
                 ?? throw new InvalidOperationException($"职业类 {type.Name} 缺少 {nameof(DevStateAttribute)} 特性。");
 
-        internal static JobActionsBase For(Job job) => Instances.Value.TryGetValue(job, out var actions) ? actions : null;
+        internal static JobActionsBase For(Job job) => Instances.TryGetValue(job, out var actions) ? actions : null;
 
         internal static DevState GetDevState(Job job)
             => JobTypes.TryGetValue(job, out var entry) ? entry.State : DevState.NotImplemented;
+
+        /// <summary>汇总各职业定义的特殊动画锁，供公共结算按实际技能编号查询。</summary>
+        internal static IReadOnlyDictionary<uint, float> InitializeSpecialAnimationLocks()
+        {
+            var animationLocks = new Dictionary<uint, float>();
+            foreach (var actions in Instances.Values)
+                actions.RegisterSpecialAnimationLocks(animationLocks);
+            return animationLocks;
+        }
+
+        /// <summary>向公共索引登记本职业的特殊动画锁。</summary>
+        protected abstract void RegisterSpecialAnimationLocks(Dictionary<uint, float> animationLocks);
 
         internal abstract StatusDelayInfo GetActionStatusDelay(uint actionId, ushort statusId);
 
@@ -78,6 +91,15 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             .Select(field => Convert.ToUInt16(field.GetRawConstantValue())));
 
         internal static Job ClassJob { get; } = GetDevStateAttribute(typeof(TJob)).Job;
+
+        /// <summary>本职业按实际结算技能定义的特殊动画锁，单位为秒。</summary>
+        protected abstract IReadOnlyDictionary<TAction, float> SpecialAnimationLocks { get; }
+
+        protected sealed override void RegisterSpecialAnimationLocks(Dictionary<uint, float> animationLocks)
+        {
+            foreach (var entry in SpecialAnimationLocks)
+                animationLocks.Add(Convert.ToUInt32(entry.Key), entry.Value);
+        }
 
         /// <summary>按技能和状态覆盖生效时序。</summary>
         protected abstract IReadOnlyDictionary<(TAction, TStatus), StatusDelayInfo> ActionStatusDelays { get; }

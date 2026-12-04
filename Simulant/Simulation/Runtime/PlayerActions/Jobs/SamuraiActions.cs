@@ -88,9 +88,14 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 [(ActionId.天道雪月花, StatusId.燕回返预备_天道雪月花)] = 1.02f,
             };
 
+        protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
+            new Dictionary<ActionId, float>
+            {
+                [ActionId.必杀剑_夜天] = 0.8f,
+            };
+
         private SamuraiActions()
         {
-            AddSpecialAnimationLock(ActionId.必杀剑_夜天, 0.8f);
         }
 
         internal override void OnSimStart()

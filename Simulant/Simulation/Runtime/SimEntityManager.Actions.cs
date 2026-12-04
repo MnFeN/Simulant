@@ -157,7 +157,7 @@ namespace Simulant.Simulation.Runtime
         {
             var animationLock = PlayerActionRules.GetAnimationLock(request, actionId);
             if (request == null)
-                source.ExecuteActionEffect(actionId, target);
+                source.ExecuteActionEffect(actionId, target, null, animationLock);
             else
             {
                 var position = request.GroundPosition ?? target?.Pos3D ?? source.Pos3D;
@@ -240,7 +240,7 @@ namespace Simulant.Simulation.Runtime
             where TActionEnum : struct, Enum
             => ResolvePetAction(pet, Convert.ToUInt32(actionId), animationTarget, hits);
 
-        /// <summary>宠物作为独立施法者发送结算。不确认主人的技能请求。</summary>
+        /// <summary>以宠物为施法者发送无请求序号的独立结算，动画锁写入宠物自己的结算包头。</summary>
         internal void ResolvePetAction(SimActor pet, uint actionId, Character animationTarget,
             IReadOnlyList<(Character Target, List<ActionEffect> Effects)> hits)
         {

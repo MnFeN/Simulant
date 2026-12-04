@@ -144,25 +144,30 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 // 天地人冰遁暂无可配对的状态生效样本。
             };
 
+        protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
+            new Dictionary<ActionId, float>
+            {
+                [ActionId.天之印] = 0.35f,
+                [ActionId.地之印] = 0.35f,
+                [ActionId.人之印] = 0.35f,
+                [ActionId.后续天之印] = 0.35f,
+                [ActionId.后续地之印] = 0.35f,
+                [ActionId.后续人之印] = 0.35f,
+                [ActionId.缩地] = 0.8f,
+                [ActionId.分身双刃旋] = 1.966f,
+                [ActionId.分身绝风] = 1.933f,
+                [ActionId.分身旋风刃] = 2.233f,
+                [ActionId.分身强甲破点突] = 2.233f,
+                [ActionId.分身飞刀] = 2.0f,
+                [ActionId.分身血雨飞花] = 1.566f,
+                [ActionId.分身八卦无刃杀] = 1.4f,
+                [ActionId.分身月影雷兽爪] = 1.966f,
+                [ActionId.分身月影雷兽牙] = 2.366f,
+                [ActionId.分身残影镰鼬] = 2.433f,
+            };
+
         private NinjaActions()
         {
-            AddSpecialAnimationLock(ActionId.天之印, 0.35f);
-            AddSpecialAnimationLock(ActionId.地之印, 0.35f);
-            AddSpecialAnimationLock(ActionId.人之印, 0.35f);
-            AddSpecialAnimationLock(ActionId.后续天之印, 0.35f);
-            AddSpecialAnimationLock(ActionId.后续地之印, 0.35f);
-            AddSpecialAnimationLock(ActionId.后续人之印, 0.35f);
-            AddSpecialAnimationLock(ActionId.缩地, 0.8f);
-            AddSpecialAnimationLock(ActionId.分身双刃旋, 1.966f);
-            AddSpecialAnimationLock(ActionId.分身绝风, 1.933f);
-            AddSpecialAnimationLock(ActionId.分身旋风刃, 2.233f);
-            AddSpecialAnimationLock(ActionId.分身强甲破点突, 2.233f);
-            AddSpecialAnimationLock(ActionId.分身飞刀, 2.0f);
-            AddSpecialAnimationLock(ActionId.分身血雨飞花, 1.566f);
-            AddSpecialAnimationLock(ActionId.分身八卦无刃杀, 1.4f);
-            AddSpecialAnimationLock(ActionId.分身月影雷兽爪, 1.966f);
-            AddSpecialAnimationLock(ActionId.分身月影雷兽牙, 2.366f);
-            AddSpecialAnimationLock(ActionId.分身残影镰鼬, 2.433f);
         }
 
         internal override void OnSimStart()
@@ -635,8 +640,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             var hits = CreateHits(GetAreaEnemies(field.Area, new Vector2(field.Position.X, field.Position.Y), field.Heading));
             foreach (var hit in hits)
                 AddDamage(hit.Effects, ActionId.幻影野槌, WeaponAttackType, 7000);
-            Entities.ResolveActionResults(player, null, null, ActionId.幻影野槌, hits,
-                animationLockOverride: 0.6f, positionOverride: field.Position);
+            Entities.ResolveActionResults(player, null, null, ActionId.幻影野槌, hits, positionOverride: field.Position);
         }
 
         private static ActionId GetCloneAction(ActionId action)

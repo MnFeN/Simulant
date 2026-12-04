@@ -37,10 +37,14 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             暗影锋 = 16470,
             暗黑布道 = 16471,
             掠影示现 = 16472,
+            吸血深渊_掠影 = 17904,
+            暗影锋_掠影 = 17908,
+            血溅_掠影 = 17909,
             献奉 = 25754,
             腐秽黑暗 = 25755,
             腐秽黑暗结算 = 25756,
             暗影使者 = 25757,
+            暗影使者_掠影 = 25881,
             解除深恶痛绝 = 32067,
             暗影步 = 36926,
             暗影卫 = 36927,
@@ -48,17 +52,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             报应 = 36929,
             戮山 = 36930,
             刺穿 = 36931,
-            掠影的蔑视 = 36932
-        }
-
-        private enum 掠影ActionId : uint
-        {
-            吸血深渊 = 17904,
-            暗影锋 = 17908,
-            血溅 = 17909,
-            暗影使者 = 25881,
-            掠影的蔑视 = 36933,
-            暗影步 = 38512
+            掠影的蔑视 = 36932,
+            掠影的蔑视_掠影 = 36933,
+            暗影步_掠影 = 38512
         }
 
         internal enum StatusId : ushort
@@ -93,6 +89,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 [(ActionId.掠影示现, StatusId.掠影的蔑视预备)] = 0.75f,
                 [(ActionId.献奉, StatusId.献奉)] = 0.80f,
             };
+
+        protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
+            new Dictionary<ActionId, float>();
 
         private DarkKnightActions()
         {
@@ -240,8 +239,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     hits = AddAreaDamage(player, request, WeaponAttackType, ActionId.腐秽黑暗结算,
                         new Vector2(earth.Position.X, earth.Position.Y), earth.Area, decayPercent: 25);
                     ResolvePlayerAction(player, request, player, effects);
-                    Entities.ResolveActionResults(player, null, null, ActionId.腐秽黑暗结算, hits,
-                        animationLockOverride: 0.6f, positionOverride: earth.Position);
+                    Entities.ResolveActionResults(player, null, null, ActionId.腐秽黑暗结算, hits, positionOverride: earth.Position);
                     return true;
                 case ActionId.掠影示现:
                     GetGauge().ShadowTimer.Set(22000);
@@ -378,22 +376,22 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             // 国服回放中英雄的掠影使用 BNpcBase 10489、BNpcName 8229，约六秒后开始六段攻击。
             SpawnActionPet(player, 10489, 8229, 17, pet =>
             {
-                Schedule掠影Attack(pet, player, 掠影ActionId.吸血深渊, 6);
-                Schedule掠影Attack(pet, player, 掠影ActionId.暗影步, 8.2);
-                Schedule掠影Attack(pet, player, 掠影ActionId.暗影使者, 10.4, 25);
-                Schedule掠影Attack(pet, player, 掠影ActionId.暗影锋, 12.6);
-                Schedule掠影Attack(pet, player, 掠影ActionId.血溅, 14.8);
-                Schedule掠影Attack(pet, player, 掠影ActionId.掠影的蔑视, 17, 25);
+                Schedule掠影Attack(pet, player, ActionId.吸血深渊_掠影, 6);
+                Schedule掠影Attack(pet, player, ActionId.暗影步_掠影, 8.2);
+                Schedule掠影Attack(pet, player, ActionId.暗影使者_掠影, 10.4, 25);
+                Schedule掠影Attack(pet, player, ActionId.暗影锋_掠影, 12.6);
+                Schedule掠影Attack(pet, player, ActionId.血溅_掠影, 14.8);
+                Schedule掠影Attack(pet, player, ActionId.掠影的蔑视_掠影, 17, 25);
             }, 22);
         }
 
-        private void Schedule掠影Attack(SimActor pet, Character player, 掠影ActionId action, double delay, byte falloff = 0)
+        private void Schedule掠影Attack(SimActor pet, Character player, ActionId action, double delay, byte falloff = 0)
         {
             Entities.Scheduler.ScheduleAfter(delay, () =>
             {
                 var enemy = IsEnemy(_lastEnemy) ? _lastEnemy : GetAreaEnemies(ActionArea.Circle(25), player.Pos)
                     .OrderBy(candidate => Vector2.DistanceSquared(candidate.Pos, player.Pos)).FirstOrDefault();
-                if (action == 掠影ActionId.暗影步)
+                if (action == ActionId.暗影步_掠影)
                 {
                     if (IsEnemy(enemy))
                         Entities.ResolvePetAction(pet, action, enemy, CreateHits(new[] { enemy }));

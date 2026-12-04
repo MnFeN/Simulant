@@ -56,8 +56,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             均衡失衡 = 37032,
             心神风息 = 37033,
             均衡预后II = 37034,
-            智慧之爱 = 37035,
-            幸福 = 37036
+            智慧之爱 = 37035
         }
 
         internal enum StatusId : ushort
@@ -121,6 +120,13 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 [(ActionId.智慧之爱, StatusId.幸福)] = (1.84f, true),
 
                 // 心关的生效样本波动较大，使用缺省值。
+            };
+
+        protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
+            new Dictionary<ActionId, float>
+            {
+                [ActionId.神翼] = 0.7f,
+                // 魂灵风息的附带治疗结算有多种动画锁值。
             };
 
         private SageActions()
@@ -368,7 +374,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         {
                             if (result.IsSpell && result.ActionId != (uint)ActionId.均衡 &&
                                 (result.Targets.Count != 0 || result.DamagedTargets.Count != 0))
-                                ResolveHealing(player, member, ActionId.幸福, 3750);
+                                ApplyPeriodicEffect(player, member, StatusId.幸福, 3750, isHealing: true);
                         });
                         if (hit.Target.Identity == player.Identity)
                             AddSourceStatus(player, hit.Effects, StatusId.智慧之爱, 20, effectParam: 20);
@@ -501,13 +507,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             ApplyPeriodicEffect(player, target, StatusId.心关, (ushort)(soteria ? 7225 : 4250), isHealing: true);
             if (soteria)
                 ConsumeStatusStack(player, StatusId.拯救);
-        }
-
-        private static void ResolveHealing(Character player, Character target, ActionId action, uint amount)
-        {
-            var effects = new List<ActionEffect>();
-            AddHealing(target, effects, amount);
-            Entities.ResolveActionResults(player, null, target, action, new[] { (target, effects) });
         }
     }
 }

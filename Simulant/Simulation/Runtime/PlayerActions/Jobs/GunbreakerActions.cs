@@ -102,12 +102,16 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 [(ActionId.大星云, StatusId.大星云)] = 0.52f,
             };
 
+        protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
+            new Dictionary<ActionId, float>
+            {
+                [ActionId.烈牙] = 0.70f,
+                [ActionId.猛兽爪] = 0.50f,
+                [ActionId.凶禽爪] = 0.77f,
+            };
+
         private GunbreakerActions()
         {
-            // 国服回放中的三段烈牙连击使用各自的回包动画锁。
-            AddSpecialAnimationLock(ActionId.烈牙, 0.70f);
-            AddSpecialAnimationLock(ActionId.猛兽爪, 0.50f);
-            AddSpecialAnimationLock(ActionId.凶禽爪, 0.77f);
         }
 
         internal override void OnSimStart()

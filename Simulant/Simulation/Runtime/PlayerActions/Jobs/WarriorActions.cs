@@ -91,6 +91,12 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 [(ActionId.蛮荒崩裂, StatusId.尽毁预备)] = 1.17f,
             };
 
+        protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
+            new Dictionary<ActionId, float>
+            {
+                [ActionId.蛮荒崩裂] = 1.15f,
+            };
+
         private WarriorActions()
         {
         }

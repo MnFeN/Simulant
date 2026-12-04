@@ -6,6 +6,7 @@ using Simulant.Game.Data;
 using Simulant.Game.FFCS.Client.Game;
 using Simulant.Simulation.Timeline;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using ActionRow = Lumina.Excel.Sheets.Action;
@@ -16,13 +17,90 @@ namespace Simulant.Simulation.Runtime
 {
     public sealed partial class SimEntityManager
     {
+        private enum LimitBreakActionId : uint
+        {
+            铜墙铁盾 = 197, // 坦克 1
+            坚守要塞 = 198, // 坦克 2
+            终极堡垒 = 199, // 骑士 3
+            原初大地 = 4240, // 战士 3
+            暗黑之力 = 4241, // 黑骑 3
+            灵魂之青 = 17105, // 绝枪 3
+
+            治愈微风 = 206, // 治疗 1
+            大地气息 = 207, // 治疗 2
+            生命鼓动 = 208, // 白魔 3
+            天使之羽 = 4247, // 学者 3
+            星天开门 = 4248, // 占星 3
+            术道恒久 = 24859, // 贤者 3
+
+            勇猛烈斩 = 200, // 近战 1
+            刀光剑舞 = 201, // 近战 2
+            最终天堂 = 202, // 武僧 3
+            苍穹龙炎 = 4242, // 龙骑 3
+            月遁血祭 = 4243, // 忍者 3
+            生者必灭 = 7861, // 武士 3
+            终结时刻 = 24858, // 钐镰 3
+            吞世巨蛇 = 34866, // 蝰蛇 3
+
+            冲天怒射 = 4238, // 远敏 1
+            亡命暴徒 = 4239, // 远敏 2
+            射手天箭 = 4244, // 诗人 3
+            卫星光束 = 4245, // 机工 3
+            红舞华莲 = 17106, // 舞者 3
+
+            苍穹破碎 = 203, // 法系 1
+            星体风暴 = 204, // 法系 2
+            陨石流星 = 205, // 黑魔 3
+            万亿核爆 = 4246, // 召唤 3
+            赤红灾变 = 7862, // 赤魔 3
+            赋彩幻想 = 34867 // 画家 3
+        }
+
+        /// <summary>国服极限技结算包实测动画锁，单位为秒。</summary>
+        private static readonly IReadOnlyDictionary<LimitBreakActionId, float> LimitBreakAnimationLocks =
+            new Dictionary<LimitBreakActionId, float>
+            {
+                [LimitBreakActionId.铜墙铁盾] = 1.93f,
+                [LimitBreakActionId.坚守要塞] = 3.86f,
+                [LimitBreakActionId.终极堡垒] = 3.86f,
+                [LimitBreakActionId.原初大地] = 3.86f,
+                [LimitBreakActionId.暗黑之力] = 3.86f,
+                [LimitBreakActionId.灵魂之青] = 3.86f,
+
+                [LimitBreakActionId.治愈微风] = 2.1f,
+                [LimitBreakActionId.大地气息] = 5.13f,
+                [LimitBreakActionId.生命鼓动] = 8.1f,
+                [LimitBreakActionId.天使之羽] = 8.1f,
+                [LimitBreakActionId.星天开门] = 8.1f,
+                [LimitBreakActionId.术道恒久] = 8.1f,
+
+                [LimitBreakActionId.勇猛烈斩] = 3.86f,
+                [LimitBreakActionId.刀光剑舞] = 3.86f,
+                [LimitBreakActionId.最终天堂] = 3.7f,
+                [LimitBreakActionId.苍穹龙炎] = 3.7f,
+                [LimitBreakActionId.月遁血祭] = 3.7f,
+                [LimitBreakActionId.生者必灭] = 3.7f,
+                [LimitBreakActionId.终结时刻] = 3.7f,
+                [LimitBreakActionId.吞世巨蛇] = 3.7f,
+
+                [LimitBreakActionId.冲天怒射] = 3.1f,
+                [LimitBreakActionId.亡命暴徒] = 3.1f,
+                [LimitBreakActionId.射手天箭] = 3.7f,
+                [LimitBreakActionId.卫星光束] = 3.7f,
+                [LimitBreakActionId.红舞华莲] = 3.7f,
+
+                [LimitBreakActionId.苍穹破碎] = 3.1f,
+                [LimitBreakActionId.星体风暴] = 5.1f,
+                [LimitBreakActionId.陨石流星] = 8.1f,
+                [LimitBreakActionId.万亿核爆] = 8.1f,
+                [LimitBreakActionId.赤红灾变] = 8.1f,
+                [LimitBreakActionId.赋彩幻想] = 8.1f,
+            };
+
         private const uint LimitBreakBarUnits = 10000;
         private const uint LimitBreakHudTenths = 37;
         private const double LimitBreakChargeInterval = 3;
         private const uint LimitBreakChargeUnits = 220;
-        // 两份潘多拉魔盒回放均由施放者约 1.35 秒先获得减伤，随后逐个确认队员效果。
-        private const double TankLimitBreakFirstStatusDelay = 1.35;
-        private const double TankLimitBreakStatusInterval = 0.137;
         private SimActor _limitBreakPlayer;
         private uint[] _limitBreakActions;
         private uint _limitBreakBars;
@@ -258,8 +336,7 @@ namespace Simulant.Simulation.Runtime
                     return;
                 }
 
-                var tank = IsTankJob(source.Job);
-                var animationLock = tank ? 3.86f : 0.6f;
+                var animationLock = LimitBreakAnimationLocks[(LimitBreakActionId)action.RowId];
                 var hits = hostile ? new[] { target } : new[] { source }.Concat(Party.Where(member => member != source)).ToArray();
                 if (request != null)
                 {
@@ -272,7 +349,7 @@ namespace Simulant.Simulation.Runtime
                     source.ExecuteActionEffectAt(action.RowId, point, heading, animationLock, hits, 8);
                 else
                     source.ExecuteActionEffect(action.RowId, target, heading, hits, hostile ? 1 : 8, animationLock);
-                if (tank)
+                if (IsTankJob(source.Job))
                     ScheduleTankLimitBreakStatuses(source, hits, level, action.RowId);
 
                 if (source == _limitBreakPlayer)
@@ -300,15 +377,13 @@ namespace Simulant.Simulation.Runtime
             if (level == 3)
                 _tankLimitBreakStatus = status;
 
-            for (var index = 0; index < targets.Length; index++)
-            {
-                var member = targets[index];
-                _scheduler.Schedule(releaseTime + TankLimitBreakFirstStatusDelay + index * TankLimitBreakStatusInterval, () =>
+            // 两份潘多拉魔盒回放中，施放者约在结算后 1.35 秒获得减伤，随后逐个确认队员效果。
+            ScheduleActionStatusTargets(releaseTime, (1.35f, true), targets, (applyAt, member) =>
+                _scheduler.Schedule(applyAt, () =>
                 {
                     if (member.IsActive && source.IsActive)
                         member.SetStatus(status, duration, source: source);
-                }, "施加坦克极限技减伤");
-            }
+                }, "施加坦克极限技减伤"));
         }
 
         private static ushort TankLimitBreakStatus(uint action)

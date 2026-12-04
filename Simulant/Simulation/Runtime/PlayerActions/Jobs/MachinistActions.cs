@@ -95,12 +95,11 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 [(ActionId.回转飞锯, StatusId.掘地飞轮预备)] = 1.03f,
             };
 
+        protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
+            new Dictionary<ActionId, float>();
+
         private MachinistActions()
         {
-            AddSpecialAnimationLock(ActionId.滚轮冲, 1.6f);
-            AddSpecialAnimationLock(ActionId.铁臂拳, 1.6f);
-            AddSpecialAnimationLock(ActionId.打桩枪, 2.1f);
-            AddSpecialAnimationLock(ActionId.王室对撞机, 5.1f);
         }
 
         internal override void OnSimStart()

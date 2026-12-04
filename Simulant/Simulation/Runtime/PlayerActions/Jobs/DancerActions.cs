@@ -132,6 +132,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 // 三色技巧舞步结束暂无可配对的状态生效样本。
             };
 
+        protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
+            new Dictionary<ActionId, float>();
+
         private DancerActions()
         {
         }

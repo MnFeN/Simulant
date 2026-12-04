@@ -112,6 +112,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 // 盾牌猛击眩晕未纳入回放统计。
             };
 
+        protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
+            new Dictionary<ActionId, float>();
+
         private PaladinActions()
         {
         }

@@ -115,6 +115,14 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 // 阴冷收割暂无可配对的状态生效样本。
             };
 
+        protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
+            new Dictionary<ActionId, float>
+            {
+                [ActionId.地狱入境] = 0.8f,
+                [ActionId.地狱出境] = 0.8f,
+                [ActionId.回退] = 0.8f,
+            };
+
         private ReaperActions()
         {
         }

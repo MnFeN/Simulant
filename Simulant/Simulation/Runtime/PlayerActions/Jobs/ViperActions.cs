@@ -119,6 +119,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 // 飞蛇乱尾击暂无可配对的状态生效样本。
             };
 
+        protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
+            new Dictionary<ActionId, float>();
+
         private ViperActions()
         {
         }

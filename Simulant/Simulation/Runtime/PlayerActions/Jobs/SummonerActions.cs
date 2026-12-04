@@ -127,9 +127,14 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 // 土神召唤II暂无可配对的状态生效样本。
             };
 
+        protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
+            new Dictionary<ActionId, float>
+            {
+                [ActionId.深红旋风] = 0.75f,
+            };
+
         private SummonerActions()
         {
-            AddSpecialAnimationLock(ActionId.深红旋风, 0.75f);
         }
 
         internal override void OnSimStart()

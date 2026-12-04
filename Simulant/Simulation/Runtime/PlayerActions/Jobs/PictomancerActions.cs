@@ -113,9 +113,14 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 // 震雷之品红暂无可配对的状态生效样本。
             };
 
+        protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
+            new Dictionary<ActionId, float>
+            {
+                [ActionId.速涂] = 0.8f,
+            };
+
         private PictomancerActions()
         {
-            AddSpecialAnimationLock(ActionId.速涂, 0.8f);
         }
 
         internal override void OnSimStart() => ResetGauge();

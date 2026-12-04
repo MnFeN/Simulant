@@ -94,10 +94,15 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 // 魔泉的云砧暂无可配对的状态生效样本。
             };
 
+        protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
+            new Dictionary<ActionId, float>
+            {
+                [ActionId.以太步] = 0.8f,
+                [ActionId.魔纹步] = 0.8f,
+            };
+
         private BlackMageActions()
         {
-            AddSpecialAnimationLock(ActionId.以太步, 0.8f);
-            AddSpecialAnimationLock(ActionId.魔纹步, 0.8f);
         }
 
         internal override void OnSimStart()

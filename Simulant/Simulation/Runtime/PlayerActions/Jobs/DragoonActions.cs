@@ -76,13 +76,17 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 [(ActionId.螺旋击, StatusId.龙枪)] = 1.38f,
             };
 
+        protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
+            new Dictionary<ActionId, float>
+            {
+                [ActionId.回避跳跃] = 0.8f,
+                [ActionId.高跳] = 0.8f,
+                [ActionId.龙炎冲] = 0.8f,
+                [ActionId.坠星冲] = 1.5f,
+            };
+
         private DragoonActions()
         {
-            // 国服回放的位移动作使用技能各自的动画锁。
-            AddSpecialAnimationLock(ActionId.回避跳跃, 0.8f);
-            AddSpecialAnimationLock(ActionId.高跳, 0.8f);
-            AddSpecialAnimationLock(ActionId.龙炎冲, 0.8f);
-            AddSpecialAnimationLock(ActionId.坠星冲, 1.5f);
         }
 
         internal override void OnSimStart()

@@ -118,6 +118,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 // 破坏神脚的盗龙身形生效样本波动较大，使用缺省值。
             };
 
+        protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
+            new Dictionary<ActionId, float>();
+
         private MonkActions()
         {
         }

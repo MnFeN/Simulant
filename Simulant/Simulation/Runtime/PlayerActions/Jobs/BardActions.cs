@@ -105,7 +105,15 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 [(ActionId.光明神的最终乐章, StatusId.光明神的最终乐章)] = (0.63f, true),
             };
 
-        private BardActions() => AddSpecialAnimationLock(ActionId.后跃射击, 0.8f);
+        protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
+            new Dictionary<ActionId, float>
+            {
+                [ActionId.后跃射击] = 0.8f,
+            };
+
+        private BardActions()
+        {
+        }
 
         internal override void OnSimStart()
         {
