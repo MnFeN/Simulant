@@ -11,9 +11,9 @@ using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
     [DevState(Job.RDM, DevState.Unchecked)]
-    internal sealed class RedMageActions : JobActionsBase<RedMageActions, RedMageGauge, RedMageActions.StatusId>
+    internal sealed class RedMageActions : JobActionsBase<RedMageActions, RedMageGauge, RedMageActions.ActionId, RedMageActions.StatusId>
     {
-        private enum ActionId : uint
+        internal enum ActionId : uint
         {
             摇荡 = 7503,
             回刺 = 7504,
@@ -81,6 +81,24 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         private const byte WeaponAttackType = 2;
         private readonly Random _random = new Random();
+
+        protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
+            new Dictionary<(ActionId, StatusId), StatusDelayInfo>
+            {
+                [(ActionId.赤闪雷, StatusId.赤火炎预备)] = 0.75f,
+                [(ActionId.赤疾风, StatusId.赤飞石预备)] = 0.77f,
+                [(ActionId.促进, StatusId.促进)] = 0.76f,
+                [(ActionId.促进, StatusId.显贵冲击预备)] = 0.77f,
+                [(ActionId.鼓励, StatusId.鼓励)] = (0.80f, true), // 偏离飘字动画预测（0.67 s）
+                [(ActionId.魔元化, StatusId.魔元化)] = 0.41f,
+                [(ActionId.魔元化, StatusId.魔法剑术)] = 0.41f,
+                [(ActionId.魔元化, StatusId.光芒四射预备)] = 0.41f,
+                [(ActionId.赤核爆, StatusId.赤火炎预备)] = 1.43f,
+                [(ActionId.赤神圣, StatusId.赤飞石预备)] = 1.42f,
+                [(ActionId.赤暴雷, StatusId.赤火炎预备)] = 0.76f,
+                [(ActionId.赤暴风, StatusId.赤飞石预备)] = 0.76f,
+                [(ActionId.抗死, StatusId.抗死)] = (0.63f, true),
+            };
 
         private RedMageActions()
         {

@@ -9,9 +9,9 @@ using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
     [DevState(Job.SAM, DevState.Unchecked)]
-    internal sealed class SamuraiActions : JobActionsBase<SamuraiActions, SamuraiGauge, SamuraiActions.StatusId>
+    internal sealed class SamuraiActions : JobActionsBase<SamuraiActions, SamuraiGauge, SamuraiActions.ActionId, SamuraiActions.StatusId>
     {
-        private enum ActionId : uint
+        internal enum ActionId : uint
         {
             刃风 = 7477,
             阵风 = 7478,
@@ -75,6 +75,18 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         private const byte WeaponAttackType = 1;
         private readonly StationaryStatus<StatusId> _默想 = new StationaryStatus<StatusId>(StatusId.默想);
         private readonly PlayerHaste _风花 = new PlayerHaste();
+
+        protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
+            new Dictionary<(ActionId, StatusId), StatusDelayInfo>
+            {
+                [(ActionId.士风, StatusId.风花)] = 0.80f,
+                [(ActionId.月光, StatusId.风月)] = 0.77f,
+                [(ActionId.必杀剑_夜天, StatusId.燕飞效果提高)] = 0.45f,
+                [(ActionId.明镜止水, StatusId.明镜止水)] = 0.75f,
+                [(ActionId.明镜止水, StatusId.天道)] = 0.75f,
+                [(ActionId.天道五剑, StatusId.燕回返预备_天道五剑)] = 0.35f,
+                [(ActionId.天道雪月花, StatusId.燕回返预备_天道雪月花)] = 1.02f,
+            };
 
         private SamuraiActions()
         {

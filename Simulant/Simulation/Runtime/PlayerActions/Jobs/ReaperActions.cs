@@ -12,9 +12,9 @@ using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
     [DevState(Job.RPR, DevState.Unchecked)]
-    internal sealed class ReaperActions : JobActionsBase<ReaperActions, ReaperGauge, ReaperActions.StatusId>
+    internal sealed class ReaperActions : JobActionsBase<ReaperActions, ReaperGauge, ReaperActions.ActionId, ReaperActions.StatusId>
     {
-        private enum ActionId : uint
+        internal enum ActionId : uint
         {
             切割 = 24373,
             增盈切割 = 24374,
@@ -84,6 +84,36 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         private const byte WeaponAttackType = 1;
         private SimScheduledAction _夜游魂Expiry;
+
+        protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
+            new Dictionary<(ActionId, StatusId), StatusDelayInfo>
+            {
+                [(ActionId.死亡之影, StatusId.死亡烙印)] = 0,
+                [(ActionId.死亡之涡, StatusId.死亡烙印)] = (0, false),
+                [(ActionId.绞决, StatusId.缢杀效果提高)] = 0.50f,
+                [(ActionId.缢杀, StatusId.绞决效果提高)] = 0.49f,
+                [(ActionId.大丰收, StatusId.补完)] = 1.16f,
+                [(ActionId.大丰收, StatusId.夜游魂衣预备)] = 1.17f,
+                [(ActionId.播魂种, StatusId.播魂种)] = 0,
+                [(ActionId.隐匿挥割, StatusId.妖异之镰)] = 0.90f,
+                [(ActionId.绞决爪, StatusId.妖异之镰)] = 0.54f,
+                [(ActionId.缢杀爪, StatusId.妖异之镰)] = 0.53f,
+                [(ActionId.束缚挥割, StatusId.妖异之镰)] = 0.57f,
+                [(ActionId.暴食, StatusId.妖异之镰)] = 1.07f,
+                [(ActionId.暴食, StatusId.处刑人)] = 1.07f,
+                [(ActionId.夜游魂衣, StatusId.祭牲预备)] = 0,
+                [(ActionId.虚无收割, StatusId.交错收割效果提高)] = 0,
+                [(ActionId.交错收割, StatusId.虚无收割效果提高)] = 0,
+                [(ActionId.地狱入境, StatusId.回退预备)] = 0.14f,
+                [(ActionId.地狱入境, StatusId.勾刃效果提高)] = 0.14f,
+                [(ActionId.地狱出境, StatusId.回退预备)] = 0.09f,
+                [(ActionId.地狱出境, StatusId.勾刃效果提高)] = 0.09f,
+                [(ActionId.神秘纹, StatusId.守护纹)] = 0.13f,
+                [(ActionId.神秘环, StatusId.神秘环)] = (0.63f, true),
+                [(ActionId.神秘环, StatusId.祭祀环)] = (0.63f, true),
+
+                // 阴冷收割暂无可配对的状态生效样本。
+            };
 
         private ReaperActions()
         {

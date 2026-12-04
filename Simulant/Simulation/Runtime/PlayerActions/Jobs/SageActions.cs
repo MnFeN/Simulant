@@ -12,9 +12,9 @@ using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
     [DevState(Job.SGE, DevState.Unchecked)]
-    internal sealed class SageActions : JobActionsBase<SageActions, SageGauge, SageActions.StatusId>
+    internal sealed class SageActions : JobActionsBase<SageActions, SageGauge, SageActions.ActionId, SageActions.StatusId>
     {
-        private enum ActionId : uint
+        internal enum ActionId : uint
         {
             注药 = 24283,
             诊断 = 24284,
@@ -95,6 +95,33 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         private const byte WeaponAttackType = 3;
         private const short AddersgallInterval = 20000;
+
+        protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
+            new Dictionary<(ActionId, StatusId), StatusDelayInfo>
+            {
+                [(ActionId.自生, StatusId.自生)] = (0.75f, false),
+                [(ActionId.均衡诊断, StatusId.均衡诊断)] = 0,
+                [(ActionId.均衡预后, StatusId.均衡预后)] = (0, false),
+                [(ActionId.拯救, StatusId.拯救)] = 0.77f,
+                [(ActionId.坚角清汁, StatusId.坚角清汁)] = (0.80f, true),
+                [(ActionId.坚角清汁, StatusId.坚角清汁_回复)] = (0.80f, true),
+                [(ActionId.自生II, StatusId.自生II)] = (0.85f, true),
+                [(ActionId.自生II, StatusId.催进)] = (0.85f, true),
+                [(ActionId.输血, StatusId.输血)] = 0.75f,
+                [(ActionId.输血, StatusId.血印)] = 0.75f,
+                [(ActionId.整体论, StatusId.整体论)] = (0, false),
+                [(ActionId.整体论, StatusId.整体盾)] = (0, false),
+                [(ActionId.泛输血, StatusId.泛输血)] = (0.63f, true),
+                [(ActionId.泛输血, StatusId.泛血印)] = (0.63f, true),
+                [(ActionId.均衡注药III, StatusId.均衡注药III)] = 0.75f,
+                [(ActionId.混合, StatusId.混合)] = 0.77f,
+                [(ActionId.均衡失衡, StatusId.均衡失衡)] = (1.02f, false),
+                [(ActionId.均衡预后II, StatusId.均衡预后)] = (0, false),
+                [(ActionId.智慧之爱, StatusId.智慧之爱)] = 1.84f,
+                [(ActionId.智慧之爱, StatusId.幸福)] = (1.84f, true),
+
+                // 心关的生效样本波动较大，使用缺省值。
+            };
 
         private SageActions()
         {

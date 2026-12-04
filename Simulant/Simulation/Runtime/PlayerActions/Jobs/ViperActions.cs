@@ -9,9 +9,9 @@ using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
     [DevState(Job.VPR, DevState.Unchecked)]
-    internal sealed class ViperActions : JobActionsBase<ViperActions, ViperGauge, ViperActions.StatusId>
+    internal sealed class ViperActions : JobActionsBase<ViperActions, ViperGauge, ViperActions.ActionId, ViperActions.StatusId>
     {
-        private enum ActionId : uint
+        internal enum ActionId : uint
         {
             咬噬尖齿 = 34606,
             穿裂尖齿 = 34607,
@@ -82,6 +82,42 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         private const byte WeaponAttackType = 1;
         private readonly PlayerHaste _疾速 = new PlayerHaste();
         private StatusId _finisher;
+
+        protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
+            new Dictionary<(ActionId, StatusId), StatusDelayInfo>
+            {
+                [(ActionId.咬噬尖齿, StatusId.穿裂锐牙)] = 1.15f,
+                [(ActionId.穿裂尖齿, StatusId.咬噬锐牙)] = 1.30f,
+                [(ActionId.猛袭利齿, StatusId.猛袭)] = 0.90f,
+                [(ActionId.疾速利齿, StatusId.疾速)] = 1.15f,
+                [(ActionId.侧击獠齿, StatusId.背击锐牙)] = 1.65f,
+                [(ActionId.侧裂獠齿, StatusId.背裂锐牙)] = 1.60f,
+                [(ActionId.背击獠齿, StatusId.侧裂锐牙)] = 0.98f,
+                [(ActionId.背裂獠齿, StatusId.侧击锐牙)] = 1.20f,
+                [(ActionId.咬噬尖牙, StatusId.穿裂锐牙)] = 1.02f,
+                [(ActionId.穿裂尖牙, StatusId.咬噬锐牙)] = 0.84f,
+                [(ActionId.猛袭利牙, StatusId.猛袭)] = 1.04f,
+                [(ActionId.疾速利牙, StatusId.疾速)] = 1.38f,
+                [(ActionId.乱击獠牙, StatusId.乱裂锐牙)] = 1.04f,
+                [(ActionId.乱裂獠牙, StatusId.乱击锐牙)] = 0.79f,
+                [(ActionId.猛袭盘蛇, StatusId.连击双锐牙)] = 0.97f,
+                [(ActionId.猛袭盘蛇, StatusId.猛袭)] = 0.98f,
+                [(ActionId.疾速盘蛇, StatusId.乱击双锐牙)] = 1.45f,
+                [(ActionId.疾速盘蛇, StatusId.疾速)] = 1.47f,
+                [(ActionId.猛袭盘蝰, StatusId.连闪双锐牙)] = 0.49f,
+                [(ActionId.猛袭盘蝰, StatusId.猛袭)] = 0.49f,
+                [(ActionId.疾速盘蝰, StatusId.乱闪双锐牙)] = 0.94f,
+                [(ActionId.疾速盘蝰, StatusId.疾速)] = 0.93f,
+                [(ActionId.飞蛇之尾, StatusId.连尾锐尾)] = 0.80f,
+                [(ActionId.双牙乱击, StatusId.连击双锐牙)] = 0.72f,
+                [(ActionId.双牙乱闪, StatusId.连闪双锐牙)] = 0.75f,
+                [(ActionId.飞蛇连尾击, StatusId.乱尾锐尾)] = 1.02f,
+                [(ActionId.蛇灵气, StatusId.祖灵降临预备)] = 1.02f,
+
+                // 强碎灵蛇暂无可配对的状态生效样本。
+                // 强碎灵蝰暂无可配对的状态生效样本。
+                // 飞蛇乱尾击暂无可配对的状态生效样本。
+            };
 
         private ViperActions()
         {

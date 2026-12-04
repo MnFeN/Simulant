@@ -15,9 +15,9 @@ using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
     [DevState(Job.NIN, DevState.Unchecked)]
-    internal sealed class NinjaActions : JobActionsBase<NinjaActions, NinjaGauge, NinjaActions.StatusId>
+    internal sealed class NinjaActions : JobActionsBase<NinjaActions, NinjaGauge, NinjaActions.ActionId, NinjaActions.StatusId>
     {
-        private enum ActionId : uint
+        internal enum ActionId : uint
         {
             双刃旋 = 2240,
             残影 = 2241,
@@ -112,6 +112,38 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         private SimScheduledAction _cloneFade;
         private Vector2? _tenChiJinOrigin;
 
+        protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
+            new Dictionary<(ActionId, StatusId), StatusDelayInfo>
+            {
+                [(ActionId.残影, StatusId.残影)] = 0.40f,
+                [(ActionId.隐遁, StatusId.隐遁)] = 1.14f,
+                [(ActionId.夺取, StatusId.夺取)] = 0.53f,
+                [(ActionId.天之印, StatusId.结印)] = 0,
+                [(ActionId.地之印, StatusId.结印)] = 0,
+                [(ActionId.人之印, StatusId.结印)] = 0,
+                [(ActionId.生杀予夺, StatusId.生杀予夺)] = 0.98f,
+                [(ActionId.雷遁之术, StatusId.月影雷兽预备)] = 0.72f,
+                [(ActionId.土遁之术, StatusId.土遁之术)] = 1.30f,
+                [(ActionId.水遁之术, StatusId.忍隐)] = 0.98f,
+                [(ActionId.天地人, StatusId.天地人)] = 0.40f,
+                [(ActionId.天地人, StatusId.天理人道预备)] = 0.40f,
+                [(ActionId.分身之术, StatusId.分身之术)] = 0.76f,
+                [(ActionId.分身之术, StatusId.残影镰鼬预备)] = 0.76f,
+                [(ActionId.后续天之印, StatusId.结印)] = 0,
+                [(ActionId.后续地之印, StatusId.结印)] = 0,
+                [(ActionId.后续人之印, StatusId.结印)] = 0,
+                [(ActionId.天地人雷遁, StatusId.月影雷兽预备)] = 0.70f,
+                [(ActionId.天地人土遁, StatusId.土遁之术)] = 1.28f,
+                [(ActionId.天地人水遁, StatusId.忍隐)] = 0.98f,
+                [(ActionId.介毒之术, StatusId.介毒之术)] = (1.08f, false),
+                [(ActionId.介毒之术, StatusId.秘技预备)] = 1.08f,
+                [(ActionId.百雷铳, StatusId.百雷铳)] = (1.31f, false),
+
+                // 攻其不备暂无可配对的状态生效样本。
+                // 冰遁之术暂无可配对的状态生效样本。
+                // 天地人冰遁暂无可配对的状态生效样本。
+            };
+
         private NinjaActions()
         {
             AddSpecialAnimationLock(ActionId.天之印, 0.35f);
@@ -186,8 +218,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     AddSelfStatus(player, effects, StatusId.生杀予夺, 15, effectParam: 30);
                     break;
                 case ActionId.天地人:
-                    _tenChiJinOrigin = player.Pos;
-                    AddSourceStatus(player, effects, StatusId.天地人, 6, effectParam: 918);
+                    AddSourceStatus(player, effects, StatusId.天地人, 6, effectParam: 918,
+                        onApply: () => _tenChiJinOrigin = player.Pos);
                     if (player.Level >= 100)
                         AddSourceStatus(player, effects, StatusId.天理人道预备, 30);
                     break;

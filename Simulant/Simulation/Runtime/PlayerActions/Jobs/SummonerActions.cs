@@ -14,9 +14,9 @@ using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
     [DevState(Job.SMN, DevState.Unchecked)]
-    internal sealed class SummonerActions : JobActionsBase<SummonerActions, SummonerGauge, SummonerActions.StatusId>
+    internal sealed class SummonerActions : JobActionsBase<SummonerActions, SummonerGauge, SummonerActions.ActionId, SummonerActions.StatusId>
     {
-        private enum ActionId : uint
+        internal enum ActionId : uint
         {
             复生 = 173,
             痛苦核爆 = 3578,
@@ -107,6 +107,26 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         private (ActionId Action, Character Target)? _pending迸发;
         private int _summonSequence;
 
+        protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
+            new Dictionary<(ActionId, StatusId), StatusDelayInfo>
+            {
+                [(ActionId.能量吸收, StatusId.毁绝预备)] = 1.03f,
+                [(ActionId.能量抽取, StatusId.毁绝预备)] = 1.02f,
+                [(ActionId.不死鸟之翼, StatusId.不死鸟之翼)] = (0.92f, true),
+                [(ActionId.灼热之光, StatusId.灼热之光)] = (0, false),
+                [(ActionId.灼热之光, StatusId.灼热之闪预备)] = 0.80f,
+                [(ActionId.苏生之炎, StatusId.苏生之炎)] = 1.03f,
+                [(ActionId.黄宝石灾变, StatusId.山崩预备)] = 0.53f,
+                [(ActionId.深红旋风, StatusId.深红强袭预备)] = 0.83f,
+                [(ActionId.螺旋气流, StatusId.螺旋气流)] = 1.02f,
+                [(ActionId.火神召唤II, StatusId.深红旋风预备)] = 1.02f,
+                [(ActionId.风神召唤II, StatusId.螺旋气流预备)] = 1.02f,
+                [(ActionId.宝石兽守护之光, StatusId.守护之光)] = 0,
+                [(ActionId.烈日龙神召唤, StatusId.日光普照预备)] = 0.77f,
+
+                // 土神召唤II暂无可配对的状态生效样本。
+            };
+
         private SummonerActions()
         {
             AddSpecialAnimationLock(ActionId.深红旋风, 0.75f);
@@ -170,10 +190,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         return true;
                     effects.Add(new ActionEffect { Type = 0x3D });
                     ResolvePlayerAction(player, request, player, effects);
-                    var shield = Entities.SetActionStatus(carbuncle, Entities.Attach(player),
-                        StatusId.守护之光, 30, 0, 0, breaksOnDamage: true);
-                    Entities.ResolvePetAction(carbuncle, ActionId.宝石兽守护之光, player,
-                        new[] { (player, new List<ActionEffect> { shield }) });
+                    // 国服 7.58 回放中，主人技能结算至宝石兽结算的中位数约为 0.14 秒。
+                    Entities.Scheduler.ScheduleAfter(0.14, () => Resolve守护之光(player, carbuncle), "宝石兽发动守护之光");
                     return true;
                 case ActionId.灼热之光:
                     hits = CreateHits(GetPartyInRange(player, request));
@@ -550,16 +568,30 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             }, displayFlags: petId == 宝石兽PetSheetId ? 0x40028u : 0x4002Bu);
         }
 
-        private static void Apply不死鸟之翼(Character player, SimActor pet)
+        private void Resolve守护之光(Character player, SimActor carbuncle)
+        {
+            Entities.CollectActionStatuses(null, this, () =>
+            {
+                var shield = Entities.SetActionStatus(carbuncle, Entities.Attach(player),
+                    StatusId.守护之光, 30, 0, 0, breaksOnDamage: true);
+                Entities.ResolvePetAction(carbuncle, ActionId.宝石兽守护之光, player,
+                    new[] { (player, new List<ActionEffect> { shield }) });
+            });
+        }
+
+        private void Apply不死鸟之翼(Character player, SimActor pet)
         {
             var area = ActionArea.Circle(15);
             var hits = CreateHits(GetPartyCandidates(player).Where(member => area.Contains(member.Pos, pet.Pos, 0)));
-            foreach (var hit in hits)
+            Entities.CollectActionStatuses(null, this, () =>
             {
-                // 亚灵神在治疗持续时间结束前退场，持续效果由召唤者维持。
-                AddHoTDoT(player, hit.Target, hit.Effects, StatusId.不死鸟之翼, 21, 2500, isHealing: true);
-            }
-            Entities.ResolvePetAction(pet, ActionId.不死鸟之翼, player, hits);
+                foreach (var hit in hits)
+                {
+                    // 亚灵神在治疗持续时间结束前退场，持续效果由召唤者维持。
+                    AddHoTDoT(player, hit.Target, hit.Effects, StatusId.不死鸟之翼, 21, 2500, isHealing: true);
+                }
+                Entities.ResolvePetAction(pet, ActionId.不死鸟之翼, player, hits);
+            });
         }
 
         private static void Start苏生之炎Regen(Character player, Character target)

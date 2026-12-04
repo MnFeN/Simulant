@@ -10,9 +10,9 @@ using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
     [DevState(Job.WAR, DevState.Unchecked)]
-    internal sealed class WarriorActions : JobActionsBase<WarriorActions, WarriorGauge, WarriorActions.StatusId>
+    internal sealed class WarriorActions : JobActionsBase<WarriorActions, WarriorGauge, WarriorActions.ActionId, WarriorActions.StatusId>
     {
-        private enum ActionId : uint
+        internal enum ActionId : uint
         {
             重劈 = 31,
             凶残裂 = 37,
@@ -71,6 +71,25 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         }
 
         private const byte WeaponAttackType = 1;
+
+        protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
+            new Dictionary<(ActionId, StatusId), StatusDelayInfo>
+            {
+                [(ActionId.战栗, StatusId.战栗)] = 0,
+                [(ActionId.死斗, StatusId.死斗)] = 0,
+                [(ActionId.暴风碎, StatusId.战场风暴)] = 1.65f,
+                [(ActionId.守护, StatusId.守护)] = 0.37f,
+                [(ActionId.战嚎, StatusId.原初的混沌)] = 0.53f,
+                [(ActionId.裂石飞环, StatusId.原初的搏动)] = 0,
+                [(ActionId.地毁人亡, StatusId.原初的搏动)] = 0,
+                [(ActionId.摆脱, StatusId.摆脱)] = (0, false),
+                [(ActionId.摆脱, StatusId.持续摆脱)] = (0, false),
+                [(ActionId.原初的解放, StatusId.原初的解放)] = 0.77f,
+                [(ActionId.原初的解放, StatusId.蛮荒崩裂预备)] = 0.77f,
+                [(ActionId.原初的解放, StatusId.原初的觉悟)] = 0.77f,
+                [(ActionId.秘银暴风, StatusId.战场风暴)] = 0.52f,
+                [(ActionId.蛮荒崩裂, StatusId.尽毁预备)] = 1.17f,
+            };
 
         private WarriorActions()
         {

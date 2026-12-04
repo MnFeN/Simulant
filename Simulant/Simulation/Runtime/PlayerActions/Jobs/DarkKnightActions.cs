@@ -13,9 +13,9 @@ using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
     [DevState(Job.DRK, DevState.Unchecked)]
-    internal sealed class DarkKnightActions : JobActionsBase<DarkKnightActions, DarkKnightGauge, DarkKnightActions.StatusId>
+    internal sealed class DarkKnightActions : JobActionsBase<DarkKnightActions, DarkKnightGauge, DarkKnightActions.ActionId, DarkKnightActions.StatusId>
     {
-        private enum ActionId : uint
+        internal enum ActionId : uint
         {
             重斩 = 3617,
             释放 = 3621,
@@ -81,6 +81,18 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         private const byte WeaponAttackType = 1;
         private Character _lastEnemy;
+
+        protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
+            new Dictionary<(ActionId, StatusId), StatusDelayInfo>
+            {
+                [(ActionId.行尸走肉, StatusId.行尸走肉)] = 0,
+                [(ActionId.腐秽大地, StatusId.腐秽大地)] = 0.75f,
+                [(ActionId.血乱, StatusId.嗜血)] = 1.03f,
+                [(ActionId.血乱, StatusId.血乱)] = 1.03f,
+                [(ActionId.暗黑布道, StatusId.暗黑布道)] = (0.63f, true),
+                [(ActionId.掠影示现, StatusId.掠影的蔑视预备)] = 0.75f,
+                [(ActionId.献奉, StatusId.献奉)] = 0.80f,
+            };
 
         private DarkKnightActions()
         {

@@ -306,6 +306,12 @@ namespace Simulant.Core
             var encounter = EncounterEntities;
             if (encounter?.TryUseLimitBreak(player, request) == true)
                 return;
+
+            _entities.CollectActionStatuses(request, jobActions, () => ResolveCapturedAction(player, request, job, jobActions));
+        }
+
+        private void ResolveCapturedAction(Character player, ActionRequest request, Job job, JobActionsBase jobActions)
+        {
             if (request.Kind == ActionRequestKind.Normal && ReferenceEquals(PluginHost.Instance, _host) &&
                 GeneralActions.TryHandleAction(request))
                 return;

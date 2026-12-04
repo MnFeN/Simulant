@@ -14,9 +14,9 @@ using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
     [DevState(Job.PLD, DevState.Checked)]
-    internal sealed class PaladinActions : JobActionsBase<PaladinActions, PaladinGauge, PaladinActions.StatusId>
+    internal sealed class PaladinActions : JobActionsBase<PaladinActions, PaladinGauge, PaladinActions.ActionId, PaladinActions.StatusId>
     {
-        private enum ActionId : uint
+        internal enum ActionId : uint
         {
             先锋剑 = 9,
             暴乱剑 = 15,
@@ -87,6 +87,30 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         private readonly StationaryStatus<StatusId> _武装戍卫 = new StationaryStatus<StatusId>(StatusId.武装戍卫);
         private SimScheduledAction _悔罪ComboExpiry;
+
+        protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
+            new Dictionary<(ActionId, StatusId), StatusDelayInfo>
+            {
+                [(ActionId.壁垒, StatusId.壁垒)] = 0.53f,
+                [(ActionId.厄运流转, StatusId.厄运流转)] = (1.02f, false),
+                [(ActionId.神圣领域, StatusId.神圣领域)] = 0,
+                [(ActionId.圣光幕帘, StatusId.圣光幕帘)] = (0, false),
+                [(ActionId.干预, StatusId.干预)] = 0.80f,
+                [(ActionId.干预, StatusId.骑士的坚守)] = 0.80f,
+                [(ActionId.干预, StatusId.骑士的加护)] = 0.80f,
+                [(ActionId.赎罪剑, StatusId.祈告剑预备)] = 1.30f,
+                [(ActionId.圣盾阵, StatusId.圣盾阵)] = 0,
+                [(ActionId.圣盾阵, StatusId.骑士的坚守)] = 0,
+                [(ActionId.圣盾阵, StatusId.骑士的加护)] = 0,
+                [(ActionId.英勇之剑, StatusId.荣耀之剑预备)] = 0,
+                [(ActionId.祈告剑, StatusId.葬送剑预备)] = 1.16f,
+                [(ActionId.极致防御, StatusId.极致防御)] = 0.53f,
+                [(ActionId.极致防御, StatusId.极致护盾)] = 0.53f,
+                [(ActionId.绝对统治, StatusId.安魂祈祷)] = 1.29f,
+                [(ActionId.绝对统治, StatusId.悔罪预备)] = 1.29f,
+
+                // 盾牌猛击眩晕未纳入回放统计。
+            };
 
         private PaladinActions()
         {

@@ -11,9 +11,9 @@ using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
     [DevState(Job.BRD, DevState.Unchecked)]
-    internal sealed class BardActions : JobActionsBase<BardActions, BardGauge, BardActions.StatusId>
+    internal sealed class BardActions : JobActionsBase<BardActions, BardGauge, BardActions.ActionId, BardActions.StatusId>
     {
-        private enum ActionId : uint
+        internal enum ActionId : uint
         {
             强力射击 = 97,
             直线射击 = 98,
@@ -82,6 +82,28 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         private readonly PlayerHaste _songHaste = new PlayerHaste();
         private int _nextRepertoire;
         private int _hastePercent;
+
+        protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
+            new Dictionary<(ActionId, StatusId), StatusDelayInfo>
+            {
+                [(ActionId.强力射击, StatusId.鹰眼)] = 1.46f,
+                [(ActionId.毒咬箭, StatusId.毒咬箭)] = 1.29f,
+                [(ActionId.猛者强击, StatusId.猛者强击)] = 0.54f,
+                [(ActionId.连珠箭, StatusId.鹰眼)] = 1.65f,
+                [(ActionId.风蚀箭, StatusId.风蚀箭)] = 1.29f,
+                [(ActionId.战斗之声, StatusId.战斗之声)] = (0.63f, true),
+                [(ActionId.光阴神的礼赞凯歌, StatusId.光阴神的礼赞凯歌)] = 0,
+                [(ActionId.行吟, StatusId.行吟)] = (0.63f, true),
+                [(ActionId.烈毒咬箭, StatusId.烈毒咬箭)] = 1.30f,
+                [(ActionId.烈毒咬箭, StatusId.鹰眼)] = 1.30f,
+                [(ActionId.狂风蚀箭, StatusId.狂风蚀箭)] = 1.30f,
+                [(ActionId.狂风蚀箭, StatusId.鹰眼)] = 1.29f,
+                [(ActionId.大地神的抒情恋歌, StatusId.大地神的抒情恋歌)] = (0.63f, true),
+                [(ActionId.爆发射击, StatusId.鹰眼)] = 1.47f,
+                [(ActionId.绝峰箭, StatusId.爆破箭预备)] = 1.07f,
+                [(ActionId.百首龙牙箭, StatusId.鹰眼)] = 1.10f,
+                [(ActionId.光明神的最终乐章, StatusId.光明神的最终乐章)] = (0.63f, true),
+            };
 
         private BardActions() => AddSpecialAnimationLock(ActionId.后跃射击, 0.8f);
 

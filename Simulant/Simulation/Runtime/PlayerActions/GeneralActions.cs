@@ -74,6 +74,28 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         // 国服营救的 ActionEffect 使用 0x20，Value 指向 Attract 表的第 72 行。
         private const ushort 营救AttractId = 72;
 
+        private static readonly IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays =
+            new Dictionary<(ActionId, StatusId), StatusDelayInfo>
+            {
+                [(ActionId.冲刺, StatusId.冲刺)] = 0.13f,
+                [(ActionId.雪仇, StatusId.雪仇)] = (0.63f, false),
+                [(ActionId.真北, StatusId.真北)] = 0.53f,
+                [(ActionId.牵制, StatusId.牵制)] = 0.53f,
+                [(ActionId.速行, StatusId.速行)] = (0.63f, true),
+                [(ActionId.沉稳咏唱, StatusId.沉稳咏唱)] = 0.54f,
+                [(ActionId.即刻咏唱, StatusId.即刻咏唱)] = 0.13f,
+
+                // 下踢眩晕未纳入回放统计。
+                // 伤足暂无可配对的状态生效样本。
+                // 伤腿暂无可配对的状态生效样本。
+                // 扫腿眩晕未纳入回放统计。
+                // 沉静暂无可配对的状态生效样本。
+                // 催眠暂无可配对的状态生效样本。
+            };
+
+        internal static bool TryGetActionStatusDelay(uint actionId, ushort statusId, out StatusDelayInfo delay)
+            => ActionStatusDelays.TryGetValue(((ActionId)actionId, (StatusId)statusId), out delay);
+
         internal static bool TryHandleAction(ActionRequest request)
         {
             var player = PluginHost.Instance?.EntityProvider?.GetMyself();

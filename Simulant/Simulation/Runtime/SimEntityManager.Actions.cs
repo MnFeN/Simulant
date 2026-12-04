@@ -162,6 +162,7 @@ namespace Simulant.Simulation.Runtime
             {
                 var position = request.GroundPosition ?? target?.Pos3D ?? source.Pos3D;
                 source.ReceiveActionResult(request, actionId, target, position, animationLock, requestEffects);
+                ScheduleActionStatuses(request, actionId, null);
                 ConsumeSharedCastProc(source, request);
             }
 
@@ -199,6 +200,7 @@ namespace Simulant.Simulation.Runtime
             var position = groundPosition ?? animationTarget?.Pos3D ?? source.Pos3D;
             var animationLock = animationLockOverride ?? PlayerActionRules.GetAnimationLock(request, actionId);
             source.ReceiveActionResults(request, actionId, animationTarget, position, animationLock, hits);
+            ScheduleActionStatuses(request, actionId, hits);
             ConsumeSharedCastProc(source, request);
             CombatLog?.AbilityResults(source, actionId, animationTarget, groundPosition, request?.Facing ?? source.Heading, animationLock, hits);
             if (request?.ActionType == ActionType.Action && source.Identity.Slot == 0)
@@ -309,19 +311,6 @@ namespace Simulant.Simulation.Runtime
             }
         }
 
-        /// <summary>状态表保留完整的 16 位参数，结算效果的 Param2 携带其低字节。</summary>
-        internal ActionEffect SetActionStatus<TStatusEnum>(SimActor source, SimActor target, TStatusEnum status,
-            float seconds, ushort param, ushort effectParam = 0, bool breaksOnDamage = false, bool atSource = false)
-            where TStatusEnum : struct, Enum
-            => SetActionStatus(source, target, Convert.ToUInt16(status), seconds, param, effectParam, breaksOnDamage, atSource);
-
-        internal ActionEffect SetActionStatus(SimActor source, SimActor target, ushort status, float seconds,
-            ushort param, ushort effectParam = 0, bool breaksOnDamage = false, bool atSource = false)
-        {
-            ApplyStatus(target, status, seconds, param, source, breaksOnDamage: breaksOnDamage);
-            return PlayerActionRules.CreateStatusEffect(status, param, effectParam, atSource);
-        }
-
         private void SetSprintEffect(SimActor actor, bool enabled)
         {
             lock (_gate)
@@ -396,6 +385,14 @@ namespace Simulant.Simulation.Runtime
             Action<Character, PlayerActionResult> onAction, Action<Character> onBreak, Action<Character> onExpire,
             Action<Character> onTick, Action<Character, uint> onDamage = null)
         {
+            var pending = CollectingActionStatuses?.Statuses.FindLast(status => status.Id == statusId &&
+                status.Source.Entity.Identity == source.Identity && status.Target.Entity.Identity == target.Identity);
+            if (pending != null)
+            {
+                pending.OnApply += () => ObserveStatus(source, target, statusId, onAction, onBreak, onExpire, onTick, onDamage);
+                return true;
+            }
+
             lock (_gate)
             {
                 var owned = _statuses.FirstOrDefault(status => status.Source.Identity == source.Identity &&

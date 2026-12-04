@@ -11,9 +11,9 @@ using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
     [DevState(Job.BLM, DevState.Unchecked)]
-    internal sealed class BlackMageActions : JobActionsBase<BlackMageActions, BlackMageGauge, BlackMageActions.StatusId>
+    internal sealed class BlackMageActions : JobActionsBase<BlackMageActions, BlackMageGauge, BlackMageActions.ActionId, BlackMageActions.StatusId>
     {
-        private enum ActionId : uint
+        internal enum ActionId : uint
         {
             火炎 = 141,
             冰结 = 142,
@@ -75,6 +75,24 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         private readonly PlayerHaste _leyLinesHaste = new PlayerHaste();
         private readonly Random _random = new Random();
+
+        protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
+            new Dictionary<(ActionId, StatusId), StatusDelayInfo>
+            {
+                [(ActionId.火炎, StatusId.火苗)] = 1.02f,
+                [(ActionId.暴雷, StatusId.暴雷)] = 1.03f,
+                [(ActionId.魔罩, StatusId.魔罩)] = 1.12f,
+                [(ActionId.黑魔纹, StatusId.黑魔纹)] = 0.49f,
+                [(ActionId.霹雷, StatusId.霹雷)] = (1.16f, false),
+                [(ActionId.三连咏唱, StatusId.三连咏唱)] = 0.80f,
+                [(ActionId.震雷, StatusId.震雷)] = (0.98f, false),
+                [(ActionId.高闪雷, StatusId.高闪雷)] = 0.77f,
+                [(ActionId.高震雷, StatusId.高震雷)] = (0.75f, false),
+                [(ActionId.魔纹重置, StatusId.黑魔纹)] = 0.53f,
+
+                // 闪雷暂无可配对的状态生效样本。
+                // 魔泉的云砧暂无可配对的状态生效样本。
+            };
 
         private BlackMageActions()
         {

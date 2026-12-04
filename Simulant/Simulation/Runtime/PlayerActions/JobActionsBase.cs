@@ -1,6 +1,7 @@
 using Simulant.Core;
 using Simulant.Core.Entity;
 using Simulant.Game;
+using Simulant.Simulation.Timeline;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -14,7 +15,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
     {
         private static readonly Dictionary<Job, (Type Type, DevState State)> JobTypes = typeof(JobActionsBase).Assembly.GetTypes()
             .Where(type => type.BaseType?.IsGenericType == true
-                && type.BaseType.GetGenericTypeDefinition() == typeof(JobActionsBase<,,>))
+                && type.BaseType.GetGenericTypeDefinition() == typeof(JobActionsBase<,,,>))
             .Select(type => (Type: type, Attribute: GetDevStateAttribute(type)))
             .ToDictionary(entry => entry.Attribute.Job, entry => (entry.Type, entry.Attribute.State));
 
@@ -31,6 +32,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
         internal static DevState GetDevState(Job job)
             => JobTypes.TryGetValue(job, out var entry) ? entry.State : DevState.NotImplemented;
+
+        internal abstract StatusDelayInfo GetActionStatusDelay(uint actionId, ushort statusId);
 
         /// <summary>处理职业技能请求。未实现的技能返回 false。</summary>
         internal abstract bool TryHandleAction(ActionRequest request);
@@ -63,9 +66,10 @@ namespace Simulant.Simulation.Runtime.PlayerActions
     }
 
     /// <summary>为每个职业实现提供量谱访问和开战状态清理。</summary>
-    internal abstract class JobActionsBase<TJob, TGauge, TStatus> : JobActionsBase
-        where TJob : JobActionsBase<TJob, TGauge, TStatus>
+    internal abstract class JobActionsBase<TJob, TGauge, TAction, TStatus> : JobActionsBase
+        where TJob : JobActionsBase<TJob, TGauge, TAction, TStatus>
         where TGauge : struct, IMemoryObject
+        where TAction : struct, Enum
         where TStatus : struct, Enum
     {
         private static readonly HashSet<ushort> StatusesToClear = new HashSet<ushort>(typeof(TStatus)
@@ -74,6 +78,20 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             .Select(field => Convert.ToUInt16(field.GetRawConstantValue())));
 
         internal static Job ClassJob { get; } = GetDevStateAttribute(typeof(TJob)).Job;
+
+        /// <summary>按技能和状态覆盖生效时序。</summary>
+        protected abstract IReadOnlyDictionary<(TAction, TStatus), StatusDelayInfo> ActionStatusDelays { get; }
+
+        private StatusDelayInfo GetActionStatusDelay(TAction action, TStatus status)
+            => ActionStatusDelays.TryGetValue((action, status), out var delay) ? delay : StatusDelayInfo.DefaultInitDelay;
+
+        internal sealed override StatusDelayInfo GetActionStatusDelay(uint actionId, ushort statusId)
+            => GetActionStatusDelay((TAction)Enum.ToObject(typeof(TAction), actionId),
+                (TStatus)Enum.ToObject(typeof(TStatus), statusId));
+
+        /// <summary>按单目标状态的时序安排需要独立取消的生效逻辑。</summary>
+        protected SimScheduledAction ScheduleStatusEffect(TAction action, TStatus status, Action apply, string name)
+            => PlayerActionRules.Entities.Scheduler.ScheduleAfter(GetActionStatusDelay(action, status).InitDelay, apply, name);
 
         protected TGauge GetGauge() => PlayerActionRules.GetGauge<TGauge>(ClassJob);
 

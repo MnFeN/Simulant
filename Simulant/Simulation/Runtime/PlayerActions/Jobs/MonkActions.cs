@@ -11,9 +11,9 @@ using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
     [DevState(Job.MNK, DevState.Unchecked)]
-    internal sealed class MonkActions : JobActionsBase<MonkActions, MonkGauge, MonkActions.StatusId>
+    internal sealed class MonkActions : JobActionsBase<MonkActions, MonkGauge, MonkActions.ActionId, MonkActions.StatusId>
     {
-        private enum ActionId : uint
+        internal enum ActionId : uint
         {
             连击 = 53,
             正拳 = 54,
@@ -80,6 +80,43 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         private const byte WeaponAttackType = 1;
         private readonly Random _random = new Random();
         private static readonly StatusId[] Forms = { StatusId.魔猿身形, StatusId.盗龙身形, StatusId.猛豹身形 };
+
+        protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
+            new Dictionary<(ActionId, StatusId), StatusDelayInfo>
+            {
+                [(ActionId.连击, StatusId.盗龙身形)] = 1.12f,
+                [(ActionId.正拳, StatusId.猛豹身形)] = 0.80f,
+                [(ActionId.崩拳, StatusId.魔猿身形)] = 0.75f,
+                [(ActionId.双掌打, StatusId.猛豹身形)] = 0.85f,
+                [(ActionId.破坏神冲, StatusId.盗龙身形)] = 0.53f,
+                [(ActionId.真言, StatusId.真言)] = (1.52f, true), // 偏离飘字动画预测（1.03 s）
+                [(ActionId.破碎拳, StatusId.魔猿身形)] = 1.60f,
+                [(ActionId.地烈劲, StatusId.魔猿身形)] = 0.93f,
+                [(ActionId.双龙脚, StatusId.盗龙身形)] = 1.29f,
+                [(ActionId.斗魂旋风脚, StatusId.无相身形)] = 1.67f,
+                [(ActionId.苍气炮, StatusId.无相身形)] = 0,
+                [(ActionId.演武, StatusId.无相身形)] = 0.93f,
+                [(ActionId.金刚极意, StatusId.金刚极意)] = 0.75f,
+                [(ActionId.金刚极意, StatusId.金刚周天预备)] = 0.75f,
+                [(ActionId.红莲极意, StatusId.红莲极意)] = 0.77f,
+                [(ActionId.红莲极意, StatusId.乾坤斗气弹预备)] = 0.77f,
+                [(ActionId.义结金兰, StatusId.义结金兰_斗气)] = (0.75f, true),
+                [(ActionId.义结金兰, StatusId.义结金兰_攻击)] = (0.75f, true),
+                [(ActionId.四面脚, StatusId.猛豹身形)] = 0.98f,
+                [(ActionId.翻天脚, StatusId.无相身形)] = 0,
+                [(ActionId.疾风极意, StatusId.疾风极意)] = 0.80f,
+                [(ActionId.疾风极意, StatusId.绝空拳预备)] = 0.80f,
+                [(ActionId.凤凰舞, StatusId.无相身形)] = 0,
+                [(ActionId.梦幻斗舞, StatusId.无相身形)] = 0.40f,
+                [(ActionId.爆裂脚, StatusId.无相身形)] = 0,
+                [(ActionId.猿舞连击, StatusId.盗龙身形)] = 0.57f,
+                [(ActionId.龙颚正拳, StatusId.猛豹身形)] = 0.90f,
+                [(ActionId.豹袭崩拳, StatusId.魔猿身形)] = 1.02f,
+                [(ActionId.真空波, StatusId.无相身形)] = 0,
+                [(ActionId.乾坤斗气弹, StatusId.无相身形)] = 1.43f,
+
+                // 破坏神脚的盗龙身形生效样本波动较大，使用缺省值。
+            };
 
         private MonkActions()
         {

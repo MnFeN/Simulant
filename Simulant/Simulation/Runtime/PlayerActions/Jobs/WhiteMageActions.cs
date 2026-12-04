@@ -15,9 +15,9 @@ using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
     [DevState(Job.WHM, DevState.Checked)]
-    internal sealed class WhiteMageActions : JobActionsBase<WhiteMageActions, WhiteMageGauge, WhiteMageActions.StatusId>
+    internal sealed class WhiteMageActions : JobActionsBase<WhiteMageActions, WhiteMageGauge, WhiteMageActions.ActionId, WhiteMageActions.StatusId>
     {
-        private enum ActionId : uint
+        internal enum ActionId : uint
         {
             治疗 = 120,
             医治 = 124,
@@ -79,10 +79,26 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         // 庇护所技能结算后，按相同 OwnerId 匹配 ObjectSpawn 的区域对象编号及半径。
         private const uint 庇护所AreaObject = 1771;
         private const float 庇护所Radius = 15;
-        // 国服 7.58 回放中，庇护所的自身状态与首轮治疗通常在技能结算约 0.85 秒后生效。
-        private const double 庇护所StatusDelay = 0.85;
         private const byte BellPetId = 33;
         private readonly PlayerHaste _神速咏唱Haste = new PlayerHaste();
+
+        protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
+            new Dictionary<(ActionId, StatusId), StatusDelayInfo>
+            {
+                [(ActionId.神速咏唱, StatusId.神速咏唱)] = 0.53f,
+                [(ActionId.神速咏唱, StatusId.闪飒预备)] = 0.53f,
+                [(ActionId.再生, StatusId.再生)] = 1.02f,
+                [(ActionId.庇护所, StatusId.庇护所)] = 0.85f,
+                [(ActionId.无中生有, StatusId.无中生有)] = 0.77f,
+                [(ActionId.神祝祷, StatusId.神祝祷)] = 0.80f,
+                [(ActionId.全大赦, StatusId.告解)] = (0.80f, true),
+                [(ActionId.天辉, StatusId.天辉)] = 1.30f,
+                [(ActionId.礼仪之铃, StatusId.礼仪之铃)] = 0,
+                [(ActionId.医养, StatusId.医养)] = (0.85f, true),
+                [(ActionId.神爱抚, StatusId.神爱抚)] = (0, false),
+
+                // 豪圣眩晕未纳入回放统计。
+            };
 
         private WhiteMageActions()
         {
@@ -149,8 +165,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.神速咏唱:
                     // 国服回放的状态确认参数为 0，回包的 Param0 为有符号的 -20。
                     AddSelfStatus(player, effects, StatusId.神速咏唱, 15,
-                        effectParam: unchecked((byte)-神速咏唱Haste));
-                    _神速咏唱Haste.Apply(player, 神速咏唱Haste);
+                        effectParam: unchecked((byte)-神速咏唱Haste),
+                        onApply: () => _神速咏唱Haste.Apply(player, 神速咏唱Haste));
                     ObserveStatus(player, StatusId.神速咏唱, onExpire: _ => _神速咏唱Haste.Clear());
                     AddSourceStatus(player, effects, StatusId.闪飒预备, 30, param: 3);
                     break;
@@ -206,10 +222,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     break;
                 case ActionId.庇护所:
                     const float asylumDuration = 24;
-                    AddDelayedSourceStatus(player, effects, StatusId.庇护所, asylumDuration,
-                        () => PlaceGroundHoT(player, request, asylumDuration, 庇护所AreaObject, 庇护所Radius,
-                            StatusId.庇护所, StatusId.庇护所治疗, 2500),
-                        effectParam: 1849, delay: 庇护所StatusDelay);
+                    AddSourceStatus(player, effects, StatusId.庇护所, asylumDuration, effectParam: 1849,
+                        onApply: () => PlaceGroundHoT(player, request, asylumDuration, 庇护所AreaObject, 庇护所Radius,
+                            StatusId.庇护所, StatusId.庇护所治疗, 2500));
                     ResolveGroundPlacement(player, request, effects);
                     return true;
                 case ActionId.法令:
@@ -263,13 +278,12 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     AddWeaponCombo(hits[0].Effects, action);
                     break;
                 case ActionId.节制:
-                    AddDelayedSourceStatus(player, effects, StatusId.节制, 20, () =>
+                    AddSourceStatus(player, effects, StatusId.节制, 20, onApply: () =>
                     {
-                        ApplyStatus(player, StatusId.神爱抚预备, 30);
                         Refresh节制(player);
                         ObserveStatus(player, StatusId.节制, onTick: Refresh节制);
                     });
-                    effects.Add(CreateStatusEffect((ushort)StatusId.神爱抚预备, atSource: true));
+                    AddSourceStatus(player, effects, StatusId.神爱抚预备, 30);
                     break;
                 case ActionId.水流幕:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))

@@ -16,9 +16,9 @@ using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
     [DevState(Job.PCT, DevState.Unchecked)]
-    internal sealed class PictomancerActions : JobActionsBase<PictomancerActions, PictomancerGauge, PictomancerActions.StatusId>
+    internal sealed class PictomancerActions : JobActionsBase<PictomancerActions, PictomancerGauge, PictomancerActions.ActionId, PictomancerActions.StatusId>
     {
-        private enum ActionId : uint
+        internal enum ActionId : uint
         {
             火炎之红 = 34650,
             疾风之绿 = 34651,
@@ -84,6 +84,34 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         private const float StarryFieldDuration = 20f;
         private const string StarryFieldCircle = "s5p5_general_blue_01e1";
         private const byte MagicAttack = 5;
+
+        protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
+            new Dictionary<(ActionId, StatusId), StatusDelayInfo>
+            {
+                [(ActionId.火炎之红, StatusId.以太色调)] = 0.84f,
+                [(ActionId.疾风之绿, StatusId.以太色调II)] = 0.90f,
+                [(ActionId.流水之蓝, StatusId.彩虹点滴效果提高)] = 0,
+                [(ActionId.冰结之蓝青, StatusId.以太色调)] = 0.75f,
+                [(ActionId.飞石之纯黄, StatusId.以太色调II)] = 0.81f,
+                [(ActionId.闪雷之品红, StatusId.彩虹点滴效果提高)] = 0,
+                [(ActionId.烈炎之红, StatusId.以太色调)] = 0.84f,
+                [(ActionId.烈风之绿, StatusId.以太色调II)] = 0.88f,
+                [(ActionId.冰冻之蓝青, StatusId.以太色调)] = 0.77f,
+                [(ActionId.坚石之纯黄, StatusId.以太色调II)] = 0.75f,
+                [(ActionId.重锤构想, StatusId.重锤连击)] = 1.03f,
+                [(ActionId.星空构想, StatusId.天星棱光预备)] = 0.57f,
+                [(ActionId.星空构想, StatusId.星空构想)] = (0.57f, true),
+                [(ActionId.星空构想, StatusId.绘灵幻景)] = 0.57f,
+                [(ActionId.星空构想, StatusId.减色混合预备)] = 0.57f,
+                [(ActionId.减色混合, StatusId.减色混合)] = 0,
+                [(ActionId.减色混合, StatusId.色调反转)] = 0,
+                [(ActionId.速涂, StatusId.速涂)] = 0.50f,
+                [(ActionId.坦培拉涂层, StatusId.坦培拉涂层)] = 0,
+                [(ActionId.油性坦培拉涂层, StatusId.油性坦培拉涂层)] = (0, false),
+
+                // 激水之蓝暂无可配对的状态生效样本。
+                // 震雷之品红暂无可配对的状态生效样本。
+            };
 
         private PictomancerActions()
         {

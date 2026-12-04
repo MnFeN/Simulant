@@ -12,9 +12,9 @@ using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
     [DevState(Job.DNC, DevState.Unchecked)]
-    internal sealed class DancerActions : JobActionsBase<DancerActions, DancerGauge, DancerActions.StatusId>
+    internal sealed class DancerActions : JobActionsBase<DancerActions, DancerGauge, DancerActions.ActionId, DancerActions.StatusId>
     {
-        private enum ActionId : uint
+        internal enum ActionId : uint
         {
             瀑泻 = 15989,
             喷泉 = 15990,
@@ -93,6 +93,44 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         private const byte WeaponAttackType = 2;
         private readonly Random _random = new Random();
         private readonly StationaryStatus<StatusId> _即兴表演 = new StationaryStatus<StatusId>(StatusId.即兴表演);
+
+        protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
+            new Dictionary<(ActionId, StatusId), StatusDelayInfo>
+            {
+                [(ActionId.瀑泻, StatusId.对称投掷)] = 0.80f,
+                [(ActionId.喷泉, StatusId.非对称投掷)] = 0.98f,
+                [(ActionId.标准舞步, StatusId.标准舞步)] = 0.72f,
+                [(ActionId.扇舞_破, StatusId.扇舞_急预备)] = 0.53f,
+                [(ActionId.进攻之探戈, StatusId.进攻之探戈)] = (0, false),
+                [(ActionId.防守之桑巴, StatusId.防守之桑巴)] = (0.53f, true),
+                [(ActionId.百花争艳, StatusId.扇舞_急预备)] = 0.53f,
+                [(ActionId.百花争艳, StatusId.扇舞_终)] = 0.54f,
+                [(ActionId.百花争艳, StatusId.对称投掷_百花争艳)] = 0.54f,
+                [(ActionId.百花争艳, StatusId.非对称投掷_百花争艳)] = 0.54f,
+                [(ActionId.单色标准舞步结束, StatusId.标准舞步结束)] = (0, false),
+                [(ActionId.单色标准舞步结束, StatusId.伶俐_标准)] = (0, false),
+                [(ActionId.双色标准舞步结束, StatusId.标准舞步结束)] = (0, false),
+                [(ActionId.双色标准舞步结束, StatusId.伶俐_标准)] = (0, false),
+                [(ActionId.双色标准舞步结束, StatusId.落幕舞预备)] = 0.53f,
+                // 服务器另发队伍状态结算。模拟合并效果块，以下延迟以主技能结算为起点。
+                [(ActionId.双色技巧舞步结束, StatusId.技巧舞步结束)] = (0.45f, true), // 偏离飘字动画预测（0.53 s）
+                [(ActionId.双色技巧舞步结束, StatusId.伶俐_技巧)] = (0.45f, true), // 偏离飘字动画预测（0.53 s）
+                [(ActionId.双色技巧舞步结束, StatusId.提拉纳预备)] = 0.32f, // 偏离飘字动画预测（0.53 s）
+                [(ActionId.双色技巧舞步结束, StatusId.拂晓舞预备)] = 0.32f, // 偏离飘字动画预测（0.53 s）
+                [(ActionId.四色技巧舞步结束, StatusId.技巧舞步结束)] = (0.68f, true), // 偏离飘字动画预测（0.53 s）
+                [(ActionId.四色技巧舞步结束, StatusId.伶俐_技巧)] = (0.82f, true), // 偏离飘字动画预测（0.53 s）
+                [(ActionId.四色技巧舞步结束, StatusId.提拉纳预备)] = 0.53f,
+                [(ActionId.四色技巧舞步结束, StatusId.拂晓舞预备)] = 0.53f,
+                [(ActionId.即兴表演结束, StatusId.即兴表演结束)] = (0.70f, true),
+                [(ActionId.结束动作, StatusId.标准舞步结束)] = (0, false),
+                [(ActionId.结束动作, StatusId.伶俐_标准)] = (0, false),
+                [(ActionId.结束动作, StatusId.落幕舞预备)] = 2.05f,
+
+                // 标准舞步结束暂无可配对的状态生效样本。
+                // 技巧舞步结束暂无可配对的状态生效样本。
+                // 单色技巧舞步结束暂无可配对的状态生效样本。
+                // 三色技巧舞步结束暂无可配对的状态生效样本。
+            };
 
         private DancerActions()
         {

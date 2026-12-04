@@ -13,9 +13,9 @@ using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
     [DevState(Job.AST, DevState.Unchecked)]
-    internal sealed class AstrologianActions : JobActionsBase<AstrologianActions, AstrologianGauge, AstrologianActions.StatusId>
+    internal sealed class AstrologianActions : JobActionsBase<AstrologianActions, AstrologianGauge, AstrologianActions.ActionId, AstrologianActions.StatusId>
     {
-        private enum ActionId : uint
+        internal enum ActionId : uint
         {
             吉星 = 3594,
             吉星相位 = 3595,
@@ -105,6 +105,34 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         private const byte StarPetId = 11;
         private readonly StationaryStatus<StatusId> _命运之轮 = new StationaryStatus<StatusId>(StatusId.命运之轮);
         private readonly Dictionary<EntityIdentity, ulong> _大宇宙Damage = new Dictionary<EntityIdentity, ulong>();
+
+        protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
+            new Dictionary<(ActionId, StatusId), StatusDelayInfo>
+            {
+                [(ActionId.吉星相位, StatusId.吉星相位)] = 0.97f,
+                [(ActionId.吉星相位, StatusId.中间学派_护盾)] = 0,
+                [(ActionId.烧灼, StatusId.烧灼)] = 1.07f,
+                [(ActionId.阳星相位, StatusId.阳星相位)] = (1.07f, true),
+                [(ActionId.阳星相位, StatusId.阳星天宫图)] = (1.09f, false),
+                [(ActionId.阳星相位, StatusId.中间学派_护盾)] = (0, false),
+                [(ActionId.光速, StatusId.光速)] = 0.13f,
+                [(ActionId.炽灼, StatusId.炽灼)] = 1.07f,
+                [(ActionId.命运之轮, StatusId.命运之轮)] = 0.37f,
+                [(ActionId.命运之轮, StatusId.命运之轮_减伤)] = (0, false),
+                [(ActionId.地星, StatusId.地星主宰)] = 0,
+                [(ActionId.占卜, StatusId.占卜)] = (0.63f, true),
+                [(ActionId.天星冲日, StatusId.天星冲日)] = (1.07f, true),
+                [(ActionId.天星交错, StatusId.天星交错)] = 0,
+                [(ActionId.天宫图, StatusId.天宫图)] = (0.63f, true),
+                [(ActionId.擢升, StatusId.擢升)] = 0.70f,
+                [(ActionId.大宇宙, StatusId.大宇宙)] = (0.63f, true),
+                [(ActionId.阳星合相, StatusId.阳星天宫图)] = (1.06f, true),
+                [(ActionId.阳星合相, StatusId.中间学派_护盾)] = (0, false),
+                [(ActionId.阳星合相, StatusId.阳星合相)] = (1.06f, true),
+                [(ActionId.太阳星座, StatusId.太阳星座)] = (1.48f, true),
+
+                // 阳星的阳星天宫图只有一个偏长样本，使用缺省值。
+            };
 
         private AstrologianActions()
         {
@@ -330,16 +358,12 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     var wheelHits = CreateHits(GetPartyInRange(player, request));
                     hits = wheelHits;
                     foreach (var hit in wheelHits)
-                        hit.Effects.Add(CreateStatusEffect((ushort)StatusId.命运之轮_减伤, effectParam: 0xF6));
+                        AddTargetStatus(player, hit.Target, hit.Effects, StatusId.命运之轮_减伤, 10, effectParam: 0xF6);
 
                     SimEntityManager.GroundEffect wheel = null;
-                    // 国服 7.58 回放中，自身状态通常在技能结算约 0.35 秒后生效。
                     _命运之轮.ApplyAfterAction(player, wheelHits[0].Effects, 18, () => RefreshWheel(player, wheel),
-                        interval: 1, param: 0x0F3A, delay: 0.35, onApply: () =>
+                        interval: 1, param: 0x0F3A, onApply: () =>
                         {
-                            foreach (var hit in wheelHits)
-                                if (hit.Target.IsAlive && hit.Target.HP != 0)
-                                    ApplyStatus(hit.Target, StatusId.命运之轮_减伤, 10, source: player);
                             wheel = Entities.PlaceGroundAreaEffect(player, request, 18, 379, 8, onTick: null);
                             RefreshWheel(player, wheel);
                         });

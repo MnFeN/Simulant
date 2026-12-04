@@ -89,7 +89,9 @@ namespace Simulant.UI
             layout.Controls.Add(legend, 0, 1);
             layout.SetColumnSpan(legend, 2);
 
-            var hint = MakeLabel("可用指令调整职业和等级，如：/e sim PLD 100",
+            var hint = MakeLabel(
+                "多数职业仅有 100 级循环，可用指令调整职业和等级，如：/e sim PLD 100；\n" +
+                "暂未支持伤害量、破盾、直暴、身位、召唤兽跟随、异常效果。如果有其他问题欢迎反馈。",
                 WorkbenchTheme.SmallFont, WorkbenchTheme.Muted);
             hint.Margin = new Padding(0, 0, 0, spacing * 2);
             layout.Controls.Add(hint, 0, 2);

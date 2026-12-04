@@ -11,9 +11,9 @@ using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
     [DevState(Job.GNB, DevState.Unchecked)]
-    internal sealed class GunbreakerActions : JobActionsBase<GunbreakerActions, GunbreakerGauge, GunbreakerActions.StatusId>
+    internal sealed class GunbreakerActions : JobActionsBase<GunbreakerActions, GunbreakerGauge, GunbreakerActions.ActionId, GunbreakerActions.StatusId>
     {
-        private enum ActionId : uint
+        internal enum ActionId : uint
         {
             利刃斩 = 16137,
             无情 = 16138,
@@ -83,6 +83,24 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             StatusId.撕喉预备, StatusId.裂膛预备, StatusId.穿目预备, StatusId.超高速预备, StatusId.命运之印预备
         };
         private SimScheduledAction _comboExpiry;
+
+        protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
+            new Dictionary<(ActionId, StatusId), StatusDelayInfo>
+            {
+                [(ActionId.残暴弹, StatusId.残暴弹)] = 0,
+                [(ActionId.王室亲卫, StatusId.王室亲卫)] = 0.77f,
+                [(ActionId.凶禽爪, StatusId.穿目预备)] = 1.18f,
+                [(ActionId.超火流星, StatusId.超火流星)] = 0,
+                [(ActionId.音速破, StatusId.音速破)] = 0.58f,
+                [(ActionId.弓形冲波, StatusId.弓形冲波)] = (0.63f, false),
+                [(ActionId.光之心, StatusId.光之心)] = (0.63f, true),
+                [(ActionId.爆发击, StatusId.超高速预备)] = 0.71f,
+                [(ActionId.命运之环, StatusId.命运之印预备)] = 0.52f,
+                [(ActionId.血壤, StatusId.心有灵狮)] = 0.47f,
+                [(ActionId.血壤, StatusId.血壤)] = 0.50f,
+                [(ActionId.刚玉之心, StatusId.残暴弹)] = 0.69f,
+                [(ActionId.大星云, StatusId.大星云)] = 0.52f,
+            };
 
         private GunbreakerActions()
         {

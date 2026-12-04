@@ -14,9 +14,9 @@ using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
     [DevState(Job.MCH, DevState.Unchecked)]
-    internal sealed class MachinistActions : JobActionsBase<MachinistActions, MachinistGauge, MachinistActions.StatusId>
+    internal sealed class MachinistActions : JobActionsBase<MachinistActions, MachinistGauge, MachinistActions.ActionId, MachinistActions.StatusId>
     {
-        private enum ActionId : uint
+        internal enum ActionId : uint
         {
             车式浮空炮塔 = 2864,
             齐射 = 2891,
@@ -84,6 +84,16 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         private int _野火Hits;
         private SimActor _人偶;
         private bool _超档;
+
+        protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
+            new Dictionary<(ActionId, StatusId), StatusDelayInfo>
+            {
+                [(ActionId.毒菌冲击, StatusId.毒菌冲击)] = (0.97f, false),
+                [(ActionId.火焰喷射器, StatusId.火焰喷射器)] = 0.89f,
+                [(ActionId.策动, StatusId.策动)] = (0.63f, true),
+                [(ActionId.超荷, StatusId.过热)] = 0,
+                [(ActionId.回转飞锯, StatusId.掘地飞轮预备)] = 1.03f,
+            };
 
         private MachinistActions()
         {
@@ -293,14 +303,13 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     break;
                 case ActionId.火焰喷射器:
                     var area = ActionArea.Cone(12, 90);
-                    // 国服 7.58 回放中，自身状态通常在技能结算约 0.9 秒后生效。
                     _火焰喷射器.ApplyAfterAction(player, effects, 10, () =>
                     {
                         var targets = CreateHits(GetAreaEnemies(area, player.Pos, player.Heading));
                         foreach (var hit in targets)
                             AddDamage(hit.Effects, ActionId.火焰喷射器, WeaponAttackType);
                         Entities.ResolveActionResults(player, null, player, ActionId.火焰喷射器, targets);
-                    }, interval: 1, effectParam: 0xCE4, delay: 0.9);
+                    }, interval: 1, effectParam: 0xCE4);
                     break;
                 case ActionId.武装解除:
                     if (!TryGetEnemy(player, request, out target))

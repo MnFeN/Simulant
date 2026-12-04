@@ -20,12 +20,11 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
         /// <summary>延后施加自身状态，以生效时的位置和朝向开始检测。省略间隔时使用全局三秒刻度。</summary>
         internal void ApplyAfterAction(Character player, List<ActionEffect> effects, float seconds, Action tick,
-            double interval = 0, ushort param = 0, ushort effectParam = 0,
-            double delay = DefaultSourceStatusDelay, Action onApply = null)
+            double interval = 0, ushort param = 0, ushort effectParam = 0, Action onApply = null)
         {
             Stop(player);
             var scheduler = Entities.Scheduler;
-            _scheduled = AddDelayedSourceStatus(player, effects, _status, seconds, () =>
+            AddSourceStatus(player, effects, _status, seconds, param, effectParam, onApply: () =>
             {
                 _scheduled = null;
                 _origin = (player.Pos, player.Heading);
@@ -39,7 +38,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 onApply?.Invoke();
                 if (interval > 0)
                     _scheduled = scheduler.ScheduleAfter(interval, Tick, "持续发动本机技能");
-            }, param, effectParam, delay);
+            }, onScheduled: pending => _scheduled = pending);
 
             void Tick()
             {

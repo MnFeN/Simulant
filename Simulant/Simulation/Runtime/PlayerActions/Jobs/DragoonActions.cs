@@ -10,9 +10,9 @@ using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
     [DevState(Job.DRG, DevState.Unchecked)]
-    internal sealed class DragoonActions : JobActionsBase<DragoonActions, DragoonGauge, DragoonActions.StatusId>
+    internal sealed class DragoonActions : JobActionsBase<DragoonActions, DragoonGauge, DragoonActions.ActionId, DragoonActions.StatusId>
     {
-        private enum ActionId : uint
+        internal enum ActionId : uint
         {
             精准刺 = 75,
             龙剑 = 83,
@@ -61,6 +61,20 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         private const byte WeaponAttackType = 2;
         private SimScheduledAction _红莲龙血Expiry;
+
+        protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
+            new Dictionary<(ActionId, StatusId), StatusDelayInfo>
+            {
+                [(ActionId.龙剑, StatusId.龙剑)] = 0.53f,
+                [(ActionId.龙炎冲, StatusId.龙炎升预备)] = 0.80f,
+                [(ActionId.战斗连祷, StatusId.战斗连祷)] = (0.63f, true),
+                [(ActionId.音速刺, StatusId.龙枪)] = 0.80f,
+                [(ActionId.高跳, StatusId.幻象冲预备)] = 0.49f,
+                [(ActionId.坠星冲, StatusId.渡星冲预备)] = 1.30f,
+                [(ActionId.樱花缭乱, StatusId.樱花缭乱)] = 0.45f,
+                [(ActionId.云蒸龙变, StatusId.龙眼)] = 1.65f,
+                [(ActionId.螺旋击, StatusId.龙枪)] = 1.38f,
+            };
 
         private DragoonActions()
         {
