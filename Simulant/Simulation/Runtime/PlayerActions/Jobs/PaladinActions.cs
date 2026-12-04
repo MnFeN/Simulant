@@ -31,6 +31,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             沥血剑 = 3538,
             王权剑 = 3539,
             圣光幕帘 = 3540,
+            深仁厚泽 = 3541,
             全蚀斩 = 7381,
             干预 = 7382,
             圣灵 = 7384,
@@ -84,6 +85,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         // 技能表以 -1 表示采用武器伤害类型，国服回放中的骑士剑技为斩击。
         private const byte WeaponAttackType = 1;
         private const ushort SpellHealing = 10000;
+        private const ushort ClemencyHealing = 25000;
 
         private readonly StationaryStatus<StatusId> _武装戍卫 = new StationaryStatus<StatusId>(StatusId.武装戍卫);
         private SimScheduledAction _悔罪ComboExpiry;
@@ -265,6 +267,18 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     areaHits = AddAreaDamage(player, request, target);
                     AddSourceStatus(player, areaHits[0].Effects, StatusId.安魂祈祷, 30, param: 4);
                     AddSourceStatus(player, areaHits[0].Effects, StatusId.悔罪预备, 30);
+                    break;
+                case ActionId.深仁厚泽:
+                    if (!TryGetPartyTarget(player, request, out target, allowSelf: true) ||
+                        !TryGetMpCost(player, request, out mpCost))
+                        return true;
+
+                    AddHealing(target, effects, ClemencyHealing);
+                    // ACT 结算中，队友满血时也会附加一半治疗量的施法者回血。
+                    if (target.Identity != player.Identity)
+                        AddSourceHealing(player, effects, ClemencyHealing / 2);
+                    ChangeMp(player, -mpCost);
+                    ConsumeHolySpellProc(player, request);
                     break;
                 case ActionId.圣灵:
                     if (!TryGetEnemySpell(player, request, out target, out mpCost))
