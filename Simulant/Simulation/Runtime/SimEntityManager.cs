@@ -31,8 +31,10 @@ namespace Simulant.Simulation.Runtime
         private volatile bool _castsEnabled;
         internal bool CastsEnabled => _castsEnabled;
         internal bool InCombat => _behaviors.InCombat;
+        internal bool EnterCombatOnHostileAction { get; set; }
         private bool _isClearing;
         private SimPartyService _partyService;
+        private Character _combatPlayerToRestore;
         private SimScheduledAction _partyEnmityPoll;
         private SimScheduledAction _enemyListPoll;
         private readonly List<EnemyListEntry> _enemyEntries = new List<EnemyListEntry>();
@@ -87,7 +89,7 @@ namespace Simulant.Simulation.Runtime
                 lock (_gate)
                     return _isClearing || _movementLockPlayer != null || _limitBreakPlayer != null || _owned.Count != 0 || _playerPet.HasValue || _networkSpawns.Count != 0 || _groundEffects.Count != 0 || _statuses.Count != 0 || _mechanics.Count != 0 || _names.Count != 0 ||
                         _spawner.HasPendingCreationCleanup || _movement?.HasPendingCleanup == true ||
-                        _partyService?.IsOwnedBy(this) == true || EnemyList?.HasPendingCleanup == true;
+                        _partyService?.IsOwnedBy(this) == true || _combatPlayerToRestore != null || EnemyList?.HasPendingCleanup == true;
             }
         }
 
@@ -115,6 +117,9 @@ namespace Simulant.Simulation.Runtime
 
                     if (_partyService?.IsOwnedBy(this) == true)
                         throw new InvalidOperationException("上次模拟的小队列表尚未恢复，请先重试清理。");
+
+                    if (_combatPlayerToRestore != null)
+                        throw new InvalidOperationException("上次模拟的战斗状态尚未恢复，请先重试清理。");
 
                     if (EnemyList?.HasPendingCleanup == true)
                         throw new InvalidOperationException("上次模拟的敌对列表尚未恢复，请先重试清理。");
@@ -264,6 +269,42 @@ namespace Simulant.Simulation.Runtime
                 else
                     QueueLimitBreakCharge();
             }
+        }
+
+        private bool TryEnterCombatFromAction(Character source, Character target)
+        {
+            if (target == null)
+                return false;
+
+            var fromPlayer = source.Identity.Slot == 0;
+            var player = fromPlayer ? source : target;
+            var enemy = fromPlayer ? target : source;
+            if (player.Identity.Slot != 0 || enemy.Identity.Slot == 0)
+                return false;
+
+            lock (_gate)
+            {
+                if (!_acceptingEntities || !_actors.TryGetValue(enemy.Identity, out var actor) ||
+                    !actor.IsActive || !_partyEnmity.ContainsKey(actor) || !enemy.Native.IsHostile)
+                    return false;
+
+                if (!player.Native.InCombat)
+                {
+                    // 入战调用可能部分成功后抛错，先登记退战责任。
+                    _combatPlayerToRestore = player;
+                    player.ActorControl(ActorControlCategory.SetBattle, 1);
+                }
+                if (!InCombat)
+                    SetCombatTarget(actor);
+                return true;
+            }
+        }
+
+        private void RestoreActionCombat()
+        {
+            if (_combatPlayerToRestore?.IsAlive == true)
+                _combatPlayerToRestore.ActorControl(ActorControlCategory.SetBattle, 0);
+            _combatPlayerToRestore = null;
         }
 
         private void SchedulePartyEnmity()
@@ -614,9 +655,10 @@ namespace Simulant.Simulation.Runtime
                 TryCleanup(() => ClearStatuses());
                 TryCleanup(() => RestoreNames());
                 var partyRestored = _partyService == null || TryCleanup(() => _partyService.Restore(this));
+                var combatRestored = TryCleanup(RestoreActionCombat);
                 var enemyListRestored = EnemyList == null || TryCleanup(EnemyList.Restore);
 
-                if (partyRestored && enemyListRestored)
+                if (partyRestored && combatRestored && enemyListRestored)
                     foreach (var entity in owned)
                     {
                         lock (_gate)

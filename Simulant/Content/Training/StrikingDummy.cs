@@ -70,6 +70,7 @@ namespace Simulant.Content.Training
         {
             var player = EntityManager.Attach(_host.EntityProvider.GetMyself());
             Party.Add(player);
+            EntityManager.EnterCombatOnHostileAction = true;
             var playerPosition = player.Pos;
             var offsets = GetSheepOffsets().ToArray();
             var sheep = new List<(SimActor Actor, double? AttackAt)>(offsets.Length);
