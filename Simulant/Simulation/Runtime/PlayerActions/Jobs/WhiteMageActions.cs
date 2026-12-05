@@ -90,19 +90,14 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
             new Dictionary<(ActionId, StatusId), StatusDelayInfo>
             {
-                [(ActionId.神速咏唱, StatusId.神速咏唱)] = 0.53f,
-                [(ActionId.神速咏唱, StatusId.闪飒预备)] = 0.53f,
-                [(ActionId.再生, StatusId.再生)] = 1.02f,
-                [(ActionId.庇护所, StatusId.庇护所)] = 0.85f,
-                [(ActionId.无中生有, StatusId.无中生有)] = 0.77f,
-                [(ActionId.神祝祷, StatusId.神祝祷)] = 0.80f,
-                [(ActionId.全大赦, StatusId.告解)] = (0.80f, true),
-                [(ActionId.天辉, StatusId.天辉)] = 1.30f,
+                [(ActionId.神速咏唱, StatusId.闪飒预备)] = 0,
+                [(ActionId.无中生有, StatusId.无中生有)] = 0,
+                [(ActionId.全大赦, StatusId.告解)] = true,
+                [(ActionId.节制, StatusId.神爱抚预备)] = 0,
+                [(ActionId.豪圣, StatusId.眩晕)] = true,
                 [(ActionId.礼仪之铃, StatusId.礼仪之铃)] = 0,
-                [(ActionId.医养, StatusId.医养)] = (0.85f, true),
-                [(ActionId.神爱抚, StatusId.神爱抚)] = (0, false),
-
-                // 豪圣眩晕未纳入回放统计。
+                [(ActionId.医养, StatusId.医养)] = true,
+                [(ActionId.神爱抚, StatusId.神爱抚)] = 0
             };
 
         protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
@@ -137,9 +132,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 JobGaugeManager.Instance().ApplyMatureBlueLily((byte)(lilies + 1), gauge.BloodLily.Get());
         }
 
-        internal override bool TryHandleAction(ActionRequest request)
+        internal override bool TryHandleAction(Character player, ActionRequest request)
         {
-            var player = PluginHost.Instance.EntityProvider.GetMyself();
             var target = player;
             var effects = new List<ActionEffect>();
             (Character Target, List<ActionEffect> Effects)[] hits = null;
@@ -192,7 +186,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.救疗:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))
                         return true;
-                    AddHealing(target, effects, action == ActionId.治疗 ? 12500u : 20000u);
+                    AddHealing(effects, action == ActionId.治疗 ? 12500u : 20000u);
                     AddWeaponCombo(effects, action);
                     break;
                 case ActionId.医治:
@@ -200,7 +194,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.医养:
                     if (action == ActionId.愈疗 && !TryGetPartyTarget(player, request, out target, allowSelf: true))
                         return true;
-                    hits = CreateHits(GetPartyInRange(player, request, target.Pos));
+                    hits = CreateHits(GetPartyInRange(player, request, target.Pos,
+                        firstTarget: action == ActionId.愈疗 ? target : null));
                     foreach (var hit in hits)
                     {
                         var healing = action == ActionId.医养 ? 6250u : action == ActionId.愈疗 ? 13750u : 10000u;
@@ -224,12 +219,12 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.天赐祝福:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))
                         return true;
-                    AddHealing(target, effects, target.MaxHP);
+                    AddHealing(effects, target.MaxHP);
                     break;
                 case ActionId.神名:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))
                         return true;
-                    AddHealing(target, effects, 17500);
+                    AddHealing(effects, 17500);
                     break;
                 case ActionId.庇护所:
                     const float asylumDuration = 24;
@@ -239,13 +234,15 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     ResolveGroundPlacement(player, request, effects);
                     return true;
                 case ActionId.法令:
-                    hits = AddAreaDamage(player, request, WeaponAttackType);
-                    var healingHits = CreateHits(GetPartyInRange(player, request));
+                    var origin = player.Pos;
+                    var healingHits = CreateHits(GetPartyInRange(player, request, origin));
                     foreach (var hit in healingHits)
-                        AddHealing(hit.Target, hit.Effects, 10000);
+                        AddHealing(hit.Effects, 10000);
                     var recovery = (ushort)(player.MaxMp / 20);
-                    AddMpRecovery(player, hits.Length == 0 ? healingHits[0].Effects : hits[0].Effects, recovery);
-                    hits = hits.Concat(healingHits).Take(Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandler.MaxTargets).ToArray();
+                    // 施放者的回蓝与自疗共用自己的目标槽。
+                    AddMpRecovery(healingHits[0].Effects, recovery, atSource: false);
+                    hits = CreateMixedAreaDamageHits(GetAreaEnemies(player, request, origin), origin, healingHits,
+                        request.ActionId, WeaponAttackType);
                     break;
                 case ActionId.无中生有:
                     // 国服回放中 EffectResult 写入 -100，ActionEffect.Param2 只携带低字节 0x9C。
@@ -266,7 +263,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.安慰之心:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true) || !SpendBlueLily(player, request))
                         return true;
-                    AddHealing(target, effects, 20000);
+                    AddHealing(effects, 20000);
                     AddGaugeEffect(effects, 238, 1);
                     AddWeaponCombo(effects, action);
                     break;
@@ -360,9 +357,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         private static void AddGroupHealing(Character target, List<ActionEffect> effects, uint amount)
         {
-            AddHealing(target, effects, amount);
+            AddHealing(effects, amount);
             if (HasStatus(target, StatusId.告解))
-                AddHealing(target, effects, 5000);
+                AddHealing(effects, 5000);
         }
 
         private static void ResolveGroundPlacement(Character player, ActionRequest request, List<ActionEffect> effects)
@@ -454,10 +451,11 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         private static void HealWithBell(SimEntityManager.GroundEffect effect, Character bell, ActionId action, uint healing)
         {
-            var hits = CreateHits(GetPartyCandidates(effect.Source).Where(effect.Contains));
+            var origin = new Vector2(effect.Position.X, effect.Position.Y);
+            var hits = CreateHits(GetPartyInRange(effect.Source, effect.Area, origin, effect.Heading));
             foreach (var hit in hits)
             {
-                AddHealing(hit.Target, hit.Effects, healing);
+                AddHealing(hit.Effects, healing);
                 AddWeaponCombo(hit.Effects, action);
             }
 

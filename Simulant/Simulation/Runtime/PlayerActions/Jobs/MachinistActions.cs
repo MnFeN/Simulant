@@ -88,11 +88,13 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
             new Dictionary<(ActionId, StatusId), StatusDelayInfo>
             {
-                [(ActionId.毒菌冲击, StatusId.毒菌冲击)] = (0.97f, false),
-                [(ActionId.火焰喷射器, StatusId.火焰喷射器)] = 0.89f,
-                [(ActionId.策动, StatusId.策动)] = (0.63f, true),
+                [(ActionId.整备, StatusId.整备)] = 0,
+                [(ActionId.枪管加热, StatusId.超荷预备)] = 0,
+                [(ActionId.枪管加热, StatusId.全金属爆发预备)] = 0,
+                [(ActionId.毒菌冲击, StatusId.毒菌冲击)] = true,
+                [(ActionId.策动, StatusId.策动)] = true,
                 [(ActionId.超荷, StatusId.过热)] = 0,
-                [(ActionId.回转飞锯, StatusId.掘地飞轮预备)] = 1.03f,
+                [(ActionId.回转飞锯, StatusId.掘地飞轮预备)] = 0
             };
 
         protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
@@ -128,9 +130,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         internal override void OnUpdate(Character player) => _火焰喷射器.Update(player);
 
-        internal override bool TryHandleAction(ActionRequest request)
+        internal override bool TryHandleAction(Character player, ActionRequest request)
         {
-            var player = PluginHost.Instance.EntityProvider.GetMyself();
             var target = player;
             var effects = new List<ActionEffect>();
             (Character Target, List<ActionEffect> Effects)[] hits = null;
@@ -304,7 +305,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     var area = ActionArea.Cone(12, 90);
                     _火焰喷射器.ApplyAfterAction(player, effects, 10, () =>
                     {
-                        var targets = CreateHits(GetAreaEnemies(area, player.Pos, player.Heading));
+                        var origin = player.Pos;
+                        var targets = CreateHits(GetAreaEnemies(area, origin, player.Heading), origin);
                         foreach (var hit in targets)
                             AddDamage(hit.Effects, ActionId.火焰喷射器, WeaponAttackType);
                         Entities.ResolveActionResults(player, null, player, ActionId.火焰喷射器, targets);

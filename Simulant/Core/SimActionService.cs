@@ -316,7 +316,7 @@ namespace Simulant.Core
                 GeneralActions.TryHandleAction(request))
                 return;
             if (request.ActionType == ActionType.Action && ReferenceEquals(PluginHost.Instance, _host) &&
-                jobActions?.TryHandleAction(request) == true)
+                jobActions?.TryHandleAction(player, request) == true)
                 return;
             if (request.ActionType != ActionType.Action)
                 return;

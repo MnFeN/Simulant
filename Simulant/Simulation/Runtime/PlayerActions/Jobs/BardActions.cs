@@ -86,23 +86,22 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
             new Dictionary<(ActionId, StatusId), StatusDelayInfo>
             {
-                [(ActionId.强力射击, StatusId.鹰眼)] = 1.46f,
-                [(ActionId.毒咬箭, StatusId.毒咬箭)] = 1.29f,
-                [(ActionId.猛者强击, StatusId.猛者强击)] = 0.54f,
-                [(ActionId.连珠箭, StatusId.鹰眼)] = 1.65f,
-                [(ActionId.风蚀箭, StatusId.风蚀箭)] = 1.29f,
-                [(ActionId.战斗之声, StatusId.战斗之声)] = (0.63f, true),
+                [(ActionId.强力射击, StatusId.鹰眼)] = 0,
+                [(ActionId.连珠箭, StatusId.鹰眼)] = 0,
+                [(ActionId.纷乱箭, StatusId.纷乱箭)] = 0,
+                [(ActionId.纷乱箭, StatusId.共鸣箭预备)] = 0,
+                [(ActionId.战斗之声, StatusId.战斗之声)] = true,
+                [(ActionId.伶牙俐齿, StatusId.鹰眼)] = 0,
                 [(ActionId.光阴神的礼赞凯歌, StatusId.光阴神的礼赞凯歌)] = 0,
-                [(ActionId.行吟, StatusId.行吟)] = (0.63f, true),
-                [(ActionId.烈毒咬箭, StatusId.烈毒咬箭)] = 1.30f,
-                [(ActionId.烈毒咬箭, StatusId.鹰眼)] = 1.30f,
-                [(ActionId.狂风蚀箭, StatusId.狂风蚀箭)] = 1.30f,
-                [(ActionId.狂风蚀箭, StatusId.鹰眼)] = 1.29f,
-                [(ActionId.大地神的抒情恋歌, StatusId.大地神的抒情恋歌)] = (0.63f, true),
-                [(ActionId.爆发射击, StatusId.鹰眼)] = 1.47f,
-                [(ActionId.绝峰箭, StatusId.爆破箭预备)] = 1.07f,
-                [(ActionId.百首龙牙箭, StatusId.鹰眼)] = 1.10f,
-                [(ActionId.光明神的最终乐章, StatusId.光明神的最终乐章)] = (0.63f, true),
+                [(ActionId.行吟, StatusId.行吟)] = true,
+                [(ActionId.烈毒咬箭, StatusId.鹰眼)] = 0,
+                [(ActionId.狂风蚀箭, StatusId.鹰眼)] = 0,
+                [(ActionId.大地神的抒情恋歌, StatusId.大地神的抒情恋歌)] = true,
+                [(ActionId.爆发射击, StatusId.鹰眼)] = 0,
+                [(ActionId.绝峰箭, StatusId.爆破箭预备)] = 0,
+                [(ActionId.百首龙牙箭, StatusId.鹰眼)] = 0,
+                [(ActionId.光明神的最终乐章, StatusId.光明神的最终乐章)] = true,
+                [(ActionId.光明神的最终乐章, StatusId.返场余音预备)] = 0
             };
 
         protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
@@ -173,9 +172,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         internal override double GetAutoAttackInterval(Character player, double interval)
             => interval * (100 - _hastePercent) / 100;
 
-        internal override bool TryHandleAction(ActionRequest request)
+        internal override bool TryHandleAction(Character player, ActionRequest request)
         {
-            var player = PluginHost.Instance.EntityProvider.GetMyself();
             var gauge = GetGauge();
             var action = (ActionId)request.ActionId;
             var target = player;

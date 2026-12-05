@@ -87,19 +87,17 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
             new Dictionary<(ActionId, StatusId), StatusDelayInfo>
             {
+                [(ActionId.无情, StatusId.音速破预备)] = 0,
                 [(ActionId.残暴弹, StatusId.残暴弹)] = 0,
-                [(ActionId.王室亲卫, StatusId.王室亲卫)] = 0.77f,
-                [(ActionId.凶禽爪, StatusId.穿目预备)] = 1.18f,
+                [(ActionId.烈牙, StatusId.撕喉预备)] = 0,
+                [(ActionId.猛兽爪, StatusId.裂膛预备)] = 0,
+                [(ActionId.凶禽爪, StatusId.穿目预备)] = 0,
                 [(ActionId.超火流星, StatusId.超火流星)] = 0,
-                [(ActionId.音速破, StatusId.音速破)] = 0.58f,
-                [(ActionId.弓形冲波, StatusId.弓形冲波)] = (0.63f, false),
-                [(ActionId.光之心, StatusId.光之心)] = (0.63f, true),
-                [(ActionId.爆发击, StatusId.超高速预备)] = 0.71f,
-                [(ActionId.命运之环, StatusId.命运之印预备)] = 0.52f,
-                [(ActionId.血壤, StatusId.心有灵狮)] = 0.47f,
-                [(ActionId.血壤, StatusId.血壤)] = 0.50f,
-                [(ActionId.刚玉之心, StatusId.残暴弹)] = 0.69f,
-                [(ActionId.大星云, StatusId.大星云)] = 0.52f,
+                [(ActionId.弓形冲波, StatusId.弓形冲波)] = true,
+                [(ActionId.光之心, StatusId.光之心)] = true,
+                [(ActionId.爆发击, StatusId.超高速预备)] = 0,
+                [(ActionId.血壤, StatusId.血壤)] = 0,
+                [(ActionId.血壤, StatusId.心有灵狮)] = 0
             };
 
         protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
@@ -127,9 +125,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 ClearCombo();
         }
 
-        internal override bool TryHandleAction(ActionRequest request)
+        internal override bool TryHandleAction(Character player, ActionRequest request)
         {
-            var player = PluginHost.Instance.EntityProvider.GetMyself();
             var target = player;
             var effects = new List<ActionEffect>();
             (Character Target, List<ActionEffect> Effects)[] hits = null;
@@ -149,7 +146,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     AddDamage(effects, request, WeaponAttackType);
                     if (HasCombo(ActionId.利刃斩))
                     {
-                        AddSourceHealing(player, effects, 5000);
+                        AddHealing(effects, 5000, atSource: true);
                         AddSourceStatus(player, effects, StatusId.残暴弹, 30, breaksOnDamage: true);
                         AddWeaponCombo(effects, action, comboSucceeded: true);
                     }
@@ -304,7 +301,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     break;
                 case ActionId.大星云:
                     AddSelfStatus(player, effects, StatusId.大星云, 15);
-                    AddSourceHealing(player, effects, (ushort)Math.Min(ushort.MaxValue, player.MaxHP / 5));
+                    AddHealing(effects, (ushort)Math.Min(ushort.MaxValue, player.MaxHP / 5), atSource: true);
                     break;
                 case ActionId.超火流星:
                     if (player.HP > 1)

@@ -1,7 +1,6 @@
 using Simulant.Core;
 using Simulant.Core.Entity;
 using Simulant.Game;
-using Simulant.Simulation.Timeline;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -46,20 +45,34 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         /// <summary>向公共索引登记本职业的特殊动画锁。</summary>
         protected abstract void RegisterSpecialAnimationLocks(Dictionary<uint, float> animationLocks);
 
-        internal abstract StatusDelayInfo GetActionStatusDelay(uint actionId, ushort statusId);
+        internal abstract StatusDelayInfo? GetActionStatusDelay(uint actionId, ushort statusId);
 
-        /// <summary>处理职业技能请求。未实现的技能返回 false。</summary>
-        internal abstract bool TryHandleAction(ActionRequest request);
+        /// <summary>由公共入口为职业准备主包，职业分支确认成功后统一提交。</summary>
+        internal virtual bool TryHandleAction(Character player, ActionRequest request)
+        {
+            var packets = new ActionEffectPackets(player, request);
+            var result = BuildAction(packets.Add(0), packets);
+            if (result == true)
+                PlayerActionRules.Entities.ResolveActionEffects(packets, this);
+            return result.HasValue;
+        }
+
+        /// <summary>填写结算包。返回空值表示未处理，返回 false 表示已拒绝本次请求。</summary>
+        protected virtual bool? BuildAction(ActionEffects main, ActionEffectPackets packets) => null;
 
         /// <summary>开始模拟时，清除本机角色身上需要重置的职业状态。</summary>
         internal abstract void ClearStatusesOnSimStart(SimEntityManager entities, Character player);
 
         /// <summary>开始模拟时，当前职业的重置，如某些职业满量谱。</summary>
-        internal abstract void OnSimStart();
+        internal virtual void OnSimStart()
+        {
+        }
 
         /// <summary>本机技能服务结束时清理职业状态，包括停止模拟、换图和断线。</summary>
         /// <param name="canWritePlayerState">是否仍可写入本次模拟玩家的客户端状态。</param>
-        internal abstract void OnSimEnd(bool canWritePlayerState);
+        internal virtual void OnSimEnd(bool canWritePlayerState)
+        {
+        }
 
         /// <summary>玩家主动回收召唤兽后，清理职业的召唤状态。</summary>
         internal virtual void OnPetDismissed()
@@ -93,7 +106,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         internal static Job ClassJob { get; } = GetDevStateAttribute(typeof(TJob)).Job;
 
         /// <summary>本职业按实际结算技能定义的特殊动画锁，单位为秒。</summary>
-        protected abstract IReadOnlyDictionary<TAction, float> SpecialAnimationLocks { get; }
+        protected virtual IReadOnlyDictionary<TAction, float> SpecialAnimationLocks { get; }
+            = new Dictionary<TAction, float>();
 
         protected sealed override void RegisterSpecialAnimationLocks(Dictionary<uint, float> animationLocks)
         {
@@ -102,18 +116,15 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         }
 
         /// <summary>按技能和状态覆盖生效时序。</summary>
-        protected abstract IReadOnlyDictionary<(TAction, TStatus), StatusDelayInfo> ActionStatusDelays { get; }
+        protected virtual IReadOnlyDictionary<(TAction, TStatus), StatusDelayInfo> ActionStatusDelays { get; }
+            = new Dictionary<(TAction, TStatus), StatusDelayInfo>();
 
-        private StatusDelayInfo GetActionStatusDelay(TAction action, TStatus status)
-            => ActionStatusDelays.TryGetValue((action, status), out var delay) ? delay : StatusDelayInfo.DefaultInitDelay;
-
-        internal sealed override StatusDelayInfo GetActionStatusDelay(uint actionId, ushort statusId)
-            => GetActionStatusDelay((TAction)Enum.ToObject(typeof(TAction), actionId),
-                (TStatus)Enum.ToObject(typeof(TStatus), statusId));
-
-        /// <summary>按单目标状态的时序安排需要独立取消的生效逻辑。</summary>
-        protected SimScheduledAction ScheduleStatusEffect(TAction action, TStatus status, Action apply, string name)
-            => PlayerActionRules.Entities.Scheduler.ScheduleAfter(GetActionStatusDelay(action, status).InitDelay, apply, name);
+        internal sealed override StatusDelayInfo? GetActionStatusDelay(uint actionId, ushort statusId)
+        {
+            var action = (TAction)Enum.ToObject(typeof(TAction), actionId);
+            var status = (TStatus)Enum.ToObject(typeof(TStatus), statusId);
+            return ActionStatusDelays.TryGetValue((action, status), out var delay) ? delay : (StatusDelayInfo?)null;
+        }
 
         protected TGauge GetGauge() => PlayerActionRules.GetGauge<TGauge>(ClassJob);
 

@@ -156,6 +156,7 @@ namespace Simulant.Simulation.Runtime
             params ActionEffect[] requestEffects)
         {
             var animationLock = PlayerActionRules.GetAnimationLock(request, actionId);
+            var resolvedAt = _scheduler.ElapsedSeconds;
             if (request == null)
                 source.ExecuteActionEffect(actionId, target, null, animationLock);
             else
@@ -165,7 +166,7 @@ namespace Simulant.Simulation.Runtime
                 var encounter = PluginHost.Instance?.PlayerActions.EncounterEntities ?? this;
                 if (encounter.EnterCombatOnHostileAction)
                     encounter.TryEnterCombatFromAction(source, target);
-                ScheduleActionStatuses(request, actionId, null);
+                ScheduleActionStatuses(request, actionId, null, resolvedAt);
                 ConsumeSharedCastProc(source, request);
             }
 
@@ -178,7 +179,7 @@ namespace Simulant.Simulation.Runtime
                 var targets = target == null ? Array.Empty<Character>() : new[] { target };
                 var damaged = requestEffects?.Any(effect => effect.Type == 0x03) == true ? targets : Array.Empty<Character>();
                 PluginHost.Instance?.PlayerActions.Entities?.PublishPlayerAction(
-                    new PlayerActionResult(source, actionId, request, targets, damaged));
+                    new PlayerActionResult(source, actionId, request, targets, damaged, resolvedAt));
             }
 
             // 时间轴触发的本机技能需补播动作，网络假角色由结算演出驱动。
@@ -197,26 +198,33 @@ namespace Simulant.Simulation.Runtime
 
         internal void ResolveActionResults(Character source, ActionRequest request, Character animationTarget, uint actionId,
             IReadOnlyList<(Character Target, List<ActionEffect> Effects)> hits, float? animationLockOverride = null,
-            Vector3? positionOverride = null)
+            Vector3? positionOverride = null, double? playerJudgementAt = null, float? facingOverride = null, int casterModelId = 0)
         {
             var groundPosition = positionOverride ?? request?.GroundPosition;
             var position = groundPosition ?? animationTarget?.Pos3D ?? source.Pos3D;
             var animationLock = animationLockOverride ?? PlayerActionRules.GetAnimationLock(request, actionId);
-            source.ReceiveActionResults(request, actionId, animationTarget, position, animationLock, hits);
+            var facing = facingOverride ?? request?.Facing ?? source.Heading;
+            var resolvedAt = playerJudgementAt ?? _scheduler.ElapsedSeconds;
+            if (request != null && PlayerActionRules.HasStatus(source, GeneralStatusId.浴血))
+                foreach (var hit in hits)
+                    PlayerActionRules.Add浴血Healing(hit.Effects);
+
+            source.ReceiveActionResults(request, actionId, animationTarget, position, animationLock, hits, facing);
             var encounter = PluginHost.Instance?.PlayerActions.EncounterEntities ?? this;
             if (encounter.EnterCombatOnHostileAction)
                 foreach (var hit in hits)
                     if (encounter.TryEnterCombatFromAction(source, hit.Target))
                         break;
-            ScheduleActionStatuses(request, actionId, hits);
+            CombatLog?.AbilityResults(source, actionId, animationTarget, groundPosition, facing, animationLock, hits);
+            ScheduleActionStatuses(request, actionId, hits, resolvedAt, casterModelId);
+            SchedulePlayerVitals(source, actionId, hits, resolvedAt, casterModelId);
             ConsumeSharedCastProc(source, request);
-            CombatLog?.AbilityResults(source, actionId, animationTarget, groundPosition, request?.Facing ?? source.Heading, animationLock, hits);
             if (request?.ActionType == ActionType.Action && source.Identity.Slot == 0)
             {
                 var targets = hits.Select(hit => hit.Target).ToArray();
                 var damaged = hits.Where(hit => hit.Effects.Any(effect => effect.Type == 0x03)).Select(hit => hit.Target).ToArray();
                 PluginHost.Instance?.PlayerActions.Entities?.PublishPlayerAction(
-                    new PlayerActionResult(source, actionId, request, targets, damaged));
+                    new PlayerActionResult(source, actionId, request, targets, damaged, resolvedAt));
             }
         }
 
@@ -231,9 +239,10 @@ namespace Simulant.Simulation.Runtime
             var hits = PlayerActionRules.CreateHits(targets);
             PlayerActionRules.AddDamage(hits[0].Effects, actionId, weaponAttackType);
             if (source.HasStatus(GeneralStatusId.浴血))
-                PlayerActionRules.Add浴血Healing(source, hits[0].Effects);
-            ResolveActionResults(source, null, target, actionId, hits, animationLockOverride: 0.5f);
-            PublishPlayerAction(new PlayerActionResult(source, actionId, null, targets, targets));
+                PlayerActionRules.Add浴血Healing(hits[0].Effects);
+            var resolvedAt = _scheduler.ElapsedSeconds;
+            ResolveActionResults(source, null, target, actionId, hits, animationLockOverride: 0.5f, playerJudgementAt: resolvedAt);
+            PublishPlayerAction(new PlayerActionResult(source, actionId, null, targets, targets, resolvedAt));
         }
 
         /// <summary>技能结算后按请求记录的咏唱修正消耗即刻咏唱。</summary>
@@ -253,7 +262,8 @@ namespace Simulant.Simulation.Runtime
             IReadOnlyList<(Character Target, List<ActionEffect> Effects)> hits)
         {
             if (ReferenceEquals(pet.Manager, this) && pet.IsActive && pet.PetOwner.HasValue)
-                ResolveActionResults(pet.Entity, null, animationTarget, actionId, hits);
+                ResolveActionResults(pet.Entity, null, animationTarget, actionId, hits,
+                    casterModelId: pet.Entity.Native.ModelContainer.ModelCharaId);
         }
 
         internal static (uint Action, ushort Status) GetInvulnerability(Job job)
@@ -373,6 +383,7 @@ namespace Simulant.Simulation.Runtime
                 owned.ExpiresAt = expiresAt ?? (seconds > 0 ? _scheduler.ElapsedSeconds + seconds : double.PositiveInfinity);
                 owned.Expiry?.Cancel();
                 owned.Expiry = seconds > 0 ? ScheduleStatusExpiry(owned, owned.ExpiresAt) : null;
+
                 owned.LoggedParam = null;
                 if (CombatLog?.Enabled == true)
                 {
@@ -613,6 +624,28 @@ namespace Simulant.Simulation.Runtime
                         expiresAt: seconds.HasValue ? null : owned?.ExpiresAt);
                 }
                 return stacks;
+            }
+        }
+
+        internal bool TryConsumeOwnedStatusStack(SimActor actor, ushort statusId, Character source)
+        {
+            lock (_gate)
+            {
+                var owned = GetOwnedStatus(actor, statusId, out var stacks, out var remaining, source);
+                if (owned == null)
+                    return false;
+
+                if (stacks <= 1)
+                {
+                    RemoveOwnedStatus(owned);
+                    RefreshMovementLocks();
+                }
+                else
+                    ApplyStatus(actor, statusId, remaining, (ushort)(stacks - 1), _actors[owned.Source.Identity],
+                        lockMovement: owned.LockMovement, breaksOnDamage: owned.BreaksOnDamage,
+                        expiresAt: owned.ExpiresAt);
+
+                return true;
             }
         }
 

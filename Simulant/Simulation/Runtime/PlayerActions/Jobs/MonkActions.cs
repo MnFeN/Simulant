@@ -84,38 +84,38 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
             new Dictionary<(ActionId, StatusId), StatusDelayInfo>
             {
-                [(ActionId.连击, StatusId.盗龙身形)] = 1.12f,
-                [(ActionId.正拳, StatusId.猛豹身形)] = 0.80f,
-                [(ActionId.崩拳, StatusId.魔猿身形)] = 0.75f,
-                [(ActionId.双掌打, StatusId.猛豹身形)] = 0.85f,
-                [(ActionId.破坏神冲, StatusId.盗龙身形)] = 0.53f,
-                [(ActionId.真言, StatusId.真言)] = (1.52f, true), // 偏离飘字动画预测（1.03 s）
-                [(ActionId.破碎拳, StatusId.魔猿身形)] = 1.60f,
-                [(ActionId.地烈劲, StatusId.魔猿身形)] = 0.93f,
-                [(ActionId.双龙脚, StatusId.盗龙身形)] = 1.29f,
-                [(ActionId.斗魂旋风脚, StatusId.无相身形)] = 1.67f,
+                [(ActionId.连击, StatusId.盗龙身形)] = 0,
+                [(ActionId.正拳, StatusId.猛豹身形)] = 0,
+                [(ActionId.崩拳, StatusId.魔猿身形)] = 0,
+                [(ActionId.双掌打, StatusId.猛豹身形)] = 0,
+                [(ActionId.真言, StatusId.真言)] = true,
+                [(ActionId.破碎拳, StatusId.魔猿身形)] = 0,
+                [(ActionId.震脚, StatusId.震脚)] = 0,
+                [(ActionId.地烈劲, StatusId.魔猿身形)] = 0,
+                [(ActionId.双龙脚, StatusId.盗龙身形)] = 0,
+                [(ActionId.斗魂旋风脚, StatusId.无相身形)] = 0,
                 [(ActionId.苍气炮, StatusId.无相身形)] = 0,
-                [(ActionId.演武, StatusId.无相身形)] = 0.93f,
-                [(ActionId.金刚极意, StatusId.金刚极意)] = 0.75f,
-                [(ActionId.金刚极意, StatusId.金刚周天预备)] = 0.75f,
-                [(ActionId.红莲极意, StatusId.红莲极意)] = 0.77f,
-                [(ActionId.红莲极意, StatusId.乾坤斗气弹预备)] = 0.77f,
-                [(ActionId.义结金兰, StatusId.义结金兰_斗气)] = (0.75f, true),
-                [(ActionId.义结金兰, StatusId.义结金兰_攻击)] = (0.75f, true),
-                [(ActionId.四面脚, StatusId.猛豹身形)] = 0.98f,
+                [(ActionId.演武, StatusId.无相身形)] = 0,
+                [(ActionId.金刚极意, StatusId.金刚极意)] = 0,
+                [(ActionId.金刚极意, StatusId.金刚周天预备)] = 0,
+                [(ActionId.红莲极意, StatusId.红莲极意)] = 0,
+                [(ActionId.红莲极意, StatusId.乾坤斗气弹预备)] = 0,
+                [(ActionId.义结金兰, StatusId.义结金兰_斗气)] = true,
+                [(ActionId.义结金兰, StatusId.义结金兰_攻击)] = true,
+                [(ActionId.四面脚, StatusId.猛豹身形)] = 0,
+                [(ActionId.六合星导脚, StatusId.六合星导脚)] = 0,
                 [(ActionId.翻天脚, StatusId.无相身形)] = 0,
-                [(ActionId.疾风极意, StatusId.疾风极意)] = 0.80f,
-                [(ActionId.疾风极意, StatusId.绝空拳预备)] = 0.80f,
+                [(ActionId.疾风极意, StatusId.疾风极意)] = 0,
+                [(ActionId.疾风极意, StatusId.绝空拳预备)] = 0,
+                [(ActionId.破坏神脚, StatusId.盗龙身形)] = 0,
                 [(ActionId.凤凰舞, StatusId.无相身形)] = 0,
-                [(ActionId.梦幻斗舞, StatusId.无相身形)] = 0.40f,
+                [(ActionId.梦幻斗舞, StatusId.无相身形)] = 0,
                 [(ActionId.爆裂脚, StatusId.无相身形)] = 0,
-                [(ActionId.猿舞连击, StatusId.盗龙身形)] = 0.57f,
-                [(ActionId.龙颚正拳, StatusId.猛豹身形)] = 0.90f,
-                [(ActionId.豹袭崩拳, StatusId.魔猿身形)] = 1.02f,
+                [(ActionId.猿舞连击, StatusId.盗龙身形)] = 0,
+                [(ActionId.龙颚正拳, StatusId.猛豹身形)] = 0,
+                [(ActionId.豹袭崩拳, StatusId.魔猿身形)] = 0,
                 [(ActionId.真空波, StatusId.无相身形)] = 0,
-                [(ActionId.乾坤斗气弹, StatusId.无相身形)] = 1.43f,
-
-                // 破坏神脚的盗龙身形生效样本波动较大，使用缺省值。
+                [(ActionId.乾坤斗气弹, StatusId.无相身形)] = 0
             };
 
         protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
@@ -152,9 +152,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         internal override double GetAutoAttackInterval(Character player, double interval)
             => HasStatus(player, StatusId.疾风极意) ? interval * 0.5 : interval;
 
-        internal override bool TryHandleAction(ActionRequest request)
+        internal override bool TryHandleAction(Character player, ActionRequest request)
         {
-            var player = PluginHost.Instance.EntityProvider.GetMyself();
             var gauge = GetGauge();
             var action = (ActionId)request.ActionId;
             var target = player;
@@ -258,7 +257,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     var healing = HasStatus(player, StatusId.金刚决意) ? 25000u : 15000u;
                     hits = CreateHits(GetPartyInRange(player, request));
                     foreach (var hit in hits)
-                        AddHealing(hit.Target, hit.Effects, healing);
+                        AddHealing(hit.Effects, healing);
                     RemoveStatus(player, StatusId.金刚周天预备);
                     break;
                 case ActionId.红莲极意:

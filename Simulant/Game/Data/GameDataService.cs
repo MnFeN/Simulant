@@ -16,6 +16,8 @@ namespace Simulant.Game.Data
         private static GameDataService _current;
         private readonly object _gate = new object();
         private readonly GameData _data;
+        private readonly Dictionary<uint, ActionEffectTiming> _actionEffectTimings;
+        private readonly Dictionary<(uint ActionId, int ModelId), ActionEffectTiming> _modelActionEffectTimings;
         private bool _disposed;
 
         public static GameDataService Instance => Volatile.Read(ref _current)
@@ -47,12 +49,21 @@ namespace Simulant.Game.Data
             {
                 Language = SelectLanguage(candidates);
                 _data.Options.DefaultExcelLanguage = Language;
+                (_actionEffectTimings, _modelActionEffectTimings) = ActionEffectTiming.BuildCache(this);
             }
             catch
             {
                 _data.Dispose();
                 throw;
             }
+        }
+
+        internal ActionEffectTiming? GetActionEffectTiming(uint actionId, int casterModelId = 0)
+        {
+            if (casterModelId != 0 && _modelActionEffectTimings.TryGetValue((actionId, casterModelId), out var modelTiming))
+                return modelTiming;
+
+            return _actionEffectTimings.TryGetValue(actionId, out var timing) ? timing : (ActionEffectTiming?)null;
         }
 
         private static IEnumerable<Language> GetLanguageCandidates(GameDataLanguage preference, Action<string> logWarning = null)

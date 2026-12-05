@@ -65,15 +65,16 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
             new Dictionary<(ActionId, StatusId), StatusDelayInfo>
             {
-                [(ActionId.龙剑, StatusId.龙剑)] = 0.53f,
-                [(ActionId.龙炎冲, StatusId.龙炎升预备)] = 0.80f,
-                [(ActionId.战斗连祷, StatusId.战斗连祷)] = (0.63f, true),
-                [(ActionId.音速刺, StatusId.龙枪)] = 0.80f,
-                [(ActionId.高跳, StatusId.幻象冲预备)] = 0.49f,
-                [(ActionId.坠星冲, StatusId.渡星冲预备)] = 1.30f,
-                [(ActionId.樱花缭乱, StatusId.樱花缭乱)] = 0.45f,
-                [(ActionId.云蒸龙变, StatusId.龙眼)] = 1.65f,
-                [(ActionId.螺旋击, StatusId.龙枪)] = 1.38f,
+                [(ActionId.龙剑, StatusId.龙剑)] = 0,
+                [(ActionId.回避跳跃, StatusId.贯穿尖效果提高)] = 0,
+                [(ActionId.龙炎冲, StatusId.龙炎升预备)] = 0,
+                [(ActionId.武神枪, StatusId.死者之岸预备)] = 0,
+                [(ActionId.战斗连祷, StatusId.战斗连祷)] = true,
+                [(ActionId.音速刺, StatusId.龙枪)] = 0,
+                [(ActionId.高跳, StatusId.幻象冲预备)] = 0,
+                [(ActionId.坠星冲, StatusId.渡星冲预备)] = 0,
+                [(ActionId.云蒸龙变, StatusId.龙眼)] = 0,
+                [(ActionId.螺旋击, StatusId.龙枪)] = 0
             };
 
         protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
@@ -102,9 +103,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 Clear红莲龙血();
         }
 
-        internal override bool TryHandleAction(ActionRequest request)
+        internal override bool TryHandleAction(Character player, ActionRequest request)
         {
-            var player = PluginHost.Instance.EntityProvider.GetMyself();
             var target = player;
             var effects = new List<ActionEffect>();
             (Character Target, List<ActionEffect> Effects)[] hits = null;

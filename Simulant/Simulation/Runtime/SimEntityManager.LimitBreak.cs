@@ -4,12 +4,15 @@ using Simulant.Core.Party;
 using Simulant.Game;
 using Simulant.Game.Data;
 using Simulant.Game.FFCS.Client.Game;
+using Simulant.Simulation.Geometry;
+using Simulant.Simulation.Runtime.PlayerActions;
 using Simulant.Simulation.Timeline;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using ActionRow = Lumina.Excel.Sheets.Action;
+using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandler.Effect;
 using ClassJob = Lumina.Excel.Sheets.ClassJob;
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
 
@@ -55,6 +58,20 @@ namespace Simulant.Simulation.Runtime
             赤红灾变 = 7862, // 赤魔 3
             赋彩幻想 = 34867 // 画家 3
         }
+
+        // 国服 7.58 回放中坦克极限技确认包的减伤状态、名义时长和效果参数。
+        private static readonly IReadOnlyDictionary<LimitBreakActionId, (ushort Status, float Duration, ushort EffectParam)> TankLimitBreakEffects =
+            new Dictionary<LimitBreakActionId, (ushort Status, float Duration, ushort EffectParam)>
+            {
+                [LimitBreakActionId.铜墙铁盾] = (194, 10, 0xEC),
+                [LimitBreakActionId.坚守要塞] = (195, 12, 0xD8),
+                [LimitBreakActionId.终极堡垒] = (196, 8, 0xB0),
+                [LimitBreakActionId.原初大地] = (863, 8, 0xB0),
+                [LimitBreakActionId.暗黑之力] = (864, 8, 0xB0),
+                [LimitBreakActionId.灵魂之青] = (1931, 8, 0xB0)
+            };
+
+        private const byte LimitBreakReviveEffectType = 0x32;
 
         /// <summary>国服极限技结算包实测动画锁，单位为秒。</summary>
         private static readonly IReadOnlyDictionary<LimitBreakActionId, float> LimitBreakAnimationLocks =
@@ -337,20 +354,14 @@ namespace Simulant.Simulation.Runtime
                 }
 
                 var animationLock = LimitBreakAnimationLocks[(LimitBreakActionId)action.RowId];
-                var hits = hostile ? new[] { target } : new[] { source }.Concat(Party.Where(member => member != source)).ToArray();
-                if (request != null)
+                var resolvedAt = _scheduler.ElapsedSeconds;
+                CollectActionStatuses(request, null, () =>
                 {
-                    var animationTarget = action.TargetArea ? null : target.Entity;
-                    source.Entity.ReceiveActionResult(request, action.RowId, animationTarget, point, animationLock);
-                    CombatLog?.Ability(source.Entity, action.RowId, animationTarget, action.TargetArea ? (Vector3?)point : null,
-                        heading, animationLock, hits, hostile && !action.TargetArea ? 1 : 8);
-                }
-                else if (action.TargetArea)
-                    source.ExecuteActionEffectAt(action.RowId, point, heading, animationLock, hits, 8);
-                else
-                    source.ExecuteActionEffect(action.RowId, target, heading, hits, hostile ? 1 : 8, animationLock);
-                if (IsTankJob(source.Job))
-                    ScheduleTankLimitBreakStatuses(source, hits, level, action.RowId);
+                    var hits = hostile ? BuildDamageLimitBreakHits(source, target, action, point, heading) :
+                        BuildPartyLimitBreakHits(source, action, level);
+                    ResolveActionResults(source.Entity, request, action.TargetArea ? null : target.Entity, action.RowId,
+                        hits, animationLock, action.TargetArea ? (Vector3?)point : null, resolvedAt, heading);
+                });
 
                 if (source == _limitBreakPlayer)
                     source.Entity.PlayBlendTimeline((ushort)action.AnimationEnd.RowId);
@@ -369,38 +380,56 @@ namespace Simulant.Simulation.Runtime
             }
         }
 
-        private void ScheduleTankLimitBreakStatuses(SimActor source, SimActor[] targets, int level, uint action)
+        private static bool TryGetTankLimitBreakStatusDelay(uint action, ushort status, out StatusDelayInfo delay)
         {
-            var releaseTime = _scheduler.ElapsedSeconds;
-            var status = level == 1 ? (ushort)194 : level == 2 ? (ushort)195 : TankLimitBreakStatus(action);
-            var duration = level == 1 ? 10f : level == 2 ? 15f : 8f;
-            if (level == 3)
-                _tankLimitBreakStatus = status;
-
-            // 两份潘多拉魔盒回放中，施放者约在结算后 1.35 秒获得减伤，随后逐个确认队员效果。
-            ScheduleActionStatusTargets(releaseTime, (1.35f, true), targets, (applyAt, member) =>
-                _scheduler.Schedule(applyAt, () =>
-                {
-                    if (member.IsActive && source.IsActive)
-                        member.SetStatus(status, duration, source: source);
-                }, "施加坦克极限技减伤"));
+            delay = true;
+            return TankLimitBreakEffects.TryGetValue((LimitBreakActionId)action, out var effect) && effect.Status == status;
         }
 
-        private static ushort TankLimitBreakStatus(uint action)
+        private (Character Target, List<ActionEffect> Effects)[] BuildPartyLimitBreakHits(SimActor source, ActionRow action, int level)
         {
-            switch (action)
+            var tank = TankLimitBreakEffects.TryGetValue((LimitBreakActionId)action.RowId, out var effect);
+            var area = ActionArea.FromAction(action.RowId);
+            var origin = source.Pos;
+            var targets = new[] { source }.Concat(Party.Where(member => member != source && member.IsActive &&
+                (member.Entity.HP != 0 || !tank && level == 3) && area.Contains(member.Pos, origin, 0)));
+            var hits = PlayerActionRules.CreateHits(targets.Select(member => member.Entity), origin);
+            if (tank && level == 3)
+                _tankLimitBreakStatus = effect.Status;
+
+            foreach (var hit in hits)
             {
-                case 199: // 终极堡垒
-                    return 196;
-                case 4240: // 原初大地
-                    return 863;
-                case 4241: // 暗黑之力
-                    return 864;
-                case 17105: // 灵魂之青
-                    return 1931;
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(action), "技能没有对应的三级坦克极限技减伤。");
+                if (tank)
+                    hit.Effects.Add(SetActionStatus(source, Attach(hit.Target), effect.Status, effect.Duration, 0,
+                        effect.EffectParam, hitEffects: hit.Effects));
+                else if (hit.Target.HP == 0)
+                    hit.Effects.Add(new ActionEffect { Type = LimitBreakReviveEffectType, Value = 1 });
+                else
+                {
+                    var multiplier = level == 1 ? 25u : level == 2 ? 60u : 100u;
+                    PlayerActionRules.AddHealing(hit.Effects, (uint)((ulong)hit.Target.MaxHP * multiplier / 100));
+                }
             }
+            return hits;
+        }
+
+        private (Character Target, List<ActionEffect> Effects)[] BuildDamageLimitBreakHits(
+            SimActor source, SimActor target, ActionRow action, Vector3 point, float heading)
+        {
+            IEnumerable<Character> targets = new[] { target.Entity };
+            if (action.EffectRange > 0)
+            {
+                var origin = action.TargetArea ? new Vector2(point.X, point.Y) : source.Pos;
+                var area = ActionArea.FromAction(action.RowId, source.Entity.HitboxRadius);
+                var candidates = _partyEnmity.Keys.Where(enemy => enemy.IsActive && PlayerActionRules.IsEnemy(enemy.Entity) &&
+                    area.IntersectsCircle(enemy.Pos, enemy.Entity.HitboxRadius, origin, heading)).Select(enemy => enemy.Entity);
+                targets = PlayerActionRules.SelectActionTargets(candidates, origin, action.TargetArea ? null : target.Entity);
+            }
+
+            var hits = PlayerActionRules.CreateHits(targets);
+            foreach (var hit in hits)
+                PlayerActionRules.AddDamage(hit.Effects, action.RowId, 8);
+            return hits;
         }
 
         private void ClearLimitBreakGauge()

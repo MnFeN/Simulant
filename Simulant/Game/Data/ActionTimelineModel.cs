@@ -148,7 +148,7 @@ namespace Simulant.Game.Data
             return candidates.OrderByDescending(model => model.Recorded).ThenBy(model => model.BaseId).ToArray();
         }
 
-        private static string GetSkeleton(ModelChara model) => model.Model != 0 && model.Type >= 1 && model.Type <= 3
+        internal static string GetSkeleton(ModelChara model) => model.Model != 0 && model.Type >= 1 && model.Type <= 3
             ? " cdm"[model.Type] + model.Model.ToString("D4", CultureInfo.InvariantCulture)
             : null;
 
@@ -161,7 +161,9 @@ namespace Simulant.Game.Data
         private static bool HasTimeline(GameDataService data, string key, string skeleton)
             => data.FileExists(GetTimelinePath(key, skeleton));
 
+        internal static string ResolveSkeleton(string key, string skeleton) => key.Replace(SkeletonToken, skeleton);
+
         private static string GetTimelinePath(string key, string skeleton)
-            => "chara/action/" + key.Replace(SkeletonToken, skeleton) + ".tmb";
+            => "chara/action/" + ResolveSkeleton(key, skeleton) + ".tmb";
     }
 }

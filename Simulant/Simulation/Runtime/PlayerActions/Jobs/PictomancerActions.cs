@@ -88,29 +88,20 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
             new Dictionary<(ActionId, StatusId), StatusDelayInfo>
             {
-                [(ActionId.火炎之红, StatusId.以太色调)] = 0.84f,
-                [(ActionId.疾风之绿, StatusId.以太色调II)] = 0.90f,
-                [(ActionId.流水之蓝, StatusId.彩虹点滴效果提高)] = 0,
-                [(ActionId.冰结之蓝青, StatusId.以太色调)] = 0.75f,
-                [(ActionId.飞石之纯黄, StatusId.以太色调II)] = 0.81f,
-                [(ActionId.闪雷之品红, StatusId.彩虹点滴效果提高)] = 0,
-                [(ActionId.烈炎之红, StatusId.以太色调)] = 0.84f,
-                [(ActionId.烈风之绿, StatusId.以太色调II)] = 0.88f,
-                [(ActionId.冰冻之蓝青, StatusId.以太色调)] = 0.77f,
-                [(ActionId.坚石之纯黄, StatusId.以太色调II)] = 0.75f,
-                [(ActionId.重锤构想, StatusId.重锤连击)] = 1.03f,
-                [(ActionId.星空构想, StatusId.天星棱光预备)] = 0.57f,
-                [(ActionId.星空构想, StatusId.星空构想)] = (0.57f, true),
-                [(ActionId.星空构想, StatusId.绘灵幻景)] = 0.57f,
-                [(ActionId.星空构想, StatusId.减色混合预备)] = 0.57f,
-                [(ActionId.减色混合, StatusId.减色混合)] = 0,
-                [(ActionId.减色混合, StatusId.色调反转)] = 0,
-                [(ActionId.速涂, StatusId.速涂)] = 0.50f,
+                [(ActionId.火炎之红, StatusId.以太色调)] = 0,
+                [(ActionId.疾风之绿, StatusId.以太色调II)] = 0,
+                [(ActionId.冰结之蓝青, StatusId.以太色调)] = 0,
+                [(ActionId.飞石之纯黄, StatusId.以太色调II)] = 0,
+                [(ActionId.烈炎之红, StatusId.以太色调)] = 0,
+                [(ActionId.烈风之绿, StatusId.以太色调II)] = 0,
+                [(ActionId.冰冻之蓝青, StatusId.以太色调)] = 0,
+                [(ActionId.坚石之纯黄, StatusId.以太色调II)] = 0,
+                [(ActionId.重锤构想, StatusId.重锤连击)] = 0,
+                [(ActionId.星空构想, StatusId.星空构想)] = 0,
+                [(ActionId.星空构想, StatusId.天星棱光预备)] = 0,
+                [(ActionId.速涂, StatusId.速涂)] = 0,
                 [(ActionId.坦培拉涂层, StatusId.坦培拉涂层)] = 0,
-                [(ActionId.油性坦培拉涂层, StatusId.油性坦培拉涂层)] = (0, false),
-
-                // 激水之蓝暂无可配对的状态生效样本。
-                // 震雷之品红暂无可配对的状态生效样本。
+                [(ActionId.油性坦培拉涂层, StatusId.油性坦培拉涂层)] = 0
             };
 
         protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
@@ -145,13 +136,12 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         private static byte HammerCapacity(byte level) => level >= 86 ? (byte)3 : (byte)1;
 
-        internal override bool TryHandleAction(ActionRequest request)
+        internal override bool TryHandleAction(Character player, ActionRequest request)
         {
             var action = (ActionId)request.ActionId;
             if (action == ActionId.天星棱光治疗 || !Enum.IsDefined(typeof(ActionId), action))
                 return false;
 
-            var player = PluginHost.Instance.EntityProvider.GetMyself();
             var row = GetAction(request);
             var target = player;
             if (row.Range > 0 && !TryGetEnemyInRange(player, request, out target))
@@ -334,11 +324,12 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
             SetGauge(gauge, before, after);
             ChangeMp(player, -mpCost);
-            ResolvePlayerAction(player, request, target, effects, hits);
+            var resolvedAt = ResolvePlayerAction(player, request, target, effects, hits);
             if (action == ActionId.星空构想)
                 PlaceStarryField(player, request);
             if (action == ActionId.天星棱光)
-                HealWithStarPrism(player, request, target);
+                // 国服 7.58 的 52 次配对中，治疗包在主包后 1252 ms 发出。
+                Entities.Scheduler.Schedule(resolvedAt + 1.252, () => Resolve天星棱光治疗(player, target), "结算天星棱光治疗");
             return true;
         }
 
@@ -348,8 +339,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             if (target.Identity == player.Identity && row.EffectRange > 0)
             {
                 // 来源自己始终是第一项，以便合并星空构想的职业触发状态。
-                var others = GetPartyInRange(player, request).Where(member => member.Identity != player.Identity);
-                return CreateHits(new[] { player }.Concat(others));
+                return CreateHits(GetPartyInRange(player, request, firstTarget: player));
             }
 
             var action = (ActionId)request.ActionId;
@@ -463,13 +453,18 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             }
         }
 
-        private static void HealWithStarPrism(Character player, ActionRequest request, Character target)
+        private static void Resolve天星棱光治疗(Character player, Character target)
         {
-            var hits = CreateHits(GetPartyInRange(player, request, target.Pos, ActionArea.Circle(30)));
+            if (!player.IsAlive || !target.IsAlive || player.HP == 0)
+                return;
+
+            var area = ActionArea.FromAction(ActionId.天星棱光治疗);
+            var center = target.Pos;
+            var hits = CreateHits(GetPartyInRange(player, area, center));
             if (hits.Length == 0)
                 return;
             foreach (var hit in hits)
-                AddHealing(hit.Target, hit.Effects, 10000);
+                AddHealing(hit.Effects, 10000);
             Entities.ResolveActionResults(player, null, target, ActionId.天星棱光治疗, hits);
         }
 

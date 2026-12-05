@@ -110,38 +110,44 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         private const byte WeaponAttackType = 1;
         private SimActor _clone;
         private SimScheduledAction _cloneFade;
+
+        // 国服 7.58 主人技能包至分身包的配对中位数。
+        private static readonly IReadOnlyDictionary<ActionId, double> 分身结算延迟 = new Dictionary<ActionId, double>
+        {
+            [ActionId.分身双刃旋] = 0.094,
+            [ActionId.分身绝风] = 0.093,
+            [ActionId.分身飞刀] = 0.101,
+            [ActionId.分身旋风刃] = 0.068,
+            [ActionId.分身强甲破点突] = 0.085,
+            [ActionId.分身残影镰鼬] = 0.095,
+            [ActionId.分身月影雷兽爪] = 0.074,
+            [ActionId.分身月影雷兽牙] = 0.0875
+        };
         private Vector2? _tenChiJinOrigin;
 
         protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
             new Dictionary<(ActionId, StatusId), StatusDelayInfo>
             {
-                [(ActionId.残影, StatusId.残影)] = 0.40f,
-                [(ActionId.隐遁, StatusId.隐遁)] = 1.14f,
-                [(ActionId.夺取, StatusId.夺取)] = 0.53f,
+                [(ActionId.夺取, StatusId.夺取)] = 0,
                 [(ActionId.天之印, StatusId.结印)] = 0,
                 [(ActionId.地之印, StatusId.结印)] = 0,
                 [(ActionId.人之印, StatusId.结印)] = 0,
-                [(ActionId.生杀予夺, StatusId.生杀予夺)] = 0.98f,
-                [(ActionId.雷遁之术, StatusId.月影雷兽预备)] = 0.72f,
-                [(ActionId.土遁之术, StatusId.土遁之术)] = 1.30f,
-                [(ActionId.水遁之术, StatusId.忍隐)] = 0.98f,
-                [(ActionId.天地人, StatusId.天地人)] = 0.40f,
-                [(ActionId.天地人, StatusId.天理人道预备)] = 0.40f,
-                [(ActionId.分身之术, StatusId.分身之术)] = 0.76f,
-                [(ActionId.分身之术, StatusId.残影镰鼬预备)] = 0.76f,
+                [(ActionId.生杀予夺, StatusId.生杀予夺)] = 0,
+                [(ActionId.雷遁之术, StatusId.月影雷兽预备)] = 0,
+                [(ActionId.水遁之术, StatusId.忍隐)] = 0,
+                [(ActionId.天地人, StatusId.天地人)] = 0,
+                [(ActionId.天地人, StatusId.天理人道预备)] = 0,
+                [(ActionId.命水, StatusId.命水)] = 0,
+                [(ActionId.分身之术, StatusId.分身之术)] = 0,
+                [(ActionId.分身之术, StatusId.残影镰鼬预备)] = 0,
                 [(ActionId.后续天之印, StatusId.结印)] = 0,
                 [(ActionId.后续地之印, StatusId.结印)] = 0,
-                [(ActionId.后续人之印, StatusId.结印)] = 0,
-                [(ActionId.天地人雷遁, StatusId.月影雷兽预备)] = 0.70f,
-                [(ActionId.天地人土遁, StatusId.土遁之术)] = 1.28f,
-                [(ActionId.天地人水遁, StatusId.忍隐)] = 0.98f,
-                [(ActionId.介毒之术, StatusId.介毒之术)] = (1.08f, false),
-                [(ActionId.介毒之术, StatusId.秘技预备)] = 1.08f,
-                [(ActionId.百雷铳, StatusId.百雷铳)] = (1.31f, false),
-
-                // 攻其不备暂无可配对的状态生效样本。
-                // 冰遁之术暂无可配对的状态生效样本。
-                // 天地人冰遁暂无可配对的状态生效样本。
+                [(ActionId.天地人雷遁, StatusId.月影雷兽预备)] = 0,
+                [(ActionId.天地人风遁, StatusId.忍隐)] = 0,
+                [(ActionId.天地人水遁, StatusId.忍隐)] = 0,
+                [(ActionId.介毒之术, StatusId.介毒之术)] = 0,
+                [(ActionId.介毒之术, StatusId.秘技预备)] = 0,
+                [(ActionId.百雷铳, StatusId.百雷铳)] = 0
             };
 
         protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
@@ -198,9 +204,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             }
         }
 
-        internal override bool TryHandleAction(ActionRequest request)
+        internal override bool TryHandleAction(Character player, ActionRequest request)
         {
-            var player = PluginHost.Instance.EntityProvider.GetMyself();
             var gauge = GetGauge();
             var action = (ActionId)request.ActionId;
             var target = player;
@@ -354,7 +359,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.分身之术:
                     if (!TrySpendGauge(player, request, gauge.Ninki, 50))
                         return true;
-                    BeginClone(player, effects);
+                    Begin分身之术(player, effects);
                     break;
                 case ActionId.残影镰鼬:
                     if (!TryGetEnemy(player, request, out target) ||
@@ -362,8 +367,11 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         return true;
                     RemoveStatus(player, StatusId.残影镰鼬预备);
                     AddNinki(effects, gauge, 5);
-                    ResolvePlayerAction(player, request, target, effects);
-                    ResolveKamaitachi(player, target);
+                    var resolvedAt = ResolvePlayerAction(player, request, target, effects);
+                    var clone = _clone;
+                    if (clone?.IsActive == true)
+                        Entities.Scheduler.Schedule(resolvedAt + 分身结算延迟[ActionId.分身残影镰鼬],
+                            () => Resolve残影镰鼬(player, clone, target), "分身结算残影镰鼬");
                     return true;
                 case ActionId.天理人道:
                     if (!TryGetEnemy(player, request, out target) ||
@@ -405,7 +413,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
             ResolvePlayerAction(player, request, target, effects, hits);
             if (action == ActionId.八卦无刃杀 && hits.Length != 0 && hits[0].Effects.Any(effect => effect.Type == 0x1B))
-                ResolveHollowNozuchi(player);
+                Resolve幻影野槌(player);
             return true;
         }
 
@@ -515,7 +523,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
             ResolvePlayerAction(player, request, target, effects, ninjutsu, hits);
             if (ninjutsu == ActionId.火遁之术 || ninjutsu == ActionId.劫火灭却之术 || ninjutsu == ActionId.天地人火遁)
-                ResolveHollowNozuchi(player);
+                Resolve幻影野槌(player);
             return true;
         }
 
@@ -559,7 +567,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             AddGaugeEffect(effects, 159, amount);
         }
 
-        private void BeginClone(Character player, List<ActionEffect> effects)
+        private void Begin分身之术(Character player, List<ActionEffect> effects)
         {
             AddGaugeEffect(effects, 157, 0);
             AddSourceStatus(player, effects, StatusId.分身之术, 30, param: 5);
@@ -571,42 +579,61 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 duration: player.Level >= 82 ? 45 : 30, displayFlags: 0x4002B);
             ObserveStatus(player, StatusId.分身之术, onAction: (owner, result) =>
             {
-                var attack = GetCloneAction((ActionId)result.ActionId);
+                var attack = Get分身技能((ActionId)result.ActionId);
                 if (attack == 0 || result.DamagedTargets.Count == 0)
                     return;
 
                 ConsumeStatusStack(owner, StatusId.分身之术);
-                if (_clone?.IsActive != true)
-                    return;
-
-                var hits = CreateHits(result.DamagedTargets);
-                foreach (var hit in hits)
-                    AddDamage(hit.Effects, attack, WeaponAttackType,
-                        attack == ActionId.分身血雨飞花 || attack == ActionId.分身八卦无刃杀 ? (ushort)8000 : (ushort)16000);
-                AddNinki(hits[0].Effects, GetGauge(), 5);
-                ShowCloneAttack(_clone, attack);
-                Entities.ResolvePetAction(_clone, attack, _clone.Entity, hits);
+                var clone = _clone;
+                if (clone?.IsActive == true)
+                {
+                    分身结算延迟.TryGetValue(attack, out var delay);
+                    Entities.Scheduler.Schedule(result.ResolvedAt + delay,
+                        () => Resolve分身攻击(clone, attack, result.DamagedTargets), "结算分身攻击");
+                }
             });
         }
 
-        private void ResolveKamaitachi(Character player, Character target)
+        private void Resolve分身攻击(SimActor clone, ActionId attack, IReadOnlyList<Character> targets)
         {
-            if (_clone?.IsActive != true)
+            if (!clone.IsActive)
+                return;
+
+            var hits = CreateHits(targets.Where(IsEnemy), clone.Pos);
+            if (hits.Length == 0)
+                return;
+
+            var amount = attack == ActionId.分身血雨飞花 || attack == ActionId.分身八卦无刃杀 ? (ushort)8000 : (ushort)16000;
+            foreach (var hit in hits)
+                AddDamage(hit.Effects, attack, WeaponAttackType, amount);
+            AddNinki(hits[0].Effects, GetGauge(), 5);
+            foreach (var hit in hits)
+                AddWeaponCombo(hit.Effects, attack);
+            Show分身攻击(clone, attack);
+            Entities.ResolvePetAction(clone, attack, clone.Entity, hits);
+        }
+
+        private void Resolve残影镰鼬(Character player, SimActor clone, Character target)
+        {
+            if (!clone.IsActive || !IsEnemy(target))
                 return;
 
             const ActionId action = ActionId.分身残影镰鼬;
             var area = ActionArea.FromAction(action);
-            var nearby = GetAreaEnemies(area, target.Pos).Where(enemy => enemy.Identity != target.Identity);
-            var hits = CreateHits(new[] { target }.Concat(nearby));
+            var origin = target.Pos;
+            var nearby = GetAreaEnemies(area, origin).Where(enemy => enemy.Identity != target.Identity);
+            var hits = CreateHits(SelectActionTargets(new[] { target }.Concat(nearby), origin, target));
             foreach (var hit in hits)
                 AddDamage(hit.Effects, action, WeaponAttackType);
             AddNinki(hits[0].Effects, GetGauge(), 5);
-            ShowCloneAttack(_clone, action);
-            Entities.ResolvePetAction(_clone, action, _clone.Entity, hits);
-            ResolveHollowNozuchi(player);
+            foreach (var hit in hits)
+                AddWeaponCombo(hit.Effects, action);
+            Show分身攻击(clone, action);
+            Entities.ResolvePetAction(clone, action, clone.Entity, hits);
+            Resolve幻影野槌(player);
         }
 
-        private void ShowCloneAttack(SimActor clone, ActionId action)
+        private void Show分身攻击(SimActor clone, ActionId action)
         {
             clone.Entity.ActorControl(ActorControlCategory.SetActorTransparency);
             _cloneFade?.Cancel();
@@ -632,18 +659,19 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             }
         }
 
-        private static void ResolveHollowNozuchi(Character player)
+        private static void Resolve幻影野槌(Character player)
         {
             if (player.Level < 86 || !TryGetDoton(player, out var field))
                 return;
 
-            var hits = CreateHits(GetAreaEnemies(field.Area, new Vector2(field.Position.X, field.Position.Y), field.Heading));
+            var origin = new Vector2(field.Position.X, field.Position.Y);
+            var hits = CreateHits(GetAreaEnemies(field.Area, origin, field.Heading), origin);
             foreach (var hit in hits)
                 AddDamage(hit.Effects, ActionId.幻影野槌, WeaponAttackType, 7000);
             Entities.ResolveActionResults(player, null, null, ActionId.幻影野槌, hits, positionOverride: field.Position);
         }
 
-        private static ActionId GetCloneAction(ActionId action)
+        private static ActionId Get分身技能(ActionId action)
         {
             switch (action)
             {

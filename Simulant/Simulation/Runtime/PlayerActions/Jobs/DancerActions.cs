@@ -1,5 +1,6 @@
 using Simulant.Core;
 using Simulant.Core.Entity;
+using Simulant.Game.Data;
 using Simulant.Game.FFCS.Client.Game.Gauge;
 using Simulant.Simulation.Geometry;
 using System;
@@ -54,6 +55,10 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             提拉纳 = 25790,
             扇舞_终 = 25791,
             流星舞 = 25792,
+            单色技巧舞步结束_队伍 = 33215,
+            双色技巧舞步结束_队伍 = 33216,
+            三色技巧舞步结束_队伍 = 33217,
+            四色技巧舞步结束_队伍 = 33218,
             落幕舞 = 36983,
             结束动作 = 36984,
             拂晓舞 = 36985
@@ -97,39 +102,39 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
             new Dictionary<(ActionId, StatusId), StatusDelayInfo>
             {
-                [(ActionId.瀑泻, StatusId.对称投掷)] = 0.80f,
-                [(ActionId.喷泉, StatusId.非对称投掷)] = 0.98f,
-                [(ActionId.标准舞步, StatusId.标准舞步)] = 0.72f,
-                [(ActionId.扇舞_破, StatusId.扇舞_急预备)] = 0.53f,
-                [(ActionId.进攻之探戈, StatusId.进攻之探戈)] = (0, false),
-                [(ActionId.防守之桑巴, StatusId.防守之桑巴)] = (0.53f, true),
-                [(ActionId.百花争艳, StatusId.扇舞_急预备)] = 0.53f,
-                [(ActionId.百花争艳, StatusId.扇舞_终)] = 0.54f,
-                [(ActionId.百花争艳, StatusId.对称投掷_百花争艳)] = 0.54f,
-                [(ActionId.百花争艳, StatusId.非对称投掷_百花争艳)] = 0.54f,
-                [(ActionId.单色标准舞步结束, StatusId.标准舞步结束)] = (0, false),
-                [(ActionId.单色标准舞步结束, StatusId.伶俐_标准)] = (0, false),
-                [(ActionId.双色标准舞步结束, StatusId.标准舞步结束)] = (0, false),
-                [(ActionId.双色标准舞步结束, StatusId.伶俐_标准)] = (0, false),
-                [(ActionId.双色标准舞步结束, StatusId.落幕舞预备)] = 0.53f,
-                // 服务器另发队伍状态结算。模拟合并效果块，以下延迟以主技能结算为起点。
-                [(ActionId.双色技巧舞步结束, StatusId.技巧舞步结束)] = (0.45f, true), // 偏离飘字动画预测（0.53 s）
-                [(ActionId.双色技巧舞步结束, StatusId.伶俐_技巧)] = (0.45f, true), // 偏离飘字动画预测（0.53 s）
-                [(ActionId.双色技巧舞步结束, StatusId.提拉纳预备)] = 0.32f, // 偏离飘字动画预测（0.53 s）
-                [(ActionId.双色技巧舞步结束, StatusId.拂晓舞预备)] = 0.32f, // 偏离飘字动画预测（0.53 s）
-                [(ActionId.四色技巧舞步结束, StatusId.技巧舞步结束)] = (0.68f, true), // 偏离飘字动画预测（0.53 s）
-                [(ActionId.四色技巧舞步结束, StatusId.伶俐_技巧)] = (0.82f, true), // 偏离飘字动画预测（0.53 s）
-                [(ActionId.四色技巧舞步结束, StatusId.提拉纳预备)] = 0.53f,
-                [(ActionId.四色技巧舞步结束, StatusId.拂晓舞预备)] = 0.53f,
-                [(ActionId.即兴表演结束, StatusId.即兴表演结束)] = (0.70f, true),
-                [(ActionId.结束动作, StatusId.标准舞步结束)] = (0, false),
-                [(ActionId.结束动作, StatusId.伶俐_标准)] = (0, false),
-                [(ActionId.结束动作, StatusId.落幕舞预备)] = 2.05f,
-
-                // 标准舞步结束暂无可配对的状态生效样本。
-                // 技巧舞步结束暂无可配对的状态生效样本。
-                // 单色技巧舞步结束暂无可配对的状态生效样本。
-                // 三色技巧舞步结束暂无可配对的状态生效样本。
+                [(ActionId.瀑泻, StatusId.对称投掷)] = 0,
+                [(ActionId.喷泉, StatusId.非对称投掷)] = 0,
+                [(ActionId.风车, StatusId.对称投掷)] = 0,
+                [(ActionId.落刃雨, StatusId.非对称投掷)] = 0,
+                [(ActionId.标准舞步, StatusId.标准舞步)] = 0,
+                [(ActionId.技巧舞步, StatusId.技巧舞步)] = 0,
+                [(ActionId.扇舞_序, StatusId.扇舞_急预备)] = 0,
+                [(ActionId.扇舞_破, StatusId.扇舞_急预备)] = 0,
+                [(ActionId.进攻之探戈, StatusId.进攻之探戈)] = 0,
+                [(ActionId.进攻之探戈, StatusId.流星舞预备)] = 0,
+                [(ActionId.防守之桑巴, StatusId.防守之桑巴)] = 0,
+                [(ActionId.百花争艳, StatusId.对称投掷_百花争艳)] = 0,
+                [(ActionId.百花争艳, StatusId.非对称投掷_百花争艳)] = 0,
+                [(ActionId.百花争艳, StatusId.扇舞_急预备)] = 0,
+                [(ActionId.百花争艳, StatusId.扇舞_终)] = 0,
+                [(ActionId.百花争艳, StatusId.结束动作预备)] = 0,
+                [(ActionId.单色标准舞步结束, StatusId.标准舞步结束)] = 0,
+                [(ActionId.单色标准舞步结束, StatusId.伶俐_标准)] = 0,
+                [(ActionId.双色标准舞步结束, StatusId.标准舞步结束)] = 0,
+                [(ActionId.双色标准舞步结束, StatusId.伶俐_标准)] = 0,
+                [(ActionId.双色标准舞步结束, StatusId.落幕舞预备)] = 0,
+                [(ActionId.双色技巧舞步结束, StatusId.提拉纳预备)] = 0,
+                [(ActionId.双色技巧舞步结束, StatusId.拂晓舞预备)] = 0,
+                [(ActionId.四色技巧舞步结束, StatusId.提拉纳预备)] = 0,
+                [(ActionId.四色技巧舞步结束, StatusId.拂晓舞预备)] = 0,
+                [(ActionId.即兴表演结束, StatusId.即兴表演结束)] = true,
+                [(ActionId.双色技巧舞步结束_队伍, StatusId.技巧舞步结束)] = 0,
+                [(ActionId.双色技巧舞步结束_队伍, StatusId.伶俐_技巧)] = 0,
+                [(ActionId.四色技巧舞步结束_队伍, StatusId.技巧舞步结束)] = 0,
+                [(ActionId.四色技巧舞步结束_队伍, StatusId.伶俐_技巧)] = 0,
+                [(ActionId.结束动作, StatusId.标准舞步结束)] = 0,
+                [(ActionId.结束动作, StatusId.伶俐_标准)] = 0,
+                [(ActionId.结束动作, StatusId.落幕舞预备)] = 0
             };
 
         protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
@@ -164,9 +169,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             }
         }
 
-        internal override bool TryHandleAction(ActionRequest request)
+        internal override bool TryHandleAction(Character player, ActionRequest request)
         {
-            var player = PluginHost.Instance.EntityProvider.GetMyself();
             var target = player;
             var effects = new List<ActionEffect>();
             IReadOnlyList<(Character Target, List<ActionEffect> Effects)> hits = null;
@@ -258,16 +262,18 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     resolved = FinishAction(isTechnical, stepCount);
                     RemoveStatus(player, activeDance);
                     ClearDance();
-                    var damage = AddAreaDamage(player, request, WeaponAttackType, resolved, decayPercent: 60).ToList();
-                    AddFinishEffects(player, damage, isTechnical, stepCount);
-                    hits = damage;
+                    if (isTechnical)
+                    {
+                        Resolve技巧舞步结束(player, request, resolved, stepCount);
+                        return true;
+                    }
+
+                    hits = Build标准舞步结束(player, request, resolved, stepCount);
                     break;
                 case ActionId.结束动作:
                     if (!RequireStatus(player, request, StatusId.结束动作预备))
                         return true;
-                    var finish = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 60).ToList();
-                    AddFinishEffects(player, finish, false, 2);
-                    hits = finish;
+                    hits = Build标准舞步结束(player, request, action, 2);
                     RemoveStatus(player, StatusId.结束动作预备);
                     break;
                 case ActionId.提拉纳:
@@ -331,7 +337,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     RemoveStatus(player, StatusId.闭式舞姿);
                     break;
                 case ActionId.进攻之探戈:
-                    hits = CreateHits(WithPartner(player));
+                    hits = CreateHits(WithPartner(player), player.Pos);
                     foreach (var hit in hits)
                     {
                         AddTargetStatus(player, hit.Target, hit.Effects, StatusId.进攻之探戈, 20, effectParam: 20);
@@ -358,11 +364,11 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     var waltz = ActionArea.Circle(5);
                     var centers = WithPartner(player).ToArray();
                     hits = CreateHits(GetPartyCandidates(player).Where(member =>
-                        centers.Any(center => waltz.Contains(member.Pos, center.Pos, 0))));
+                        centers.Any(center => waltz.Contains(member.Pos, center.Pos, 0))), player.Pos);
                     foreach (var hit in hits)
                         foreach (var center in centers)
                             if (waltz.Contains(hit.Target.Pos, center.Pos, 0))
-                                AddHealing(hit.Target, hit.Effects, 7500);
+                                AddHealing(hit.Effects, 7500);
                     break;
                 case ActionId.即兴表演:
                     SimEntityManager.GroundEffect stage = null;
@@ -445,15 +451,64 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             }
         }
 
-        private void AddFinishEffects(Character player, List<(Character Target, List<ActionEffect> Effects)> hits, bool technical, int steps)
+        private void Resolve技巧舞步结束(Character player, ActionRequest request, ActionId action, int steps)
+        {
+            var packets = new ActionEffectPackets(player, request);
+            var main = packets.Add(0);
+            main.ActionId = (uint)action;
+            var origin = player.Pos;
+            var sourceEffects = new List<ActionEffect> { new ActionEffect { Type = 0x3D } };
+            main.AddHits(CreateMixedAreaDamageHits(GetAreaEnemies(player, request, origin), origin, new[] { (player, sourceEffects) },
+                (uint)action, WeaponAttackType, decayPercent: 60));
+
+            // 7.58 回放的预备状态随首槽发送，实际受者仍为施放者。
+            var firstEffects = main.Hits[0].Effects;
+            if (player.Level >= 82)
+                AddSourceStatus(player, firstEffects, StatusId.提拉纳预备, 30);
+            if (player.Level >= 100)
+                AddSourceStatus(player, firstEffects, StatusId.拂晓舞预备, 30);
+
+            if (steps != 0)
+            {
+                // 双色的 315 ms 来自一份配对，四色使用 340 次国服 7.58 配对的中位数。
+                var delay = steps == 2 ? 0.315 : steps == 4 ? 0.569 :
+                    GameDataService.Instance.GetActionEffectTiming((uint)action)?.FirstTargetDelay ?? StatusDelayInfo.DefaultInitDelay;
+                var team = packets.Add(delay);
+                team.ActionId = (uint)ActionId.单色技巧舞步结束_队伍 + (uint)steps - 1;
+                team.Build = packet => packet.AddHits(BuildDanceBuffHits(player, true, steps));
+            }
+
+            Entities.ResolveActionEffects(packets, this);
+        }
+
+        private (Character Target, List<ActionEffect> Effects)[] Build标准舞步结束(Character player, ActionRequest request,
+            ActionId action, int steps)
+        {
+            var origin = player.Pos;
+            var hits = CreateMixedAreaDamageHits(GetAreaEnemies(player, request, origin), origin, BuildDanceBuffHits(player, false, steps),
+                (uint)action, WeaponAttackType, decayPercent: 60);
+            if (player.Level >= 92)
+            {
+                // 国服回放落幕舞预备随首槽发送。无伤害和舞步增益时仍需向自身发送预备状态。
+                if (hits.Length == 0)
+                    hits = CreateHits(new[] { player });
+                AddSourceStatus(player, hits[0].Effects, StatusId.落幕舞预备, 30);
+            }
+            return hits;
+        }
+
+        private (Character Target, List<ActionEffect> Effects)[] BuildDanceBuffHits(Character player, bool technical, int steps)
         {
             var bonus = technical ? steps == 4 ? 5 : steps : steps == 2 ? 5 : steps == 1 ? 2 : 0;
             var finish = technical ? StatusId.技巧舞步结束 : StatusId.标准舞步结束;
             var esprit = technical ? StatusId.伶俐_技巧 : StatusId.伶俐_标准;
             var duration = technical ? 20 : 60;
             var range = ActionArea.Circle(30);
-            var party = technical ? GetPartyCandidates(player) : WithPartner(player);
-            foreach (var member in party.Where(member => range.Contains(member.Pos, player.Pos, 0)))
+            var origin = player.Pos;
+            var party = technical ? GetPartyInRange(player, range, origin) :
+                WithPartner(player).Where(member => range.Contains(member.Pos, origin, 0));
+            var hits = new List<(Character Target, List<ActionEffect> Effects)>();
+            foreach (var member in party)
             {
                 var effects = new List<ActionEffect>();
                 if (bonus > 0)
@@ -461,15 +516,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     AddTargetStatus(player, member, effects, finish, duration, effectParam: (ushort)bonus);
                     if (player.Level >= 76)
                         AddTargetStatus(player, member, effects, esprit, duration);
-                }
-                if (member.Identity == player.Identity)
-                {
-                    if (technical && player.Level >= 82)
-                        AddSourceStatus(player, effects, StatusId.提拉纳预备, 30);
-                    if (technical && player.Level >= 100)
-                        AddSourceStatus(player, effects, StatusId.拂晓舞预备, 30);
-                    if (!technical && player.Level >= 92)
-                        AddSourceStatus(player, effects, StatusId.落幕舞预备, 30);
                 }
                 if (effects.Count != 0)
                     hits.Add((member, effects));
@@ -484,6 +530,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                             !HasStatus(player, StatusId.伶俐_技巧) && FindPartner(player) != null))
                         GainGauge(GetGauge().Esprit, 10);
                 });
+            return hits.ToArray();
         }
 
         private void ClearDance()

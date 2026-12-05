@@ -102,7 +102,7 @@ namespace Simulant.Core.Entity
 
         /// <summary>一次确认原请求，按相同下标传入各目标的身份和效果。</summary>
         internal void ReceiveActionResults(ActionRequest request, uint actionId, Character animationTarget, Vector3 position,
-            float animationLock, IReadOnlyList<(Character Target, List<ActionEffect> Effects)> hits)
+            float animationLock, IReadOnlyList<(Character Target, List<ActionEffect> Effects)> hits, float? facing = null)
         {
             var targetIds = new GameObjectId[hits.Count];
             var targetEffects = new ActionEffectHandler.TargetEffects[hits.Count];
@@ -113,7 +113,7 @@ namespace Simulant.Core.Entity
                 targetEffects[index] = ActionEffectHandler.TargetEffects.FromEffects(hit.Effects.ToArray());
             }
 
-            ReceiveActionEffect(Id, Native.Ptr, actionId, request?.Facing ?? Heading,
+            ReceiveActionEffect(Id, Native.Ptr, actionId, facing ?? request?.Facing ?? Heading,
                 new Vector3(position.X, position.Z, position.Y), animationTarget?.Id ?? 0xE0000000u,
                 animationLock, request?.SourceSequence ?? 0, targetEffects, targetIds);
         }

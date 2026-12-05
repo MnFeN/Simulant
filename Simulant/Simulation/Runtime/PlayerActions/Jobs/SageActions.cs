@@ -98,28 +98,23 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
             new Dictionary<(ActionId, StatusId), StatusDelayInfo>
             {
-                [(ActionId.自生, StatusId.自生)] = (0.75f, false),
+                [(ActionId.自生, StatusId.自生)] = true,
                 [(ActionId.均衡诊断, StatusId.均衡诊断)] = 0,
-                [(ActionId.均衡预后, StatusId.均衡预后)] = (0, false),
-                [(ActionId.拯救, StatusId.拯救)] = 0.77f,
-                [(ActionId.坚角清汁, StatusId.坚角清汁)] = (0.80f, true),
-                [(ActionId.坚角清汁, StatusId.坚角清汁_回复)] = (0.80f, true),
-                [(ActionId.自生II, StatusId.自生II)] = (0.85f, true),
-                [(ActionId.自生II, StatusId.催进)] = (0.85f, true),
-                [(ActionId.输血, StatusId.输血)] = 0.75f,
-                [(ActionId.输血, StatusId.血印)] = 0.75f,
-                [(ActionId.整体论, StatusId.整体论)] = (0, false),
-                [(ActionId.整体论, StatusId.整体盾)] = (0, false),
-                [(ActionId.泛输血, StatusId.泛输血)] = (0.63f, true),
-                [(ActionId.泛输血, StatusId.泛血印)] = (0.63f, true),
-                [(ActionId.均衡注药III, StatusId.均衡注药III)] = 0.75f,
-                [(ActionId.混合, StatusId.混合)] = 0.77f,
-                [(ActionId.均衡失衡, StatusId.均衡失衡)] = (1.02f, false),
-                [(ActionId.均衡预后II, StatusId.均衡预后)] = (0, false),
-                [(ActionId.智慧之爱, StatusId.智慧之爱)] = 1.84f,
-                [(ActionId.智慧之爱, StatusId.幸福)] = (1.84f, true),
-
-                // 心关的生效样本波动较大，使用缺省值。
+                [(ActionId.均衡诊断, StatusId.齐衡诊断)] = 0,
+                [(ActionId.均衡预后, StatusId.均衡预后)] = 0,
+                [(ActionId.坚角清汁, StatusId.坚角清汁)] = true,
+                [(ActionId.坚角清汁, StatusId.坚角清汁_回复)] = true,
+                [(ActionId.活化, StatusId.活化)] = 0,
+                [(ActionId.自生II, StatusId.自生II)] = true,
+                [(ActionId.自生II, StatusId.催进)] = true,
+                [(ActionId.输血, StatusId.血印)] = 0,
+                [(ActionId.整体论, StatusId.整体论)] = 0,
+                [(ActionId.整体论, StatusId.整体盾)] = 0,
+                [(ActionId.泛输血, StatusId.泛输血)] = true,
+                [(ActionId.泛输血, StatusId.泛血印)] = 0,
+                [(ActionId.均衡失衡, StatusId.均衡失衡)] = true,
+                [(ActionId.均衡预后II, StatusId.均衡预后)] = 0,
+                [(ActionId.智慧之爱, StatusId.幸福)] = true,
             };
 
         protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
@@ -159,13 +154,12 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             }
         }
 
-        internal override bool TryHandleAction(ActionRequest request)
+        internal override bool TryHandleAction(Character player, ActionRequest request)
         {
             var action = (ActionId)request.ActionId;
             if (!Enum.IsDefined(typeof(ActionId), action))
                 return false;
 
-            var player = PluginHost.Instance.EntityProvider.GetMyself();
             var target = player;
             var effects = new List<ActionEffect>();
             (Character Target, List<ActionEffect> Effects)[] hits = null;
@@ -175,7 +169,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 return true;
 
             var healKardia = false;
-            var physis = false;
+            var has魂灵风息治疗 = false;
             switch (action)
             {
                 case ActionId.注药:
@@ -221,7 +215,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.均衡失衡:
                     if (!SpendEukrasia(player, request))
                         return true;
-                    hits = CreateHits(GetAreaEnemies(player, request));
+                    hits = CreateHits(GetAreaEnemyTargets(player, request));
                     foreach (var hit in hits)
                         AddEukrasianDoT(player, hit.Target, hit.Effects, StatusId.均衡失衡);
                     healKardia = hits.Length != 0;
@@ -231,7 +225,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         return true;
                     hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 40, selectedTarget: target);
                     healKardia = hits.Length != 0;
-                    physis = true;
+                    has魂灵风息治疗 = true;
                     break;
                 case ActionId.诊断:
                 case ActionId.均衡诊断:
@@ -239,7 +233,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         action == ActionId.均衡诊断 && !SpendEukrasia(player, request))
                         return true;
                     var diagnosis = HealingAmount(player, action == ActionId.诊断 ? 11250u : 7500u);
-                    AddHealing(target, effects, diagnosis);
+                    AddHealing(effects, diagnosis);
                     if (action == ActionId.均衡诊断)
                         AddEukrasianShield(player, target, effects, StatusId.均衡诊断, diagnosis * 18 / 10);
                     ConsumeZoe(player);
@@ -254,7 +248,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     hits = CreateHits(GetPartyInRange(player, request));
                     foreach (var hit in hits)
                     {
-                        AddHealing(hit.Target, hit.Effects, prognosis);
+                        AddHealing(hit.Effects, prognosis);
                         if (action != ActionId.预后)
                             AddEukrasianShield(player, hit.Target, hit.Effects, StatusId.均衡预后,
                                 prognosis * (action == ActionId.均衡预后II ? 36u : 32u) / 10);
@@ -302,10 +296,10 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.白牛清汁:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true) || !SpendAddersgall(player, request))
                         return true;
-                    AddHealing(target, effects, action == ActionId.白牛清汁 ? 17500u : 15000u);
+                    AddHealing(effects, action == ActionId.白牛清汁 ? 17500u : 15000u);
                     if (action == ActionId.白牛清汁)
                         AddTargetStatus(player, target, effects, StatusId.白牛清汁, 15, effectParam: 0xF6);
-                    AddMpRecovery(player, effects, 700);
+                    AddMpRecovery(effects, 700);
                     break;
                 case ActionId.坚角清汁:
                 case ActionId.寄生清汁:
@@ -321,9 +315,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                                 AddHoTDoT(player, hit.Target, hit.Effects, StatusId.坚角清汁_回复, 15, 2500, isHealing: true);
                         }
                         else
-                            AddHealing(hit.Target, hit.Effects, 10000);
+                            AddHealing(hit.Effects, 10000);
                         if (hit.Target.Identity == player.Identity)
-                            AddMpRecovery(player, hit.Effects, 700);
+                            AddMpRecovery(hit.Effects, 700);
                     }
                     break;
                 case ActionId.根素:
@@ -337,7 +331,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     {
                         var single = TryGetStatus(hit.Target, StatusId.均衡诊断, out _, player);
                         RemoveStatus(hit.Target, single ? StatusId.均衡诊断 : StatusId.均衡预后, player);
-                        AddHealing(hit.Target, hit.Effects, single ? 11250u : 8750u);
+                        AddHealing(hit.Effects, single ? 11250u : 8750u);
                     }
                     break;
                 case ActionId.输血:
@@ -355,7 +349,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     hits = CreateHits(GetPartyInRange(player, request));
                     foreach (var hit in hits)
                     {
-                        AddHealing(hit.Target, hit.Effects, 7500);
+                        AddHealing(hit.Effects, 7500);
                         AddTargetStatus(player, hit.Target, hit.Effects, StatusId.整体论, 20, effectParam: 0xF6);
                         AddTargetStatus(player, hit.Target, hit.Effects, StatusId.整体盾, 30, effectParam: 7500, breaksOnDamage: true);
                     }
@@ -393,18 +387,30 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             }
 
             ChangeMp(player, -mpCost);
-            ResolvePlayerAction(player, request, target, effects, hits);
-            if (physis)
+            var resolvedAt = ResolvePlayerAction(player, request, target, effects, hits);
+            if (has魂灵风息治疗)
             {
-                var party = CreateHits(GetPartyInRange(player, request, player.Pos, ActionArea.Circle(20)));
-                foreach (var hit in party)
-                    AddHealing(hit.Target, hit.Effects, HealingAmount(player, 15000));
+                var amount = HealingAmount(player, 15000);
                 ConsumeZoe(player);
-                Entities.ResolveActionResults(player, null, player, ActionId.魂灵风息_治疗, party);
+                // 国服 7.58 的 189 次配对中，治疗包在主包后 584 ms 发出。
+                Entities.Scheduler.Schedule(resolvedAt + 0.584, () => Resolve魂灵风息治疗(player, amount), "结算魂灵风息治疗");
             }
             if (healKardia)
                 HealKardia(player);
             return true;
+        }
+
+        private static void Resolve魂灵风息治疗(Character player, uint amount)
+        {
+            if (!player.IsAlive || player.HP == 0)
+                return;
+
+            var area = ActionArea.FromAction(ActionId.魂灵风息_治疗);
+            var center = player.Pos;
+            var party = CreateHits(GetPartyInRange(player, area, center));
+            foreach (var hit in party)
+                AddHealing(hit.Effects, amount);
+            Entities.ResolveActionResults(player, null, player, ActionId.魂灵风息_治疗, party);
         }
 
         private bool SpendEukrasia(Character player, ActionRequest request)

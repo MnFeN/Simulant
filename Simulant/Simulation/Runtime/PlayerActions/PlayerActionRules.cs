@@ -25,6 +25,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         internal ActionRequest Request { get; }
         internal IReadOnlyList<Character> Targets { get; }
         internal IReadOnlyList<Character> DamagedTargets { get; }
+        internal double ResolvedAt { get; }
         internal bool IsAutoAttack => Request == null;
         internal bool IsSpell => !IsAutoAttack && Category == 2;
         internal bool IsWeaponskill => !IsAutoAttack && Category == 3;
@@ -32,13 +33,14 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         private uint Category => GameDataService.Instance.GetSheet<ActionRow>().GetRowOrDefault(ActionId)?.ActionCategory.RowId ?? 0;
 
         internal PlayerActionResult(Character source, uint actionId, ActionRequest request,
-            IReadOnlyList<Character> targets, IReadOnlyList<Character> damagedTargets)
+            IReadOnlyList<Character> targets, IReadOnlyList<Character> damagedTargets, double resolvedAt)
         {
             Source = source;
             ActionId = actionId;
             Request = request;
             Targets = targets;
             DamagedTargets = damagedTargets;
+            ResolvedAt = resolvedAt;
         }
     }
 
@@ -108,31 +110,32 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             return manager.ClassJobId == (byte)Job.BLM && manager.CurrentGauge == gauge.Ptr && gauge.ElementStance > 0;
         }
 
-        internal static void ResolvePlayerAction<TActionEnum>(Character player, ActionRequest request,
+        internal static double ResolvePlayerAction<TActionEnum>(Character player, ActionRequest request,
             Character animationTarget, List<ActionEffect> effects, TActionEnum actionId,
             IReadOnlyList<(Character Target, List<ActionEffect> Effects)> areaHits = null)
             where TActionEnum : struct, Enum
             => ResolvePlayerAction(player, request, animationTarget, effects, areaHits, Convert.ToUInt32(actionId));
 
-        /// <summary>提交本机技能的单目标或范围结算。范围打空时传入空的目标列表。</summary>
-        internal static void ResolvePlayerAction(Character player, ActionRequest request, Character animationTarget,
+        /// <summary>提交本机结算并返回本包判定时刻。范围打空时传入空的目标列表。</summary>
+        internal static double ResolvePlayerAction(Character player, ActionRequest request, Character animationTarget,
             List<ActionEffect> effects, IReadOnlyList<(Character Target, List<ActionEffect> Effects)> areaHits = null,
             uint? actionId = null)
         {
             var resolvedActionId = actionId ?? request.ActionId;
-            if (HasStatus(player, GeneralActions.StatusId.浴血))
+            if (areaHits == null)
             {
-                if (areaHits == null)
-                    Add浴血Healing(player, effects);
-                else
-                    foreach (var hit in areaHits)
-                        Add浴血Healing(player, hit.Effects);
+                areaHits = animationTarget == null
+                    ? Array.Empty<(Character Target, List<ActionEffect> Effects)>()
+                    : new[] { (animationTarget, effects) };
+                if (animationTarget == null && request.Kind == ActionRequestKind.Normal)
+                    animationTarget = player;
             }
 
-            if (areaHits == null)
-                Entities.ResolveAction(player, request, animationTarget, resolvedActionId, effects.ToArray());
-            else
-                Entities.ResolveActionResults(player, request, animationTarget, resolvedActionId, areaHits);
+            var entities = Entities;
+            var resolvedAt = entities.Scheduler.ElapsedSeconds;
+            entities.ResolveActionResults(player, request, animationTarget, resolvedActionId, areaHits,
+                playerJudgementAt: resolvedAt);
+            return resolvedAt;
         }
 
         internal static ActionRow GetAction(ActionRequest request)
@@ -164,24 +167,17 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             });
         }
 
-        internal static void AddHealing(Character recipient, List<ActionEffect> effects, uint amount, bool atSource = false)
-        {
-            RestoreHp(recipient, amount);
-            effects.Add(new ActionEffect
+        internal static void AddHealing(List<ActionEffect> effects, uint amount, bool atSource = false)
+            => effects.Add(new ActionEffect
             {
                 Type = 0x04,
                 Param3 = (byte)(amount >> 16),
                 Param4 = (byte)((atSource ? 0x80 : 0) | (amount > ushort.MaxValue ? 0x40 : 0)),
                 Value = (ushort)amount
             });
-        }
-
-        /// <summary>恢复施法者的生命值，并在当前目标的效果列表中添加来源治疗。</summary>
-        internal static void AddSourceHealing(Character player, List<ActionEffect> effects, ushort amount)
-            => AddHealing(player, effects, amount, atSource: true);
 
         /// <summary>在物理伤害后附加浴血的来源治疗。调用方确认浴血状态已生效。</summary>
-        internal static void Add浴血Healing(Character player, List<ActionEffect> effects)
+        internal static void Add浴血Healing(List<ActionEffect> effects)
         {
             var index = effects.FindIndex(effect => effect.Type == 0x03 &&
                 (effect.Param1 & 0x0F) >= 1 && (effect.Param1 & 0x0F) <= 4);
@@ -189,7 +185,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 return;
 
             var amount = (ushort)(effects[index].Value / 4);
-            RestoreHp(player, amount);
             // 国服浴血的治疗紧随伤害，Param0 为 1，Param4 的来源标志指向施法者。
             if (effects.Count < 8)
             {
@@ -270,14 +265,57 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             => PluginHost.Instance.EntityProvider.GetCharacters().Where(character =>
                 IsEnemy(character) && area.IntersectsCircle(character.Pos, character.HitboxRadius, origin, facing));
 
+        /// <summary>范围原点到目标中心的距离。敌人扣除目标圈半径并保留负值。</summary>
+        internal static float GetAreaHitDistance(Vector2 origin, Character target)
+            => Vector2.Distance(origin, target.Pos) - (target.Native.IsHostile ? target.HitboxRadius : 0);
+
+        /// <summary>按判定原点排本包目标。只有结算规定固定首槽的技能才传入首槽目标。</summary>
+        internal static IEnumerable<Character> OrderActionTargets(IEnumerable<Character> targets, Vector2 origin,
+            Character firstTarget = null)
+            => OrderActionTargets(targets, origin, target => target, firstTarget);
+
+        private static IEnumerable<T> OrderActionTargets<T>(IEnumerable<T> targets, Vector2 origin,
+            Func<T, Character> getTarget, Character firstTarget = null)
+            => targets.OrderBy(item =>
+            {
+                var target = getTarget(item);
+                return (firstTarget != null && target.Identity != firstTarget.Identity, GetAreaHitDistance(origin, target));
+            });
+
+        /// <summary>超出包容量时给已经命中的指定目标保留一个槽，仍按其距离决定位置。</summary>
+        internal static Character[] SelectActionTargets(IEnumerable<Character> targets, Vector2 origin, Character requiredTarget = null)
+        {
+            var ordered = OrderActionTargets(targets, origin).ToArray();
+            if (ordered.Length <= ActionEffectHandler.MaxTargets)
+                return ordered;
+
+            var requiredIndex = requiredTarget == null ? -1 : Array.FindIndex(ordered, target => target.Identity == requiredTarget.Identity);
+            if (requiredIndex >= ActionEffectHandler.MaxTargets)
+                ordered[ActionEffectHandler.MaxTargets - 1] = ordered[requiredIndex];
+            return ordered.Take(ActionEffectHandler.MaxTargets).ToArray();
+        }
+
+        /// <summary>按范围原点判定并排出敌方目标。指向技能可由指定目标确定判定原点。</summary>
+        internal static Character[] GetAreaEnemyTargets(Character player, ActionRequest request, Character centerTarget = null)
+        {
+            var origin = GetAreaOrigin(player, request, centerTarget);
+            return SelectActionTargets(GetAreaEnemies(player, request, origin), origin, centerTarget);
+        }
+
         internal static IEnumerable<Character> GetPartyInRange(Character player, ActionRequest request,
-            Vector2? areaOrigin = null, ActionArea? shape = null)
+            Vector2? areaOrigin = null, ActionArea? shape = null, Character firstTarget = null)
         {
             var area = shape ?? GetPlayerActionArea(request, player.HitboxRadius);
             var origin = areaOrigin ?? GetAreaOrigin(player, request);
-            return GetPartyCandidates(player)
-                .Where(member => area.Contains(member.Pos, origin, request.Facing));
+            return GetPartyInRange(player, area, origin, request.Facing, firstTarget);
         }
+
+        /// <summary>按到范围原点的距离排友方目标，技能声明的固定首槽随包发送。</summary>
+        internal static IEnumerable<Character> GetPartyInRange(Character player, ActionArea area, Vector2 origin, float facing = 0,
+            Character firstTarget = null)
+            => OrderActionTargets(GetPartyCandidates(player).Where(member =>
+                firstTarget != null && member.Identity == firstTarget.Identity || area.Contains(member.Pos, origin, facing)),
+                origin, firstTarget);
 
         private static ActionArea GetPlayerActionArea(ActionRequest request, float hitboxRadius)
         {
@@ -331,6 +369,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         internal static (Character Target, List<ActionEffect> Effects)[] CreateHits(IEnumerable<Character> targets)
             => targets.Take(ActionEffectHandler.MaxTargets).Select(target => (target, new List<ActionEffect>())).ToArray();
 
+        internal static (Character Target, List<ActionEffect> Effects)[] CreateHits(IEnumerable<Character> targets, Vector2 origin)
+            => CreateHits(OrderActionTargets(targets, origin));
+
         internal static (Character Target, List<ActionEffect> Effects)[] AddAreaDamage<TActionEnum>(Character player,
             ActionRequest request, byte weaponAttackType, TActionEnum damageActionId, Vector2? areaOrigin = null,
             ActionArea? shape = null, byte decayPercent = 0, Character selectedTarget = null)
@@ -338,21 +379,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             => AddAreaDamage(player, request, weaponAttackType, areaOrigin, shape, decayPercent, selectedTarget,
                 Convert.ToUInt32(damageActionId));
 
-        /// <summary>对范围内的敌人添加伤害，按命中顺序返回各目标的效果。</summary>
-        /// <remarks>
-        /// 命中列表按到范围原点的水平距离从近到远排序。圆形按圆心，扇形按扇形顶点；
-        /// 直线暂按到起点的距离排序，待回放或实机验证。
-        /// 需要选中目标才能施放的技能由所选目标承受满额伤害，其余命中者按指定比例衰减。
-        /// 无需选中目标即可施放的技能由命中列表第一项承受满额伤害，即使玩家当时选中了敌人。
-        /// </remarks>
-        /// <param name="player">施法者。</param>
-        /// <param name="request">提供技能编号、朝向、选中目标和可选的地面落点。</param>
-        /// <param name="weaponAttackType">技能采用武器伤害类型时使用的类型。</param>
-        /// <param name="areaOrigin">显式指定范围原点，使用 ACT 平面坐标。省略时按请求落点或技能形状确定。</param>
-        /// <param name="shape">技能范围形状，省略时从技能表读取。</param>
-        /// <param name="decayPercent">满额目标之外的命中者降低的伤害百分比，范围为 0 到 100。</param>
-        /// <param name="selectedTarget">技能要求选中的敌人。无需选目标的技能省略此参数。对于有目标 AoE 可用于控制无衰减目标。</param>
-        /// <param name="damageActionId">与请求编号不同的独立伤害结算技能。</param>
+        /// <summary>以当刻站位判定范围伤害。指定目标负责确定全额伤害，其所在槽由公共规则排序。</summary>
         internal static (Character Target, List<ActionEffect> Effects)[] AddAreaDamage(Character player,
             ActionRequest request, byte weaponAttackType, Vector2? areaOrigin = null, ActionArea? shape = null,
             byte decayPercent = 0, Character selectedTarget = null, uint? damageActionId = null)
@@ -366,15 +393,47 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         private static (Character Target, List<ActionEffect> Effects)[] CreateAreaDamageHits(IEnumerable<Character> targets,
             Vector2 origin, uint actionId, byte weaponAttackType, byte decayPercent, Character selectedTarget)
         {
-            var hits = CreateHits(targets.OrderBy(target => Vector2.DistanceSquared(target.Pos, origin)));
+            var hits = CreateHits(SelectActionTargets(targets, origin, selectedTarget));
+            AddAreaDamageEffects(hits, actionId, weaponAttackType, decayPercent, selectedTarget);
+            return hits;
+        }
+
+        /// <summary>按同一组距离为敌我目标排槽，并给已有友方效果保留容量。</summary>
+        internal static (Character Target, List<ActionEffect> Effects)[] CreateMixedAreaDamageHits(IEnumerable<Character> enemyTargets,
+            Vector2 origin, (Character Target, List<ActionEffect> Effects)[] friendlyHits,
+            uint actionId, byte weaponAttackType, byte decayPercent = 0)
+        {
+            var candidates = enemyTargets.Select(enemy => (Target: enemy, Effects: (List<ActionEffect>)null)).Concat(friendlyHits);
+            var damageLimit = ActionEffectHandler.MaxTargets - friendlyHits.Length;
+            var damageHits = new List<(Character Target, List<ActionEffect> Effects)>();
+            var hits = new List<(Character Target, List<ActionEffect> Effects)>();
+            foreach (var candidate in OrderActionTargets(candidates, origin, hit => hit.Target))
+            {
+                if (candidate.Effects != null)
+                    hits.Add(candidate);
+                else if (damageHits.Count < damageLimit)
+                {
+                    var damageHit = (candidate.Target, new List<ActionEffect>());
+                    damageHits.Add(damageHit);
+                    hits.Add(damageHit);
+                }
+            }
+
+            AddAreaDamageEffects(damageHits, actionId, weaponAttackType, decayPercent);
+            return hits.ToArray();
+        }
+
+        /// <summary>向已排序的敌方槽写入伤害。没有指定目标时使用首个敌方槽作为衰减基准。</summary>
+        private static void AddAreaDamageEffects(IReadOnlyList<(Character Target, List<ActionEffect> Effects)> hits,
+            uint actionId, byte weaponAttackType, byte decayPercent, Character fullDamageTarget = null)
+        {
             var secondaryDamage = checked((ushort)(DefaultDamage * (100 - decayPercent) / 100));
-            var fullDamageTarget = selectedTarget?.Id ?? hits.FirstOrDefault().Target?.Id;
+            var fullDamageTargetId = fullDamageTarget?.Id ?? hits.FirstOrDefault().Target?.Id;
             foreach (var hit in hits)
             {
-                var damage = fullDamageTarget == hit.Target.Id ? DefaultDamage : secondaryDamage;
+                var damage = fullDamageTargetId == hit.Target.Id ? DefaultDamage : secondaryDamage;
                 AddDamage(hit.Effects, actionId, weaponAttackType, damage);
             }
-            return hits;
         }
 
         internal static void SpawnActionPet(Character owner, uint baseId, uint nameId, byte petId,
@@ -460,16 +519,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             player.SetNetworkVitals(player.HP, checked((ushort)next));
         }
 
-        internal static void AddMpRecovery(Character player, List<ActionEffect> effects, ushort amount)
-        {
-            ChangeMp(player, amount);
-            effects.Add(new ActionEffect
-            {
-                Type = 0x0B,
-                Param4 = 0x80,
-                Value = amount
-            });
-        }
+        internal static void AddMpRecovery(List<ActionEffect> effects, ushort amount, bool atSource = true)
+            => effects.Add(new ActionEffect { Type = 0x0B, Param4 = atSource ? (byte)0x80 : (byte)0, Value = amount });
 
         internal static void ReduceCooldown<TActionEnum>(TActionEnum action, float seconds)
             where TActionEnum : struct, Enum
@@ -564,13 +615,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         {
             var statusId = Convert.ToUInt16(status);
             var actor = Entities.Attach(target);
-            if (!Entities.TryGetOwnedStatus(actor, statusId, out var stacks, out var remaining, source ?? target))
+            if (!Entities.TryConsumeOwnedStatusStack(actor, statusId, source ?? target))
                 target.ConsumeStatusStack(statusId, source);
-            else if (stacks <= 1)
-                RemoveStatus(target, status, source);
-            else
-                actor.SetStatus(statusId, remaining, (ushort)(stacks - 1),
-                    source == null ? null : Entities.Attach(source));
         }
 
         /// <summary>附加施法者状态。状态表保留完整的 16 位参数，结算效果的 Param2 携带其低字节。</summary>
@@ -675,10 +721,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         internal static void AddHoTDoT<TStatusEnum>(Character source, Character target, List<ActionEffect> effects,
             TStatusEnum status, float seconds, ushort amount, bool isHealing = false)
             where TStatusEnum : struct, Enum
-        {
-            AddTargetStatus(source, target, effects, status, seconds);
-            ObserveHoTDoT(source, target, status, amount, isHealing);
-        }
+            => AddTargetStatus(source, target, effects, status, seconds,
+                onApply: () => ObserveHoTDoT(source, target, status, amount, isHealing));
 
         /// <summary>施加状态并登记随公共三秒刻度结算的持续伤害或治疗。</summary>
         internal static void ApplyHoTDoT<TStatusEnum>(Character source, Character target, TStatusEnum status,
@@ -752,6 +796,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
         internal static void AddWeaponCombo<TActionEnum>(List<ActionEffect> effects, TActionEnum action,
             bool comboSucceeded = false) where TActionEnum : struct, Enum
+            => AddWeaponCombo(effects, Convert.ToUInt32(action), comboSucceeded);
+
+        internal static void AddWeaponCombo(List<ActionEffect> effects, uint actionId, bool comboSucceeded = false)
         {
             // ActionEffectHandler.Receive 的缓存入口将来源效果 0x1B 的 Value 写到普通连击栏。
             effects.Add(new ActionEffect
@@ -759,7 +806,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 Type = 0x1B,
                 Param0 = comboSucceeded ? (byte)1 : (byte)0,
                 Param4 = 0x80,
-                Value = Convert.ToUInt16(action)
+                Value = checked((ushort)actionId)
             });
         }
     }

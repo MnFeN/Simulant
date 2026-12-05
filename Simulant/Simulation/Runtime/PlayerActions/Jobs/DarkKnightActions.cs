@@ -82,12 +82,10 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             new Dictionary<(ActionId, StatusId), StatusDelayInfo>
             {
                 [(ActionId.行尸走肉, StatusId.行尸走肉)] = 0,
-                [(ActionId.腐秽大地, StatusId.腐秽大地)] = 0.75f,
-                [(ActionId.血乱, StatusId.嗜血)] = 1.03f,
-                [(ActionId.血乱, StatusId.血乱)] = 1.03f,
-                [(ActionId.暗黑布道, StatusId.暗黑布道)] = (0.63f, true),
-                [(ActionId.掠影示现, StatusId.掠影的蔑视预备)] = 0.75f,
-                [(ActionId.献奉, StatusId.献奉)] = 0.80f,
+                [(ActionId.血乱, StatusId.血乱)] = 0,
+                [(ActionId.血乱, StatusId.嗜血)] = 0,
+                [(ActionId.暗黑布道, StatusId.暗黑布道)] = true,
+                [(ActionId.掠影示现, StatusId.掠影的蔑视预备)] = 0
             };
 
         protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
@@ -110,9 +108,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 ClearTimers();
         }
 
-        internal override bool TryHandleAction(ActionRequest request)
+        internal override bool TryHandleAction(Character player, ActionRequest request)
         {
-            var player = PluginHost.Instance.EntityProvider.GetMyself();
             var target = player;
             var effects = new List<ActionEffect>();
             (Character Target, List<ActionEffect> Effects)[] hits = null;
@@ -132,7 +129,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     AddDamage(effects, request, WeaponAttackType);
                     if (HasCombo(ActionId.重斩))
                     {
-                        AddMpRecovery(player, effects, 600);
+                        AddMpRecovery(effects, 600);
                         AddWeaponCombo(effects, action, comboSucceeded: true);
                     }
                     break;
@@ -143,7 +140,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     if (HasCombo(ActionId.吸收斩))
                     {
                         AddBlood(effects, 20);
-                        AddSourceHealing(player, effects, 7500);
+                        AddHealing(effects, 7500, atSource: true);
                         AddWeaponCombo(effects, action, comboSucceeded: true);
                     }
                     break;
@@ -156,7 +153,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     hits = AddAreaDamage(player, request, WeaponAttackType);
                     if (hits.Length != 0 && HasCombo(ActionId.释放))
                     {
-                        AddMpRecovery(player, hits[0].Effects, 600);
+                        AddMpRecovery(hits[0].Effects, 600);
                         AddBlood(hits[0].Effects, 20);
                         AddWeaponCombo(hits[0].Effects, action, comboSucceeded: true);
                     }
@@ -224,13 +221,14 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 25, selectedTarget: target);
                     break;
                 case ActionId.腐秽大地:
-                    AddSourceStatus(player, effects, StatusId.腐秽大地, 15);
                     // 国服回放中同一 OwnerId 的 AreaObject 380 与腐秽大地对应，半径 5 米。
-                    Entities.PlaceGroundAreaEffect(player, request, 15, 380, 5, onTick: area =>
-                    {
-                        foreach (var enemy in GetAreaEnemies(area.Area, new Vector2(area.Position.X, area.Position.Y), area.Heading))
-                            ApplyPeriodicEffect(player, enemy, StatusId.腐秽大地, 10000, isHealing: false);
-                    });
+                    var saltedEarthPosition = request.GroundPosition ?? player.Pos3D;
+                    AddSourceStatus(player, effects, StatusId.腐秽大地, 15, onApply: () =>
+                        Entities.PlaceGroundAreaEffect(player, request, 15, 380, 5, onTick: area =>
+                        {
+                            foreach (var enemy in GetAreaEnemies(area.Area, new Vector2(area.Position.X, area.Position.Y), area.Heading))
+                                ApplyPeriodicEffect(player, enemy, StatusId.腐秽大地, 10000, isHealing: false);
+                        }, position: saltedEarthPosition));
                     break;
                 case ActionId.腐秽黑暗:
                     if (!RequireStatus(player, request, StatusId.腐秽大地) ||
@@ -257,15 +255,15 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         return true;
                     hits = AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target);
                     foreach (var hit in hits)
-                        AddSourceHealing(player, hit.Effects, 12500);
-                    AddMpRecovery(player, hits[0].Effects, 600);
+                        AddHealing(hit.Effects, 12500, atSource: true);
+                    AddMpRecovery(hits[0].Effects, 600);
                     break;
                 case ActionId.精雕怒斩:
                     if (!TryGetEnemy(player, request, out target))
                         return true;
                     AddDamage(effects, request, WeaponAttackType);
-                    AddSourceHealing(player, effects, 12500);
-                    AddMpRecovery(player, effects, 600);
+                    AddHealing(effects, 12500, atSource: true);
+                    AddMpRecovery(effects, 600);
                     break;
                 case ActionId.伤残:
                     if (!TryGetEnemy(player, request, out target))
@@ -323,13 +321,13 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             if ((category == 2 || category == 3) && firstEffects?.Any(effect => effect.Type == 3) == true &&
                 HasStatus(player, StatusId.嗜血))
             {
-                AddMpRecovery(player, firstEffects, 600);
+                AddMpRecovery(firstEffects, 600);
                 GainGauge(GetGauge().Blood, 10);
                 ConsumeStatusStack(player, StatusId.嗜血);
             }
 
             if (血乱Mp != 0 && firstEffects != null)
-                AddMpRecovery(player, firstEffects, 血乱Mp);
+                AddMpRecovery(firstEffects, 血乱Mp);
 
             if (IsEnemy(target))
                 _lastEnemy = target;

@@ -7,7 +7,7 @@ using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Timeline;
 using System;
 using System.Collections.Generic;
-using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandler.Effect;
+using System.Linq;
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
 using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 
@@ -93,29 +93,23 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
             new Dictionary<(ActionId, StatusId), StatusDelayInfo>
             {
-                [(ActionId.壁垒, StatusId.壁垒)] = 0.53f,
-                [(ActionId.厄运流转, StatusId.厄运流转)] = (1.02f, false),
+                [(ActionId.战逃反应, StatusId.沥血剑预备)] = 0,
+                [(ActionId.壁垒, StatusId.壁垒)] = 0,
+                [(ActionId.厄运流转, StatusId.厄运流转)] = true,
                 [(ActionId.神圣领域, StatusId.神圣领域)] = 0,
-                [(ActionId.圣光幕帘, StatusId.圣光幕帘)] = (0, false),
-                [(ActionId.干预, StatusId.干预)] = 0.80f,
-                [(ActionId.干预, StatusId.骑士的坚守)] = 0.80f,
-                [(ActionId.干预, StatusId.骑士的加护)] = 0.80f,
-                [(ActionId.赎罪剑, StatusId.祈告剑预备)] = 1.30f,
+                [(ActionId.王权剑, StatusId.赎罪剑预备)] = 0,
+                [(ActionId.王权剑, StatusId.神圣魔法效果提高)] = 0,
+                [(ActionId.圣光幕帘, StatusId.圣光幕帘)] = 0,
+                [(ActionId.日珥斩, StatusId.神圣魔法效果提高)] = 0,
+                [(ActionId.赎罪剑, StatusId.祈告剑预备)] = 0,
                 [(ActionId.圣盾阵, StatusId.圣盾阵)] = 0,
                 [(ActionId.圣盾阵, StatusId.骑士的坚守)] = 0,
                 [(ActionId.圣盾阵, StatusId.骑士的加护)] = 0,
                 [(ActionId.英勇之剑, StatusId.荣耀之剑预备)] = 0,
-                [(ActionId.祈告剑, StatusId.葬送剑预备)] = 1.16f,
-                [(ActionId.极致防御, StatusId.极致防御)] = 0.53f,
-                [(ActionId.极致防御, StatusId.极致护盾)] = 0.53f,
-                [(ActionId.绝对统治, StatusId.安魂祈祷)] = 1.29f,
-                [(ActionId.绝对统治, StatusId.悔罪预备)] = 1.29f,
-
-                // 盾牌猛击眩晕未纳入回放统计。
+                [(ActionId.祈告剑, StatusId.葬送剑预备)] = 0,
+                [(ActionId.绝对统治, StatusId.安魂祈祷)] = 0,
+                [(ActionId.绝对统治, StatusId.悔罪预备)] = 0
             };
-
-        protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
-            new Dictionary<ActionId, float>();
 
         private PaladinActions()
         {
@@ -133,306 +127,270 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         internal override void OnUpdate(Character player) => _武装戍卫.Update(player);
 
-        internal override bool TryHandleAction(ActionRequest request)
+        protected override bool? BuildAction(ActionEffects main, ActionEffectPackets packets)
         {
-            var player = PluginHost.Instance.EntityProvider.GetMyself();
+            var player = main.Caster;
+            var request = main.Request;
             var target = player;
-            var effects = new List<ActionEffect>(4);
-            (Character Target, List<ActionEffect> Effects)[] areaHits = null;
-            StatusId consumeAfterResult = 0;
-            int mpCost;
-            var action = (ActionId)request.ActionId;
+            var action = (ActionId)main.ActionId;
             switch (action)
             {
                 case ActionId.先锋剑:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
+                        return false;
 
-                    AddDamage(effects, request);
-                    AddWeaponCombo(effects, action);
+                    main.AddDamage(target, WeaponAttackType);
+                    main.AddCombo(target);
                     Set悔罪ComboStep(player, 0);
                     break;
                 case ActionId.暴乱剑:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
+                        return false;
 
-                    AddDamage(effects, request);
+                    main.AddDamage(target, WeaponAttackType);
                     if (HasCombo(ActionId.先锋剑))
                     {
-                        AddMpRecovery(player, effects, 1000);
-                        AddWeaponCombo(effects, action, comboSucceeded: true);
+                        main.AddMpRecovery(target, 1000);
+                        main.AddCombo(target, succeeded: true);
                     }
                     Set悔罪ComboStep(player, 0);
                     break;
                 case ActionId.王权剑:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
+                        return false;
 
-                    AddDamage(effects, request);
+                    main.AddDamage(target, WeaponAttackType);
                     if (HasCombo(ActionId.暴乱剑))
                     {
-                        AddSourceStatus(player, effects, StatusId.赎罪剑预备, 30);
-                        AddSourceStatus(player, effects, StatusId.神圣魔法效果提高, 30);
-                        AddWeaponCombo(effects, action, comboSucceeded: true);
+                        main.AddStatus(target, StatusId.赎罪剑预备, 30, atSource: true);
+                        main.AddStatus(target, StatusId.神圣魔法效果提高, 30, atSource: true);
+                        main.AddCombo(target, succeeded: true);
                     }
                     Set悔罪ComboStep(player, 0);
                     break;
                 case ActionId.全蚀斩:
-                    areaHits = AddAreaDamage(player, request);
-                    if (areaHits.Length != 0)
-                        AddWeaponCombo(areaHits[0].Effects, action);
-                    Set悔罪ComboStep(player, 0);
-                    break;
                 case ActionId.日珥斩:
-                    areaHits = AddAreaDamage(player, request);
-                    if (areaHits.Length != 0 && HasCombo(ActionId.全蚀斩))
+                    var comboTargets = GetAreaEnemyTargets(player, request);
+                    main.AddDamage(comboTargets, WeaponAttackType);
+                    if (comboTargets.Length != 0)
                     {
-                        AddMpRecovery(player, areaHits[0].Effects, 1000);
-                        AddSourceStatus(player, areaHits[0].Effects, StatusId.神圣魔法效果提高, 30);
-                        AddWeaponCombo(areaHits[0].Effects, action, comboSucceeded: true);
+                        var first = comboTargets[0];
+                        if (action == ActionId.全蚀斩)
+                            main.AddCombo(first);
+                        else if (HasCombo(ActionId.全蚀斩))
+                        {
+                            main.AddMpRecovery(first, 1000);
+                            main.AddStatus(first, StatusId.神圣魔法效果提高, 30, atSource: true);
+                            main.AddCombo(first, succeeded: true);
+                        }
                     }
                     Set悔罪ComboStep(player, 0);
                     break;
                 case ActionId.投盾:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
+                        return false;
 
-                    AddDamage(effects, request);
+                    main.AddDamage(target, WeaponAttackType);
                     break;
                 case ActionId.盾牌猛击:
                     if (!TryGetEnemyInRange(player, request, out target))
-                        return true;
+                        return false;
 
-                    AddDamage(effects, request);
-                    GeneralActions.AddControlStatus(player, target, effects, GeneralActions.StatusId.眩晕, 6);
+                    main.AddDamage(target, WeaponAttackType);
+                    GeneralActions.AddControlStatus(player, target, main.EffectsFor(target), GeneralActions.StatusId.眩晕, 6);
                     var combo = ActionManager.Instance.Combo;
                     combo.Timer.Set(0);
                     combo.Action.Set(0);
                     Set悔罪ComboStep(player, 0);
                     break;
                 case ActionId.战逃反应:
-                    // 国服回放中战逃反应直接对自身附加状态，并以来源效果附加沥血剑预备。
-                    AddSelfStatus(player, effects, StatusId.战逃反应, 20, effectParam: 25);
-                    AddSourceStatus(player, effects, StatusId.沥血剑预备, 30);
+                    main.AddStatus(player, StatusId.战逃反应, 20, effectParam: 25);
+                    main.AddStatus(player, StatusId.沥血剑预备, 30, atSource: true);
                     break;
                 case ActionId.沥血剑:
                     if (!TryGetEnemy(player, request, out target) || !RequireStatus(player, request, StatusId.沥血剑预备))
-                        return true;
+                        return false;
 
-                    AddDamage(effects, request);
-                    consumeAfterResult = StatusId.沥血剑预备;
+                    main.AddDamage(target, WeaponAttackType);
+                    main.AfterResolution = () => RemoveStatus(player, StatusId.沥血剑预备);
                     break;
                 case ActionId.赎罪剑:
-                    if (!TryGetEnemy(player, request, out target) || !RequireStatus(player, request, StatusId.赎罪剑预备))
-                        return true;
-
-                    AddDamage(effects, request);
-                    AddMpRecovery(player, effects, 400);
-                    AddSourceStatus(player, effects, StatusId.祈告剑预备, 30);
-                    consumeAfterResult = StatusId.赎罪剑预备;
-                    break;
+                    return Build赎罪Combo(main, StatusId.赎罪剑预备, StatusId.祈告剑预备);
                 case ActionId.祈告剑:
-                    if (!TryGetEnemy(player, request, out target) || !RequireStatus(player, request, StatusId.祈告剑预备))
-                        return true;
-
-                    AddDamage(effects, request);
-                    AddMpRecovery(player, effects, 400);
-                    AddSourceStatus(player, effects, StatusId.葬送剑预备, 30);
-                    consumeAfterResult = StatusId.祈告剑预备;
-                    break;
+                    return Build赎罪Combo(main, StatusId.祈告剑预备, StatusId.葬送剑预备);
                 case ActionId.葬送剑:
-                    if (!TryGetEnemy(player, request, out target) || !RequireStatus(player, request, StatusId.葬送剑预备))
-                        return true;
-
-                    AddDamage(effects, request);
-                    AddMpRecovery(player, effects, 400);
-                    consumeAfterResult = StatusId.葬送剑预备;
-                    break;
+                    return Build赎罪Combo(main, StatusId.葬送剑预备);
                 case ActionId.偿赎剑:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
+                        return false;
 
-                    areaHits = AddAreaDamage(player, request, target);
-                    AddMpRecovery(player, areaHits[0].Effects, 500);
+                    main.AddDamage(GetAreaEnemyTargets(player, request, target), WeaponAttackType);
+                    main.AddMpRecovery(target, 500);
                     break;
                 case ActionId.厄运流转:
-                    areaHits = AddAreaDamage(player, request);
-                    foreach (var hit in areaHits)
-                        AddHoTDoT(player, hit.Target, hit.Effects, StatusId.厄运流转, 15, 10000);
+                    var dotTargets = GetAreaEnemyTargets(player, request);
+                    main.AddDamage(dotTargets, WeaponAttackType);
+                    main.AddDamageOverTime(dotTargets, StatusId.厄运流转, 15, 10000);
                     break;
                 case ActionId.绝对统治:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
+                        return false;
 
-                    areaHits = AddAreaDamage(player, request, target);
-                    AddSourceStatus(player, areaHits[0].Effects, StatusId.安魂祈祷, 30, param: 4);
-                    AddSourceStatus(player, areaHits[0].Effects, StatusId.悔罪预备, 30);
+                    main.AddDamage(GetAreaEnemyTargets(player, request, target), WeaponAttackType);
+                    main.AddStatus(target, StatusId.安魂祈祷, 30, param: 4, atSource: true);
+                    main.AddStatus(target, StatusId.悔罪预备, 30, atSource: true);
                     break;
                 case ActionId.深仁厚泽:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true) ||
-                        !TryGetMpCost(player, request, out mpCost))
-                        return true;
+                        !TryGetMpCost(player, request, out var clemencyCost))
+                        return false;
 
-                    AddHealing(target, effects, ClemencyHealing);
-                    // ACT 结算中，队友满血时也会附加一半治疗量的施法者回血。
+                    main.AddHeal(target, ClemencyHealing);
                     if (target.Identity != player.Identity)
-                        AddSourceHealing(player, effects, ClemencyHealing / 2);
-                    ChangeMp(player, -mpCost);
+                        main.AddHeal(target, ClemencyHealing / 2, atSource: true);
+                    ChangeMp(player, -clemencyCost);
                     ConsumeHolySpellProc(player, request);
                     break;
                 case ActionId.圣灵:
-                    if (!TryGetEnemySpell(player, request, out target, out mpCost))
-                        return true;
+                    if (!TryGetEnemySpell(player, request, out target, out var spiritCost))
+                        return false;
 
-                    AddDamage(effects, request);
-                    AddSourceHealing(player, effects, SpellHealing);
-                    ChangeMp(player, -mpCost);
+                    main.AddDamage(target, WeaponAttackType);
+                    main.AddHeal(target, SpellHealing, atSource: true);
+                    ChangeMp(player, -spiritCost);
                     ConsumeHolySpellProc(player, request);
                     break;
                 case ActionId.圣环:
-                    if (!TryGetMpCost(player, request, out mpCost))
-                        return true;
+                    if (!TryGetMpCost(player, request, out var circleCost))
+                        return false;
 
-                    areaHits = AddAreaDamage(player, request);
-                    if (areaHits.Length != 0)
-                        AddSourceHealing(player, areaHits[0].Effects, SpellHealing);
-                    ChangeMp(player, -mpCost);
+                    var circleTargets = GetAreaEnemyTargets(player, request);
+                    main.AddDamage(circleTargets, WeaponAttackType);
+                    if (circleTargets.Length != 0)
+                        main.AddHeal(circleTargets[0], SpellHealing, atSource: true);
+                    ChangeMp(player, -circleCost);
                     ConsumeHolySpellProc(player, request);
                     break;
                 case ActionId.悔罪:
-                    if (!TryGetEnemySpell(player, request, out target, out mpCost) ||
-                        !RequireStatus(player, request, StatusId.悔罪预备))
-                        return true;
-
-                    areaHits = AddAreaDamage(player, request, target);
-                    AddSourceHealing(player, areaHits[0].Effects, SpellHealing);
-                    ChangeMp(player, -mpCost);
-                    ConsumeStatusStack(player, StatusId.安魂祈祷);
-                    RemoveStatus(player, StatusId.悔罪预备);
-                    Set悔罪ComboStep(player, 1);
-                    break;
+                    return Build悔罪Combo(main, expectedStep: 0, nextStep: 1);
                 case ActionId.信念之剑:
-                    if (!TryGetEnemySpell(player, request, out target, out mpCost) ||
-                        !Require悔罪ComboStep(player, request, 1))
-                        return true;
-
-                    areaHits = AddAreaDamage(player, request, target);
-                    AddSourceHealing(player, areaHits[0].Effects, SpellHealing);
-                    ChangeMp(player, -mpCost);
-                    ConsumeStatusStack(player, StatusId.安魂祈祷);
-                    Set悔罪ComboStep(player, 2);
-                    break;
+                    return Build悔罪Combo(main, expectedStep: 1, nextStep: 2);
                 case ActionId.真理之剑:
-                    if (!TryGetEnemySpell(player, request, out target, out mpCost) ||
-                        !Require悔罪ComboStep(player, request, 2))
-                        return true;
-
-                    areaHits = AddAreaDamage(player, request, target);
-                    AddSourceHealing(player, areaHits[0].Effects, SpellHealing);
-                    ChangeMp(player, -mpCost);
-                    ConsumeStatusStack(player, StatusId.安魂祈祷);
-                    Set悔罪ComboStep(player, 3);
-                    break;
+                    return Build悔罪Combo(main, expectedStep: 2, nextStep: 3);
                 case ActionId.英勇之剑:
-                    if (!TryGetEnemySpell(player, request, out target, out mpCost) ||
-                        !Require悔罪ComboStep(player, request, 3))
-                        return true;
-
-                    areaHits = AddAreaDamage(player, request, target);
-                    AddSourceHealing(player, areaHits[0].Effects, SpellHealing);
-                    ChangeMp(player, -mpCost);
-                    ConsumeStatusStack(player, StatusId.安魂祈祷);
-                    AddSourceStatus(player, areaHits[0].Effects, StatusId.荣耀之剑预备, 30);
-                    Set悔罪ComboStep(player, 0);
-                    break;
+                    return Build悔罪Combo(main, expectedStep: 3, nextStep: 0);
                 case ActionId.荣耀之剑:
                     if (!TryGetEnemy(player, request, out target) || !RequireStatus(player, request, StatusId.荣耀之剑预备))
-                        return true;
+                        return false;
 
-                    areaHits = AddAreaDamage(player, request, target);
-                    consumeAfterResult = StatusId.荣耀之剑预备;
+                    main.AddDamage(GetAreaEnemyTargets(player, request, target), WeaponAttackType);
+                    main.AfterResolution = () => RemoveStatus(player, StatusId.荣耀之剑预备);
                     break;
                 case ActionId.神圣领域:
-                    AddSelfStatus(player, effects, StatusId.神圣领域, 10);
+                    main.AddStatus(player, StatusId.神圣领域, 10);
                     break;
                 case ActionId.壁垒:
-                    AddSourceStatus(player, effects, StatusId.壁垒, 10, effectParam: 100);
+                    main.AddStatus(player, StatusId.壁垒, 10, effectParam: 100, atSource: true);
                     break;
                 case ActionId.武装戍卫:
-                    var passage = ActionArea.Cone(GetAction(request).EffectRange, 120);
-                    Action refreshPassage = () => RefreshPassage(player, passage);
-                    _武装戍卫.ApplyAfterAction(player, effects, 18, refreshPassage,
-                        interval: 1, param: 0x1444, effectParam: 100, onApply: refreshPassage);
+                    var area = ActionArea.Cone(GetAction(request).EffectRange, 120);
+                    Action refresh武装戍卫 = () => Refresh武装戍卫(player, area);
+                    _武装戍卫.ApplyAfterAction(player, main.EffectsFor(player), 18, refresh武装戍卫,
+                        interval: 1, param: 0x1444, effectParam: 100, onApply: refresh武装戍卫);
                     break;
                 case ActionId.极致防御:
-                    AddSelfStatus(player, effects, StatusId.极致防御, 15, effectParam: 0xD8);
-                    AddSelfStatus(player, effects, StatusId.极致护盾, 15, breaksOnDamage: true);
+                    main.AddStatus(player, StatusId.极致防御, 15, effectParam: 0xD8);
+                    main.AddStatus(player, StatusId.极致护盾, 15, breaksOnDamage: true);
                     break;
                 case ActionId.圣光幕帘:
-                    areaHits = CreateHits(GetPartyInRange(player, request));
-                    foreach (var hit in areaHits)
-                    {
-                        AddTargetStatus(player, hit.Target, hit.Effects, StatusId.圣光幕帘, 30, breaksOnDamage: true);
-                        AddHealing(hit.Target, hit.Effects, SpellHealing);
-                    }
+                    var party = GetPartyInRange(player, request).ToArray();
+                    main.AddStatus(party, StatusId.圣光幕帘, 30, breaksOnDamage: true);
+                    main.AddHeal(party, SpellHealing);
                     break;
                 case ActionId.钢铁信念:
-                    AddSelfStatus(player, effects, StatusId.钢铁信念, 0, effectParam: 40);
+                    main.AddStatus(player, StatusId.钢铁信念, 0, effectParam: 40);
                     break;
                 case ActionId.解除钢铁信念:
-                    RemoveSourceStatus(player, effects, StatusId.钢铁信念);
+                    RemoveSourceStatus(player, main.EffectsFor(player), StatusId.钢铁信念);
                     break;
                 case ActionId.圣盾阵:
                     if (!TrySpendOath(player, request))
-                        return true;
+                        return false;
 
-                    AddSourceStatus(player, effects, StatusId.圣盾阵, 8, effectParam: 0xF1);
-                    AddSourceStatus(player, effects, StatusId.骑士的坚守, 4, effectParam: 0xF1);
-                    AddSourceStatus(player, effects, StatusId.骑士的加护, 12);
+                    main.AddStatus(player, StatusId.圣盾阵, 8, effectParam: 0xF1, atSource: true);
+                    main.AddStatus(player, StatusId.骑士的坚守, 4, effectParam: 0xF1, atSource: true);
+                    main.AddStatus(player, StatusId.骑士的加护, 12, atSource: true);
                     break;
                 case ActionId.干预:
                     if (!TryGetPartyTarget(player, request, out target) || !TrySpendOath(player, request))
-                        return true;
+                        return false;
 
                     // 铁壁或极致防御生效时，干预减伤由 10% 增至 20%。
-                    var enhancedIntervention = 
-                        HasStatus(player, GeneralActions.StatusId.铁壁) ||
-                        HasStatus(player, StatusId.极致防御);
-                    AddTargetStatus(player, target, effects, StatusId.干预, 8,
-                        effectParam: enhancedIntervention ? (byte)0xEC : (byte)0xF6);
-                    AddTargetStatus(player, target, effects, StatusId.骑士的坚守, 4, effectParam: 0xF6);
-                    AddTargetStatus(player, target, effects, StatusId.骑士的加护, 12);
+                    var enhanced = HasStatus(player, GeneralActions.StatusId.铁壁) || HasStatus(player, StatusId.极致防御);
+                    main.AddStatus(target, StatusId.干预, 8, effectParam: enhanced ? (ushort)0xEC : (ushort)0xF6);
+                    main.AddStatus(target, StatusId.骑士的坚守, 4, effectParam: 0xF6);
+                    main.AddStatus(target, StatusId.骑士的加护, 12);
                     break;
                 case ActionId.保护:
                     if (!TryGetPartyTarget(player, request, out target) || !TrySpendOath(player, request))
-                        return true;
+                        return false;
 
-                    AddTargetStatus(player, target, effects, StatusId.被保护, 12);
-                    AddSourceStatus(player, effects, StatusId.保护, 12);
+                    main.AddStatus(target, StatusId.被保护, 12);
+                    main.AddStatus(target, StatusId.保护, 12, atSource: true);
                     break;
                 default:
-                    return false;
+                    return null;
             }
 
-            ResolvePlayerAction(player, request, target, effects, areaHits);
-            if (consumeAfterResult != 0)
-                RemoveStatus(player, consumeAfterResult);
+            main.AnimationTarget = target;
             return true;
         }
 
-        private static void AddDamage(List<ActionEffect> effects, ActionRequest request)
-            => PlayerActionRules.AddDamage(effects, request, WeaponAttackType);
+        private static bool Build赎罪Combo(ActionEffects packet, StatusId required, StatusId next = 0)
+        {
+            var player = packet.Caster;
+            var request = packet.Request;
+            if (!TryGetEnemy(player, request, out var target) || !RequireStatus(player, request, required))
+                return false;
 
-        private static (Character Target, List<ActionEffect> Effects)[] AddAreaDamage(Character player,
-            ActionRequest request, Character selectedTarget = null)
-            => PlayerActionRules.AddAreaDamage(player, request, WeaponAttackType, selectedTarget: selectedTarget);
+            packet.AnimationTarget = target;
+            packet.AddDamage(target, WeaponAttackType);
+            packet.AddMpRecovery(target, 400);
+            if (next != 0)
+                packet.AddStatus(target, next, 30, atSource: true);
+            packet.AfterResolution = () => RemoveStatus(player, required);
+            return true;
+        }
 
-        private static void RefreshPassage(Character player, ActionArea passage)
+        private bool Build悔罪Combo(ActionEffects packet, byte expectedStep, byte nextStep)
+        {
+            var player = packet.Caster;
+            var request = packet.Request;
+            if (!TryGetEnemySpell(player, request, out var target, out var mpCost))
+                return false;
+            if (expectedStep == 0 ? !RequireStatus(player, request, StatusId.悔罪预备)
+                : !Require悔罪ComboStep(player, request, expectedStep))
+                return false;
+
+            packet.AnimationTarget = target;
+            packet.AddDamage(GetAreaEnemyTargets(player, request, target), WeaponAttackType);
+            packet.AddHeal(target, SpellHealing, atSource: true);
+            ChangeMp(player, -mpCost);
+            ConsumeStatusStack(player, StatusId.安魂祈祷);
+            if (expectedStep == 0)
+                RemoveStatus(player, StatusId.悔罪预备);
+            if (nextStep == 0)
+                packet.AddStatus(target, StatusId.荣耀之剑预备, 30, atSource: true);
+            Set悔罪ComboStep(player, nextStep);
+            return true;
+        }
+
+        private static void Refresh武装戍卫(Character player, ActionArea area)
         {
             var origin = player.Pos;
             var rearHeading = player.Heading + (float)Math.PI;
             foreach (var member in GetPartyCandidates(player))
-                if (member.Identity != player.Identity && passage.Contains(member.Pos, origin, rearHeading))
+                if (member.Identity != player.Identity && area.Contains(member.Pos, origin, rearHeading))
                     ApplyStatus(member, StatusId.武装, 5, source: player);
         }
 

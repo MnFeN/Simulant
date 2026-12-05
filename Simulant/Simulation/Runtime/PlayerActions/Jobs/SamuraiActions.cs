@@ -79,13 +79,17 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
             new Dictionary<(ActionId, StatusId), StatusDelayInfo>
             {
-                [(ActionId.士风, StatusId.风花)] = 0.80f,
-                [(ActionId.月光, StatusId.风月)] = 0.77f,
-                [(ActionId.必杀剑_夜天, StatusId.燕飞效果提高)] = 0.45f,
-                [(ActionId.明镜止水, StatusId.明镜止水)] = 0.75f,
-                [(ActionId.明镜止水, StatusId.天道)] = 0.75f,
-                [(ActionId.天道五剑, StatusId.燕回返预备_天道五剑)] = 0.35f,
-                [(ActionId.天道雪月花, StatusId.燕回返预备_天道雪月花)] = 1.02f,
+                [(ActionId.纷乱雪月花, StatusId.燕回返预备_雪月花)] = 0,
+                [(ActionId.天下五剑, StatusId.燕回返预备_五剑)] = 0,
+                [(ActionId.必杀剑_夜天, StatusId.燕飞效果提高)] = 0,
+                [(ActionId.心眼, StatusId.心眼)] = 0,
+                [(ActionId.明镜止水, StatusId.明镜止水)] = 0,
+                [(ActionId.明镜止水, StatusId.天道)] = 0,
+                [(ActionId.意气冲天, StatusId.奥义斩浪预备)] = 0,
+                [(ActionId.意气冲天, StatusId.残心预备)] = 0,
+                [(ActionId.天眼通, StatusId.天眼通)] = 0,
+                [(ActionId.天道五剑, StatusId.燕回返预备_天道五剑)] = 0,
+                [(ActionId.天道雪月花, StatusId.燕回返预备_天道雪月花)] = 0
             };
 
         protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
@@ -120,9 +124,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 _风花.Clear();
         }
 
-        internal override bool TryHandleAction(ActionRequest request)
+        internal override bool TryHandleAction(Character player, ActionRequest request)
         {
-            var player = PluginHost.Instance.EntityProvider.GetMyself();
             var target = player;
             var effects = new List<ActionEffect>();
             (Character Target, List<ActionEffect> Effects)[] hits = null;
@@ -384,8 +387,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         private void Add风花(Character player, List<ActionEffect> effects)
         {
             var haste = player.Level >= 78 ? 13 : 10;
-            AddSourceStatus(player, effects, StatusId.风花, 40, effectParam: unchecked((byte)-haste));
-            _风花.Apply(player, haste);
+            AddSourceStatus(player, effects, StatusId.风花, 40, effectParam: unchecked((byte)-haste),
+                onApply: () => _风花.Apply(player, haste));
         }
 
         private void AddSen(List<ActionEffect> effects, SenFlags flag)

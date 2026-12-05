@@ -104,27 +104,19 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         private ActionId? _亚灵神Action;
         private Character _lastEnemy;
-        private (ActionId Action, Character Target)? _pending迸发;
+        private (ActionId Action, Character Target, double ResolveAt)? _pending迸发;
         private int _summonSequence;
 
         protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
             new Dictionary<(ActionId, StatusId), StatusDelayInfo>
             {
-                [(ActionId.能量吸收, StatusId.毁绝预备)] = 1.03f,
-                [(ActionId.能量抽取, StatusId.毁绝预备)] = 1.02f,
-                [(ActionId.不死鸟之翼, StatusId.不死鸟之翼)] = (0.92f, true),
-                [(ActionId.灼热之光, StatusId.灼热之光)] = (0, false),
-                [(ActionId.灼热之光, StatusId.灼热之闪预备)] = 0.80f,
-                [(ActionId.苏生之炎, StatusId.苏生之炎)] = 1.03f,
-                [(ActionId.黄宝石灾变, StatusId.山崩预备)] = 0.53f,
-                [(ActionId.深红旋风, StatusId.深红强袭预备)] = 0.83f,
-                [(ActionId.螺旋气流, StatusId.螺旋气流)] = 1.02f,
-                [(ActionId.火神召唤II, StatusId.深红旋风预备)] = 1.02f,
-                [(ActionId.风神召唤II, StatusId.螺旋气流预备)] = 1.02f,
+                [(ActionId.能量吸收, StatusId.毁绝预备)] = 0,
+                [(ActionId.能量抽取, StatusId.毁绝预备)] = 0,
+                [(ActionId.不死鸟之翼, StatusId.不死鸟之翼)] = true,
+                [(ActionId.灼热之光, StatusId.灼热之光)] = 0,
+                [(ActionId.灼热之光, StatusId.灼热之闪预备)] = 0,
                 [(ActionId.宝石兽守护之光, StatusId.守护之光)] = 0,
-                [(ActionId.烈日龙神召唤, StatusId.日光普照预备)] = 0.77f,
-
-                // 土神召唤II暂无可配对的状态生效样本。
+                [(ActionId.烈日龙神召唤, StatusId.日光普照预备)] = 0
             };
 
         protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
@@ -172,9 +164,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             ++_summonSequence;
         }
 
-        internal override bool TryHandleAction(ActionRequest request)
+        internal override bool TryHandleAction(Character player, ActionRequest request)
         {
-            var player = PluginHost.Instance.EntityProvider.GetMyself();
             var action = (ActionId)request.ActionId;
             var target = player;
             var effects = new List<ActionEffect>();
@@ -194,9 +185,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     if (!Require宝石兽(player, request, out var carbuncle))
                         return true;
                     effects.Add(new ActionEffect { Type = 0x3D });
-                    ResolvePlayerAction(player, request, player, effects);
+                    var 守护之光判定 = ResolvePlayerAction(player, request, player, effects);
                     // 国服 7.58 回放中，主人技能结算至宝石兽结算的中位数约为 0.14 秒。
-                    Entities.Scheduler.ScheduleAfter(0.14, () => Resolve守护之光(player, carbuncle), "宝石兽发动守护之光");
+                    Entities.Scheduler.Schedule(守护之光判定 + 0.1405, () => Resolve守护之光(player, carbuncle), "宝石兽发动守护之光");
                     return true;
                 case ActionId.灼热之光:
                     hits = CreateHits(GetPartyInRange(player, request));
@@ -268,14 +259,16 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     if (!Require宝石兽(player, request, out _) || !TryGetEnemy(player, request, out target))
                         return true;
                     ClearAttunement(player);
-                    Summon亚灵神(player, target, action);
                     if (action == ActionId.龙神召唤)
                         AddGaugeEffect(effects, 202, 0);
                     AddGaugeEffect(effects, 157, 0);
                     AddGaugeEffect(effects, 265, 0);
                     if (action == ActionId.烈日龙神召唤)
                         AddSourceStatus(player, effects, StatusId.日光普照预备, 30);
-                    break;
+                    _lastEnemy = target;
+                    var 亚灵神判定 = ResolvePlayerAction(player, request, target, effects);
+                    Summon亚灵神(player, target, action, 亚灵神判定);
+                    return true;
                 case ActionId.死星核爆:
                 case ActionId.烈日核爆:
                     if (!TryGetEnemy(player, request, out target))
@@ -292,14 +285,17 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         action == ActionId.不死鸟迸发 ? ActionId.天启 : ActionId.众生离绝;
                     effects.Add(new ActionEffect { Type = 0x3D });
                     AddWeaponCombo(effects, action);
-                    ResolvePlayerAction(player, request, target, effects);
+                    var 迸发判定 = ResolvePlayerAction(player, request, target, effects);
+                    // 国服 7.58 主人迸发至宠物结算的配对中位数。
+                    var 迸发延迟 = action == ActionId.龙神迸发 ? 0.7675 : action == ActionId.不死鸟迸发 ? 0.101 : 0.783;
+                    var 迸发时刻 = 迸发判定 + 迸发延迟;
                     if (_亚灵神Action.HasValue)
                     {
                         var summon = Entities.GetPlayerPet(player).Actor;
                         if (summon != null)
-                            ResolvePetAttack(summon, target, 迸发Attack, WeaponAttackType, 50);
+                            Queue迸发(summon, target, 迸发Attack, 迸发时刻);
                         else
-                            _pending迸发 = (迸发Attack, target);
+                            _pending迸发 = (迸发Attack, target, 迸发时刻);
                     }
                     return true;
                 case ActionId.火神召唤II:
@@ -326,9 +322,11 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         AddSourceStatus(player, effects, StatusId.深红旋风预备, 0);
                     else if (element == Attunement.风)
                         AddSourceStatus(player, effects, StatusId.螺旋气流预备, 0);
-                    SummonElement(player, target, element);
                     AddWeaponCombo(effects, action);
-                    break;
+                    _lastEnemy = target;
+                    var 宝石召唤判定 = ResolvePlayerAction(player, request, target, effects);
+                    Summon宝石神(player, target, element, 宝石召唤判定);
+                    return true;
                 case ActionId.红宝石之仪:
                 case ActionId.黄宝石之仪:
                 case ActionId.绿宝石之仪:
@@ -388,13 +386,13 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         return true;
                     hits = CreateHits(GetPartyInRange(player, request));
                     foreach (var hit in hits)
-                        AddHealing(hit.Target, hit.Effects, 12500);
+                        AddHealing(hit.Effects, 12500);
                     RemoveStatus(player, StatusId.日光普照预备);
                     break;
                 case ActionId.苏生之炎:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))
                         return true;
-                    AddHealing(target, effects, 10000);
+                    AddHealing(effects, 10000);
                     AddTargetStatus(player, target, effects, StatusId.苏生之炎, 30, effectParam: 75);
                     AddWeaponCombo(effects, action);
                     ObserveStatus(target, StatusId.苏生之炎, player,
@@ -411,7 +409,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true) ||
                         !TryGetMpCost(player, request, out mpCost))
                         return true;
-                    AddHealing(target, effects, 10000);
+                    AddHealing(effects, 10000);
                     AddWeaponCombo(effects, action);
                     break;
                 case ActionId.复生:
@@ -464,7 +462,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             ReplacePet(player, 13498, 10261, 宝石兽PetSheetId);
         }
 
-        private void Summon亚灵神(Character player, Character target, ActionId action)
+        private void Summon亚灵神(Character player, Character target, ActionId action, double resolvedAt)
         {
             var gauge = GetGauge();
             var flags = gauge.AetherFlags.Get();
@@ -504,13 +502,13 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             ReplacePet(player, baseId, nameId, petId, pet =>
             {
                 if (action == ActionId.不死鸟召唤)
-                    Apply不死鸟之翼(player, pet);
+                    Entities.Scheduler.Schedule(resolvedAt + 1.034, () => Apply不死鸟之翼(player, pet), "不死鸟发动不死鸟之翼");
 
                 var pending = _pending迸发;
                 if (pending.HasValue)
                 {
                     _pending迸发 = null;
-                    ResolvePetAttack(pet, pending.Value.Target, pending.Value.Action, WeaponAttackType, 50);
+                    Queue迸发(pet, pending.Value.Target, pending.Value.Action, pending.Value.ResolveAt);
                 }
 
                 for (var delay = 1.5; delay < duration; delay += 3)
@@ -524,15 +522,20 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             }, duration, next);
         }
 
-        private void SummonElement(Character player, Character target, Attunement element)
+        private static void Queue迸发(SimActor pet, Character target, ActionId action, double time)
+            => Entities.Scheduler.Schedule(time, () => ResolvePetAttack(pet, target, action, WeaponAttackType, 50), "结算亚灵神迸发");
+
+        private void Summon宝石神(Character player, Character target, Attunement element, double resolvedAt)
         {
             var baseId = element == Attunement.火 ? 13505u : element == Attunement.土 ? 13507u : 13506u;
             var nameId = element == Attunement.火 ? 10262u : element == Attunement.土 ? 10264u : 10263u;
             var attack = element == Attunement.火 ? ActionId.地狱之火炎 :
                 element == Attunement.土 ? ActionId.大地之怒 : ActionId.大气爆发;
             var petId = (byte)(29 + (byte)element);
+            // 二阶宝石神以主人包为起点，火神 2101 ms，土神和风神 2102 ms。
+            var attackAt = resolvedAt + (element == Attunement.火 ? 2.101 : 2.102);
             ReplacePet(player, baseId, nameId, petId, pet =>
-                Entities.Scheduler.ScheduleAfter(1.9, () => ResolvePetAttack(pet, target, attack, WeaponAttackType, 50),
+                Entities.Scheduler.Schedule(attackAt, () => ResolvePetAttack(pet, target, attack, WeaponAttackType, 50),
                     "宝石召唤物攻击"), duration: 3);
         }
 
@@ -575,6 +578,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         private void Resolve守护之光(Character player, SimActor carbuncle)
         {
+            if (!carbuncle.IsActive || !player.IsAlive || player.HP == 0)
+                return;
+
             Entities.CollectActionStatuses(null, this, () =>
             {
                 var shield = Entities.SetActionStatus(carbuncle, Entities.Attach(player),
@@ -586,8 +592,11 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         private void Apply不死鸟之翼(Character player, SimActor pet)
         {
+            if (!pet.IsActive || !player.IsAlive || player.HP == 0)
+                return;
+
             var area = ActionArea.Circle(15);
-            var hits = CreateHits(GetPartyCandidates(player).Where(member => area.Contains(member.Pos, pet.Pos, 0)));
+            var hits = CreateHits(GetPartyInRange(player, area, pet.Pos));
             Entities.CollectActionStatuses(null, this, () =>
             {
                 foreach (var hit in hits)

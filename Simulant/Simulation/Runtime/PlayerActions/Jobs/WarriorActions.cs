@@ -77,18 +77,16 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             {
                 [(ActionId.战栗, StatusId.战栗)] = 0,
                 [(ActionId.死斗, StatusId.死斗)] = 0,
-                [(ActionId.暴风碎, StatusId.战场风暴)] = 1.65f,
-                [(ActionId.守护, StatusId.守护)] = 0.37f,
-                [(ActionId.战嚎, StatusId.原初的混沌)] = 0.53f,
+                [(ActionId.暴风碎, StatusId.战场风暴)] = 0,
+                [(ActionId.战嚎, StatusId.原初的混沌)] = 0,
                 [(ActionId.裂石飞环, StatusId.原初的搏动)] = 0,
-                [(ActionId.地毁人亡, StatusId.原初的搏动)] = 0,
-                [(ActionId.摆脱, StatusId.摆脱)] = (0, false),
-                [(ActionId.摆脱, StatusId.持续摆脱)] = (0, false),
-                [(ActionId.原初的解放, StatusId.原初的解放)] = 0.77f,
-                [(ActionId.原初的解放, StatusId.蛮荒崩裂预备)] = 0.77f,
-                [(ActionId.原初的解放, StatusId.原初的觉悟)] = 0.77f,
-                [(ActionId.秘银暴风, StatusId.战场风暴)] = 0.52f,
-                [(ActionId.蛮荒崩裂, StatusId.尽毁预备)] = 1.17f,
+                [(ActionId.摆脱, StatusId.摆脱)] = 0,
+                [(ActionId.摆脱, StatusId.持续摆脱)] = 0,
+                [(ActionId.原初的解放, StatusId.原初的解放)] = 0,
+                [(ActionId.原初的解放, StatusId.原初的觉悟)] = 0,
+                [(ActionId.原初的解放, StatusId.蛮荒崩裂预备)] = 0,
+                [(ActionId.秘银暴风, StatusId.战场风暴)] = 0,
+                [(ActionId.蛮荒崩裂, StatusId.尽毁预备)] = 0
             };
 
         protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
@@ -107,9 +105,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         {
         }
 
-        internal override bool TryHandleAction(ActionRequest request)
+        internal override bool TryHandleAction(Character player, ActionRequest request)
         {
-            var player = PluginHost.Instance.EntityProvider.GetMyself();
             var target = player;
             var effects = new List<ActionEffect>();
             (Character Target, List<ActionEffect> Effects)[] hits = null;
@@ -139,7 +136,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     if (HasCombo(ActionId.凶残裂))
                     {
                         AddBeastGauge(effects, 20);
-                        AddSourceHealing(player, effects, 6250);
+                        AddHealing(effects, 6250, atSource: true);
                         AddWeaponCombo(effects, action, comboSucceeded: true);
                     }
                     break;
@@ -232,11 +229,11 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     AddSourceStatus(player, effects, StatusId.死斗, 10);
                     break;
                 case ActionId.战栗:
-                    AddSourceHealing(player, effects, (ushort)Math.Min(ushort.MaxValue, player.MaxHP / 5));
+                    AddHealing(effects, (ushort)Math.Min(ushort.MaxValue, player.MaxHP / 5), atSource: true);
                     AddSourceStatus(player, effects, StatusId.战栗, 10);
                     break;
                 case ActionId.泰然自若:
-                    AddSourceHealing(player, effects, 30000);
+                    AddHealing(effects, 30000, atSource: true);
                     AddHoTDoT(player, player, effects, StatusId.泰然自若, 15, 5000, isHealing: true);
                     break;
                 case ActionId.戮罪:

@@ -188,12 +188,17 @@ namespace Simulant.Simulation.Runtime
                 CancelCast();
         }
 
-        internal void StopActiveCast(bool interruptibleOnly = false)
+        internal bool StopActiveCast(bool interruptibleOnly = false)
         {
             lock (_castGate)
-                if (_cast != null && (!interruptibleOnly || _cast.Interruptible) &&
-                    Manager.Scheduler.ElapsedSeconds < _cast.EndsAt)
-                    CancelCast();
+            {
+                if (_cast == null || (interruptibleOnly && !_cast.Interruptible) ||
+                    Manager.Scheduler.ElapsedSeconds >= _cast.EndsAt)
+                    return false;
+
+                CancelCast();
+                return true;
+            }
         }
 
         /// <summary>技能表包含结算前的 0.3 秒间隔；显式传入的网络咏唱时长不再扣除。</summary>

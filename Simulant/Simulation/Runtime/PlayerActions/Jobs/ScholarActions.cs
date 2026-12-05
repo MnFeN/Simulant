@@ -112,30 +112,26 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             {
                 [(ActionId.鼓舞激励之策, StatusId.鼓舞)] = 0,
                 [(ActionId.鼓舞激励之策, StatusId.激励)] = 0,
-                [(ActionId.士气高扬之策, StatusId.鼓舞)] = (0, false),
-                [(ActionId.仙光的低语_宠物, StatusId.仙光的低语)] = (0.90f, true), // 偏离飘字动画预测（1.13 s）
-                [(ActionId.异想的幻光_宠物, StatusId.异想的幻光)] = (0.80f, true), // 偏离飘字动画预测（1.20 s）
-                [(ActionId.展开战术, StatusId.鼓舞)] = (0.90f, true), // 偏离飘字动画预测（0.73 s）
-                [(ActionId.深谋远虑之策, StatusId.深谋远虑之策)] = 0.80f,
-                [(ActionId.连环计, StatusId.连环计)] = 0.80f,
-                [(ActionId.连环计, StatusId.埋伏之毒预备)] = 0.80f,
-                [(ActionId.异想的融光, StatusId.异想的融光)] = 0.71f,
-                [(ActionId.慰藉_宠物, StatusId.炽天的幕帘)] = (0, false),
+                [(ActionId.士气高扬之策, StatusId.鼓舞)] = 0,
+                [(ActionId.仙光的低语_宠物, StatusId.仙光的低语)] = true,
+                [(ActionId.异想的幻光_宠物, StatusId.异想的幻光)] = true,
+                [(ActionId.展开战术, StatusId.鼓舞)] = true,
+                [(ActionId.应急战术, StatusId.应急战术)] = 0,
+                [(ActionId.连环计, StatusId.埋伏之毒预备)] = 0,
+                [(ActionId.秘策, StatusId.秘策)] = 0,
+                [(ActionId.慰藉_宠物, StatusId.炽天的幕帘)] = 0,
                 [(ActionId.炽天的幕帘, StatusId.炽天的幕帘)] = 0,
-                [(ActionId.天使的低语, StatusId.天使的低语)] = (1.02f, true),
-                [(ActionId.炽天的幻光, StatusId.炽天的幻光)] = (1.05f, true),
-                [(ActionId.猛毒菌, StatusId.猛毒菌)] = 1.14f,
-                [(ActionId.生命回生法, StatusId.生命回生法)] = 0.75f,
-                [(ActionId.疾风怒涛之计, StatusId.怒涛之计)] = (0.63f, true),
-                [(ActionId.疾风怒涛之计, StatusId.疾风之计)] = (0.63f, true),
-                [(ActionId.埋伏之毒, StatusId.埋伏之毒)] = (1.29f, false),
-                [(ActionId.意气轩昂之策, StatusId.鼓舞)] = (0, false),
-                [(ActionId.炽天附体, StatusId.炽天附体)] = 1.60f,
+                [(ActionId.天使的低语, StatusId.天使的低语)] = true,
+                [(ActionId.炽天的幻光, StatusId.炽天的幻光)] = true,
+                [(ActionId.疾风怒涛之计, StatusId.怒涛之计)] = 0,
+                [(ActionId.疾风怒涛之计, StatusId.疾风之计)] = 0,
+                [(ActionId.埋伏之毒, StatusId.埋伏之毒)] = true,
+                [(ActionId.意气轩昂之策, StatusId.鼓舞)] = 0,
+                [(ActionId.炽天附体, StatusId.炽天附体)] = 0,
                 [(ActionId.显灵之章, StatusId.鼓舞)] = 0,
                 [(ActionId.显灵之章, StatusId.激励)] = 0,
-                [(ActionId.降临之章, StatusId.鼓舞)] = (0, false),
-
-                // 毒菌暂无可配对的状态生效样本。
+                [(ActionId.降临之章, StatusId.鼓舞)] = 0,
+                [(ActionId.应急战术_炽天附体, StatusId.应急战术)] = 0
             };
 
         protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
@@ -172,7 +168,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         internal override void OnPetDismissed()
         {
             var player = PluginHost.Instance.EntityProvider.GetMyself();
-            EndUnion(player);
+            End异想的融光(player);
         }
 
         internal override void OnUpdate(Character player)
@@ -197,7 +193,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             Entities.CollectActionStatuses(null, this, () =>
             {
                 var effects = new List<ActionEffect>();
-                AddHealing(member, effects, seraph ? 4500u : 3750u);
+                AddHealing(effects, seraph ? 4500u : 3750u);
                 if (seraph)
                     AddTargetStatus(player, member, effects, StatusId.炽天的幕帘, 30, effectParam: 4500, breaksOnDamage: true);
                 AddWeaponCombo(effects, action);
@@ -205,13 +201,12 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             });
         }
 
-        internal override bool TryHandleAction(ActionRequest request)
+        internal override bool TryHandleAction(Character player, ActionRequest request)
         {
             var action = (ActionId)request.ActionId;
             if (!Enum.IsDefined(typeof(ActionId), action))
                 return false;
 
-            var player = PluginHost.Instance.EntityProvider.GetMyself();
             var target = player;
             var effects = new List<ActionEffect>();
             (Character Target, List<ActionEffect> Effects)[] hits = null;
@@ -223,7 +218,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             if (!free && GetAction(request).ActionCategory.RowId == 2 && !TryGetMpCost(player, request, out mpCost))
                 return true;
 
-            Action petAction = null;
+            Action<double> petAction = null;
             switch (action)
             {
                 case ActionId.毁灭:
@@ -263,26 +258,27 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     if (!TryGetEnemy(player, request, out target) || !RequireStatus(player, request, StatusId.埋伏之毒预备))
                         return true;
                     var area = ActionArea.FromAction(action);
-                    hits = CreateHits(GetAreaEnemies(area, target.Pos));
+                    var poisonOrigin = target.Pos;
+                    hits = CreateHits(GetAreaEnemies(area, poisonOrigin), poisonOrigin);
                     foreach (var hit in hits)
                         AddHoTDoT(player, hit.Target, hit.Effects, StatusId.埋伏之毒, 15, 10000);
                     RemoveStatus(player, StatusId.埋伏之毒预备);
                     break;
                 case ActionId.以太超流:
                     GetGauge().Aetherflow.Set(3);
-                    AddMpRecovery(player, effects, (ushort)(player.MaxMp / 5));
+                    AddMpRecovery(effects, (ushort)(player.MaxMp / 5));
                     break;
                 case ActionId.能量吸收:
                     if (!TryGetEnemy(player, request, out target) || !SpendFlow(player, request))
                         return true;
                     AddDamage(effects, request, WeaponAttackType);
-                    AddSourceHealing(player, effects, 2500);
+                    AddHealing(effects, 2500, atSource: true);
                     AddFairyGauge(player, effects);
                     break;
                 case ActionId.生命活性法:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true) || !SpendFlow(player, request))
                         return true;
-                    AddHealing(target, effects, 15000);
+                    AddHealing(effects, 15000);
                     AddFairyGauge(player, effects);
                     break;
                 case ActionId.不屈不挠之策:
@@ -291,7 +287,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     hits = CreateHits(GetPartyInRange(player, request));
                     foreach (var hit in hits)
                     {
-                        AddHealing(hit.Target, hit.Effects, free ? 15000u : 10000u);
+                        AddHealing(hit.Effects, free ? 15000u : 10000u);
                         if (hit.Target.Identity == player.Identity)
                             AddFairyGauge(player, hit.Effects);
                     }
@@ -322,7 +318,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))
                         return true;
                     if (action == ActionId.医术)
-                        AddHealing(target, effects, HealingAmount(player, 11250));
+                        AddHealing(effects, HealingAmount(player, 11250));
                     else
                     {
                         var amount = HealingAmount(player, action == ActionId.显灵之章 ? 9000u : 7500u, free);
@@ -353,9 +349,10 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     }
                     var duration = galv.RemainingTime;
                     var center = target;
-                    hits = CreateHits(GetPartyInRange(player, request, center.Pos)
-                        .Where(member => member.Identity != center.Identity));
-                    foreach (var hit in hits)
+                    // 原盾目标占首槽，其余目标从下一槽开始附加鼓舞。
+                    hits = CreateHits(GetPartyInRange(player, request, center.Pos, firstTarget: center));
+                    hits[0].Effects.Add(new ActionEffect { Type = 0x09 });
+                    foreach (var hit in hits.Skip(1))
                         AddTargetStatus(player, hit.Target, hit.Effects, StatusId.鼓舞, duration, breaksOnDamage: true);
                     break;
                 case ActionId.应急战术:
@@ -376,7 +373,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         player.RejectActionResult(request, 572);
                         return true;
                     }
-                    EndUnion(player);
+                    End异想的融光(player);
                     SummonFairy(player);
                     AddGaugeEffect(effects, 157, 0);
                     AddWeaponCombo(effects, action);
@@ -384,7 +381,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.转化:
                     if (!RequirePet(player, request, out var fairy, FairyPet))
                         return true;
-                    EndUnion(player);
+                    End异想的融光(player);
                     Entities.DismissPet(fairy);
                     GetGauge().Aetherflow.Set(3);
                     AddSelfStatus(player, effects, StatusId.转化, 30, effectParam: 20);
@@ -393,7 +390,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.炽天召唤:
                     if (!RequirePet(player, request, out var currentFairy, FairyPet))
                         return true;
-                    EndUnion(player);
+                    End异想的融光(player);
                     Entities.DismissPet(currentFairy);
                     GetGauge().SeraphTimer.Set(22000);
                     SpawnActionPet(player, 10487, 8227, SeraphPet, pet =>
@@ -419,7 +416,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     var required = action == ActionId.慰藉 ? SeraphPet : action == ActionId.异想的祥光 ? FairyPet : (byte)0;
                     if (!RequirePet(player, request, out var summon, required))
                         return true;
-                    petAction = () => ResolveFairySkill(player, summon, action);
+                    petAction = at => Queue仙女技能(player, summon, action, at);
                     break;
                 case ActionId.以太契约:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true) ||
@@ -430,10 +427,10 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         player.RejectActionResult(request, 572);
                         return true;
                     }
-                    StartUnion(player, partner, target);
+                    petAction = at => Start以太契约(player, partner, target, at);
                     break;
                 case ActionId.融光解除:
-                    EndUnion(player);
+                    End异想的融光(player);
                     break;
                 case ActionId.炽天附体:
                     if (!RequirePet(player, request, out _))
@@ -451,7 +448,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))
                         return true;
                     AddTargetStatus(player, target, effects, StatusId.生命回生法, 10, effectParam: 0x0A0A);
-                    AddHealing(target, effects, target.MaxHP / 10);
+                    AddHealing(effects, target.MaxHP / 10);
                     break;
                 case ActionId.疾风怒涛之计:
                     hits = CreateHits(GetPartyInRange(player, request));
@@ -471,8 +468,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 action == ActionId.显灵之章 || action == ActionId.降临之章) && HasStatus(player, StatusId.应急战术))
                 RemoveStatus(player, StatusId.应急战术);
             ChangeMp(player, -mpCost);
-            ResolvePlayerAction(player, request, target, effects, hits);
-            petAction?.Invoke();
+            var resolvedAt = ResolvePlayerAction(player, request, target, effects, hits);
+            petAction?.Invoke(resolvedAt);
             return true;
         }
 
@@ -500,11 +497,11 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         {
             if (HasStatus(player, StatusId.应急战术))
             {
-                AddHealing(target, effects, amount + shield * (criticalShield ? 2u : 1u));
+                AddHealing(effects, amount + shield * (criticalShield ? 2u : 1u));
                 return;
             }
 
-            AddHealing(target, effects, amount);
+            AddHealing(effects, amount);
             AddTargetStatus(player, target, effects, StatusId.鼓舞, 30, effectParam: (ushort)shield, breaksOnDamage: true);
             if (criticalShield)
                 AddTargetStatus(player, target, effects, StatusId.激励, 30, effectParam: (ushort)shield, breaksOnDamage: true);
@@ -540,30 +537,44 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 pet => Entities.RegisterPlayerPet(player, pet, FairyPet), displayFlags: 0x40008);
         }
 
-        private void ResolveFairySkill(Character player, SimActor pet, ActionId action)
+        private void Queue仙女技能(Character player, SimActor pet, ActionId action, double resolvedAt)
         {
             var seraph = Entities.GetPlayerPet(player).PetId == SeraphPet;
             ActionId real;
+            double delay;
             switch (action)
             {
                 case ActionId.仙光的低语:
                     real = seraph ? ActionId.天使的低语 : ActionId.仙光的低语_宠物;
+                    delay = seraph ? 0.130 : 0.101;
                     break;
                 case ActionId.异想的幻光:
                     real = seraph ? ActionId.炽天的幻光 : ActionId.异想的幻光_宠物;
+                    delay = seraph ? 0.506 : 0.100;
                     break;
                 case ActionId.异想的祥光:
                     real = ActionId.异想的祥光_宠物;
+                    delay = 0.101;
                     break;
                 default:
                     real = ActionId.慰藉_宠物;
+                    delay = 0.102;
                     break;
             }
 
+            Entities.Scheduler.Schedule(resolvedAt + delay, () =>
+            {
+                if (pet.IsActive)
+                    Resolve仙女技能(player, pet, real, seraph);
+            }, "宠物结算仙女指令");
+        }
+
+        private void Resolve仙女技能(Character player, SimActor pet, ActionId real, bool seraph)
+        {
             Entities.CollectActionStatuses(null, this, () =>
             {
                 var area = ActionArea.FromAction(real);
-                var hits = CreateHits(GetPartyCandidates(player).Where(member => area.Contains(member.Pos, pet.Pos, pet.Heading)));
+                var hits = CreateHits(GetPartyInRange(player, area, pet.Pos, pet.Heading));
                 foreach (var hit in hits)
                 {
                     switch (real)
@@ -579,10 +590,10 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                                 20, effectParam: 0xFB0A);
                             break;
                         case ActionId.异想的祥光_宠物:
-                            AddHealing(hit.Target, hit.Effects, 8000);
+                            AddHealing(hit.Effects, 8000);
                             break;
                         case ActionId.慰藉_宠物:
-                            AddHealing(hit.Target, hit.Effects, 6250);
+                            AddHealing(hit.Effects, 6250);
                             AddTargetStatus(player, hit.Target, hit.Effects, StatusId.炽天的幕帘, 30, effectParam: 6250, breaksOnDamage: true);
                             break;
                     }
@@ -592,24 +603,40 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             });
         }
 
-        private void StartUnion(Character player, SimActor pet, Character target)
+        private void Start以太契约(Character player, SimActor pet, Character target, double resolvedAt)
         {
-            EndUnion(player);
+            End异想的融光(player);
             _契约Target = target;
+            _pending契约 = Entities.Scheduler.Schedule(resolvedAt + 0.530, () => Resolve异想的融光(player, pet, target), "仙女发动异想的融光");
+        }
+
+        private void Resolve异想的融光(Character player, SimActor pet, Character target)
+        {
+            _pending契约 = null;
+            if (!pet.IsActive || !target.IsAlive || target.HP == 0)
+            {
+                End异想的融光(player);
+                return;
+            }
+
             var effects = new List<ActionEffect>
             {
-                CreateStatusEffect((ushort)StatusId.异想的融光, effectParam: 0xF7D0)
+                CreateStatusEffect((ushort)StatusId.异想的融光, effectParam: 0xFA0F),
+                CreateStatusEffect((ushort)StatusId.异想的融光_宠物, 300, 0xC4F6, atSource: true)
             };
             AddWeaponCombo(effects, ActionId.异想的融光);
             Entities.ResolvePetAction(pet, ActionId.异想的融光, target, new[] { (target, effects) });
 
             var memberActor = Entities.Attach(target);
-            _pending契约 = ScheduleStatusEffect(ActionId.异想的融光, StatusId.异想的融光, () =>
+            var actionId = (uint)ActionId.异想的融光;
+            var delay = GetActionStatusDelay(actionId, (ushort)StatusId.异想的融光) ?? default(StatusDelayInfo);
+            var timing = Entities.ResolveStatusTiming(actionId, delay, pet.Entity.Native.ModelContainer.ModelCharaId);
+            _pending契约 = Entities.Scheduler.ScheduleAfter(timing.InitDelay, () =>
             {
                 _pending契约 = null;
                 if (!pet.IsActive || !memberActor.IsActive || target.HP == 0)
                 {
-                    EndUnion(player);
+                    End异想的融光(player);
                     return;
                 }
 
@@ -621,7 +648,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     var gauge = GetGauge().FairyGauge;
                     if (!pet.IsActive || member.HP == 0 || gauge.Get() < 10)
                     {
-                        EndUnion(player);
+                        End异想的融光(player);
                         return;
                     }
 
@@ -629,12 +656,12 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     if (Vector2.DistanceSquared(member.Pos, pet.Pos) <= 30 * 30)
                         ApplyPeriodicEffect(player, member, StatusId.异想的融光, 7500, isHealing: true);
                     if (gauge.Get() == 0)
-                        EndUnion(player);
+                        End异想的融光(player);
                 });
             }, "施加异想的融光");
         }
 
-        private void EndUnion(Character player)
+        private void End异想的融光(Character player)
         {
             var target = _契约Target;
             _契约Target = null;
@@ -656,7 +683,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 return;
 
             var effects = new List<ActionEffect>();
-            AddHealing(target, effects, amount);
+            AddHealing(effects, amount);
             Entities.ResolveActionResults(player, null, target, action, new[] { (target, effects) });
         }
     }

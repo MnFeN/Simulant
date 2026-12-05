@@ -1,20 +1,18 @@
 using Simulant.Core;
 using Simulant.Core.Entity;
+using Simulant.Game.Data;
 using Simulant.Simulation.Runtime.PlayerActions;
 using Simulant.Simulation.Timeline;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandler.Effect;
 
 namespace Simulant.Simulation.Runtime
 {
     public sealed partial class SimEntityManager
     {
-        /// <summary>
-        /// <see cref="StatusDelayInfo.HasGap"/> 为 true 时应用此时长，所有带生效间隔的技能均为此固定值。
-        /// </summary>
-        private const double ActionStatusTargetInterval = 0.133;
+        // 缺少可用命中轨时沿用逐目标状态的旧间隔。
+        private const double DefaultStatusTargetInterval = 4.0 / 30;
 
         /// <summary>
         /// 保存技能待施加到单个目标的状态，包括来源、状态编号、持续时间和参数。
@@ -106,54 +104,46 @@ namespace Simulant.Simulation.Runtime
         }
 
         private void ScheduleActionStatuses(ActionRequest request, uint actionId,
-            IReadOnlyList<(Character Target, List<ActionEffect> Effects)> hits)
+            IReadOnlyList<(Character Target, List<ActionEffect> Effects)> hits, double? playerJudgementAt = null,
+            int casterModelId = 0)
         {
             var batch = CollectingActionStatuses;
             if (batch == null || !ReferenceEquals(batch.Request, request))
                 return;
 
             _actionStatuses = null;
-            var resolvedAt = _scheduler.ElapsedSeconds;
-            foreach (var group in batch.Statuses.GroupBy(status => status.Id))
+            var resolvedAt = playerJudgementAt ?? _scheduler.ElapsedSeconds;
+            foreach (var status in batch.Statuses)
             {
-                var delay = GeneralActions.TryGetActionStatusDelay(actionId, group.Key, out var generalDelay)
-                    ? generalDelay
-                    : batch.JobActions?.GetActionStatusDelay(actionId, group.Key) ?? StatusDelayInfo.DefaultInitDelay;
-                if (!delay.HasGap)
+                var delay = GeneralActions.TryGetActionStatusDelay(actionId, status.Id, out var configuredDelay) ||
+                    TryGetTankLimitBreakStatusDelay(actionId, status.Id, out configuredDelay)
+                    ? configuredDelay
+                    : batch.JobActions?.GetActionStatusDelay(actionId, status.Id) ?? default(StatusDelayInfo);
+                var (initDelay, targetInterval) = ResolveStatusTiming(actionId, delay, casterModelId);
+                // 按原始包内槽位计算。单目标旧入口使用首槽。
+                var targetIndex = Math.Max(0, FindActionStatusTargetIndex(status.HitEffects, hits));
+                var applyAt = resolvedAt + initDelay + targetIndex * targetInterval;
+                if (playerJudgementAt.HasValue && applyAt == resolvedAt && status.OnScheduled == null)
                 {
-                    ScheduleStatusesAt(resolvedAt + delay.InitDelay, group);
+                    ApplyActionStatus(status);
                     continue;
                 }
 
-                var targets = group.GroupBy(status => status.Target.Entity.Identity)
-                    .OrderBy(target => target.Min(status => GetActionStatusTargetIndex(status.HitEffects, hits)));
-                ScheduleActionStatusTargets(resolvedAt, delay, targets, ScheduleStatusesAt);
+                var scheduled = _scheduler.Schedule(applyAt, () => ApplyActionStatus(status), "施加技能状态");
+                status.OnScheduled?.Invoke(scheduled);
             }
         }
 
-        private static void ScheduleActionStatusTargets<TTarget>(double resolvedAt, StatusDelayInfo delay,
-            IEnumerable<TTarget> targets, Action<double, TTarget> scheduleAt)
+        internal (double InitDelay, double TargetInterval) ResolveStatusTiming(uint actionId, StatusDelayInfo delay, int casterModelId = 0)
         {
-            var applyAt = resolvedAt + delay.InitDelay;
-            var interval = delay.HasGap ? ActionStatusTargetInterval : 0;
-            foreach (var target in targets)
-            {
-                scheduleAt(applyAt, target);
-                applyAt += interval;
-            }
+            var timing = delay.InitDelay == null || delay.HasGap
+                ? GameDataService.Instance.GetActionEffectTiming(actionId, casterModelId) : null;
+            var initDelay = delay.InitDelay ?? timing?.FirstTargetDelay ?? StatusDelayInfo.DefaultInitDelay;
+            var targetInterval = delay.HasGap ? timing?.TargetInterval ?? DefaultStatusTargetInterval : 0;
+            return (initDelay, targetInterval);
         }
 
-        private void ScheduleStatusesAt(double applyAt, IEnumerable<ActionStatus> statuses)
-        {
-            // 持续技的待生效节点可单独取消。
-            foreach (var group in statuses.GroupBy(status => status.OnScheduled))
-            {
-                var scheduled = _scheduler.Schedule(applyAt, () => ApplyActionStatuses(group), "施加技能状态");
-                group.Key?.Invoke(scheduled);
-            }
-        }
-
-        private static int GetActionStatusTargetIndex(List<ActionEffect> effects,
+        private static int FindActionStatusTargetIndex(List<ActionEffect> effects,
             IReadOnlyList<(Character Target, List<ActionEffect> Effects)> hits)
         {
             if (hits != null)
@@ -161,26 +151,19 @@ namespace Simulant.Simulation.Runtime
                     if (ReferenceEquals(hits[index].Effects, effects))
                         return index;
 
-            // 单目标结算与没有范围受击块的自身状态使用首个生效时刻。
-            return 0;
+            return -1;
         }
 
-        private void ApplyActionStatuses(IEnumerable<ActionStatus> statuses)
+        private void ApplyActionStatus(ActionStatus status)
         {
             lock (_gate)
             {
-                if (!_acceptingEntities)
+                if (!_acceptingEntities || !status.Source.IsActive || !status.Target.IsActive || status.Target.Entity.HP == 0)
                     return;
 
-                foreach (var status in statuses)
-                {
-                    if (!status.Source.IsActive || !status.Target.IsActive || status.Target.Entity.HP == 0)
-                        continue;
-
-                    ApplyStatus(status.Target, status.Id, status.Seconds, status.Param, status.Source,
-                        breaksOnDamage: status.BreaksOnDamage);
-                    status.OnApply?.Invoke();
-                }
+                ApplyStatus(status.Target, status.Id, status.Seconds, status.Param, status.Source,
+                    breaksOnDamage: status.BreaksOnDamage);
+                status.OnApply?.Invoke();
             }
         }
     }

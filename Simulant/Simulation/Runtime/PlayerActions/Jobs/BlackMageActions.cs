@@ -79,19 +79,10 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
             new Dictionary<(ActionId, StatusId), StatusDelayInfo>
             {
-                [(ActionId.火炎, StatusId.火苗)] = 1.02f,
-                [(ActionId.暴雷, StatusId.暴雷)] = 1.03f,
-                [(ActionId.魔罩, StatusId.魔罩)] = 1.12f,
-                [(ActionId.黑魔纹, StatusId.黑魔纹)] = 0.49f,
-                [(ActionId.霹雷, StatusId.霹雷)] = (1.16f, false),
-                [(ActionId.三连咏唱, StatusId.三连咏唱)] = 0.80f,
-                [(ActionId.震雷, StatusId.震雷)] = (0.98f, false),
-                [(ActionId.高闪雷, StatusId.高闪雷)] = 0.77f,
-                [(ActionId.高震雷, StatusId.高震雷)] = (0.75f, false),
-                [(ActionId.魔纹重置, StatusId.黑魔纹)] = 0.53f,
-
-                // 闪雷暂无可配对的状态生效样本。
-                // 魔泉的云砧暂无可配对的状态生效样本。
+                [(ActionId.霹雷, StatusId.霹雷)] = true,
+                [(ActionId.三连咏唱, StatusId.三连咏唱)] = 0,
+                [(ActionId.震雷, StatusId.震雷)] = true,
+                [(ActionId.高震雷, StatusId.高震雷)] = true
             };
 
         protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
@@ -149,9 +140,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         internal override double GetAutoAttackInterval(Character player, double interval)
             => _leyLinesHaste.IsApplied ? interval * 0.85 : interval;
 
-        internal override bool TryHandleAction(ActionRequest request)
+        internal override bool TryHandleAction(Character player, ActionRequest request)
         {
-            var player = PluginHost.Instance.EntityProvider.GetMyself();
             var gauge = GetGauge();
             var action = (ActionId)request.ActionId;
             var target = player;
@@ -162,7 +152,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     SetElement(player, gauge, effects, -Math.Sign((sbyte)gauge.ElementStance), 53);
                     break;
                 case ActionId.魔泉:
-                    AddMpRecovery(player, effects, 10000);
+                    AddMpRecovery(effects, 10000);
                     SetElement(player, gauge, effects, 3, 67);
                     gauge.UmbralHearts.Set(player.Level >= 58 ? (byte)3 : (byte)0);
                     if (player.Level >= 90)
@@ -414,7 +404,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         private static void RecoverIceMp(Character player, List<ActionEffect> effects, int ice)
         {
             if (player.MP < player.MaxMp)
-                AddMpRecovery(player, effects, ice >= 3 ? (ushort)10000 : (ushort)(2500 * ice));
+                AddMpRecovery(effects, ice >= 3 ? (ushort)10000 : (ushort)(2500 * ice));
         }
 
         private static (StatusId Id, float Seconds, ushort Amount) GetThunderStatus(ActionId action)
@@ -446,11 +436,10 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         private void PlaceLeyLines(Character player, ActionRequest request, List<ActionEffect> effects, float duration)
         {
-            // 回放 ObjectSpawn 的区域编号为 377，半径为 3 米。
-            Entities.PlaceGroundAreaEffect(player, request, duration, 377, 3, onTick: null, position: player.Pos3D);
-            AddSourceStatus(player, effects, StatusId.黑魔纹, duration);
-            ApplyStatus(player, StatusId.魔纹环, 5);
-            _leyLinesHaste.Apply(player, 15);
+            // 回放 ObjectSpawn 的区域编号为 377，半径为 3 米。区域和加速从黑魔纹生效时起算。
+            var position = player.Pos3D;
+            AddSourceStatus(player, effects, StatusId.黑魔纹, duration,
+                onApply: () => Entities.PlaceGroundAreaEffect(player, request, duration, 377, 3, onTick: null, position: position));
         }
     }
 }

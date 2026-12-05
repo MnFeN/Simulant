@@ -6,7 +6,6 @@ using Simulant.Game.FFCS.Client.Game;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Numerics;
 using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandler.Effect;
 using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
 
@@ -77,20 +76,11 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         private static readonly IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays =
             new Dictionary<(ActionId, StatusId), StatusDelayInfo>
             {
-                [(ActionId.冲刺, StatusId.冲刺)] = 0.13f,
-                [(ActionId.雪仇, StatusId.雪仇)] = (0.63f, false),
-                [(ActionId.真北, StatusId.真北)] = 0.53f,
-                [(ActionId.牵制, StatusId.牵制)] = 0.53f,
-                [(ActionId.速行, StatusId.速行)] = (0.63f, true),
-                [(ActionId.沉稳咏唱, StatusId.沉稳咏唱)] = 0.54f,
-                [(ActionId.即刻咏唱, StatusId.即刻咏唱)] = 0.13f,
-
-                // 下踢眩晕未纳入回放统计。
-                // 伤足暂无可配对的状态生效样本。
-                // 伤腿暂无可配对的状态生效样本。
-                // 扫腿眩晕未纳入回放统计。
-                // 沉静暂无可配对的状态生效样本。
-                // 催眠暂无可配对的状态生效样本。
+                [(ActionId.雪仇, StatusId.雪仇)] = true,
+                [(ActionId.真北, StatusId.真北)] = 0,
+                [(ActionId.速行, StatusId.速行)] = true,
+                [(ActionId.沉稳咏唱, StatusId.沉稳咏唱)] = 0,
+                [(ActionId.即刻咏唱, StatusId.即刻咏唱)] = 0
             };
 
         internal static bool TryGetActionStatusDelay(uint actionId, ushort statusId, out StatusDelayInfo delay)
@@ -129,7 +119,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     AddSelfStatus(player, effects, StatusId.即刻咏唱, 10);
                     break;
                 case ActionId.醒梦:
-                    AddSelfStatus(player, effects, StatusId.醒梦, 21);
+                    AddSelfStatus(player, effects, StatusId.醒梦, 21, effectParam: 38);
                     ObserveStatus(player, StatusId.醒梦, onTick: member =>
                     {
                         if (!HasAstralFire(member))
@@ -141,7 +131,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     AddSelfStatus(player, effects, StatusId.铁壁, 20, effectParam: player.Level >= 94 ? (ushort)0x0FEC : (ushort)0x00EC);
                     break;
                 case ActionId.雪仇:
-                    hits = GetEnemyAreaHits(player, request, player.Pos);
+                    hits = CreateHits(GetAreaEnemyTargets(player, request));
                     foreach (var hit in hits)
                         AddTargetStatus(player, hit.Target, hit.Effects, StatusId.雪仇, player.Level >= 98 ? 15 : 10, effectParam: 0xF6);
                     break;
@@ -155,11 +145,11 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 case ActionId.伤头:
                     if (!TryGetEnemyInRange(player, request, out target))
                         return true;
-                    effects.Add(new ActionEffect { Type = 0x4C });
-                    FindEncounterActor(target)?.StopActiveCast(interruptibleOnly: true);
+                    var interrupted = FindEncounterActor(target)?.StopActiveCast(interruptibleOnly: true) == true;
+                    effects.Add(new ActionEffect { Type = interrupted ? (byte)0x4C : (byte)0x08 });
                     break;
                 case ActionId.内丹:
-                    AddHealing(player, effects, player.Level >= 94 ? 10000u : 6250u);
+                    AddHealing(effects, player.Level >= 94 ? 10000u : 6250u);
                     break;
                 case ActionId.浴血:
                     AddSelfStatus(player, effects, StatusId.浴血, 20, effectParam: 25);
@@ -208,7 +198,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                         return true;
                     if (action == ActionId.催眠)
                     {
-                        hits = GetEnemyAreaHits(player, request, target.Pos);
+                        hits = CreateHits(GetAreaEnemyTargets(player, request, target));
                         foreach (var hit in hits)
                             AddControlStatus(player, hit.Target, hit.Effects, StatusId.睡眠, 30);
                     }
@@ -221,7 +211,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true) ||
                         !TryGetMpCost(player, request, out var dispelCost))
                         return true;
-                    AddDispel(target, effects);
+                    if (!AddDispel(target, effects))
+                        effects.Add(new ActionEffect { Type = 0x08 });
                     AddWeaponCombo(effects, action);
                     ChangeMp(player, -dispelCost);
                     break;
@@ -256,11 +247,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             return true;
         }
 
-        private static (Character Target, List<ActionEffect> Effects)[] GetEnemyAreaHits(
-            Character player, ActionRequest request, Vector2 origin)
-            => CreateHits(GetAreaEnemies(player, request, origin)
-                .OrderBy(enemy => Vector2.DistanceSquared(enemy.Pos, origin)));
-
         private static SimActor FindEncounterActor(Character target)
             => PluginHost.Instance.PlayerActions.EncounterEntities?.FindActor(target);
 
@@ -279,9 +265,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 return;
             }
 
-            AddTargetStatus(player, target, effects, status, duration, param: param);
-            if (status == StatusId.睡眠 || status == StatusId.眩晕)
-                actor?.StopActiveCast();
+            Action onApply = actor != null && (status == StatusId.睡眠 || status == StatusId.眩晕)
+                ? (Action)(() => actor.StopActiveCast()) : null;
+            AddTargetStatus(player, target, effects, status, duration, param: param, onApply: onApply);
 
             if (status == StatusId.睡眠 || status == StatusId.止步)
                 ObserveStatus(target, status, player, onAction: (member, result) =>

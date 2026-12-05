@@ -85,19 +85,20 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
             new Dictionary<(ActionId, StatusId), StatusDelayInfo>
             {
-                [(ActionId.赤闪雷, StatusId.赤火炎预备)] = 0.75f,
-                [(ActionId.赤疾风, StatusId.赤飞石预备)] = 0.77f,
-                [(ActionId.促进, StatusId.促进)] = 0.76f,
-                [(ActionId.促进, StatusId.显贵冲击预备)] = 0.77f,
-                [(ActionId.鼓励, StatusId.鼓励)] = (0.80f, true), // 偏离飘字动画预测（0.67 s）
-                [(ActionId.魔元化, StatusId.魔元化)] = 0.41f,
-                [(ActionId.魔元化, StatusId.魔法剑术)] = 0.41f,
-                [(ActionId.魔元化, StatusId.光芒四射预备)] = 0.41f,
-                [(ActionId.赤核爆, StatusId.赤火炎预备)] = 1.43f,
-                [(ActionId.赤神圣, StatusId.赤飞石预备)] = 1.42f,
-                [(ActionId.赤暴雷, StatusId.赤火炎预备)] = 0.76f,
-                [(ActionId.赤暴风, StatusId.赤飞石预备)] = 0.76f,
-                [(ActionId.抗死, StatusId.抗死)] = (0.63f, true),
+                [(ActionId.赤闪雷, StatusId.赤火炎预备)] = 0,
+                [(ActionId.赤疾风, StatusId.赤飞石预备)] = 0,
+                [(ActionId.促进, StatusId.促进)] = 0,
+                [(ActionId.促进, StatusId.显贵冲击预备)] = 0,
+                [(ActionId.鼓励, StatusId.鼓励)] = true,
+                [(ActionId.鼓励, StatusId.荆棘环绕预备)] = 0,
+                [(ActionId.魔元化, StatusId.魔元化)] = 0,
+                [(ActionId.魔元化, StatusId.魔法剑术)] = 0,
+                [(ActionId.魔元化, StatusId.光芒四射预备)] = 0,
+                [(ActionId.赤核爆, StatusId.赤火炎预备)] = 0,
+                [(ActionId.赤神圣, StatusId.赤飞石预备)] = 0,
+                [(ActionId.赤暴雷, StatusId.赤火炎预备)] = 0,
+                [(ActionId.赤暴风, StatusId.赤飞石预备)] = 0,
+                [(ActionId.抗死, StatusId.抗死)] = 0
             };
 
         protected override IReadOnlyDictionary<ActionId, float> SpecialAnimationLocks { get; } =
@@ -122,13 +123,12 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         {
         }
 
-        internal override bool TryHandleAction(ActionRequest request)
+        internal override bool TryHandleAction(Character player, ActionRequest request)
         {
             var action = (ActionId)request.ActionId;
             if (!Enum.IsDefined(typeof(ActionId), action))
                 return false;
 
-            var player = PluginHost.Instance.EntityProvider.GetMyself();
             var target = player;
             var effects = new List<ActionEffect>();
             (Character Target, List<ActionEffect> Effects)[] hits = null;
@@ -348,7 +348,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.赤治疗:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))
                         return true;
-                    AddHealing(target, effects, 8750);
+                    AddHealing(effects, 8750);
                     AddWeaponCombo(effects, action);
                     break;
                 case ActionId.赤复活:
