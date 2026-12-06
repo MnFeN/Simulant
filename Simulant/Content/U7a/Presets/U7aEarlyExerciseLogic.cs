@@ -126,7 +126,7 @@ namespace Simulant.Content.U7a.Presets
                 timeline.At(time, AutoAttack, "冰巫女普攻");
         }
 
-        protected void AutoAttack() => Oracle.ExecuteActionEffect(ActionId.攻撃_冰巫女, Party[0], null, null, 1, 0.1f);
+        protected void AutoAttack() => Oracle.ExecuteActionEffect(ActionId.攻撃_冰巫女, Party[0], null, new[] { Party[0] }, 1, 0.1f);
 
         protected void BeginIceBoss()
         {

@@ -91,7 +91,7 @@ namespace Simulant.Content.U7a.Presets
             BeforeOpening(-0.130, () => Link(0, Oracle), "罪壤断第一道连线");
         }
 
-        private void AutoAttack() => Oracle.ExecuteActionEffect(ActionId.攻击_绝命战士, Party[0], null, null, 1, 0.1f);
+        private void AutoAttack() => Oracle.ExecuteActionEffect(ActionId.攻击_绝命战士, Party[0], null, new[] { Party[0] }, 1, 0.1f);
 
         protected override SimTimeline BuildExercise()
         {
@@ -207,7 +207,7 @@ namespace Simulant.Content.U7a.Presets
             if (!_fire[wave])
             {
                 var helper = Helper(0, position);
-                helper.ExecuteActionEffect(ActionId.罪雷, Party[target], 0, null, 1, 3.1f);
+                helper.ExecuteActionEffect(ActionId.罪雷, Party[target], 0, new[] { Party[target] }, 1, 3.1f);
                 RefreshStatus(target, MagicVulnerability, 3.955f, helper);
                 return;
             }

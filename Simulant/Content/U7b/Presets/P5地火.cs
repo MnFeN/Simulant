@@ -275,6 +275,7 @@ namespace Simulant.Content.U7b.Presets
 
                 if (_exaArea.Contains(EntityManager.Attach(player).JudgementPosition, new Vector2(pos.X, pos.Y), heading))
                 {
+                    EntityManager.ResolveDamageHit(player);
                     _isPerfect = false;
                     throw new Simulant.Simulation.Mechanics.SimMechanicFailedException("地火判定失败：自身进入地火伤害范围。");
                 }
@@ -287,11 +288,11 @@ namespace Simulant.Content.U7b.Presets
         {
             DummyExecute(pos, 0f, ActionId.混沌末世_分散, 3f, () =>
             {
-                if (!isSelf)
+                var player = _host.EntityProvider.GetMyself();
+                if (isSelf || _spreadArea.Contains(EntityManager.Attach(player).JudgementPosition, new Vector2(pos.X, pos.Y), 0))
                 {
-                    var player = _host.EntityProvider.GetMyself();
-
-                    if (_spreadArea.Contains(EntityManager.Attach(player).JudgementPosition, new Vector2(pos.X, pos.Y), 0))
+                    EntityManager.ResolveDamageHit(player);
+                    if (!isSelf)
                     {
                         _isPerfect = false;
                         throw new Simulant.Simulation.Mechanics.SimMechanicFailedException("分散判定失败：自身进入其他队员的分散范围。");

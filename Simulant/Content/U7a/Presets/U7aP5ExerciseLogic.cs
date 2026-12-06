@@ -89,7 +89,8 @@ namespace Simulant.Content.U7a.Presets
             {
                 var targets = EntityManager.GetPartyEnmityOrder(Pandora);
                 for (var index = 0; index < Math.Min(2, targets.Length); index++)
-                    Helpers[AutoHelper + index].ExecuteActionEffect(ActionId.攻击_潘多拉命中, targets[index], BossHeading, null, 1, 0.6f);
+                    Helpers[AutoHelper + index].ExecuteActionEffect(ActionId.攻击_潘多拉命中, targets[index], BossHeading,
+                        new[] { targets[index] }, 1, 0.6f);
             }, "双坦普攻结算");
         }
 

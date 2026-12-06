@@ -344,7 +344,8 @@ namespace Simulant.Content.U7a.Presets
                 var look = _fight.Helper(23, GazePoint, Heading(Center - GazePoint));
                 var hit = PartySnapshot.Capture(_fight.Party).Members.Where(player =>
                     RelativityLogic.FacingGaze(player.Actor, player.Position, GazePoint)).ToArray();
-                look.ExecuteActionEffect(ActionId.闪光护甲, look, look.Heading, hit.Select(player => player.Actor), 8, 2.1f);
+                look.ExecuteActionEffect(ActionId.闪光护甲, look, look.Heading, hit.Select(player => player.Actor), 8, 2.1f,
+                    damageHits: false);
                 if (hit.Length == 0)
                     return;
                 _fight.Scheduler.ScheduleRelativeToNode(0.237, () =>

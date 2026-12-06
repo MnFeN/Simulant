@@ -240,8 +240,9 @@ namespace Simulant.Content.U7a.Presets
             actor.ExecuteActionEffect(action, actor, heading, hitTargets);
         }
 
-        protected void TargetEffect(int helper, ActionId action, int target, IEnumerable<SimActor> hitTargets = null)
-            => Helper(helper, Party[target].Pos).ExecuteActionEffect(action, Party[target], hitTargets: hitTargets);
+        protected void TargetEffect(int helper, ActionId action, int target, IEnumerable<SimActor> hitTargets = null,
+            bool damageHits = true)
+            => Helper(helper, Party[target].Pos).ExecuteActionEffect(action, Party[target], null, hitTargets, null, 0, damageHits);
 
         protected void Run(SimMechanic mechanic) => EntityManager.RunMechanic(mechanic);
 

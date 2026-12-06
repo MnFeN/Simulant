@@ -150,9 +150,14 @@ namespace Simulant.Simulation.Runtime
                     return;
 
                 CancelCast();
-                if (CanStartAction && _cast == null)
-                    ExecuteCore(action, target, hitTargets: hitTargets, packetTargetCapacity: packetTargetCapacity);
+                if (!CanStartAction || _cast != null)
+                    return;
+
+                ExecuteCore(action, target, hitTargets: hitTargets, packetTargetCapacity: packetTargetCapacity);
             }
+
+            if (hitTargets != null)
+                Manager.ResolveDamageHits(hitTargets);
         }
 
         internal bool HasPendingAction

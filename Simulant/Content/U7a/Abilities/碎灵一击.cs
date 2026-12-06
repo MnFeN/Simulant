@@ -36,8 +36,12 @@ namespace Simulant.Content.U7a.Abilities
         }
 
         internal Action<MechanicResult> KnockbackFrom(Vector2 center)
-            => result => SimKnockback.Resolve(_entities.Scheduler, result.HitActors,
-                KnockbackEffect.Radial(center, 40, 0.8f), exclude: Target.Actor);
+            => result =>
+            {
+                _entities.ResolveDamageHits(result.HitActors);
+                SimKnockback.Resolve(_entities.Scheduler, result.HitActors,
+                    KnockbackEffect.Radial(center, 40, 0.8f), exclude: Target.Actor);
+            };
 
         internal void Resolve(AreaMechanic mechanic)
         {

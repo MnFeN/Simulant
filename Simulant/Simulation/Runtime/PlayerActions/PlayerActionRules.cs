@@ -712,11 +712,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             }
         }
 
-        /// <summary>仅模拟指定护盾被击破，可用于不扣本机血量的练习。</summary>
-        internal static bool BreakShield<TStatusEnum>(Character target, TStatusEnum status)
-            where TStatusEnum : struct, Enum
-            => Entities.BreakShields(target, status);
-
         /// <summary>添加持续伤害或治疗，并记录技能结算的目标状态效果项。</summary>
         internal static void AddHoTDoT<TStatusEnum>(Character source, Character target, List<ActionEffect> effects,
             TStatusEnum status, float seconds, ushort amount, bool isHealing = false)
@@ -767,6 +762,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 return;
             if (isHealing)
                 RestoreHp(target, amount);
+            else
+                Entities.ResolveDamageHit(target);
             target.ActorControl(ActorControlCategory.HotDot, statusId, isHealing ? 4u : 3u, amount, source.Id);
             Entities.CombatLog?.PeriodicEffect(source, target, statusId, amount, isHealing);
         }

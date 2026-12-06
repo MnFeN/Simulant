@@ -24,16 +24,18 @@ namespace Simulant.Simulation.Runtime
             => ExecuteActionEffect(actionId, target, heading, hitTargets, packetTargetCapacity, 0);
 
         internal void ExecuteActionEffect<TActionEnum>(TActionEnum actionId, SimActor target, float? heading,
-            IEnumerable<SimActor> hitTargets, int? packetTargetCapacity, float animationLock)
+            IEnumerable<SimActor> hitTargets, int? packetTargetCapacity, float animationLock, bool damageHits = true)
             where TActionEnum : struct, Enum
             => ExecuteActionEffect(Convert.ToUInt32(actionId), target, heading, hitTargets, packetTargetCapacity,
-                animationLock);
+                animationLock, damageHits);
 
         internal void ExecuteActionEffect(uint actionId, SimActor target, float? heading,
-            IEnumerable<SimActor> hitTargets, int? packetTargetCapacity, float animationLock)
+            IEnumerable<SimActor> hitTargets, int? packetTargetCapacity, float animationLock, bool damageHits = true)
         {
             Entity.ExecuteActionEffect(actionId, target?.Entity, heading, animationLock);
             CombatLog?.Ability(Entity, actionId, target?.Entity, null, heading, animationLock, hitTargets, packetTargetCapacity);
+            if (damageHits && hitTargets != null)
+                Manager.ResolveDamageHits(hitTargets);
         }
 
         public void ExecuteActionEffectAt<TActionEnum>(TActionEnum actionId, Vector3 position, float heading,
@@ -48,6 +50,8 @@ namespace Simulant.Simulation.Runtime
         {
             Entity.ExecuteActionEffectAt(actionId, position, heading, animationLock);
             CombatLog?.Ability(Entity, actionId, null, position, heading, animationLock, hitTargets, packetTargetCapacity);
+            if (hitTargets != null)
+                Manager.ResolveDamageHits(hitTargets);
         }
 
         public void ActorMove(Vector3 position, float heading, byte speed = 20, ActorMoveFlags flags = ActorMoveFlags.None)

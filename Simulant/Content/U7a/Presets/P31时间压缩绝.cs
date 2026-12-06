@@ -330,7 +330,7 @@ namespace Simulant.Content.U7a.Presets
                     ClearStatus(i, StatusId.延迟咏唱暗影之眼);
                     var gaze = new AreaMechanic(Roles[i] + "的暗影之眼", ActionArea.Circle(100), centerSlot: target)
                     {
-                        Visual = result => TargetEffect(target, ActionId.暗影之眼, target, result.HitActors),
+                        Visual = result => TargetEffect(target, ActionId.暗影之眼, target, result.HitActors, damageHits: false),
                         Check = members => members.Any(p => p.Slot != target && FacingGaze(p.Actor, p.Position, Party[target].JudgementPosition))
                             ? "面前 90° 范围内存在石化源。" : null,
                         Failed = result => Report(MechanicError.Rule("暗影之眼", result.Participants.Where(p => p.Slot != target &&

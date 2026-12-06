@@ -7,9 +7,13 @@ namespace Simulant.Core.Entity
 {
     public sealed partial class Character
     {
-        private static readonly ushort[] InvulnerabilityStatuses = { 82, 409, 810, 811, 1836 };
+        private const ushort HallowedGroundStatus = 82;
+        private const ushort SuperbolideStatus = 1836;
+        private static readonly ushort[] InvulnerabilityStatuses = { HallowedGroundStatus, 409, 810, 811, SuperbolideStatus };
 
         internal bool IsKnockbackImmune => HasStatus(GeneralStatusId.沉稳咏唱) || HasStatus(GeneralStatusId.亲疏自行);
+
+        internal bool IsDamageImmune => HasStatus(HallowedGroundStatus) || HasStatus(SuperbolideStatus);
 
         internal bool IsInvulnerable
         {

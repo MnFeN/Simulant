@@ -66,6 +66,7 @@ namespace Simulant.Content.U7a.Presets
                 Heading = heading,
                 MaxPlayers = 0,
                 FailureSeverity = MechanicFailureSeverity.Warning,
+                Visual = result => EntityManager.ResolveDamageHits(result.HitActors),
                 Failed = result => Report(result.DescribeFailure(name, Array.Empty<int>(), target)
                         .WithAttribution(result.Participants.Select(m => m.Slot), "自身进入伤害范围"), result)
             };
@@ -373,6 +374,7 @@ namespace Simulant.Content.U7a.Presets
                 },
                 afterMovement: () => CheckWingOrder(wave, order, front), name: "圣翼命中与击退");
             _shiva.Execute(ActionId.神圣之翼_击退);
+            EntityManager.ResolveDamageHits(front.Select(slot => Party[slot]));
 
             foreach (var actor in Party)
                 actor.SuspendBehavior(wave == 0 ? 6.9 : 2.4);

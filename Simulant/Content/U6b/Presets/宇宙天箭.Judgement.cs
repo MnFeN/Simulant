@@ -20,6 +20,8 @@ namespace Simulant.Content.U6b.Presets
                 {
                     if (shot.Action == ActionId.宇宙天箭_后续)
                         PlaceHelper(12 + index, shot.Position, shot.Heading).Execute(shot.Action, result.HitActors);
+                    else
+                        EntityManager.ResolveDamageHits(result.HitActors);
                 },
             }))
             {

@@ -174,10 +174,14 @@ namespace Simulant.Simulation.Runtime
             CombatLog?.Ability(source, actionId, missed ? source : target, request?.GroundPosition, request?.Facing, animationLock,
                 missed ? Array.Empty<SimActor>() : null, null, request == null ? null : requestEffects);
 
+            var damageHit = requestEffects?.Any(IsDamageEffect) == true;
+            if (target != null && damageHit)
+                ResolveDamageHit(target);
+
             if (request?.ActionType == ActionType.Action && source.Identity.Slot == 0)
             {
                 var targets = target == null ? Array.Empty<Character>() : new[] { target };
-                var damaged = requestEffects?.Any(effect => effect.Type == 0x03) == true ? targets : Array.Empty<Character>();
+                var damaged = damageHit ? targets : Array.Empty<Character>();
                 PluginHost.Instance?.PlayerActions.Entities?.PublishPlayerAction(
                     new PlayerActionResult(source, actionId, request, targets, damaged, resolvedAt));
             }
@@ -216,13 +220,15 @@ namespace Simulant.Simulation.Runtime
                     if (encounter.TryEnterCombatFromAction(source, hit.Target))
                         break;
             CombatLog?.AbilityResults(source, actionId, animationTarget, groundPosition, facing, animationLock, hits);
+            var damaged = hits.Where(hit => hit.Effects.Any(IsDamageEffect)).Select(hit => hit.Target).ToArray();
+            foreach (var target in damaged.Distinct())
+                ResolveDamageHit(target);
             ScheduleActionStatuses(request, actionId, hits, resolvedAt, casterModelId);
             SchedulePlayerVitals(source, actionId, hits, resolvedAt, casterModelId);
             ConsumeSharedCastProc(source, request);
             if (request?.ActionType == ActionType.Action && source.Identity.Slot == 0)
             {
                 var targets = hits.Select(hit => hit.Target).ToArray();
-                var damaged = hits.Where(hit => hit.Effects.Any(effect => effect.Type == 0x03)).Select(hit => hit.Target).ToArray();
                 PluginHost.Instance?.PlayerActions.Entities?.PublishPlayerAction(
                     new PlayerActionResult(source, actionId, request, targets, damaged, resolvedAt));
             }
@@ -429,36 +435,11 @@ namespace Simulant.Simulation.Runtime
             }
         }
 
-        internal bool BreakShields<TStatusEnum>(Character target, TStatusEnum statusId)
-            where TStatusEnum : struct, Enum
-            => BreakShields(target, Convert.ToUInt16(statusId));
-
-        internal bool BreakShields(Character target, ushort? statusId = null)
-        {
-            lock (_gate)
-            {
-                var broken = false;
-                foreach (var shield in _statuses.Where(status => status.BreaksOnDamage &&
-                    status.Actor.Identity == target.Identity && (!statusId.HasValue || status.StatusId == statusId)).ToArray())
-                {
-                    if (!IsStatusActive(shield))
-                        continue;
-
-                    RemoveOwnedStatus(shield);
-                    broken = true;
-                    if (_acceptingEntities && shield.Source.IsAlive)
-                        shield.OnBreak?.Invoke(shield.Actor);
-                }
-                return broken;
-            }
-        }
-
-        /// <summary>血量变化确认后击破护盾，并通知监听受伤的状态。</summary>
+        /// <summary>通知依赖实际生命值损失的状态。</summary>
         internal void NotifyDamage(Character target, uint lostHp)
         {
             lock (_gate)
             {
-                BreakShields(target);
                 foreach (var owned in _statuses.Where(status => status.OnDamage != null &&
                     status.Actor.Identity == target.Identity).ToArray())
                     if (IsStatusActive(owned))
