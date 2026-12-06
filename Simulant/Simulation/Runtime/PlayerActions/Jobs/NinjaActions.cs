@@ -474,10 +474,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         AddSourceStatus(player, effects, StatusId.月影雷兽预备, 30, param: (ushort)Math.Min(3, ready.Param + 1));
                     }
                     break;
-                case ActionId.冰遁之术:
-                case ActionId.天地人冰遁:
-                    AddTargetStatus(player, target, effects, GeneralActions.StatusId.止步, 15, breaksOnDamage: true);
-                    break;
                 case ActionId.风遁之术:
                 case ActionId.水遁之术:
                 case ActionId.天地人风遁:

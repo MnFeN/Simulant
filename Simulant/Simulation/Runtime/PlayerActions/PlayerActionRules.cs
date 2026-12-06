@@ -762,8 +762,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 return;
             if (isHealing)
                 RestoreHp(target, amount);
-            else
-                Entities.ResolveDamageHit(target);
             target.ActorControl(ActorControlCategory.HotDot, statusId, isHealing ? 4u : 3u, amount, source.Id);
             Entities.CombatLog?.PeriodicEffect(source, target, statusId, amount, isHealing);
         }
