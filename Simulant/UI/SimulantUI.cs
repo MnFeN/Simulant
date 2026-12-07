@@ -1,4 +1,5 @@
 #pragma warning disable IDE1006
+using Simulant.Content.U7a.Presets;
 using Simulant.Core;
 using Simulant.Core.Entity;
 using Simulant.Game;
@@ -233,6 +234,11 @@ namespace Simulant.UI
                     break;
                 default:
                     var arguments = command?.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+                    if (arguments?.Length == 2 && string.Equals(arguments[0], "solo", StringComparison.OrdinalIgnoreCase))
+                    {
+                        action = () => _host.LogSim(单人绝本.SelectStart(arguments[1]));
+                        break;
+                    }
                     if (arguments?.Length != 2 || !Enum.TryParse<Job>(arguments[0], true, out var job) ||
                         !string.Equals(arguments[0], job.ToString(), StringComparison.OrdinalIgnoreCase))
                         return;
