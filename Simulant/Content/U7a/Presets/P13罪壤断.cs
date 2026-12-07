@@ -91,7 +91,7 @@ namespace Simulant.Content.U7a.Presets
             BeforeOpening(-0.130, () => Link(0, Oracle), "罪壤断第一道连线");
         }
 
-        private void AutoAttack() => Oracle.ExecuteActionEffect(ActionId.攻击_绝命战士, Party[0], null, null, 1, 0.1f);
+        private void AutoAttack() => AttackTopEnmity(ActionId.攻击_绝命战士);
 
         protected override SimTimeline BuildExercise()
         {
