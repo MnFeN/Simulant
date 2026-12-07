@@ -566,7 +566,7 @@ namespace Simulant.Simulation.Runtime
                 }
                 finally
                 {
-                    _spawner.Delete(entity);
+                    DeleteOwnedEntity(entity);
                     _owned.Remove(entity);
                 }
             }
@@ -665,7 +665,7 @@ namespace Simulant.Simulation.Runtime
                             if (HasStatusDependency(entity) || _names.Any(name => name.Actor.Identity == entity.Identity))
                                 continue;
 
-                        if (TryCleanup(() => _spawner.Delete(entity)))
+                        if (TryCleanup(() => DeleteOwnedEntity(entity)))
                             lock (_gate)
                                 _owned.Remove(entity);
                     }
@@ -681,6 +681,15 @@ namespace Simulant.Simulation.Runtime
                 lock (_gate)
                     _isClearing = false;
             }
+        }
+
+        private void DeleteOwnedEntity(EntityBase entity)
+        {
+            var actor = entity as Character;
+            var removal = actor == null ? null : CombatLog?.CaptureEncounterRemoval(actor);
+            _spawner.Delete(entity);
+            if (actor != null)
+                CombatLog?.RemoveEncounterCombatant(actor, removal);
         }
 
         private bool TryCleanup(Action cleanup)

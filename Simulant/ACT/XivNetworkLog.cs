@@ -1,5 +1,7 @@
 using FFXIV_ACT_Plugin.Logfile;
+using FFXIV_ACT_Plugin.Memory;
 using System;
+using System.Linq;
 using System.Reflection;
 
 namespace Simulant.ACT
@@ -30,6 +32,12 @@ namespace Simulant.ACT
                 ?? throw new InvalidOperationException("无法获取 FF14 解析插件的日志写入服务。");
 
             output.WriteLine((LogMessageType)id, timestamp?.LocalDateTime ?? DateTime.Now, payload);
+            // 原生网络解析也会通知直接订阅解析插件的消费者。OverlayPlugin 扩展行从 ACT 日志读取。
+            if (id <= 42 && services.GetService(typeof(DataEvent)) is DataEvent events)
+                events.OnParsedLogLine((LogMessageType)id, payload);
         }
+
+        internal static bool HasCombatant(uint id)
+            => XivPluginInterop.plugin?.DataRepository?.GetCombatantList()?.Any(actor => actor.ID == id) == true;
     }
 }

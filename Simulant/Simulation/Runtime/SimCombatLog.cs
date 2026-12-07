@@ -1,3 +1,4 @@
+using Advanced_Combat_Tracker;
 using Simulant.Core.Entity;
 using Simulant.Game;
 using Simulant.Game.Data;
@@ -16,7 +17,7 @@ using StatusRow = Lumina.Excel.Sheets.Status;
 namespace Simulant.Simulation.Runtime
 {
     /// <summary>把模拟事件转成 FF14 解析插件及 OverlayPlugin 共用的网络日志字段。</summary>
-    internal sealed class SimCombatLog
+    internal sealed partial class SimCombatLog
     {
         internal const uint NoTarget = 0xE0000000;
         private static int _sequence;
@@ -33,6 +34,10 @@ namespace Simulant.Simulation.Runtime
         }
 
         internal bool Enabled => _enabled();
+
+        internal void EncounterCombatState(bool engaged)
+            // 模拟只声明游戏侧的战斗边界，ACT 侧使用当前实际状态。
+            => Record(time => Write(260, time, $"{(ActGlobals.oFormActMain?.InCombat == true ? 1 : 0)}|{(engaged ? 1 : 0)}|0|1"));
 
         internal void Party(IReadOnlyList<SimActor> members)
             => Record(time =>
@@ -155,6 +160,20 @@ namespace Simulant.Simulation.Runtime
         internal void HealthAndMana(Character actor)
             => Record(time => Write(39, time, $"{Actor(actor.Id, actor)}|{Vitals(actor)}"));
 
+        internal void EncounterVitals(Character actor, bool died)
+        {
+            if (!TrackEncounterCombatants)
+                return;
+
+            Record(time =>
+            {
+                var fields = Actor(actor.Id, actor);
+                Write(39, time, $"{fields}|{Vitals(actor)}");
+                if (died)
+                    Write(25, time, $"{fields}|{NoTarget:X8}|");
+            });
+        }
+
         internal void Status(bool adding, ushort id, float duration, ushort param, Character source, Character target)
         {
             Record(time =>
@@ -274,20 +293,27 @@ namespace Simulant.Simulation.Runtime
         private void Write(int id, DateTimeOffset time, FormattableString payload)
             => _write(id, FormattableString.Invariant(payload), time);
 
-        private static string Actor(uint id, Character character)
+        private string Actor(uint id, Character character)
         {
-            var name = string.Empty;
-            if (character?.IsAlive == true)
-            {
-                var bytes = character.ReadNameBytes();
-                name = TextField(Encoding.UTF8.GetString(bytes, 0, Array.IndexOf(bytes, (byte)0)));
-            }
+            var name = character != null && _encounterCombatants.TryGetValue(character.Identity, out var combatant)
+                ? combatant.Name : ActorName(character);
             return FormattableString.Invariant($"{id:X8}|{name}");
+        }
+
+        private static string ActorName(Character character)
+        {
+            if (character?.IsAlive != true)
+                return string.Empty;
+
+            var bytes = character.ReadNameBytes();
+            return TextField(Encoding.UTF8.GetString(bytes, 0, Array.IndexOf(bytes, (byte)0)));
         }
 
         private static string Skill(uint id, ActionRow? action)
         {
-            var name = action.HasValue ? TextField(action.Value.Name.ExtractText()) : FormattableString.Invariant($"Unknown_{id:X}");
+            var name = action.HasValue ? TextField(action.Value.Name.ExtractText()) : string.Empty;
+            if (name.Length == 0)
+                name = FormattableString.Invariant($"Unknown_{id:X}");
             return FormattableString.Invariant($"{id:X2}|{name}");
         }
 

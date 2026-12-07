@@ -105,6 +105,7 @@ namespace Simulant.Simulation.Runtime
                 return false;
 
             Entity.SetNetworkVitals(hp, mp);
+            CombatLog?.EncounterVitals(Entity, false);
             ActorControl(ActorControlCategory.RaiseAnimation);
             RemoveStatus(GeneralStatusId.复活);
 
@@ -118,6 +119,8 @@ namespace Simulant.Simulation.Runtime
         {
             var previous = Entity.HP;
             Entity.SetNetworkVitals(hp);
+            if (hp != previous)
+                CombatLog?.EncounterVitals(Entity, hp == 0);
             if (hp >= previous)
                 return;
 
@@ -126,6 +129,15 @@ namespace Simulant.Simulation.Runtime
             var playerActions = PluginHost.Instance?.PlayerActions.Entities;
             if (!ReferenceEquals(playerActions, Manager))
                 playerActions?.NotifyDamage(Entity, lostHp);
+        }
+
+        /// <summary>按演出时刻清空血量，保留原生演出使用的死亡表现。</summary>
+        internal void SetScriptedDefeat()
+        {
+            var hadHealth = Entity.HP != 0;
+            Entity.SetNetworkVitals(0);
+            if (hadHealth)
+                CombatLog?.EncounterVitals(Entity, true);
         }
 
         /// <summary>网络 Boss 对当前一仇的行为，默认为关闭。转向和追击均通过 ActorMove 同步。</summary>

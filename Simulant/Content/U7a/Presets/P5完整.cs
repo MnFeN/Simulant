@@ -241,7 +241,7 @@ namespace Simulant.Content.U7a.Presets
         {
             Pandora.StopCasting();
             Helpers[0].StopCasting();
-            Pandora.Entity.SetNetworkVitals(0);
+            Pandora.SetScriptedDefeat();
             Pandora.ActorControl(ActorControlCategory.ResetActionTimeline);
             Pandora.ActorControl(ActorControlCategory.DeathAnimation, 0xFFFF);
             Pandora.ActorControl(ActorControlCategory.SetStatus, 2);

@@ -53,6 +53,7 @@ namespace Simulant.Simulation.Runtime
                 onReady, timeoutSeconds, actor =>
                 {
                     RegisterEnemy(actor, enemyListVisibility);
+                    CombatLog?.AddEncounterNpc(actor.Entity, spec);
                     CombatLog?.SpawnNpc(actor.Id, parent, tether, animation);
                 });
         }
@@ -264,7 +265,8 @@ namespace Simulant.Simulation.Runtime
                         var slot = i;
                         var pending = QueueNetworkSpawn(
                             (out NetworkCharacterSpawnRequest request) => _spawner.BeginSpawnNetworkPlayer(spec, out request, deferDispatch: true),
-                            actor => onReady(slot, actor), timeoutSeconds, deferDispatch: true);
+                            actor => onReady(slot, actor), timeoutSeconds,
+                            onSpawned: actor => CombatLog?.AddEncounterPlayer(actor.Entity, spec.Name), deferDispatch: true);
                         prepared.Add(pending);
                         ids[slot] = pending.Request.EntityId;
                     }
