@@ -27,13 +27,15 @@ namespace Simulant.Content.U7a.Presets
         }
 
         protected void SpawnMechanicActor(uint id, uint name, ushort model, uint layout, Vector2 position, float heading,
-            Action<SimActor> ready, bool visibleInEnemyList = false)
+            Action<SimActor> ready, bool visibleInEnemyList = false, uint eventId = 0, uint maxHealth = 10000)
             => EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec
             {
                 BNpcBaseId = id,
                 BNpcNameId = name,
                 ModelCharaId = model,
                 LayoutId = layout,
+                EventId = eventId,
+                MaxHealthPoints = maxHealth,
                 Pos = new Vector3(position, 0),
                 Heading = heading,
                 Level = 100,
@@ -53,7 +55,7 @@ namespace Simulant.Content.U7a.Presets
         protected void Yell(SimActor actor, uint voice, ushort name, ushort text)
         {
             Voice(actor, voice);
-            LogNpcYell(actor.Id, name, text);
+            actor.NpcYell(name, text);
         }
 
         protected void RefreshStatus(int slot, StatusId id, float duration, SimActor source, ushort param = 0)

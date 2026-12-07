@@ -83,18 +83,14 @@ namespace Simulant.Content.U7a.Entities
         }
 
         internal static void Spawn(SimEntityManager entities, SimScheduler scheduler, Action<SimActor> crystalReady,
-            Action ready, uint health = 169245)
+            Action ready, uint health = 169245, Action<SimActor> ryneReady = null, Action<SimActor> gaiaReady = null,
+            bool stagePreparation = false, uint? replayDirector = null, bool spawnCrystal = true)
         {
+            var replayOpening = replayDirector.HasValue;
             // 水晶、琳和盖娅是三个独立实体；幻影先播放回放中的动作，再切换冻结姿势。
             var specs = new[]
             {
-                new NetworkNpcSpawnSpec
-                {
-                    BNpcBaseId = 17841, BNpcNameId = 13559, LayoutId = 0xA55C07,
-                    Pos = new Vector3(Position, 0), Heading = 0,
-                    MaxHealthPoints = 201481, HealthPoints = health, DisplayFlags = 0x40003,
-                    EnemyListVisibility = false
-                },
+                CrystalSpawnSpec(health),
                 new NetworkNpcSpawnSpec
                 {
                     BNpcBaseId = 17844, BNpcNameId = 9829, LayoutId = 0xA5AF23,
@@ -111,6 +107,17 @@ namespace Simulant.Content.U7a.Entities
 
             foreach (var spec in specs)
             {
+                if (!spawnCrystal && spec.BNpcBaseId == 17841)
+                    continue;
+
+                if (stagePreparation || replayOpening)
+                    spec.Targetable = false;
+                if (replayOpening)
+                {
+                    spec.EventId = replayDirector.Value;
+                    if (spec.BNpcBaseId != 17841)
+                        spec.DisplayFlags = spec.BNpcBaseId == 17844 ? 0x6020Au : 0x6020Bu;
+                }
                 spec.Level = 100;
                 spec.CharacterDataFlags = 1;
 
@@ -128,21 +135,37 @@ namespace Simulant.Content.U7a.Entities
                 {
                     if (spec.BNpcBaseId == 17841)
                     {
+                        if (replayOpening)
+                            actor.Entity.DisableDraw();
                         crystalReady(actor);
                         ready();
                         return;
                     }
 
-                    // 不继承前一阶段的显示标志；保留不可选中，但让人物正常绘制。
                     var ryne = spec.BNpcBaseId == 17844;
+                    if (replayOpening)
+                    {
+                        (ryne ? ryneReady : gaiaReady)?.Invoke(actor);
+                        ready();
+                        return;
+                    }
                     actor.ActorControl(ActorControlCategory.PlayActionTimeline, ryne ? 11415u : 3207u);
                     scheduler.ScheduleAfter(1.084, () =>
                     {
                         actor.ActorControl(ActorControlCategory.SetModelState, ryne ? 5u : 31u);
+                        (ryne ? ryneReady : gaiaReady)?.Invoke(actor);
                         ready();
                     }, "冻结水晶内的幻影");
                 });
             }
         }
+
+        internal static NetworkNpcSpawnSpec CrystalSpawnSpec(uint health) => new NetworkNpcSpawnSpec
+        {
+            BNpcBaseId = 17841, BNpcNameId = 13559, LayoutId = 0xA55C07,
+            Pos = new Vector3(Position, 0), Heading = 0, Level = 100, CharacterDataFlags = 1,
+            MaxHealthPoints = 201481, HealthPoints = health, DisplayFlags = 0x40003,
+            EnemyListVisibility = false
+        };
     }
 }

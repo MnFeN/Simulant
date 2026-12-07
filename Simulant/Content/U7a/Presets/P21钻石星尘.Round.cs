@@ -14,6 +14,9 @@ namespace Simulant.Content.U7a.Presets
     {
         protected sealed class DiamondDustRound
         {
+            internal const double SouthernJumpAt = -1.367;
+            internal const double SouthernLandingAt = -0.567;
+            internal const double SouthernAutoAt = -0.455;
             private const ushort HeavenlyStrikeKnockback = 156;
             private const StatusId ThinIce = StatusId.冰面;
             private const StatusId WeaponState = StatusId.武器状态;
@@ -39,6 +42,7 @@ namespace Simulant.Content.U7a.Presets
             private readonly Vector2[] _flowers = new Vector2[4];
             private readonly bool[] _sliding = new bool[8];
             private readonly U7aP2ExerciseLogic _fight;
+            private readonly double _offset;
             private SimActor _reflection;
             private bool _bossAppeared;
             private int _lateWalkBackSlot = -1;
@@ -50,14 +54,16 @@ namespace Simulant.Content.U7a.Presets
             private float ReflectionHeading => Heading(Center - ReflectionPoint);
             private static Vector2 SouthernLanding => Center + new Vector2(0, 5);
 
-            internal DiamondDustRound(U7aP2ExerciseLogic fight, P21钻石星尘Plan plan)
+            internal DiamondDustRound(U7aP2ExerciseLogic fight, double offset, Random random)
             {
                 _fight = fight;
-                Plan = plan;
+                _offset = offset;
+                Plan = new P21钻石星尘Plan(random.Next(2) == 0, random.Next(2) == 0,
+                    random.Next(2) == 0, random.Next(4), random.Next(8), random.Next(8));
             }
 
             internal void PrepareActors(Action ready)
-                => _fight.EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec
+                => _fight.SpawnSceneNpc(new NetworkNpcSpawnSpec
                 {
                     BNpcBaseId = 17824,
                     BNpcNameId = 13554,
@@ -83,7 +89,7 @@ namespace Simulant.Content.U7a.Presets
             internal void FinishSouthernJump()
                 => FinishIceBossJump(_fight.Oracle, SouthernLanding, 0);
 
-            internal SimTimeline Build()
+            internal void AddTo(SimTimeline exercise)
             {
                 var timeline = new SimTimeline();
                 AddOpening(timeline);
@@ -93,7 +99,7 @@ namespace Simulant.Content.U7a.Presets
                 AddGazeAndIce(timeline);
                 AddSwords(timeline);
                 AddRay(timeline);
-                return timeline;
+                exercise.At(_offset, timeline);
             }
 
             private void AddOpening(SimTimeline timeline)
@@ -105,18 +111,18 @@ namespace Simulant.Content.U7a.Presets
                     CastFrom(_fight.Oracle, ActionId.镜中显影, 2.7f, (float)Math.PI);
                 }, "本体转向场中，镜中显影读条");
                 timeline.At(2.923, () => _fight.Oracle.ExecuteActionEffect(ActionId.镜中显影, _fight.Oracle, null, null, 1, 2.1f), "镜中显影结算");
-                timeline.At(5.020, () => _fight.Map(0, 2, 1), "镜中显影场地变化");
+                timeline.At(_fight.IsStage ? 5.015 : 5.020, () => _fight.Map(0, 2, 1), "镜中显影场地变化");
                 timeline.At(5.091, () =>
                 {
                     CastFrom(_fight.Oracle, ActionId.钻石星尘, 4.7f);
                     Voice(_fight.Oracle, 8205523);
                 }, "钻石星尘读条及语音");
-                timeline.At(6.061, () =>
+                timeline.At(_fight.IsStage ? 6.090 : 6.061, () =>
                 {
                     Play(_reflection, 4566);
                     _fight.EntityManager.SetEnemyListVisibility(_reflection, true);
                 }, "巫女的镜像显现");
-                timeline.At(9.111, () => _fight.Map(0, 8, 4), "镜中显影场效结束");
+                timeline.At(_fight.IsStage ? 9.170 : 9.111, () => _fight.Map(0, 8, 4), "镜中显影场效结束");
                 timeline.At(10.079, () => _fight.Oracle.ExecuteActionEffect(ActionId.钻石星尘, _fight.Oracle, null, _fight.Party, 8, 2.6f), "钻石星尘全屏伤害");
             }
 
@@ -140,7 +146,7 @@ namespace Simulant.Content.U7a.Presets
                     _fight.Oracle.SetTargetable(false);
                     foreach (var slot in Plan.Marked)
                         _fight.Icon(slot, 345);
-                    _fight.MoveAll(slot => Plan.KickArea(Center, slot), 18.35, 19.78);
+                    MoveAll(slot => Plan.KickArea(Center, slot), 18.35, 19.78);
                 }, "本体不可选中，分配冰石头标和扇形站位");
                 timeline.At(13.247, () => Play(_fight.Oracle, 4581), "本体隐去");
                 timeline.At(14.018, () => _reflection.ActorControl(ActorControlCategory.SetModelAttributes, 249), "回旋踢模型属性");
@@ -148,13 +154,13 @@ namespace Simulant.Content.U7a.Presets
                 {
                     _fight.Kick(_reflection, kick, Plan.Axe ? ActionArea.Circle(16) : KickDonut);
                     foreach (var slot in Plan.Marked)
-                        _fight.Move(slot, Plan.IceMarkerArea(Center, slot), 21.02, 21.30, urgent: true);
+                        Move(slot, Plan.IceMarkerArea(Center, slot), 21.02, 21.30, urgent: true);
                 }, "斧踢或镰踢结算与冰石外放");
                 timeline.At(19.751, () =>
                 {
                     _fight.Run(_fight.HouseOfLight(PartySnapshot.Capture(_fight.Party), Center, ConeHelper, Plan.Unmarked));
                     foreach (var slot in Plan.Unmarked)
-                        _fight.Move(slot, Plan.IceMarkerArea(Center, slot),
+                        Move(slot, Plan.IceMarkerArea(Center, slot),
                             21.52, 21.72, urgent: true);
                 }, "无标四人引导扇形后躲开首批冰柱");
                 timeline.At(20.355, () => _reflection.ActorControl(ActorControlCategory.SetModelAttributes, 252), "恢复镜像模型属性");
@@ -163,7 +169,7 @@ namespace Simulant.Content.U7a.Presets
 
             private void AddKnockbackAndFlowers(SimTimeline timeline)
             {
-                timeline.At(21.74, () => _fight.MoveAll(slot => Plan.KnockbackArea(Center, slot % 2), 25.24, KnockbackStartsAt, urgent: true),
+                timeline.At(21.74, () => MoveAll(slot => Plan.KnockbackArea(Center, slot % 2), 25.24, KnockbackStartsAt, urgent: true),
                     "两队就位等待天降一击");
                 timeline.At(22.432, () => _reflection.ExecuteActionEffectAt(ActionId.跳跃_光, new Vector3(ReflectionPoint, -0.0153f),
                     Heading(ReflectionPoint - Center), 1.6f), "镜像跳向场边");
@@ -196,7 +202,7 @@ namespace Simulant.Content.U7a.Presets
                         if (wave < StackRounds - 1)
                             MoveToStack(wave + 1);
                         else
-                            _fight.MoveAll(slot => Plan.IceStartArea(Center, slot % 2), 37.60, FirstSlideAt, urgent: true);
+                            MoveAll(slot => Plan.IceStartArea(Center, slot % 2), 37.60, FirstSlideAt, urgent: true);
                     }, "双四人罪神圣及冰圈");
                 }
             }
@@ -206,7 +212,7 @@ namespace Simulant.Content.U7a.Presets
                 timeline.At(32.952, SwapArmor, "冰光形态交换及副本台词");
                 timeline.At(37.73, FaceAway, "假队友背对闪光护甲");
                 timeline.At(GazeAt, ArmorEffects, "冰霜护甲和闪光护甲结算");
-                timeline.At(IceFloorAt, () =>
+                timeline.At(_fight.IsStage ? 38.203 : IceFloorAt, () =>
                 {
                     _reflection.ActorControl(ActorControlCategory.SetModelAttributes, 240);
                     _fight.Map(23, 32, 16);
@@ -285,14 +291,14 @@ namespace Simulant.Content.U7a.Presets
                 _fight.Oracle.ExecuteActionEffect(ActionId.天降一击, _fight.Oracle, 0, _fight.Party, 8, 3.1f);
                 // 效果项 0x1F 指向 Knockback 156；本机在结算包后约 0.79 秒开始位移。
                 SimKnockback.Resolve(_fight.Scheduler, _fight.Party, KnockbackEffect.RadialFromRow(Center, HeavenlyStrikeKnockback),
-                    movementAt: _fight.Origin + KnockbackStartsAt,
+                    movementAt: RoundOrigin + KnockbackStartsAt,
                     // 强制移动开始后排队，队友实际落地就能向场边躲冰花。
-                    afterMovement: () => _fight.MoveAll(slot => Plan.FlowerDodgeArea(Center, slot % 2), 28.24, 28.42, urgent: true),
+                    afterMovement: () => MoveAll(slot => Plan.FlowerDodgeArea(Center, slot % 2), 28.24, 28.42, urgent: true),
                     name: "天降一击径向击退");
             }
 
             private void MoveToStack(int wave)
-                => _fight.MoveAll(slot => Plan.StackArea(Center, slot % 2, wave),
+                => MoveAll(slot => Plan.StackArea(Center, slot % 2, wave),
                     StackHitAt(wave) - 0.12, StackHitAt(wave) + 0.02, urgent: true);
 
             private void ResolveStack(int wave)
@@ -306,7 +312,7 @@ namespace Simulant.Content.U7a.Presets
                     {
                         _fight.GroundEffect(ConeHelper + i, ActionId.罪神圣_分摊, position, result.HitActors, 1.6f);
                         _fight.Vulnerability(result, _fight.Helpers[ConeHelper + i], 0.956f);
-                        _fight.AddIcePuddle(2 * wave + i, position, 6, PuddleSpawnAt(wave), PuddleFadeAt(wave), PuddleRemovalAt(wave));
+                        AddIcePuddle(2 * wave + i, position, 6, PuddleSpawnAt(wave), PuddleFadeAt(wave), PuddleRemovalAt(wave));
                     }, group);
                     mechanic.LockedSnapshot = snapshot;
                     return (SimMechanic)mechanic;
@@ -374,7 +380,7 @@ namespace Simulant.Content.U7a.Presets
                 timeline.At(41.020, () =>
                 {
                     _reflection.ActorControl(ActorControlCategory.SetModelAttributes, 243);
-                    _fight.LogNpcYell(_reflection.Id, 13554, front ? (ushort)18189 : (ushort)18190);
+                    _reflection.NpcYell(13554, front ? (ushort)18189 : (ushort)18190);
                 }, "双剑技喊话与模型属性");
                 timeline.At(41.083, () =>
                 {
@@ -393,12 +399,12 @@ namespace Simulant.Content.U7a.Presets
                     TryExtraSlide(BossAppearsAt, walkBack: true);
                 }, "双剑技第二击及随机额外滑冰");
                 timeline.At(47.404, () => _reflection.ActorControl(ActorControlCategory.SetModelState, 0), "双剑技姿态恢复");
-                timeline.At(49.712, () =>
+                timeline.At(_fight.IsStage ? 49.755 : 49.712, () =>
                 {
                     Play(_reflection, 4580);
                     _fight.EntityManager.SetEnemyListVisibility(_reflection, false);
                 }, "镜像退场");
-                timeline.At(50.139, () =>
+                timeline.At(_fight.IsStage ? 50.202 : 50.139, () =>
                 {
                     for (var slot = 0; slot < 8; slot++)
                         _fight.ClearStatus(slot, ThinIce);
@@ -416,7 +422,8 @@ namespace Simulant.Content.U7a.Presets
                         if (!_sliding[slot])
                             MoveToRay(slot);
                 }, "本体显现及同侧神圣射线站位");
-                timeline.At(51.0, () => _fight.EntityManager.Delete(_reflection), "回收巫女的镜像");
+                if (!_fight.IsStage)
+                    timeline.At(51.0, () => _fight.EntityManager.Delete(_reflection), "回收巫女的镜像");
             }
 
             private float SwordHeading(bool front) => front ? ReflectionHeading : Heading(ReflectionPoint - Center);
@@ -454,7 +461,7 @@ namespace Simulant.Content.U7a.Presets
                 {
                     var actor = _fight.Party[slot];
                     if (Plan.IsBehind(Center, actor.Pos) == behind)
-                        actor.SuspendBehavior(Math.Max(0, holdUntil - _fight.Now));
+                        actor.SuspendBehavior(Math.Max(0, holdUntil - RoundNow));
                     else
                         Slide(slot, behind, holdUntil);
                 }
@@ -463,7 +470,7 @@ namespace Simulant.Content.U7a.Presets
             private void Slide(int slot, bool behind, double holdUntil)
             {
                 var actor = _fight.Party[slot];
-                actor.SuspendBehavior(Math.Max(SlideDuration, holdUntil - _fight.Now));
+                actor.SuspendBehavior(Math.Max(SlideDuration, holdUntil - RoundNow));
                 var destination = new Vector3(Plan.IceArea(Center, slot, behind).Sample(_fight.Random), actor.Pos3D.Z);
                 var heading = Heading(new Vector2(destination.X, destination.Y) - actor.Pos);
                 var xy = (uint)PacketCodec.EncodeUShortCoord(destination.X) << 16 | PacketCodec.EncodeUShortCoord(destination.Z);
@@ -492,9 +499,9 @@ namespace Simulant.Content.U7a.Presets
                     return;
                 var melee = SimJobActions.For(actor.Job)?.Melee == true;
                 if (melee && slot != _lateWalkBackSlot)
-                    actor.GapCloseForMechanic(_fight.Origin + 58.2);
+                    actor.GapCloseForMechanic(RoundOrigin + 58.2);
                 else
-                    _fight.Move(slot, Plan.RayGatherArea(Center, _fight.Oracle.Entity.HitboxRadius), 55.8, 58.2, urgent: true);
+                    Move(slot, Plan.RayGatherArea(Center, _fight.Oracle.Entity.HitboxRadius), 55.8, 58.2, urgent: true);
             }
 
             private void AddRay(SimTimeline timeline)
@@ -512,6 +519,18 @@ namespace Simulant.Content.U7a.Presets
                         result => _fight.Oracle.ExecuteActionEffect(ActionId.神圣射线_结算, _fight.Oracle, _rayHeading, result.HitActors, 8, 3.1f),
                         Enumerable.Range(0, 8).ToArray())), "神圣射线直线分摊结算");
             }
+
+            private double RoundOrigin => _fight.Origin + _offset;
+            private double RoundNow => _fight.Now - _offset;
+
+            private void Move(int slot, SimPosition position, double arrive, double hold, bool urgent = false)
+                => _fight.Move(slot, position, _offset + arrive, _offset + hold, urgent);
+
+            private void MoveAll(Func<int, SimPosition> positions, double arrive, double hold, bool urgent = false)
+                => _fight.MoveAll(positions, _offset + arrive, _offset + hold, urgent);
+
+            private void AddIcePuddle(int index, Vector2 position, float radius, double spawnAt, double fadeAt, double removeAt)
+                => _fight.AddIcePuddle(index, position, radius, _offset + spawnAt, _offset + fadeAt, _offset + removeAt);
         }
     }
 }

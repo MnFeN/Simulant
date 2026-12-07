@@ -53,7 +53,7 @@ namespace Simulant.Content.U7a.Presets
         }
 
         protected override void PreparePlan()
-            => _round = new MirrorMirrorRound(this, new P22镜中奇遇Plan(Random, BlueDirection, RedAssignment));
+            => _round = new MirrorMirrorRound(this, 0, new P22镜中奇遇Plan(Random, BlueDirection, RedAssignment));
 
         protected override SimPosition InitialPartyPosition(int slot) => _round.Plan.OpeningParty(slot);
         protected override void PrepareAdditionalActors(Action ready) => _round.PrepareActors(ready);
@@ -67,7 +67,8 @@ namespace Simulant.Content.U7a.Presets
 
         protected override SimTimeline BuildExercise()
         {
-            var timeline = _round.Build();
+            var timeline = new SimTimeline();
+            _round.AddTo(timeline);
             timeline.At(35.2, () =>
             {
                 Oracle.FollowTopEnmity = EnmityFollowMode.Disabled;

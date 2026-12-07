@@ -20,6 +20,7 @@ namespace Simulant.Content.U7a
         public static readonly PhaseData P3;
         [PhaseSelectionOrder(4)]
         public static readonly PhaseData P4;
+        internal static readonly PhaseData P4Opening;
         [PhaseSelectionOrder(5)]
         public static readonly PhaseData P5;
         [PhaseSelectionOrder(99.9)]
@@ -54,7 +55,9 @@ namespace Simulant.Content.U7a
             p4Effects[0x28] = 0x2; // 紫色地板（阶段中会变绿）
             p4Effects[0x29] = 0x2; // 六重对称魔法阵花纹（阶段中会变化）
             p4Effects[0x2E] = 0x2; // 正北水晶
-            P4 = new PhaseData("P4", 106, 20137, p4Effects); // 天气没有实测
+            P4 = new PhaseData("P4", 106, 20137, p4Effects);
+            p4Effects[0x2E] = 0x4; // 前半的正北水晶在赋形之后打开。
+            P4Opening = new PhaseData(P4.Name, P3.Weather, P4.BGM, p4Effects);
 
             var p5Effects = mapEffects.ToList();
             p5Effects[0x2F] = 0x2; // 场外回忆画面

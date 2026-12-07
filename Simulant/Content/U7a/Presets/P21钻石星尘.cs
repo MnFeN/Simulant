@@ -27,10 +27,9 @@ namespace Simulant.Content.U7a.Presets
 
     internal sealed class DiamondDustLogic : U7aP2ExerciseLogic
     {
-        private const double SouthernJumpAt = -1.367;
         private DiamondDustRound _round;
 
-        protected override double OpeningLeadIn => -SouthernJumpAt;
+        protected override double OpeningLeadIn => -DiamondDustRound.SouthernJumpAt;
         protected override float InitialBossHeading => 0;
 
         public DiamondDustLogic(PluginHost host, SimPresetBase preset) : base(host, preset, 24)
@@ -38,23 +37,23 @@ namespace Simulant.Content.U7a.Presets
         }
 
         protected override void PreparePlan()
-            => _round = new DiamondDustRound(this, new P21钻石星尘Plan(Random.Next(2) == 0, Random.Next(2) == 0,
-                Random.Next(2) == 0, Random.Next(4), Random.Next(8), Random.Next(8)));
+            => _round = new DiamondDustRound(this, 0, Random);
 
         protected override SimPosition InitialPartyPosition(int slot) => _round.Plan.OpeningArea(Center, slot);
         protected override void PrepareAdditionalActors(Action ready) => _round.PrepareActors(ready);
 
         protected override void SchedulePrelude()
         {
-            BeforeOpening(SouthernJumpAt, BeginIceBoss, "冰巫女仇恨及初始形态");
-            BeforeOpening(SouthernJumpAt, _round.StartSouthernJump, "冰巫女跳向南侧");
-            BeforeOpening(-0.567, _round.FinishSouthernJump, "冰巫女在南侧落地");
-            BeforeOpening(-0.455, AutoAttack, "冰巫女普攻");
+            BeforeOpening(DiamondDustRound.SouthernJumpAt, BeginIceBoss, "冰巫女仇恨及初始形态");
+            BeforeOpening(DiamondDustRound.SouthernJumpAt, _round.StartSouthernJump, "冰巫女跳向南侧");
+            BeforeOpening(DiamondDustRound.SouthernLandingAt, _round.FinishSouthernJump, "冰巫女在南侧落地");
+            BeforeOpening(DiamondDustRound.SouthernAutoAt, AutoAttack, "冰巫女普攻");
         }
 
         protected override SimTimeline BuildExercise()
         {
-            var timeline = _round.Build();
+            var timeline = new SimTimeline();
+            _round.AddTo(timeline);
             timeline.At(63.55, Complete, "钻石星尘及神圣射线结束");
             return timeline;
         }

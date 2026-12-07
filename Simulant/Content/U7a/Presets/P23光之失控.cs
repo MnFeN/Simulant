@@ -69,7 +69,7 @@ namespace Simulant.Content.U7a.Presets
 
         protected override void PreparePlan()
         {
-            _round = new LightRampantRound(this, new P23光之失控Plan(Random, Strategy), Random.Next(2) == 0, assignment: Assignment);
+            _round = new LightRampantRound(this, 0, new P23光之失控Plan(Random, Strategy), Random.Next(2) == 0, assignment: Assignment);
             var mirrors = new P22镜中奇遇Plan(Random, ExerciseDirection.Random, RedMirrorAssignment.RangedLeft);
             _initialBossPosition = Vector2.Lerp(Center, P22镜中奇遇Plan.MirrorPosition(mirrors.NearRed), 0.6f);
             _initialPartyPositions = mirrors.BanishPositions(Partners, _initialBossPosition, 0);
@@ -90,14 +90,15 @@ namespace Simulant.Content.U7a.Presets
                         Party[slot].SuspendBehavior(hold);
             }, "冰巫女仇恨及放逐站位");
             // CN7.58 回放中先播放回场技能，再在读条前 0.542 秒同步跳跃落点。
-            BeforeOpening(-1.182, () => StartIceBossJump(Oracle, Center, InitialBossHeading), "冰巫女跳回场中");
-            BeforeOpening(-0.542, () => FinishIceBossJump(Oracle, Center, InitialBossHeading), "冰巫女回场落地");
-            BeforeOpening(-0.238, AutoAttack, "冰巫女普攻");
+            BeforeOpening(LightRampantRound.ReturnJumpAt, () => StartIceBossJump(Oracle, Center, InitialBossHeading), "冰巫女跳回场中");
+            BeforeOpening(LightRampantRound.ReturnLandingAt, () => FinishIceBossJump(Oracle, Center, InitialBossHeading), "冰巫女回场落地");
+            BeforeOpening(LightRampantRound.ReturnAutoAt, AutoAttack, "冰巫女普攻");
         }
 
         protected override SimTimeline BuildExercise()
         {
-            var timeline = _round.Build();
+            var timeline = new SimTimeline();
+            _round.AddTo(timeline);
             timeline.At(44.5, Complete, "光之失控结束");
             return timeline;
         }

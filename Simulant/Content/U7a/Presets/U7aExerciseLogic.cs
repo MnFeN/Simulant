@@ -28,6 +28,8 @@ namespace Simulant.Content.U7a.Presets
         protected SimActor Shiva;
         protected SimActor Wyrm;
         protected 未来的碎片 Crystal;
+        protected SimActor RynePhantom, GaiaPhantom;
+        private readonly List<(SimActor Actor, bool EnemyList)> _preparedTargetables = new List<(SimActor, bool)>();
         protected double Origin;
         protected double Now => Scheduler.ElapsedSeconds - Origin;
         protected int Self => Solo ? 0 : (int)PlayerSlot - 1;
@@ -40,7 +42,41 @@ namespace Simulant.Content.U7a.Presets
         protected virtual uint? BossMaxHp => null;
         protected virtual uint HelperNameId => 0;
         protected virtual double OpeningAdvance => 0;
+        protected virtual double OpeningCrystalMapDelay => 0;
         protected virtual double OpeningLeadIn => 0;
+        protected virtual bool ReplayP4Entrance => false;
+        protected bool ReplayP4Stage => ReplayP4Entrance && IsStage;
+        internal const double SceneReadyDelay = 2;
+        /// <summary>场景交付后，将开放选中和开始机制的控制交给编排。</summary>
+        internal Action<Action, Action<double>> StageSceneReady { get; set; }
+        protected bool PreparedByStage => StageSceneReady != null;
+        private bool DeferTargetable => PreparedByStage || StageOpeningCountdown != null;
+        private int[] _outsideArena = Array.Empty<int>();
+        internal Action<double> StagePrewarmNext { get; set; }
+        internal Action<P4场景, double> StagePrepareCrystallize { get; set; }
+        internal Action<P4场景, double> StageHandOffCrystallize { get; set; }
+        internal virtual SimActor JunctionActor => Shiva ?? Oracle;
+
+        /// <summary>六个演员均就绪后供 P4 前半准备和交接时间结晶。</summary>
+        protected P4场景 P4Scene => new P4场景(Shiva, Oracle, Wyrm, Crystal.Actor, RynePhantom, GaiaPhantom);
+
+        /// <summary>以当前阶段的脚本原点提前准备下一阶段。</summary>
+        protected void PrewarmNextStage(double endOffset) => StagePrewarmNext?.Invoke(Origin + endOffset);
+
+        /// <summary>提前生成时间结晶的沙漏和辅助，偏移相对于当前阶段机制原点。</summary>
+        protected void PrepareCrystallize(P4场景 scene, double offset)
+            => StagePrepareCrystallize?.Invoke(scene, Origin + offset);
+
+        /// <summary>从 P4 前半的段尾节点交接六个场景实体。</summary>
+        protected void HandOffCrystallize(P4场景 scene, double offset)
+            => StageHandOffCrystallize?.Invoke(scene, Origin + offset);
+
+        /// <summary>Boss 可选中时执行以此为锚点的阶段节点。</summary>
+        protected virtual void OnStageBossTargetable()
+        {
+        }
+        /// <summary>本阶段已报告的失误次数。</summary>
+        internal int Mistakes { get; private set; }
         private readonly HashSet<int> _marked = new HashSet<int>();
         private readonly HashSet<MarkerType> _partyMarks = new HashSet<MarkerType>();
         private int _partyMarksWorld;
@@ -55,11 +91,26 @@ namespace Simulant.Content.U7a.Presets
             Helpers = new SimActor[helperCount];
         }
 
+        protected void ShowDialogue(uint textIndex, uint nameId, SimActor speaker = null)
+            => ShowDialogue(Party[Self], _host.ZoneService.ContentDirectorId, textIndex, nameId, speaker);
+
+        /// <summary>向本地玩家播放光暗未来副本控制器中的台词。</summary>
+        internal static void ShowDialogue(SimActor listener, uint director, uint textIndex, uint nameId, SimActor speaker = null)
+        {
+            if (director != 0x800375BF)
+                return;
+
+            listener.ActorControlSelf(ActorControlCategory.DirectorUpdate, director, 0x80000027,
+                textIndex, 2, nameId, speaker?.Id ?? SimCombatLog.NoTarget);
+        }
+
         protected sealed override void BuildTimeline(SimTimeline timeline)
         {
             _marked.Clear();
             _failedSelf = false;
             _complete = false;
+            Mistakes = 0;
+            _outsideArena = Array.Empty<int>();
             PreparePlan();
             timeline.At(0, () =>
             {
@@ -80,14 +131,23 @@ namespace Simulant.Content.U7a.Presets
         protected abstract SimTimeline BuildExercise();
         protected virtual SimPosition InitialPartyPosition(int slot) => Spot(Center, 5);
         protected virtual Vector2 InitialBossPosition => IsP4 ? Center + new Vector2(0, 5) : Center;
-        /// <summary>首领按回放规则在 AI 循环里面向一仇。默认关闭，单练接入时让此属性返回 true。</summary>
-        protected virtual bool FollowsReplayFacing => false;
         protected virtual float InitialBossHeading => (float)Math.PI;
+        protected virtual bool InitialBossTargetable => true;
+        /// <summary>首领按回放规则在 AI 循环里面向一仇。目前只在整场挑战启用；单练接入时让此属性返回 true。</summary>
+        protected virtual bool FollowsReplayFacing => IsStage;
         protected virtual void ConfigureBossSpawn(NetworkNpcSpawnSpec spec)
         {
         }
 
         protected virtual void OnBossSpawned()
+        {
+        }
+
+        protected virtual void OnStageBossPrepared()
+        {
+        }
+
+        protected virtual void BeforeStageBossTargetable()
         {
         }
 
@@ -98,33 +158,44 @@ namespace Simulant.Content.U7a.Presets
 
         private void PrepareScene()
         {
-            for (var slot = 0; !Solo && slot < Party.Count; slot++)
+            if (IsStage && IsP4 && !PreparedByStage)
+                EntityManager.StartEnemyListLettersAt('V');
+            for (var slot = 0; !PreparedByStage && !Solo && slot < Party.Count; slot++)
             {
                 Party[slot].Pos = InitialPartyPosition(slot).Sample(Random);
                 Party[slot].Heading = (float)Math.PI;
             }
 
-            var actorReady = WhenAllActorsReady(Helpers.Length + (IsP4 ? 6 : 1), () =>
-                PrepareAdditionalActors(() => Scheduler.ScheduleAfter(2, BeginExercise, "场景就绪后开始机制")));
+            var sceneActors = IsP4 ? (ReplayP4Stage ? 4 : 6) : 1;
+            var actorReady = WhenAllActorsReady(Helpers.Length + sceneActors, () =>
+                PrepareAdditionalActors(ScheduleBeginExercise));
 
             void Spawn(uint id, uint name, Vector2 position, Action<SimActor> accept, ushort? model = null, uint layout = 0,
-                uint? maxHp = null, float heading = (float)Math.PI, Action<NetworkNpcSpawnSpec> configure = null)
+                uint? maxHp = null, float heading = (float)Math.PI, bool targetable = true,
+                Action<NetworkNpcSpawnSpec> configure = null)
             {
+                var replayEntranceBoss = ReplayP4Entrance && (id == 17833 || id == 17835);
                 var spec = new NetworkNpcSpawnSpec
                 {
                     BNpcBaseId = id,
                     BNpcNameId = name,
                     ModelCharaId = model,
                     LayoutId = id == 17831 ? 0xA55BFFu : id == 17833 ? 0xA55C01u : id == 17835 ? 0xA55C02u : id == 17839 ? 0xA55C06u : layout,
+                    EventId = replayEntranceBoss ? _host.ZoneService.ContentDirectorId : 0,
+                    DisplayFlags = replayEntranceBoss ? 0x6000Bu : 0x4000Bu,
+                    ModelAttributeFlags = ReplayP4Stage && id == 17833 ? (byte)0xFC : (byte)0,
                     Pos = new Vector3(position, 0),
                     Heading = heading,
-                    Level = 100
+                    Level = 100,
+                    Targetable = targetable
                 };
-                if (maxHp.HasValue)
+                if (ReplayP4Stage && replayEntranceBoss)
+                    spec.MaxHealthPoints = 11943869;
+                else if (maxHp.HasValue)
                     spec.MaxHealthPoints = maxHp.Value;
                 configure?.Invoke(spec);
 
-                EntityManager.SpawnNetworkBNpc(spec, actor =>
+                SpawnSceneNpc(spec, actor =>
                 {
                     if (FollowsReplayFacing && 首领朝向.For(id) is BossFacingRules rules)
                         actor.UseFacingRules(rules);
@@ -136,33 +207,109 @@ namespace Simulant.Content.U7a.Presets
             Spawn(BossBaseId, BossNameId, InitialBossPosition, actor =>
             {
                 Oracle = actor;
-                OnBossSpawned();
-            }, BossModel, BossLayoutId, BossMaxHp, InitialBossHeading, ConfigureBossSpawn);
+                if (PreparedByStage)
+                    OnStageBossPrepared();
+                else if (!DeferTargetable)
+                    OnBossSpawned();
+            }, BossModel, BossLayoutId, BossMaxHp, InitialBossHeading, InitialBossTargetable, ConfigureBossSpawn);
             if (IsP4)
             {
-                Spawn(17833, 12809, Center, actor => Shiva = actor, model: 4376);
-                Spawn(17834, 9324, Center, actor =>
-                {
-                    Wyrm = actor;
-                    actor.SetTargetable(false);
-                });
+                Spawn(17833, 12809, ReplayP4Entrance ? Center - new Vector2(0, 10) : Center, actor => Shiva = actor,
+                    model: ReplayP4Entrance ? (ushort)4375 : (ushort)4376, heading: ReplayP4Entrance ? 0 : (float)Math.PI);
+                if (!ReplayP4Stage)
+                    Spawn(17834, 9324, Center, actor =>
+                    {
+                        Wyrm = actor;
+                        actor.SetTargetable(false);
+                        if (ReplayP4Entrance)
+                            actor.Entity.DisableDraw();
+                    }, targetable: !PreparedByStage && !ReplayP4Entrance);
                 未来的碎片.Spawn(EntityManager, Scheduler,
-                    actor => Crystal = new 未来的碎片(actor, (slot, animation) => Map(slot, animation)), actorReady, health: 201481);
+                    actor =>
+                    {
+                        Crystal = new 未来的碎片(actor, (slot, animation) => Map(slot, animation));
+                        if (DeferTargetable && !ReplayP4Entrance)
+                            _preparedTargetables.Add((actor, false));
+                    }, actorReady, health: 201481, ryneReady: actor => RynePhantom = actor,
+                    gaiaReady: actor => GaiaPhantom = actor, stagePreparation: DeferTargetable,
+                    replayDirector: ReplayP4Entrance ? (uint?)_host.ZoneService.ContentDirectorId : null,
+                    spawnCrystal: !ReplayP4Stage);
             }
 
             SpawnHelpers(Helpers, new Vector3(Center, 0), actorReady, HelperNameId);
         }
 
-        private void BeginExercise()
+        /// <summary>开放选中前生成禁选演员，开放时恢复声明的敌对列表资格。</summary>
+        protected void SpawnSceneNpc(NetworkNpcSpawnSpec spec, Action<SimActor> accept)
+        {
+            if (!DeferTargetable)
+            {
+                EntityManager.SpawnNetworkBNpc(spec, accept);
+                return;
+            }
+
+            var targetable = spec.Targetable;
+            var enemyList = spec.EnemyListVisibility != false;
+            spec.Targetable = false;
+            spec.EnemyListVisibility = false;
+            EntityManager.SpawnNetworkBNpc(spec, actor =>
+            {
+                if (targetable)
+                    _preparedTargetables.Add((actor, enemyList));
+                accept(actor);
+            });
+        }
+
+        private void OpenStageActors()
+        {
+            if (IsP4)
+                EntityManager.StartEnemyListLettersAt('V');
+            if (PreparedByStage)
+                BeforeStageBossTargetable();
+            foreach (var (actor, enemyList) in _preparedTargetables)
+            {
+                actor.SetTargetable(true);
+                EntityManager.SetEnemyListVisibility(actor, enemyList);
+            }
+            _preparedTargetables.Clear();
+            if (PreparedByStage)
+                OnStageBossTargetable();
+        }
+
+        private void ScheduleBeginExercise()
+        {
+            const string name = "场景就绪后开始机制";
+            if (PreparedByStage)
+                StageSceneReady(OpenStageActors, origin => BeginExercise(origin));
+            else if (StageOpeningCountdown != null)
+                StageOpeningCountdown(() =>
+                {
+                    OpenStageActors();
+                    BeginExercise();
+                });
+            else
+                Scheduler.ScheduleAfter(SceneReadyDelay, () => BeginExercise(), name);
+        }
+
+        private void BeginExercise(double? origin = null)
         {
             var start = Scheduler.ElapsedSeconds;
-            Origin = start + OpeningLeadIn - OpeningAdvance;
-            EntityManager.SetCombatTarget(Shiva ?? Oracle);
+            Origin = origin ?? (start + OpeningLeadIn - OpeningAdvance);
+            if (DeferTargetable)
+                OnBossSpawned();
+            EntityManager.SetCombatTarget(JunctionActor);
             if (IsP4)
-                Map(0x2E, 2);
+            {
+                if (OpeningCrystalMapDelay == 0)
+                    Map(0x2E, 2);
+                else
+                    Scheduler.Schedule(Origin + OpeningCrystalMapDelay, () => Map(0x2E, 2, 1), "打开正北水晶");
+            }
             if (!Solo)
                 CheckArena();
             SchedulePrelude();
+            if (IsStage && !Signal(SimStageSignal.Engaged))
+                return;
             Scheduler.PlayAt(BuildExercise(), Origin, notBefore: start);
         }
 
@@ -357,10 +504,13 @@ namespace Simulant.Content.U7a.Presets
             if (_complete)
                 return;
             var outside = Enumerable.Range(0, Party.Count).Where(i => Vector2.DistanceSquared(Party[i].JudgementPosition, Center) > 400).ToArray();
-            foreach (var slot in outside)
+            var entered = outside.Except(_outsideArena).ToArray();
+            _outsideArena = outside;
+            foreach (var slot in entered)
                 Report(MechanicError.Boundary("电网", slot));
-            if (outside.Length != 0)
-                throw new SimMechanicFailedException("电网", "有人触碰了场外电网。", alreadyReported: true);
+            if (entered.Length != 0)
+                EntityManager.FailMechanic(new SimMechanicFailedException("电网", "有人触碰了场外电网。", alreadyReported: true),
+                    mistakeRecorded: true);
             Scheduler.ScheduleAfter(0.1, CheckArena, "电网检查");
         }
 
@@ -378,6 +528,7 @@ namespace Simulant.Content.U7a.Presets
 
         protected void Report(MechanicError error, MechanicResult result = null)
         {
+            Mistakes++;
             foreach (var slot in error.Offenders)
                 MarkOffender(slot);
             var message = FormattableString.Invariant($"[{_preset.Name}] {Now:0.000} 秒：") + error.Format(Self, s => Roles[s]);
@@ -389,10 +540,13 @@ namespace Simulant.Content.U7a.Presets
 
         protected void Complete()
         {
-            _complete = true;
+            StopJudgements();
             if (!_failedSelf)
                 VfxManager.ShowLockOn(Party[Self].Address, "m0489trg_a0c");
             _host.LogSim("本轮机制已结束，可停止或重新开始模拟。");
         }
+
+        /// <summary>战斗胜负确定后停止电网判定。</summary>
+        protected void StopJudgements() => _complete = true;
     }
 }

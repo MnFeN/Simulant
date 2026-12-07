@@ -16,11 +16,12 @@ namespace Simulant.Content.U7a.Presets
         protected const StatusId MagicVulnerability = StatusId.魔法受伤加重;
         protected const uint RyneNameId = 9347;
         protected const uint GaiaNameId = 9326;
+        internal const uint PandoraNameId = 13561;
         protected const int AutoHelper = 4;
         protected const int FulgentBladeHelper = AutoHelper + 2;
         protected const int FulgentBladeHelperCount = 12;
         protected override uint BossBaseId => 17839;
-        protected override uint BossNameId => 13561;
+        protected override uint BossNameId => PandoraNameId;
         protected override uint HelperNameId => 9707;
         protected SimActor Pandora => Oracle;
         private float _bossHeading;
@@ -61,16 +62,6 @@ namespace Simulant.Content.U7a.Presets
 
         protected void Raidwide(ActionId action, float animationLock)
             => Pandora.ExecuteActionEffect(action, Pandora, BossHeading, Party, 8, animationLock);
-
-        protected void ShowDialogue(uint textIndex, uint nameId, SimActor speaker = null)
-        {
-            var director = _host.ZoneService.ContentDirectorId;
-            if (director != 0x800375BF)
-                return;
-            // 由副本控制器读取原始台词、语音和显示时长。说话者存在时使用本场实体 ID。
-            Party[Self].ActorControlSelf(ActorControlCategory.DirectorUpdate, director, 0x80000027,
-                textIndex, 2, nameId, speaker?.Id ?? SimCombatLog.NoTarget);
-        }
 
         protected void AddDialogue(SimTimeline timeline, double time, uint textIndex, uint nameId, string name)
         {

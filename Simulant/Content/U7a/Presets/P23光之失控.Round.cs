@@ -17,6 +17,9 @@ namespace Simulant.Content.U7a.Presets
     {
         protected sealed class LightRampantRound
         {
+            internal const double ReturnJumpAt = -1.182;
+            internal const double ReturnLandingAt = -0.542;
+            internal const double ReturnAutoAt = -0.238;
             private const double AssignLightAt = 5.825;
             private const double FirstTowerHit = 16.154;
             private const double PowerfulLightAt = 21.883;
@@ -38,22 +41,24 @@ namespace Simulant.Content.U7a.Presets
             private readonly Dictionary<uint, int> _towerCounts = new Dictionary<uint, int>();
             private readonly P23光之失控Plan _plan;
             private readonly U7aP2ExerciseLogic _fight;
+            private readonly double _offset;
             private readonly bool _spread;
             private readonly LightRampantAssignment _assignment;
             private bool _chainsVisible;
             private int _chainWorld;
             private float _openingRadius;
 
-            internal LightRampantRound(U7aP2ExerciseLogic fight, P23光之失控Plan plan, bool spread,
+            internal LightRampantRound(U7aP2ExerciseLogic fight, double offset, P23光之失控Plan plan, bool spread,
                 LightRampantAssignment assignment = LightRampantAssignment.Random)
             {
                 _fight = fight;
+                _offset = offset;
                 _plan = plan;
                 _spread = spread;
                 _assignment = assignment;
             }
 
-            internal SimTimeline Build()
+            internal void AddTo(SimTimeline exercise)
             {
                 var timeline = new SimTimeline();
                 AddOpening(timeline);
@@ -61,7 +66,7 @@ namespace Simulant.Content.U7a.Presets
                 AddStacksAndOrbs(timeline);
                 AddCenterTowerAndBanish(timeline);
                 AddFinalWaves(timeline);
-                return timeline;
+                exercise.At(_offset, timeline);
             }
 
             private void AddOpening(SimTimeline timeline)
@@ -74,11 +79,11 @@ namespace Simulant.Content.U7a.Presets
                     Voice(_fight.Oracle, 8205524);
                     var radius = _fight.Oracle.Entity.HitboxRadius;
                     _openingRadius = radius >= 1.5f && !float.IsInfinity(radius) ? radius : DefaultOpeningRadius;
-                    _fight.MoveAll(slot => _plan.OpeningArea(Center, slot, _openingRadius), 4.7, AssignLightAt, urgent: true);
+                    MoveAll(slot => _plan.OpeningArea(Center, slot, _openingRadius), 4.7, AssignLightAt, urgent: true);
                 }, "光之失控读条及语音");
                 timeline.At(4.971, () => _fight.Oracle.ExecuteActionEffect(ActionId.光之失控, _fight.Oracle, null, _fight.Party, 8, 3.1f), "光之失控全屏伤害");
                 timeline.At(AssignLightAt, AssignLight, "连线、光之锤、光之重负与初始层数");
-                timeline.At(8.045, OpenOuterTowers, "外圈六塔出现");
+                timeline.At(_fight.IsStage ? 8.058 : 8.045, OpenOuterTowers, "外圈六塔出现");
                 timeline.At(8.124, () => Play(_fight.Oracle, 4581), "冰巫女隐去");
             }
 
@@ -90,7 +95,7 @@ namespace Simulant.Content.U7a.Presets
                     timeline.At(HammerAt(wave), () => ResolveHammer(wave), "光锤点名及冰圈落点");
                 }
                 timeline.At(CurseAt, ActivateCurse, "连线转为无尽光之束缚");
-                timeline.At(16.064, () =>
+                timeline.At(OuterTowersCloseAt, () =>
                 {
                     for (var tower = 0; tower < 6; tower++)
                         _fight.Map(TowerMap(tower), 8, 4);
@@ -100,33 +105,40 @@ namespace Simulant.Content.U7a.Presets
 
             private void AddStacksAndOrbs(SimTimeline timeline)
             {
-                timeline.At(16.549, () => SpawnOrbs(_plan.FirstOrbParity), "第一批三颗光球出现");
-                timeline.At(19.353, () =>
+                timeline.At(_fight.IsStage ? 16.340 : 16.549, () => SpawnOrbs(_plan.FirstOrbParity), "第一批三颗光球出现");
+                if (_fight.IsStage)
                 {
-                    CastOrbs(_plan.FirstOrbParity);
-                    SpawnOrbs(1 - _plan.FirstOrbParity);
-                }, "第一批光球咏唱，第二批出现");
+                    timeline.At(19.353, () => CastOrbs(_plan.FirstOrbParity), "第一批光球咏唱");
+                    timeline.At(19.543, () => SpawnOrbs(1 - _plan.FirstOrbParity), "第二批三颗光球出现");
+                }
+                else
+                    timeline.At(19.353, () =>
+                    {
+                        CastOrbs(_plan.FirstOrbParity);
+                        SpawnOrbs(1 - _plan.FirstOrbParity);
+                    }, "第一批光球咏唱，第二批出现");
                 timeline.At(PowerfulLightAt, ResolvePowerfulLight, "两组四人光之重负分摊");
                 timeline.At(22.398, () => CastOrbs(1 - _plan.FirstOrbParity), "第二批光球咏唱");
                 timeline.At(24.327, () => ResolveOrbs(_plan.FirstOrbParity), "第一批光球爆炸");
-                timeline.At(24.51, () => _fight.MoveAll(slot => OrbArea(slot, true), 26.8, 27.35, urgent: true), "移动至第二批光球的贴边安全区");
+                timeline.At(24.51, () => MoveAll(slot => OrbArea(slot, true), 26.8, 27.35, urgent: true), "移动至第二批光球的贴边安全区");
                 timeline.At(LinksEnd, CancelChains, "诅咒连线消失");
-                timeline.At(PuddleRemovalAt(0), () => DeleteOrbs(_plan.FirstOrbParity), "回收第一批光球");
+                timeline.At(_fight.IsStage ? 26.757 : PuddleRemovalAt(0), () => DeleteOrbs(_plan.FirstOrbParity), "回收第一批光球");
                 timeline.At(26.898, () => Play(_fight.Oracle, 7747), "冰巫女重新出现");
                 timeline.At(27.341, () => ResolveOrbs(1 - _plan.FirstOrbParity), "第二批光球爆炸");
                 timeline.At(27.38, MoveToCenterTower, "按实际层数进中央塔或在外待命");
-                timeline.At(PuddleRemovalAt(2), () => DeleteOrbs(1 - _plan.FirstOrbParity), "回收第二批光球");
+                timeline.At(_fight.IsStage ? 29.565 : PuddleRemovalAt(2), () => DeleteOrbs(1 - _plan.FirstOrbParity), "回收第二批光球");
             }
 
             private void AddCenterTowerAndBanish(SimTimeline timeline)
             {
-                timeline.At(22.829, () =>
+                var centerTowerCloseAt = _fight.IsStage ? 30.722 : 30.824;
+                timeline.At(_fight.IsStage ? 22.707 : 22.829, () =>
                 {
                     _fight.Map(21, 2, 1);
                     _fight.Map(22, 1, 4);
-                    WatchTower(21, Center, 30.824);
+                    WatchTower(21, Center, centerTowerCloseAt);
                 }, "中央四人塔出现");
-                timeline.At(30.824, () => _fight.Map(21, 8, 4), "关闭中央塔");
+                timeline.At(centerTowerCloseAt, () => _fight.Map(21, 8, 4), "关闭中央塔");
                 timeline.At(CenterTowerHit, ResolveCenterTower, "中央四人塔结算");
                 _fight.AddBanish(timeline, _spread, castAt: 29.116, effectAt: 34.093, circlesAt: 34.154,
                     move: MoveForBanish, moveAt: 30.97, partners: LightBanishPartners);
@@ -134,18 +146,19 @@ namespace Simulant.Content.U7a.Presets
 
             private void AddFinalWaves(SimTimeline timeline)
             {
-                timeline.At(35.0, () => _fight.MoveAll(slot => Spot(Center + BanishOffset(slot, true), PositionTolerance), 40, 43.3), "八方分散准备光之波动");
+                timeline.At(35.0, () => MoveAll(slot => Spot(Center + BanishOffset(slot, true), PositionTolerance), 40, 43.3), "八方分散准备光之波动");
                 timeline.At(37.13, () => _fight.Oracle.SetTargetable(true), "冰巫女恢复可选中");
                 timeline.At(37.223, () => CastFrom(_fight.Oracle, ActionId.光之海啸_读条, 4.7f), "光之波动读条");
                 timeline.At(42.208, () => _fight.Oracle.ExecuteActionEffect(ActionId.光之海啸_读条, _fight.Oracle, null, null, 1, 3.1f), "光之海啸读条结算");
                 timeline.At(43.119, () =>
                     _fight.Run(_fight.HouseOfLight(PartySnapshot.Capture(_fight.Party), Center, 0, P23光之失控Plan.PartySlots, ActionId.光之海啸_失控扇形, GrantStacks)),
                     "最后八道光之波动及光层");
-                timeline.At(44.5, () =>
-                {
-                    for (var slot = 0; slot < 8; slot++)
-                        _fight.ClearStatus(slot, StatusId.过量光);
-                }, "光之失控结束");
+                if (!_fight.IsStage)
+                    timeline.At(44.5, () =>
+                    {
+                        for (var slot = 0; slot < 8; slot++)
+                            _fight.ClearStatus(slot, StatusId.过量光);
+                    }, "光之失控结束");
             }
 
             private void AssignLight()
@@ -184,10 +197,10 @@ namespace Simulant.Content.U7a.Presets
                     var (slot, other, previous, next) = error.Value;
                     var reason = $"{Roles[slot]}与{Roles[other]}的距离小于{Roles[slot]}与八方邻近者{Roles[previous]}和{Roles[next]}的距离";
                     SendOpeningMessage("初始站位处理错误：\n" + reason);
-                    throw new SimMechanicFailedException("初始站位处理错误", reason, alreadyReported: true);
+                    _fight.EntityManager.FailMechanic(new SimMechanicFailedException("初始站位处理错误", reason, alreadyReported: true));
                 }
                 for (var side = 0; side < 2; side++)
-                    _fight.Move(_plan.Baits[side], HammerArea(side, 0), 12.2, HammerAt(0), urgent: true);
+                    Move(_plan.Baits[side], HammerArea(side, 0), 12.2, HammerAt(0), urgent: true);
                 WatchChains();
             }
 
@@ -216,14 +229,16 @@ namespace Simulant.Content.U7a.Presets
                     var center = TowerPosition(tower);
                     _fight.Map(map, 2, 1);
                     _fight.Map(map + 6, 1, 4);
-                    _fight.Move(_plan.TowerPlayers[tower], _plan.OuterTowerArea(Center, tower), 10.7, FirstTowerHit);
-                    WatchTower(map, center, 16.064);
+                    Move(_plan.TowerPlayers[tower], _plan.OuterTowerArea(Center, tower), 10.7, FirstTowerHit);
+                    WatchTower(map, center, OuterTowersCloseAt);
                 }
             }
 
+            private double OuterTowersCloseAt => _fight.IsStage ? 16.071 : 16.064;
+
             private void WatchTower(uint map, Vector2 position, double until)
             {
-                if (_fight.Now >= until)
+                if (RoundNow >= until)
                     return;
                 var count = Math.Min(4, PartySnapshot.Capture(_fight.Party).InArea(TowerArea, position).Count);
                 if (_towerCounts.TryGetValue(map, out var previous) ? count != previous : count > 0)
@@ -256,7 +271,7 @@ namespace Simulant.Content.U7a.Presets
                             var helper = _fight.Helper(side + 6, position);
                             helper.ExecuteActionEffect(ActionId.光流侵蚀, _fight.Party[slot], 0, result.HitActors, 8, 1.6f);
                             _fight.Vulnerability(result, helper, 0.956f);
-                            _fight.AddIcePuddle(wave * 2 + side, position, PuddleRadius,
+                            AddIcePuddle(wave * 2 + side, position, PuddleRadius,
                                 PuddleSpawnAt(wave), PuddleFadeAt(wave), PuddleRemovalAt(wave));
                         }
                     };
@@ -266,7 +281,7 @@ namespace Simulant.Content.U7a.Presets
                     var last = wave == HammerRounds - 1;
                     var position = last ? OrbArea(_plan.Baits[side], false) : HammerArea(side, wave + 1);
                     var next = last ? PowerfulLightAt : HammerAt(wave + 1);
-                    _fight.Move(_plan.Baits[side], position, next - 0.1, last ? 24.49 : next, urgent: true);
+                    Move(_plan.Baits[side], position, next - 0.1, last ? 24.49 : next, urgent: true);
                 }
             }
 
@@ -285,7 +300,7 @@ namespace Simulant.Content.U7a.Presets
 
             private void WatchChains()
             {
-                if (_fight.Now >= LinksEnd || !_chainsVisible)
+                if (RoundNow >= LinksEnd || !_chainsVisible)
                     return;
                 var snapshot = PartySnapshot.Capture(_fight.Party);
                 for (var i = 0; i < _plan.Chain.Length; i++)
@@ -293,7 +308,7 @@ namespace Simulant.Content.U7a.Presets
                     var first = _plan.Chain[i];
                     var second = _plan.Chain[(i + 1) % _plan.Chain.Length];
                     var dead = _fight.Party[first].Entity.HP == 0 || _fight.Party[second].Entity.HP == 0;
-                    if (!dead && (_fight.Now < CurseAt || Vector2.DistanceSquared(snapshot.Get(first).Position, snapshot.Get(second).Position)
+                    if (!dead && (RoundNow < CurseAt || Vector2.DistanceSquared(snapshot.Get(first).Position, snapshot.Get(second).Position)
                         >= ChainBreakDistance * ChainBreakDistance))
                         continue;
                     _fight.GroundEffect(6, ActionId.光之束缚, snapshot.Get(first).Position, _fight.Party);
@@ -324,7 +339,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 _fight.Run(Enumerable.Range(0, 6).Select(tower =>
                     ResolveTower(tower, TowerPosition(tower), new[] { _plan.TowerPlayers[tower] })));
-                var hitAt = _fight.Origin + PowerfulLightAt;
+                var hitAt = RoundOrigin + PowerfulLightAt;
                 for (var tower = 0; tower < 6; tower++)
                 {
                     var slot = _plan.TowerPlayers[tower];
@@ -335,7 +350,7 @@ namespace Simulant.Content.U7a.Presets
                     if (via.HasValue)
                         _fight.Party[slot].MoveForMechanic(destination, new[] { TowerPosition(via.Value) }, hitAt, hitAt + 0.04);
                     else
-                        _fight.Move(slot, destination, PowerfulLightAt, PowerfulLightAt + 0.04, urgent: true);
+                        Move(slot, destination, PowerfulLightAt, PowerfulLightAt + 0.04, urgent: true);
                 }
             }
 
@@ -358,7 +373,7 @@ namespace Simulant.Content.U7a.Presets
                     if (_stacks[player.Slot] >= 5)
                         continue;
                     var stacks = ++_stacks[player.Slot];
-                    _fight.RefreshStatus(player.Slot, StatusId.过量光, 36, source, (ushort)stacks);
+                    _fight.RefreshStatus(player.Slot, StatusId.过量光, _fight.IsStage ? 36.483f : 36, source, (ushort)stacks);
                     if (stacks == 5)
                         ResolveLightsteep(player, source);
                 }
@@ -410,7 +425,10 @@ namespace Simulant.Content.U7a.Presets
                 {
                     var index = tower;
                     var point = TowerPosition(index);
-                    _fight.SpawnMechanicActor(17826, 9318, 4355, 0xA55BFA, point, 0, actor => _orbs[index] = actor, visibleInEnemyList: true);
+                    _fight.SpawnMechanicActor(17826, 9318, 4355, 0xA55BFA, point, 0,
+                        actor => _orbs[index] = actor, visibleInEnemyList: true,
+                        eventId: _fight.IsStage ? _fight._host.ZoneService.ContentDirectorId : 0,
+                        maxHealth: _fight.IsStage ? 188300u : 10000u);
                 }
             }
 
@@ -450,7 +468,7 @@ namespace Simulant.Content.U7a.Presets
 
             private void MoveAvoidingPuddles(int slot, SimPosition area, double until)
             {
-                var endsAt = _fight.Origin + until;
+                var endsAt = RoundOrigin + until;
                 if (slot == _fight.Self || !_fight.Party[slot].IsActive || endsAt <= _fight.Scheduler.ElapsedSeconds)
                     return;
 
@@ -468,7 +486,7 @@ namespace Simulant.Content.U7a.Presets
 
             private void MoveForBanish(double arrive, double hold)
             {
-                _fight.MoveAll(slot =>
+                MoveAll(slot =>
                 {
                     var target = _spread || slot < 4 ? slot : LightBanishPartners[slot];
                     var offset = BanishOffset(target, _spread);
@@ -478,6 +496,18 @@ namespace Simulant.Content.U7a.Presets
             }
 
             private void ResolveCenterTower() => _fight.Run(ResolveTower(7, Center, _plan.CenterPlayers));
+
+            private double RoundOrigin => _fight.Origin + _offset;
+            private double RoundNow => _fight.Now - _offset;
+
+            private void Move(int slot, SimPosition position, double arrive, double hold, bool urgent = false)
+                => _fight.Move(slot, position, _offset + arrive, _offset + hold, urgent);
+
+            private void MoveAll(Func<int, SimPosition> positions, double arrive, double hold, bool urgent = false)
+                => _fight.MoveAll(positions, _offset + arrive, _offset + hold, urgent);
+
+            private void AddIcePuddle(int index, Vector2 position, float radius, double spawnAt, double fadeAt, double removeAt)
+                => _fight.AddIcePuddle(index, position, radius, _offset + spawnAt, _offset + fadeAt, _offset + removeAt);
         }
     }
 }

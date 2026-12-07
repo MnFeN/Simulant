@@ -42,8 +42,8 @@ namespace Simulant.Content.U7a.Presets
 
     internal static class U7aExerciseOptions
     {
-        internal static ComboBoxOption<ExerciseRole> Player() => new ComboBoxOption<ExerciseRole>(
-            "PlayerSlot", "自身职能", ExerciseRole.MT, new Map<ExerciseRole>
+        internal static ComboBoxOption<ExerciseRole> Player(string label = "自身职能") => new ComboBoxOption<ExerciseRole>(
+            "PlayerSlot", label, ExerciseRole.MT, new Map<ExerciseRole>
             {
                 [ExerciseRole.MT] = "MT", [ExerciseRole.ST] = "ST", [ExerciseRole.H1] = "H1", [ExerciseRole.H2] = "H2",
                 [ExerciseRole.D1] = "D1", [ExerciseRole.D2] = "D2", [ExerciseRole.D3] = "D3", [ExerciseRole.D4] = "D4"
