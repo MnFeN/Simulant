@@ -74,10 +74,21 @@ namespace Simulant.Content.U7a.Presets
                 RefreshStatus(slot, DamageDown, 180, source, 0xA6);
         }
 
+        protected static readonly int[] TankEnmity = { 100, 85, 20, 20, 25, 25, 25, 25 };
+
         protected void SetTankTarget(SimActor boss)
         {
-            EntityManager.SetPartyEnmity(boss, 100, 85, 20, 20, 25, 25, 25, 25);
+            EntityManager.SetPartyEnmity(boss, TankEnmity);
             boss.Entity.SetNetworkTarget(Party[0].Entity);
+        }
+
+        protected SimActor TopEnmity() => EntityManager.GetPartyEnmityOrder(Oracle).FirstOrDefault();
+
+        protected void AttackTopEnmity(ActionId action)
+        {
+            var target = TopEnmity();
+            if (target != null)
+                Oracle.ExecuteActionEffect(action, target, null, new[] { target }, 1, 0.1f);
         }
 
         protected AreaMechanic HitArea(string name, ActionArea area, Vector2 position, float heading, Action<MechanicResult> visual,
@@ -126,7 +137,7 @@ namespace Simulant.Content.U7a.Presets
                 timeline.At(time, AutoAttack, "冰巫女普攻");
         }
 
-        protected void AutoAttack() => Oracle.ExecuteActionEffect(ActionId.攻撃_冰巫女, Party[0], null, new[] { Party[0] }, 1, 0.1f);
+        protected void AutoAttack() => AttackTopEnmity(ActionId.攻撃_冰巫女);
 
         protected void BeginIceBoss()
         {
