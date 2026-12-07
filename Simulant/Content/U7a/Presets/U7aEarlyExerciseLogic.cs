@@ -249,7 +249,7 @@ namespace Simulant.Content.U7a.Presets
 
         internal static Vector2 BanishOffset(int slot, bool spread)
         {
-            var direction = spread ? (8 - (int)U7aPartyPositions.EightWayDirection(slot)) % 8 : 2 * (slot % 4);
+            var direction = (8 - (int)U7aPartyPositions.EightWayDirection(slot)) % 8;
             return Direction(Math.PI - direction * Math.PI / 4) * (spread ? 9.5f : 8);
         }
 
