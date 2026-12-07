@@ -1,6 +1,7 @@
 using Simulant.Content.U7a.Abilities;
 using Simulant.Game;
 using Simulant.Simulation.Geometry;
+using Simulant.Simulation.Mechanics;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
 using System;
@@ -19,8 +20,8 @@ namespace Simulant.Content.U7a.Presets
             {
                 Map(0x28, 0x20);
                 float? castTime = FastOpening ? 1f : (float?)null;
-                _gaia.Cast(ActionId.时间结晶_暗, castTime: castTime);
-                _shiva.Cast(ActionId.时间结晶_光, castTime: castTime);
+                _gaia.Cast(ActionId.时间结晶_暗, omenHeading: (float)Math.PI, castTime: castTime);
+                _shiva.Cast(ActionId.时间结晶_光, omenHeading: 0, castTime: castTime);
             }, "暗之巫女与希瓦的时间结晶双读条");
 
             timeline.At(10.8, Assign, "施加随机点名与蓝色头标");
@@ -216,7 +217,7 @@ namespace Simulant.Content.U7a.Presets
                 for (var i = 0; i < 8; i++)
                     ClearStatus(i, StatusId.延迟咏唱寂灭);
 
-                Helper(18, Center).Execute(ActionId.寂灭);
+                Helper(18, Center).Execute(ActionId.寂灭, hitTargets: Party);
             }, "寂灭");
 
             timeline.At(P42时间结晶Plan.RewindTime, SaveRewind, "记录回返位置");
@@ -294,14 +295,16 @@ namespace Simulant.Content.U7a.Presets
             {
                 _shiva.Cast(ActionId.死亡轮回_光读条, target: MT);
                 _gaia.Cast(ActionId.死亡轮回_暗读条, target: ST);
+                _shiva.ActorControl(ActorControlCategory.PlayVoiceLine, 0x7D34D9); // R2 #120609
             }, "死亡轮回双读条");
 
-            // 结尾只演出：死亡轮回分别点 MT、ST，无尽顿悟固定点 MT。
+            // 死亡轮回分别点 MT、ST，无尽顿悟固定点 MT。
             for (var hit = 0; hit < 4; hit++)
                 timeline.At(68.018 + hit * 1.1, () =>
                 {
-                    Effect(0, ActionId.死亡轮回_光结算, 0);
-                    Effect(1, ActionId.死亡轮回_暗结算, 1);
+                    var snapshot = PartySnapshot.Capture(Party);
+                    PlayStackHit(ActionId.死亡轮回_光结算, 0, snapshot);
+                    PlayStackHit(ActionId.死亡轮回_暗结算, 1, snapshot);
                 }, $"死亡轮回第 {hit + 1} 次演出");
 
             timeline.At(71.418, () =>
@@ -311,7 +314,7 @@ namespace Simulant.Content.U7a.Presets
                 MoveAll(_ => P42时间结晶Plan.MornAfah, 75.8, 79);
             }, "无尽顿悟双读条与八人集合");
 
-            timeline.At(78.318, () => Effect(0, ActionId.无尽顿悟_光结算, 0), "无尽顿悟演出");
+            timeline.At(78.318, () => PlayStackHit(ActionId.无尽顿悟_光结算, 0, PartySnapshot.Capture(Party)), "无尽顿悟演出");
 
             timeline.At(81, () =>
             {
