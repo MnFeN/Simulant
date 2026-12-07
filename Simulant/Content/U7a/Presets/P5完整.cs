@@ -41,6 +41,8 @@ namespace Simulant.Content.U7a.Presets
     {
         private const float OpeningStunSeconds = 2;
         private const double TargetableAfterStun = 0.223;
+        internal const double OpeningLeadInSeconds = OpeningStunSeconds + TargetableAfterStun;
+        internal const double ReplayOpeningLeadInSeconds = OpeningStunSeconds + 0.216;
         private const StatusId OpeningStun = StatusId.击倒;
         private const ushort OpeningStunParam = 3783;
         private const double PullLeadIn = 5.315;
@@ -66,11 +68,19 @@ namespace Simulant.Content.U7a.Presets
         private PolarizingOrder _polarizingOrder;
         private int? _clearSceneWorld;
         private bool _clearTransitionActive;
+        private int _clearStepsRemaining;
 
+        /// <summary>可选中后记下实际的转场耗时。</summary>
+        internal Action OnTargetable { get; set; }
+
+        [SimOption(Optional = true)] internal ParadiseTowerRule TowerRule { get; set; } = ParadiseTowerRule.FirstWing;
+        [SimOption(Optional = true)] internal ParadiseTowerGroups TowerGroups { get; set; } = ParadiseTowerGroups.H12D12D34;
+        [SimOption(Optional = true)] internal PolarizingOrder Order { get; set; } = PolarizingOrder.TMRH;
         [SimOption(Optional = true)] public bool ClearEnding { get; set; } = true;
-        protected override double OpeningLeadIn => OpeningStunSeconds + TargetableAfterStun;
+        protected override double OpeningLeadIn => IsStage ? ReplayOpeningLeadInSeconds : OpeningLeadInSeconds;
         protected override uint? BossMaxHp => PandoraMaxHp;
         protected override float InitialBossHeading => PacketCodec.DecodeUShortHeading(0x7FFF); // 国服 7.59 R2 #122426
+        protected override bool InitialBossTargetable => !IsStage;
 
         public PandoraLogic(PluginHost host, SimPresetBase preset) : base(host, preset, FulgentBladeHelper + FulgentBladeHelperCount)
         {
@@ -82,15 +92,26 @@ namespace Simulant.Content.U7a.Presets
 
         protected override void PreparePlan()
         {
-            _towerAssignment = P52复乐园.ConfiguredAssignment(_host.Configuration);
-            _polarizingOrder = P53星灵之剑.ConfiguredOrder(_host.Configuration);
+            _towerAssignment = IsStage ? (TowerRule, TowerGroups) : P52复乐园.ConfiguredAssignment(_host.Configuration);
+            _polarizingOrder = IsStage ? Order : P53星灵之剑.ConfiguredOrder(_host.Configuration);
         }
 
         protected override SimPosition InitialPartyPosition(int slot) => Spot(Center + new Vector2(0, 14), 0.5f);
 
+        protected override void ConfigureBossSpawn(NetworkNpcSpawnSpec spec)
+        {
+            if (PreparedByStage)
+            {
+                // 交界先按回放隐藏生成，导演启动时由时间轴 4561 显现。
+                spec.DisplayFlags = 0x6000B;
+                spec.EventId = _host.ZoneService.ContentDirectorId;
+            }
+        }
+
         protected override void OnBossSpawned()
         {
-            Pandora.SetTargetable(false);
+            if (!IsStage)
+                Pandora.SetTargetable(false);
             base.OnBossSpawned();
             LockBossFacing();
         }
@@ -112,15 +133,21 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(0, () =>
             {
                 Pandora.SetTargetable(true);
+                if (IsStage)
+                    EntityManager.SetEnemyListVisibility(Pandora, true);
+                OnTargetable?.Invoke();
                 Pandora.FollowTopEnmity = EnmityFollowMode.FacingOnly;
                 HealthTrack.Play(Pandora, Scheduler, Origin);
             }, "潘多拉可选中并开始血量回放");
             timeline.AtEach(LimitBreakBonuses, bonus => bonus.At,
                 bonus => EntityManager.GainLimitBreak(bonus.Units, bonus.Presentation), _ => "极限技槽额外充能");
-            AddDialogue(timeline, 1.023, 36, BossNameId, "潘多拉开场台词");
-            AddDoubleAuto(timeline, 3.159, 3.835);
+            AddDialogue(timeline, IsStage ? 1.028 : 1.023, 36, BossNameId, "潘多拉开场台词");
+            if (IsStage)
+                AddDoubleAuto(timeline, 3.103, 3.848);
+            else
+                AddDoubleAuto(timeline, 3.159, 3.835);
 
-            FulgentBlade(0, 1);
+            FulgentBlade(IsStage ? -0.044 : 0, 1);
             ParadiseRegained(37.149, 1);
             PolarizingStrikes(66.071, 1);
             timeline.At(PullLeadIn + 94.969, PandorasBox());
@@ -169,7 +196,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 Raidwide(ActionId.潘多拉魔盒, 6.1f);
                 if (!EntityManager.TankLimitBreakActive)
-                    throw new SimMechanicFailedException("潘多拉魔盒", "结算时需要坦克三级极限技减伤。");
+                    EntityManager.FailMechanic(new SimMechanicFailedException("潘多拉魔盒", "结算时需要坦克三级极限技减伤。"));
             }, "潘多拉魔盒全屏结算");
             timeline.At(13.960, () => Map(Memories, 0x10, 8), "场外回忆画面暗下");
             timeline.At(18.12, () => Pandora.FollowTopEnmity = EnmityFollowMode.FacingOnly, "魔盒演出后恢复一仇转向");
@@ -205,26 +232,18 @@ namespace Simulant.Content.U7a.Presets
             if (ClearEnding)
             {
                 const double defeatAt = enrageAt - 3;
-                const double completeAt = defeatAt + 1.639;
-                timeline.At(defeatAt, DefeatPandora, "潘多拉倒下");
-                timeline.At(defeatAt + 0.048, BeginClearScene, "过本黑屏");
-                timeline.At(defeatAt + 1.069, () =>
+                timeline.At(defeatAt, () =>
                 {
-                    Pandora.ActorControl(ActorControlCategory.SetRenderVisibility, 0);
-                    Pandora.ActorControl(ActorControlCategory.PlayActionTimeline, 0x49);
-                    _host.EnvironmentService.SetWeather(U7a.Complete.Weather, 0);
-                    _host.EnvironmentService.SetBgm(U7a.Complete.BGM);
-                }, "隐藏潘多拉并切换过本天气和音乐");
-                timeline.At(defeatAt + 1.473, SpawnClearActors, "北侧出现琳和盖娅");
-                timeline.At(completeAt, () =>
-                {
-                    FinishClearTransition(30);
-                    _clearTransitionActive = false;
-                    Complete();
-                }, "过本黑屏结束");
-                timeline.At(completeAt + 1, () => Party[Self].ShowItemGain(TotemItemId, 1), "获得巫女图腾");
-                timeline.At(defeatAt + 8.079, () => Pandora.ActorControl(ActorControlCategory.DeadFadeOut), "潘多拉死亡淡出");
-                timeline.At(defeatAt + 9.917, () => EntityManager.Delete(Pandora), "回收潘多拉");
+                    if (IsStage)
+                    {
+                        if (!Signal(SimStageSignal.CombatEnded))
+                            return;
+                        StopJudgements();
+                        _clearStepsRemaining = 2;
+                    }
+                    DefeatPandora();
+                    Play(BuildClearScene());
+                }, "潘多拉倒下");
             }
             else
             {
@@ -235,6 +254,44 @@ namespace Simulant.Content.U7a.Presets
                 timeline.At(enrageAt + 2.1, () => throw new SimMechanicFailedException("失乐园狂暴"), "狂暴结束");
             }
             return timeline;
+        }
+
+        private SimTimeline BuildClearScene()
+        {
+            const double completeAt = 1.639;
+            var timeline = new SimTimeline();
+            timeline.At(0.048, BeginClearScene, "过本黑屏");
+            timeline.At(1.069, () =>
+            {
+                if (IsStage && !Session.IsCurrentAttempt(Scheduler))
+                    return;
+
+                Pandora.ActorControl(ActorControlCategory.SetRenderVisibility, 0);
+                Pandora.ActorControl(ActorControlCategory.PlayActionTimeline, 0x49);
+                _host.EnvironmentService.SetWeather(U7a.Complete.Weather, 0);
+                _host.EnvironmentService.SetBgm(U7a.Complete.BGM);
+            }, "隐藏潘多拉并切换过本天气和音乐");
+            timeline.At(1.473, SpawnClearActors, "北侧出现琳和盖娅");
+            timeline.At(completeAt, () =>
+            {
+                FinishClearTransition(30);
+                _clearTransitionActive = false;
+                Complete();
+            }, "过本黑屏结束");
+            timeline.At(completeAt + 1, () => Party[Self].ShowItemGain(TotemItemId, 1), "获得巫女图腾");
+            timeline.At(8.079, () => Pandora.ActorControl(ActorControlCategory.DeadFadeOut), "潘多拉死亡淡出");
+            timeline.At(9.917, () =>
+            {
+                EntityManager.Delete(Pandora);
+                CompleteClearStep();
+            }, "回收潘多拉");
+            return timeline;
+        }
+
+        private void CompleteClearStep()
+        {
+            if (IsStage && --_clearStepsRemaining == 0)
+                Signal(SimStageSignal.EndingFinished);
         }
 
         private void DefeatPandora()
@@ -255,7 +312,7 @@ namespace Simulant.Content.U7a.Presets
         private void BeginClearScene()
         {
             _clearSceneWorld = _host.WorldGeneration;
-            _clearTransitionActive = true;
+            _clearTransitionActive = !IsStage;
             StartClearTransition();
 
             var director = _host.ZoneService.ContentDirectorId;
@@ -264,12 +321,13 @@ namespace Simulant.Content.U7a.Presets
             EntityManager.CombatLog?.Director(director, 0x40000007, 1, 0, 0, 0);
         }
 
-        protected virtual void StartClearTransition() => _host.EnvironmentService.FadeScreen(true, 30);
-        protected virtual void FinishClearTransition(uint frames) => _host.EnvironmentService.FadeScreen(false, frames);
+        protected virtual void StartClearTransition() => FadeScreen(true, 30);
+        protected virtual void FinishClearTransition(uint frames) => FadeScreen(false, frames);
 
         /// <summary> 生成过本场地中的琳和盖娅。</summary>
         private void SpawnClearActors()
         {
+            var actorReady = WhenAllActorsReady(2, CompleteClearStep);
             Spawn(17830, GaiaNameId, 99, 0.83f,
                 new uint[] { 0x10001, 0x10001, 0x10001, 0x10001, 0x10001, 0, 0, 0, 0, 0 });
             Spawn(10069, RyneNameId, 101, 0.84f,
@@ -289,7 +347,11 @@ namespace Simulant.Content.U7a.Presets
                     EnemyListVisibility = false
                 };
 
-                EntityManager.SpawnNetworkBNpc(spec, actor => actor.Entity.Scale = scale);
+                EntityManager.SpawnNetworkBNpc(spec, actor =>
+                {
+                    actor.Entity.Scale = scale;
+                    actorReady();
+                });
             }
         }
 
@@ -297,7 +359,7 @@ namespace Simulant.Content.U7a.Presets
         {
             try
             {
-                if (_clearSceneWorld == _host.WorldGeneration)
+                if (_clearSceneWorld == _host.WorldGeneration && (!IsStage || Session.IsCurrentWorld))
                 {
                     if (_clearTransitionActive)
                         FinishClearTransition(0);

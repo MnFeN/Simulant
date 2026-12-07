@@ -241,11 +241,18 @@ namespace Simulant.Content.U7a.Presets
                     if (_headHits[head] == 2)
                     {
                         _heads[head].Execute(ActionId.龙头_退场);
-                        Scheduler.ScheduleAfter(0.7, () =>
+                        if (IsStage)
                         {
-                            _heads[head].Entity.DisableDraw();
                             EntityManager.SetEnemyListVisibility(_heads[head], false);
-                        }, "龙头消失", finishOnMechanicFailure: true);
+                            Scheduler.ScheduleAfter(head == 0 ? 4.424 : 4.160, () => EntityManager.Delete(_heads[head]),
+                                "回收龙头", finishOnMechanicFailure: true);
+                        }
+                        else
+                            Scheduler.ScheduleAfter(0.7, () =>
+                            {
+                                _heads[head].Entity.DisableDraw();
+                                EntityManager.SetEnemyListVisibility(_heads[head], false);
+                            }, "龙头消失", finishOnMechanicFailure: true);
                         foreach (var move in _plan.RedWindRoute(Party[slot].Pos, Now))
                             Scheduler.Schedule(_origin + move.Start, () => Move(slot, move.Area, move.Arrival, urgent: true), "红风撞头后沿南侧撤离");
                     }
@@ -301,7 +308,7 @@ namespace Simulant.Content.U7a.Presets
                 {
                     slot
                 }, "自身吃了其他编号的白圈"));
-                throw new SimMechanicFailedException("白圈分配", "蓝色队员未按头标吃圈。");
+                EntityManager.FailMechanic(new SimMechanicFailedException("白圈分配", "蓝色队员未按头标吃圈。"), mistakeRecorded: true);
             }
 
             if (slot != Self)
@@ -329,19 +336,21 @@ namespace Simulant.Content.U7a.Presets
 
             Report(MechanicError.Rule(name, missing, "倒计时结束前未解除龙咒。")
                 .WithAttribution(missing, "自身没有及时撞龙头或吃白圈"));
-            throw new SimMechanicFailedException(name, "龙咒尚未解除。");
+            EntityManager.FailMechanic(new SimMechanicFailedException(name, "龙咒尚未解除。"), mistakeRecorded: true);
         }
+
+        private int[] _outsideArena = Array.Empty<int>();
 
         private void CheckArena()
         {
             var outside = Enumerable.Range(0, 8).Where(i => Vector2.DistanceSquared(Party[i].JudgementPosition, Center) > 400).ToArray();
-            if (outside.Length != 0)
-            {
-                foreach (var slot in outside)
-                    Report(MechanicError.Boundary("电网", slot));
-
-                throw new SimMechanicFailedException("电网即死", "有人触碰场外电网。", alreadyReported: true);
-            }
+            var entered = outside.Except(_outsideArena).ToArray();
+            _outsideArena = outside;
+            foreach (var slot in entered)
+                Report(MechanicError.Boundary("电网", slot));
+            if (entered.Length != 0)
+                EntityManager.FailMechanic(new SimMechanicFailedException("电网即死", "有人触碰场外电网。", alreadyReported: true),
+                    mistakeRecorded: true);
 
             Scheduler.ScheduleAfter(0.1, CheckArena, "电网即死检查");
         }
@@ -403,7 +412,7 @@ namespace Simulant.Content.U7a.Presets
                 Report(MechanicError.Rule($"第 {wave + 1} 次圣翼排队", front,
                     wrongTank ? (tankCount == 2 ? "最前两位必须都是坦克。" : "最前方必须是坦克。") : "两次击退的前四人应互补，重复进入前排会受到易伤伤害。")
                     .WithAttribution(offenders.Distinct(), "自身排队位置不正确"));
-                throw new SimMechanicFailedException("圣翼排队", "坦克或前四人顺序错误。");
+                EntityManager.FailMechanic(new SimMechanicFailedException("圣翼排队", "坦克或前四人顺序错误。"), mistakeRecorded: true);
             }
 
             if (wave == 1)

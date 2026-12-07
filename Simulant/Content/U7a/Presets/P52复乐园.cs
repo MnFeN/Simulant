@@ -150,6 +150,7 @@ namespace Simulant.Content.U7a.Presets
                 var firstTowerHit = _occurrence == 1 ? 14.368 : 14.387;
                 var firstCleave = _occurrence == 1 ? 14.317 : 14.453;
                 var thirdTowerHit = _occurrence == 1 ? 21.358 : 21.388;
+                var replayTowers = _fight.IsStage && _occurrence == 1;
                 var timeline = new SimTimeline();
                 if (_occurrence == 1)
                     _fight.AddDialogue(timeline, 0, 35, _fight.BossNameId, "潘多拉的复乐园台词");
@@ -162,7 +163,7 @@ namespace Simulant.Content.U7a.Presets
                     _fight.CastBoss(ActionId.复乐园, 3.7f);
                 }, "复乐园读条");
                 timeline.At(4.008, () => _fight.BossEffect(ActionId.复乐园, 3.1f), "复乐园结算");
-                timeline.At(4.803, () =>
+                timeline.At(replayTowers ? 4.718 : 4.803, () =>
                 {
                     ShowTower(0);
                     Move(_initialTank, _plan.FirstPosition(0), 9, firstTowerHit);
@@ -182,8 +183,8 @@ namespace Simulant.Content.U7a.Presets
                     MoveAll(FirstPosition, 13.75, Math.Max(firstTowerHit, firstCleave));
                 }, "首翼亮起与连线");
                 timeline.At(7.117, () => _fight.CastBoss(opening, 6.6f), "光与暗的孤翼读条");
-                timeline.At(8.300, () => ShowTower(1), "第二塔出现");
-                timeline.At(11.751, () => ShowTower(2), "第三塔出现");
+                timeline.At(replayTowers ? 8.207 : 8.300, () => ShowTower(1), "第二塔出现");
+                timeline.At(replayTowers ? 11.688 : 11.751, () => ShowTower(2), "第三塔出现");
                 timeline.At(11.4, () => UseTankAction(TankForWing(1), provoke: true), "另一名坦克挑衅");
                 timeline.At(12.5, () =>
                 {
@@ -191,18 +192,18 @@ namespace Simulant.Content.U7a.Presets
                         UseTankAction(_initialTank, provoke: false);
                 }, "原一仇退避");
                 timeline.At(14.001, () => _fight.BossEffect(opening, 0.2f), "光与暗的孤翼读条结算");
-                AddTowerResolution(timeline, 0, 14.249, firstTowerHit);
+                AddTowerResolution(timeline, 0, replayTowers ? 14.189 : 14.249, firstTowerHit);
                 timeline.At(firstCleave, () => ResolveCleave(0), "第一翼扇形");
                 timeline.At(Math.Max(firstTowerHit, firstCleave), () => MoveAll(SecondPosition, 17.62, thirdTowerHit, true),
                     "穿场到后两塔及第二翼引导位");
                 timeline.At(15.140, () => ResolveTether(0), "第一翼连线死刑");
                 timeline.At(15.528, () => StartTether(1), "切换第二翼连线");
-                AddTowerResolution(timeline, 1, 17.777, SecondTowerHit);
+                AddTowerResolution(timeline, 1, replayTowers ? 17.713 : 17.777, SecondTowerHit);
                 timeline.At(SecondCleave, () => ResolveCleave(1), "第二翼扇形");
                 timeline.At(18.797, () => _fight.Pandora.ActorControl(ActorControlCategory.SetModelState, 0), "孤翼模型恢复");
                 timeline.At(18.860, () => ResolveTether(1), "第二翼连线死刑");
                 timeline.At(19.486, () => _fight.Pandora.CancelTether(), "孤翼连线结束");
-                AddTowerResolution(timeline, 2, 21.268, thirdTowerHit);
+                AddTowerResolution(timeline, 2, replayTowers ? 21.195 : 21.268, thirdTowerHit);
                 timeline.At(thirdTowerHit + 0.05, () =>
                 {
                     Move(TankForWing(1), Spot(Center + new Vector2(0, -8), 0.4f), 23.40, 23.40, true);

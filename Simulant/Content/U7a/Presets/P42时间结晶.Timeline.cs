@@ -3,6 +3,7 @@ using Simulant.Game;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Mechanics;
 using Simulant.Simulation.Runtime;
+using Simulant.Simulation;
 using Simulant.Simulation.Timeline;
 using System;
 using System.Linq;
@@ -12,42 +13,57 @@ namespace Simulant.Content.U7a.Presets
 {
     internal sealed partial class CrystallizeTimeLogic
     {
+        private const double ReplayAdvanceAt = 80.254;
+
         private SimTimeline BuildMechanicTimeline()
         {
             var timeline = new SimTimeline();
 
             timeline.At(0, () =>
             {
-                Map(0x28, 0x20);
+                if (!IsStage)
+                    Map(0x28, 0x20);
                 float? castTime = FastOpening ? 1f : (float?)null;
-                _gaia.Cast(ActionId.时间结晶_暗, omenHeading: (float)Math.PI, castTime: castTime);
+                _gaia.Cast(ActionId.时间结晶_暗, omenHeading: (float)Math.PI, castTime: castTime,
+                    damageTargets: Party.Append(_crystal.Actor));
                 _shiva.Cast(ActionId.时间结晶_光, omenHeading: 0, castTime: castTime);
             }, "暗之巫女与希瓦的时间结晶双读条");
+            if (IsStage)
+                timeline.At(4.929, () => ShowGaiaDialogue(15), "时间结晶中的巫女台词"); // R2 #114945
 
             timeline.At(10.8, Assign, "施加随机点名与蓝色头标");
 
-            timeline.At(11, () =>
+            timeline.At(IsStage ? 10.867 : 11, () =>
             {
-                foreach (var actor in _sand)
-                {
-                    actor.EnableDraw();
-                    EntityManager.SetEnemyListVisibility(actor, true);
-                }
+                if (!IsStage)
+                    foreach (var actor in _sand)
+                    {
+                        actor.EnableDraw();
+                        EntityManager.SetEnemyListVisibility(actor, true);
+                    }
 
                 for (uint i = 0x22; i <= 0x27; i++)
                     Map(i, 2);
 
-                _crystal.Actor.Cast(ActionId.忘却的此岸);
-            }, "沙漏与北侧水晶");
+                if (!IsStage)
+                    _crystal.Actor.Cast(ActionId.忘却的此岸, damageTargets: Party);
+            }, IsStage ? "沙漏地板显现" : "沙漏与北侧水晶");
+            if (IsStage)
+            {
+                timeline.At(10.948, SpawnReplayHourglasses, "时间结晶沙漏生成");
+                timeline.At(11.046, () => _crystal.Actor.Cast(ActionId.忘却的此岸, damageTargets: Party), "北侧水晶读条");
+            }
 
-            timeline.At(13.1, () =>
+            timeline.At(IsStage ? 13.063 : 13.1, () =>
             {
                 _shiva.SetTargetable(false);
-                // 回放通过隐藏时间轴离场，不能只关闭当前绘制对象。
-                _shiva.ActorControl(ActorControlCategory.PlayActionTimeline, 0x11E5);
-            }, "希瓦离场");
+                if (!IsStage)
+                    _shiva.ActorControl(ActorControlCategory.PlayActionTimeline, 0x11E5);
+            }, IsStage ? "希瓦禁选" : "希瓦离场");
+            if (IsStage)
+                timeline.At(13.149, () => _shiva.ActorControl(ActorControlCategory.PlayActionTimeline, 0x11E5), "希瓦离场");
 
-            timeline.At(14.169, () =>
+            timeline.At(IsStage ? 14.141 : 14.169, () =>
             {
                 _gaia.SetTargetable(false);
 
@@ -60,13 +76,19 @@ namespace Simulant.Content.U7a.Presets
                 }
             }, "沙漏加减速连线");
 
-            timeline.At(14.252, () =>
+            if (IsStage)
             {
-                SpawnHeads();
-                _gaia.Cast(ActionId.限速);
-            }, "龙头生成与时间加减速");
+                timeline.At(14.187, SpawnHeads, "龙头生成");
+                timeline.At(14.252, () => _gaia.Cast(ActionId.限速), "时间加减速");
+            }
+            else
+                timeline.At(14.252, () =>
+                {
+                    SpawnHeads();
+                    _gaia.Cast(ActionId.限速);
+                }, "龙头生成与时间加减速");
 
-            timeline.At(15.903, () =>
+            timeline.At(IsStage ? 15.842 : 15.903, () =>
             {
                 for (uint i = 0x22; i <= 0x27; i++)
                     Map(i, 0x20);
@@ -97,6 +119,8 @@ namespace Simulant.Content.U7a.Presets
                 timeline.At(start, () => _sand[index].Cast(ActionId.巨漩涡, castTime: 1.2f, effectDelay: delay), "沙漏预兆");
             }
 
+            var replayPreviews = new[] { 18.884, 20.854, 22.863 };
+            var mapFades = IsStage ? new[] { 20.413, 25.859, 30.869 } : new[] { 20.372, 25.904, 31.076 };
             for (var wave = 0; wave < 3; wave++)
             {
                 var index = wave;
@@ -119,19 +143,13 @@ namespace Simulant.Content.U7a.Presets
                     0x26
                 };
 
-                // 第三次预告与水分摊结算同时发生。
-                timeline.At(22.888 - (2 - wave) * 2.023, () =>
+                timeline.At(IsStage ? replayPreviews[wave] : 22.888 - (2 - wave) * 2.023, () =>
                 {
                     foreach (var slot in slots)
                         Map(slot, 0x80);
                 }, "地板时间线预告");
 
-                timeline.At(new[]
-                {
-                    20.372,
-                    25.904,
-                    31.076
-                }[wave], () =>
+                timeline.At(mapFades[wave], () =>
                 {
                     foreach (var slot in slots)
                         Map(slot, 0x200);
@@ -165,14 +183,14 @@ namespace Simulant.Content.U7a.Presets
             }
 
             timeline.At(22.888, ResolveWater, "黑暗狂水四人分摊");
-            timeline.At(22.888, () => _gaia.ActorControl(ActorControlCategory.PlayActionTimeline, 4576), "暗之巫女隐藏");
-            timeline.At(42.026, () => _gaia.ActorControl(ActorControlCategory.PlayActionTimeline, 4564), "暗之巫女显现");
+            timeline.At(IsStage ? 22.863 : 22.888, () => _gaia.ActorControl(ActorControlCategory.PlayActionTimeline, 4576), "暗之巫女隐藏");
+            timeline.At(IsStage ? 42.058 : 42.026, () => _gaia.ActorControl(ActorControlCategory.PlayActionTimeline, 4564), "暗之巫女显现");
 
             AddJump(timeline, _shiva, ActionId.跳跃_光, 26.986, 27.702, _plan.WaveStart(0), 27.985);
             AddJump(timeline, _shiva, ActionId.跳跃_光, 33.456, 34.173, _plan.WaveStart(1), 34.423);
             AddJump(timeline, _shiva, ActionId.跳跃_光, 45.309, 45.942, Center, 46.226);
 
-            timeline.At(24.837, () =>
+            timeline.At(IsStage ? 24.871 : 24.837, () =>
             {
                 // 回放先将希瓦放回场中，再播放 warp/warp_end，随后才到场边释放光波。
                 _shiva.ActorSetPos(new Vector3(Center, 0), 0);
@@ -271,7 +289,7 @@ namespace Simulant.Content.U7a.Presets
                 MoveAll(P42时间结晶Plan.AkhMorn, 66.9, 71.5);
             }, "击退落地后左右分组");
 
-            timeline.At(61.55, () =>
+            timeline.At(IsStage ? 61.344 : 61.55, () =>
             {
                 for (uint i = 0x22; i <= 0x27; i++)
                     Map(i, 8);
@@ -279,19 +297,31 @@ namespace Simulant.Content.U7a.Presets
                 foreach (var actor in _sand)
                     EntityManager.SetEnemyListVisibility(actor, false);
 
-                Map(0x28, 0x40);
+                if (IsStage)
+                {
+                    PlayMapEffect(0x28, 0x40, 1);
+                    SetPhaseWeather(105, 0);
+                }
+                else
+                    Map(0x28, 0x40);
             }, "回场前场地效果");
+            if (IsStage)
+                timeline.At(61.653, () =>
+                {
+                    foreach (var actor in _sand)
+                        EntityManager.Delete(actor);
+                }, "回收时间结晶沙漏");
 
             AddJump(timeline, _shiva, ActionId.跳跃_光, 61.715, 62.483, Center + new Vector2(-3.54f, 0), 62.701);
             AddJump(timeline, _gaia, ActionId.跳跃_暗, 61.715, 62.299, Center + new Vector2(3.54f, 0));
 
-            timeline.At(63.018, () =>
+            timeline.At(IsStage ? 62.785 : 63.018, () =>
             {
                 _shiva.SetTargetable(true);
                 _gaia.SetTargetable(true);
             }, "双 Boss 可选中");
 
-            timeline.At(63.118, () =>
+            timeline.At(IsStage ? 62.865 : 63.118, () =>
             {
                 _shiva.Cast(ActionId.死亡轮回_光读条, target: MT);
                 _gaia.Cast(ActionId.死亡轮回_暗读条, target: ST);
@@ -299,25 +329,40 @@ namespace Simulant.Content.U7a.Presets
             }, "死亡轮回双读条");
 
             // 死亡轮回分别点 MT、ST，无尽顿悟固定点 MT。
-            for (var hit = 0; hit < 4; hit++)
-                timeline.At(68.018 + hit * 1.1, () =>
+            var akhMornHits = IsStage ? new[] { 67.735, 68.799, 69.883, 70.953 } : new[] { 68.018, 69.118, 70.218, 71.318 };
+            for (var hit = 0; hit < akhMornHits.Length; hit++)
+                timeline.At(akhMornHits[hit], () =>
                 {
                     var snapshot = PartySnapshot.Capture(Party);
                     PlayStackHit(ActionId.死亡轮回_光结算, 0, snapshot);
                     PlayStackHit(ActionId.死亡轮回_暗结算, 1, snapshot);
                 }, $"死亡轮回第 {hit + 1} 次演出");
 
-            timeline.At(71.418, () =>
+            if (IsStage)
+                timeline.At(69.883, () => _crystal.Actor.Cast(ActionId.忘却的此岸, target: _crystal.Actor, castTime: 4.7f, effectDelay: 0.256f,
+                    damageTargets: Party),
+                    "尾段忘却的此岸读条");
+
+            timeline.At(IsStage ? 71.042 : 71.418, () =>
             {
                 _shiva.Cast(ActionId.无尽顿悟_光读条, target: MT);
                 _gaia.Cast(ActionId.无尽顿悟_暗读条, target: MT);
                 MoveAll(_ => P42时间结晶Plan.MornAfah, 75.8, 79);
             }, "无尽顿悟双读条与八人集合");
 
-            timeline.At(78.318, () => PlayStackHit(ActionId.无尽顿悟_光结算, 0, PartySnapshot.Capture(Party)), "无尽顿悟演出");
+            timeline.At(IsStage ? 77.926 : 78.318, () => PlayStackHit(ActionId.无尽顿悟_光结算, 0, PartySnapshot.Capture(Party)), "无尽顿悟演出");
 
-            timeline.At(81, () =>
+            if (IsStage)
+                timeline.At(ReplayAdvanceAt - 0.089, () => _gaia.SetTargetable(false), "转场前巫女禁选");
+
+            timeline.At(IsStage ? ReplayAdvanceAt : 81, () =>
             {
+                if (IsStage)
+                {
+                    Signal(SimStageSignal.CombatEnded);
+                    return;
+                }
+
                 foreach (var actor in Party)
                     actor.SuspendBehavior(3600);
 

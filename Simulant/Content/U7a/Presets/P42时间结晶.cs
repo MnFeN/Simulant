@@ -126,8 +126,21 @@ namespace Simulant.Content.U7a.Presets
         private bool _markersOwned;
         private int _mistakes;
         private double _origin;
+        internal P4场景 BorrowedScene { get; set; }
+        internal Action<Action<double>> StageSceneReady { get; set; }
         private double Now => Scheduler.ElapsedSeconds - _origin;
         private static Vector2 Center => P42时间结晶Plan.Center;
+
+        /// <summary>双 Boss、圣龙及北侧水晶场景由转场接管。</summary>
+        internal SimActor[] RetainedActors => new[]
+        {
+            _shiva, _gaia, _wyrm, _crystal?.Actor, BorrowedScene?.Gaia, BorrowedScene?.Ryne
+        }.Where(actor => actor != null).ToArray();
+        /// <summary>播放希瓦在阶段交界的动作。</summary>
+        internal void PlayExitAction() => _shiva.ExecuteActionEffect(ActionId.希瓦转场, _shiva);
+        internal void HideJunctionCrystal() => _crystal?.Actor.Entity.DisableDraw();
+        /// <summary>本阶段已报告的失误次数。</summary>
+        internal int Mistakes => _mistakes;
 
         public CrystallizeTimeLogic(PluginHost host, SimPresetBase preset) : base(host, preset)
         {
@@ -136,24 +149,56 @@ namespace Simulant.Content.U7a.Presets
         protected override void BuildTimeline(SimTimeline timeline)
         {
             // 双读条参考回放里，希瓦和盖娅已用到 V、W，后续沙漏和龙头接着分配。
-            EntityManager.StartEnemyListLettersAt('V');
+            if (BorrowedScene == null)
+                EntityManager.StartEnemyListLettersAt('V');
+            _outsideArena = Array.Empty<int>();
             _plan = new P42时间结晶Plan(Self, InitialDebuff, Wave, Purple, Random, RedPriority, Solution);
             timeline.At(0, () => GeneratePartyMembers(PlayerSlot, PrepareActors), "准备时间结晶小队");
         }
 
         private void PrepareActors()
         {
-            for (var slot = 0; slot < 8; slot++)
+            for (var slot = 0; BorrowedScene == null && slot < 8; slot++)
             {
                 Party[slot].Pos = P42时间结晶Plan.Circle(Center, 5).Sample(Random);
                 Party[slot].Heading = (float)Math.PI;
             }
 
-            var actorReady = WhenAllActorsReady(6 + _sand.Length + _helpers.Length, () =>
-                Scheduler.ScheduleAfter(3, BeginEncounter, "开始时间结晶双读条"));
+            var countdown = StageOpeningCountdown;
+            var actorReady = WhenAllActorsReady((BorrowedScene == null ? 6 : 0) + (IsStage ? 0 : _sand.Length) + _helpers.Length, () =>
+            {
+                if (countdown != null)
+                {
+                    countdown(() =>
+                    {
+                        _shiva.SetTargetable(true);
+                        _gaia.SetTargetable(true);
+                        EntityManager.SetEnemyListVisibility(_shiva, true);
+                        EntityManager.SetEnemyListVisibility(_gaia, true);
+                        SetShivaEnmity();
+                        SetGaiaEnmity();
+                        ApplyReplayOpening();
+                        BeginEncounter();
+                    });
+                }
+                else if (BorrowedScene == null)
+                {
+                    if (IsStage)
+                        Scheduler.ScheduleAfter(3 - ReplayWeatherLead, ApplyReplayOpening, "时间结晶前天气与地板");
+                    Scheduler.ScheduleAfter(3, () => BeginEncounter(), "开始时间结晶双读条");
+                }
+                else
+                    StageSceneReady(origin => BeginEncounter(origin));
+            });
+
+            void SetShivaEnmity()
+                => EntityManager.SetPartyEnmity(_shiva, alsoSetCombatTarget: false, 100, 40, 6, 6, 7, 7, 7, 7);
+
+            void SetGaiaEnmity()
+                => EntityManager.SetPartyEnmity(_gaia, alsoSetCombatTarget: false, 63, 100, 5, 5, 10, 10, 10, 10);
 
             void Spawn(uint id, uint name, Vector2 pos, Action<SimActor> accept, bool hidden = false, uint layout = 0, float heading = (float)Math.PI,
-                ushort? modelCharaId = null)
+                ushort? modelCharaId = null, bool targetable = true)
                 => EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec
                 {
                     BNpcBaseId = id,
@@ -163,7 +208,8 @@ namespace Simulant.Content.U7a.Presets
                     Pos = new Vector3(pos, 0),
                     Heading = heading,
                     Level = 100,
-                    Targetable = !hidden
+                    Targetable = !hidden && targetable,
+                    EnemyListVisibility = targetable ? (bool?)null : false
                 }, actor =>
                 {
                     accept(actor);
@@ -174,58 +220,113 @@ namespace Simulant.Content.U7a.Presets
                     actorReady();
                 });
 
-            // Boss 就绪时登记回放开场仇恨，依次为 MT、ST、H1、H2、D1 至 D4。
-            // 直接使用 Transformation 547 对应的圣龙模型，跳过 StanceChange 45 的变身动画。
-            Spawn(17833, 12809, Center + new Vector2(0, 5), actor =>
+            if (BorrowedScene == null)
             {
-                _shiva = actor;
-                EntityManager.SetPartyEnmity(actor, alsoSetCombatTarget: false, 100, 40, 6, 6, 7, 7, 7, 7);
-            }, layout: 0xA55C01, heading: 0, modelCharaId: 4376);
-            Spawn(17835, 9832, Center, actor =>
-            {
-                _gaia = actor;
-                EntityManager.SetPartyEnmity(actor, alsoSetCombatTarget: false, 63, 100, 5, 5, 10, 10, 10, 10);
-            }, layout: 0xA55C02);
+                // Boss 就绪时登记回放开场仇恨，依次为 MT、ST、H1、H2、D1 至 D4。
+                // 直接使用 Transformation 547 对应的圣龙模型，跳过 StanceChange 45 的变身动画。
+                Spawn(17833, 12809, Center + new Vector2(0, 5), actor =>
+                {
+                    _shiva = actor;
+                    if (countdown == null)
+                        SetShivaEnmity();
+                }, layout: 0xA55C01, heading: 0, modelCharaId: 4376, targetable: countdown == null);
+                Spawn(17835, 9832, Center, actor =>
+                {
+                    _gaia = actor;
+                    if (countdown == null)
+                        SetGaiaEnmity();
+                }, layout: 0xA55C02, targetable: countdown == null);
 
-            未来的碎片.Spawn(EntityManager, Scheduler,
-                actor => _crystal = new 未来的碎片(actor, Map, message => _host.LogVerbose("[时间结晶] " + message)), actorReady);
+                未来的碎片.Spawn(EntityManager, Scheduler, UseCrystal, actorReady);
 
-            Spawn(17834, 9324, Center + new Vector2(0, 5), actor =>
+                Spawn(17834, 9324, Center + new Vector2(0, 5), actor =>
+                {
+                    _wyrm = actor;
+                    actor.SetTargetable(false);
+                }, heading: 0);
+            }
+            else
             {
-                _wyrm = actor;
-                actor.SetTargetable(false);
-            }, heading: 0);
+                _shiva = BorrowedScene.Shiva;
+                _gaia = BorrowedScene.Oracle;
+                _wyrm = BorrowedScene.Wyrm;
+                UseCrystal(BorrowedScene.Crystal);
+            }
 
-            for (var i = _sand.Length - 1; i >= 0; i--)
+            if (!IsStage)
             {
-                var index = i;
-                Spawn(17837, 9823, _plan.Hourglass(i), actor => _sand[index] = actor, true, 0xA55C04);
+                for (var i = _sand.Length - 1; i >= 0; i--)
+                {
+                    var index = i;
+                    Spawn(17837, 9823, _plan.Hourglass(i), actor => _sand[index] = actor, true, 0xA55C04);
+                }
             }
 
             SpawnHelpers(_helpers, new Vector3(Center, 0), actorReady);
         }
 
-        private void BeginEncounter()
+        private void SpawnReplayHourglasses()
+        {
+            for (var i = 0; i < _sand.Length; i++)
+            {
+                var index = i;
+                var position = _plan.Hourglass(i);
+                var inward = Center - position;
+                EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec
+                {
+                    BNpcBaseId = 17837, BNpcNameId = 9823, LayoutId = 0xA55C04, ModelCharaId = 476,
+                    EventId = _host.ZoneService.ContentDirectorId, Level = 100, MaxHealthPoints = 188300,
+                    Pos = new Vector3(position, 0), Heading = (float)Math.Atan2(inward.X, inward.Y),
+                    Targetable = false, EnemyListVisibility = true
+                }, actor => _sand[index] = actor);
+            }
+        }
+
+        private void UseCrystal(SimActor actor)
+            => _crystal = new 未来的碎片(actor, Map, message => _host.LogVerbose("[时间结晶] " + message));
+
+        internal const double ReplayWeatherLead = 0.082;
+
+        internal void ApplyReplayOpening()
+        {
+            PlayMapEffect(0x28, 0x20, 0x10);
+            SetPhaseWeather(106, 0);
+            ShowGaiaDialogue(14); // R2 #114471，双读条前 0.082 秒。
+        }
+
+        private void ShowGaiaDialogue(uint textIndex)
+            => U7aExerciseLogic.ShowDialogue(Party[Self], _host.ZoneService.ContentDirectorId, textIndex, 9832, _gaia);
+
+        private void BeginEncounter(double? origin = null)
         {
             var start = Scheduler.ElapsedSeconds;
             // 保留回放的相对时间，统一提前节点、走位期限与龙头轨迹。
-            _origin = start - (FastOpening ? 9 : 0);
+            _origin = (origin ?? start) - (FastOpening ? 9 : 0);
+            if (BorrowedScene != null)
+            {
+                EntityManager.StartEnemyListLettersAt('V');
+                EntityManager.EnsurePartyEnmity(_shiva, 100, 40, 6, 6, 7, 7, 7, 7);
+                EntityManager.EnsurePartyEnmity(_gaia, 63, 100, 5, 5, 10, 10, 10, 10);
+            }
             EntityManager.SetCombatTarget(_shiva);
             // 回放双读条时：南侧希瓦朝南，中央暗之巫女朝北；目标不再驱动模型转向。
             _shiva.Entity.SetNetworkTarget(_shiva.Entity);
             _gaia.Entity.SetNetworkTarget(_gaia.Entity);
             _shiva.FaceNetwork(0);
             _gaia.FaceNetwork((float)Math.PI);
-            Map(0x2E, 2);
+            if (BorrowedScene == null)
+                Map(0x2E, 2);
             _host.LogSim($"[时间结晶] 你的职能为 {P42时间结晶Plan.Roles[Self]}，点名为 {P42时间结晶Plan.Label(_plan.Debuffs[Self])}。");
             Scheduler.PlayAt(BuildMechanicTimeline(), _origin, notBefore: start);
 
             CheckArena();
+            if (IsStage)
+                Signal(SimStageSignal.Engaged);
         }
 
         private void SpawnHeads()
         {
-            // 回放在连线后 0.083 秒直接生成龙头，没有提前生成后的额外显现控制。
+            // 回放直接生成龙头，没有提前生成后的额外显现控制。
             for (var i = _heads.Length - 1; i >= 0; i--)
             {
                 var index = i;
@@ -234,6 +335,8 @@ namespace Simulant.Content.U7a.Presets
                     BNpcBaseId = 17836,
                     BNpcNameId = 9323,
                     LayoutId = 0xA55C03,
+                    EventId = IsStage ? _host.ZoneService.ContentDirectorId : 0,
+                    MaxHealthPoints = IsStage ? 188300u : 10000u,
                     Level = 100,
                     Targetable = false,
                     EnemyListVisibility = true,
@@ -301,6 +404,13 @@ namespace Simulant.Content.U7a.Presets
 
         protected override void OnStop()
         {
+            if (IsStage)
+            {
+                EntityManager.ClearStageMarkers();
+                _markersOwned = false;
+                return;
+            }
+
             if (!_markersOwned || _gaia == null || !_gaia.IsActive)
                 return;
 
