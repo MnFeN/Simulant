@@ -114,6 +114,10 @@ namespace Simulant.Content.U7a.Presets
     internal abstract partial class U7aP2ExerciseLogic : U7aEarlyExerciseLogic
     {
         private const double IcePuddleActivationDelay = 3;
+        internal const ushort LightShivaModel = 4375;
+        private const ushort IceShivaModel = 4374;
+        private const ushort LightShivaTransformation = 546;
+        internal const byte LightShivaModelAttributes = 0xFC;
         protected static readonly int[] NearGroup = { 0, 1, 4, 5 };
         protected static readonly int[] FarGroup = { 2, 3, 6, 7 };
         protected static readonly int[] Partners = { 4, 5, 6, 7, 0, 1, 2, 3 };
@@ -124,12 +128,31 @@ namespace Simulant.Content.U7a.Presets
         protected override uint BossBaseId => 17823;
         protected override uint BossNameId => 12809;
         protected override uint BossLayoutId => 0xA55BF8;
-        protected override ushort? BossModel => 4374;
+        protected override ushort? BossModel => StartsInLightForm ? LightShivaModel : IceShivaModel;
+        protected virtual bool StartsInLightForm => false;
 
         protected U7aP2ExerciseLogic(PluginHost host, SimPresetBase preset, int helperCount)
             : base(host, preset, helperCount)
         {
         }
+
+        protected override void ConfigureBossSpawn(NetworkNpcSpawnSpec spec)
+        {
+            if (StartsInLightForm)
+            {
+                spec.ModelAttributeFlags = LightShivaModelAttributes;
+                spec.ModelState = 4;
+            }
+        }
+
+        protected override void OnBossSpawned()
+        {
+            if (StartsInLightForm)
+                SetLightShivaWeaponState(Oracle);
+        }
+
+        internal static void SetLightShivaWeaponState(SimActor actor)
+            => actor.Manager.SetPersistentActorStatus(actor, (ushort)StatusId.武器状态, LightShivaTransformation);
 
         protected void AddAutos(SimTimeline timeline, params double[] times)
         {
@@ -141,7 +164,8 @@ namespace Simulant.Content.U7a.Presets
 
         protected void BeginIceBoss()
         {
-            Oracle.ActorControl(ActorControlCategory.SetModelState, 4);
+            if (!StartsInLightForm)
+                Oracle.ActorControl(ActorControlCategory.SetModelState, 4);
             SetTankTarget(Oracle);
         }
 

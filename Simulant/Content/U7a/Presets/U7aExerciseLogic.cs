@@ -81,6 +81,10 @@ namespace Simulant.Content.U7a.Presets
         protected virtual SimPosition InitialPartyPosition(int slot) => Spot(Center, 5);
         protected virtual Vector2 InitialBossPosition => IsP4 ? Center + new Vector2(0, 5) : Center;
         protected virtual float InitialBossHeading => (float)Math.PI;
+        protected virtual void ConfigureBossSpawn(NetworkNpcSpawnSpec spec)
+        {
+        }
+
         protected virtual void OnBossSpawned()
         {
         }
@@ -102,7 +106,7 @@ namespace Simulant.Content.U7a.Presets
                 PrepareAdditionalActors(() => Scheduler.ScheduleAfter(2, BeginExercise, "场景就绪后开始机制")));
 
             void Spawn(uint id, uint name, Vector2 position, Action<SimActor> accept, ushort? model = null, uint layout = 0,
-                uint? maxHp = null, float heading = (float)Math.PI)
+                uint? maxHp = null, float heading = (float)Math.PI, Action<NetworkNpcSpawnSpec> configure = null)
             {
                 var spec = new NetworkNpcSpawnSpec
                 {
@@ -116,6 +120,7 @@ namespace Simulant.Content.U7a.Presets
                 };
                 if (maxHp.HasValue)
                     spec.MaxHealthPoints = maxHp.Value;
+                configure?.Invoke(spec);
 
                 EntityManager.SpawnNetworkBNpc(spec, actor =>
                 {
@@ -128,7 +133,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 Oracle = actor;
                 OnBossSpawned();
-            }, BossModel, BossLayoutId, BossMaxHp, InitialBossHeading);
+            }, BossModel, BossLayoutId, BossMaxHp, InitialBossHeading, ConfigureBossSpawn);
             if (IsP4)
             {
                 Spawn(17833, 12809, Center, actor => Shiva = actor, model: 4376);
