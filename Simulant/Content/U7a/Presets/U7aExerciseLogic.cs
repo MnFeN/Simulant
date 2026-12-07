@@ -80,6 +80,8 @@ namespace Simulant.Content.U7a.Presets
         protected abstract SimTimeline BuildExercise();
         protected virtual SimPosition InitialPartyPosition(int slot) => Spot(Center, 5);
         protected virtual Vector2 InitialBossPosition => IsP4 ? Center + new Vector2(0, 5) : Center;
+        /// <summary>首领按回放规则在 AI 循环里面向一仇。默认关闭，单练接入时让此属性返回 true。</summary>
+        protected virtual bool FollowsReplayFacing => false;
         protected virtual float InitialBossHeading => (float)Math.PI;
         protected virtual void ConfigureBossSpawn(NetworkNpcSpawnSpec spec)
         {
@@ -124,6 +126,8 @@ namespace Simulant.Content.U7a.Presets
 
                 EntityManager.SpawnNetworkBNpc(spec, actor =>
                 {
+                    if (FollowsReplayFacing && 首领朝向.For(id) is BossFacingRules rules)
+                        actor.UseFacingRules(rules);
                     accept(actor);
                     actorReady();
                 });

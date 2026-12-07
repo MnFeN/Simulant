@@ -505,7 +505,7 @@ namespace Simulant.Simulation.Runtime
             if (!hasNext && withinTolerance && (!movement.NetworkStarted || movement.NetworkDestinationSent))
             {
                 if (movement.Knockback && movement.NetworkStarted)
-                    movement.Actor.ActorMove(current, movement.FixedHeading.Value, 0);
+                    movement.Actor.SendActorMove(current, movement.FixedHeading.Value, 0);
 
                 movement.RequiredRoute?.Dequeue();
                 return true;
@@ -520,7 +520,7 @@ namespace Simulant.Simulation.Runtime
                 movement.NetworkLastSentAt = now;
                 movement.NetworkOrigin = movement.NetworkLastSent = new Vector2(current.X, current.Y);
                 movement.NetworkDuration = Math.Sqrt(dx * dx + dy * dy) / movement.Speed;
-                movement.Actor.ActorMove(current,
+                movement.Actor.SendActorMove(current,
                     movement.FixedHeading ?? (float)Math.Atan2(dx, dy), movement.SpeedParam,
                     movement.Knockback ? ActorMoveFlags.Knockback : ActorMoveFlags.None);
             }
@@ -557,7 +557,7 @@ namespace Simulant.Simulation.Runtime
                 if (next != movement.NetworkLastSent || final)
                 {
                     var direction = movement.Target - movement.NetworkOrigin;
-                    movement.Actor.ActorMove(new Vector3(next.X, next.Y, current.Z),
+                    movement.Actor.SendActorMove(new Vector3(next.X, next.Y, current.Z),
                         movement.FixedHeading ?? (float)Math.Atan2(direction.X, direction.Y), movement.SpeedParam,
                         movement.Knockback ? ActorMoveFlags.Knockback : ActorMoveFlags.None);
                     movement.NetworkLastSent = next;
@@ -595,7 +595,7 @@ namespace Simulant.Simulation.Runtime
             {
                 // Detach 已将 actor 标记为不活动，但仍应停止本次拥有的原生移动。
                 if (entity.IsAlive)
-                    movement.Actor.ActorMove(entity.Pos3D, entity.Heading, movement.SpeedParam);
+                    movement.Actor.SendActorMove(entity.Pos3D, entity.Heading, movement.SpeedParam);
 
                 movement.NetworkStarted = false;
             }

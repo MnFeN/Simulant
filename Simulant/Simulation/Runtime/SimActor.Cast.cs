@@ -64,12 +64,13 @@ namespace Simulant.Simulation.Runtime
             if (castTime.HasValue)
                 SimTimeline.ValidateSeconds(castTime.Value, nameof(castTime));
 
+            float duration;
             lock (_castGate)
             {
                 if (!CanStartAction || !GameDataService.Instance.GetSheet<ActionRow>().TryGetRow(actionId, out var action))
                     return;
 
-                var duration = castTime ?? CastDuration(action.Cast100ms);
+                duration = castTime ?? CastDuration(action.Cast100ms);
                 var extraCastTime = action.ExtraCastTime100ms / 10f;
                 var delayAfterCast = effectDelay ?? (duration > 0 ? 0.3f : 0);
                 SimTimeline.ValidateSeconds(delayAfterCast, nameof(effectDelay));
@@ -123,6 +124,9 @@ namespace Simulant.Simulation.Runtime
                     throw;
                 }
             }
+
+            // 调度线程上首领跟随会读取读条状态，通知放在读条锁外。
+            BossBehaviorController?.NoteBossAction(this, actionId, resolved: false, duration);
         }
 
         public void Execute<TActionEnum>(TActionEnum actionId, IEnumerable<SimActor> hitTargets = null,
@@ -153,9 +157,11 @@ namespace Simulant.Simulation.Runtime
                 if (!CanStartAction || _cast != null)
                     return;
 
-                ExecuteCore(action, target, hitTargets: hitTargets, packetTargetCapacity: packetTargetCapacity);
+                if (!ExecuteCore(action, target, hitTargets: hitTargets, packetTargetCapacity: packetTargetCapacity))
+                    return;
             }
 
+            BossBehaviorController?.NoteBossAction(this, actionId, resolved: true, 0);
             if (hitTargets != null)
                 Manager.ResolveDamageHits(hitTargets);
         }
@@ -251,23 +257,27 @@ namespace Simulant.Simulation.Runtime
                     return;
 
                 var currentActionId = Entity.CastingActionId;
-                if (currentActionId == 0 || currentActionId == state.ActionId)
-                    ExecuteCore(action, state.Target, state.OmenPosition, state.OmenHeading, packetTargetCapacity: packetTargetCapacity);
+                if (currentActionId != 0 && currentActionId != state.ActionId)
+                    return;
+                if (!ExecuteCore(action, state.Target, state.OmenPosition, state.OmenHeading, packetTargetCapacity: packetTargetCapacity))
+                    return;
             }
+
+            BossBehaviorController?.NoteBossAction(this, state.ActionId, resolved: true, 0);
         }
 
-        private void ExecuteCore(ActionRow action, SimActor target, Vector3? effectOrigin = null, float? effectHeading = null,
+        private bool ExecuteCore(ActionRow action, SimActor target, Vector3? effectOrigin = null, float? effectHeading = null,
             IEnumerable<SimActor> hitTargets = null, int? packetTargetCapacity = null)
         {
             if (target != null)
             {
-                if (target.IsActive && target.Entity.IsTargetable && target.Entity.HP != 0)
-                {
-                    Entity.ExecuteActionEffect(action.RowId, target.Entity);
-                    CombatLog?.Ability(Entity, action.RowId, target.Entity, effectOrigin, effectHeading, 0, hitTargets,
-                        packetTargetCapacity);
-                }
-                return;
+                if (!target.IsActive || !target.Entity.IsTargetable || target.Entity.HP == 0)
+                    return false;
+
+                Entity.ExecuteActionEffect(action.RowId, target.Entity);
+                CombatLog?.Ability(Entity, action.RowId, target.Entity, effectOrigin, effectHeading, 0, hitTargets,
+                    packetTargetCapacity);
+                return true;
             }
 
             var timeline = unchecked((int)action.AnimationEnd.RowId);
@@ -277,6 +287,7 @@ namespace Simulant.Simulation.Runtime
                 Entity.PlayBlendTimeline((ushort)timeline);
             }
             CombatLog?.Ability(Entity, action.RowId, null, effectOrigin, effectHeading, 0, hitTargets, packetTargetCapacity);
+            return true;
         }
 
         private void CancelCast(bool finalizeDisplay = false)

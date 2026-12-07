@@ -34,6 +34,7 @@ namespace Simulant.Simulation.Runtime
         {
             Entity.ExecuteActionEffect(actionId, target?.Entity, heading, animationLock);
             CombatLog?.Ability(Entity, actionId, target?.Entity, null, heading, animationLock, hitTargets, packetTargetCapacity);
+            BossBehaviorController?.NoteBossAction(this, actionId, resolved: true, animationLock);
             if (damageHits && hitTargets != null)
                 Manager.ResolveDamageHits(hitTargets);
         }
@@ -50,11 +51,26 @@ namespace Simulant.Simulation.Runtime
         {
             Entity.ExecuteActionEffectAt(actionId, position, heading, animationLock);
             CombatLog?.Ability(Entity, actionId, null, position, heading, animationLock, hitTargets, packetTargetCapacity);
+            BossBehaviorController?.NoteBossAction(this, actionId, resolved: true, animationLock);
             if (hitTargets != null)
                 Manager.ResolveDamageHits(hitTargets);
         }
 
         public void ActorMove(Vector3 position, float heading, byte speed = 20, ActorMoveFlags flags = ActorMoveFlags.None)
+        {
+            if (BossBehaviorController != null)
+            {
+                // 原地 ActorMove 是脚本指定朝向；带位移的是按回放重放的走位。
+                if (Vector2.DistanceSquared(new Vector2(position.X, position.Y), Entity.Pos) < 0.01f)
+                    BossBehaviorController.NoteScriptFacing(this);
+                else
+                    BossBehaviorController.NoteScriptDisplacement(this);
+            }
+            SendActorMove(position, heading, speed, flags);
+        }
+
+        /// <summary>移动同步和自动转向使用的发包入口，不视为脚本接管朝向。</summary>
+        internal void SendActorMove(Vector3 position, float heading, byte speed = 20, ActorMoveFlags flags = ActorMoveFlags.None)
         {
             Entity.ActorMove(position, heading, speed, flags);
             CombatLog?.Move(Id, position, heading, speed, flags);
@@ -62,12 +78,19 @@ namespace Simulant.Simulation.Runtime
 
         public void ActorSetPos(Vector3 position, float heading)
         {
+            BossBehaviorController?.NoteScriptFacing(this);
             Entity.ActorSetPos(position, heading);
             CombatLog?.SetPosition(Id, position, heading);
         }
 
         public void SetTargetable(bool targetable)
-            => ActorControl(ActorControlCategory.Targetable, targetable ? 1u : 0u);
+        {
+            ActorControl(ActorControlCategory.Targetable, targetable ? 1u : 0u);
+            if (targetable)
+                BossBehaviorController?.NoteBossTargetable(this);
+            else
+                BossBehaviorController?.NoteScriptFacing(this);
+        }
 
         /// <summary>向目标显示连线，默认使用第一个连线槽和常用线宽。</summary>
         public void TetherTo(SimActor target, uint tetherId, uint slot = 0, uint width = 15)

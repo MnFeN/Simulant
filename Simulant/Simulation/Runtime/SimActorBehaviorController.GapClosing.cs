@@ -31,7 +31,7 @@ namespace Simulant.Simulation.Runtime
             CancelOwnCast(state);
             _movement.Stop(actor);
             SetSprintEffect(state, false);
-            actor.ActorMove(actor.Pos3D, heading, 0);
+            actor.SendActorMove(actor.Pos3D, heading, 0);
             if (actor.Job == Job.NIN || actor.Job == Job.ROG)
                 actor.ExecuteActionEffectAt(action, new Vector3(destination, actor.Pos3D.Z), heading);
             else

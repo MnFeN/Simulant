@@ -142,6 +142,16 @@ namespace Simulant.Simulation.Runtime
             }
         }
 
+        /// <summary>按回放规则在首领 AI 循环里面向一仇；传入 null 取消。FollowTopEnmity 的脚本模式优先。</summary>
+        public void UseFacingRules(BossFacingRules rules)
+        {
+            EnsureActive();
+            if (BossBehaviorController == null)
+                throw new InvalidOperationException("只有本会话生成的网络战斗 NPC 可以跟随一仇。");
+
+            BossBehaviorController.SetFacingRules(this, rules);
+        }
+
         private PositionHistory _judgementHistory;
         private SimScheduledAction _judgementSample;
         private SimScheduler _judgementClock;
@@ -214,6 +224,7 @@ namespace Simulant.Simulation.Runtime
             set
             {
                 EnsureActive();
+                BossBehaviorController?.NoteScriptFacing(this);
                 Entity.Heading = value;
             }
         }

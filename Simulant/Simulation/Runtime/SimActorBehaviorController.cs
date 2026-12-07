@@ -411,7 +411,7 @@ namespace Simulant.Simulation.Runtime
             var difference = Math.Atan2(Math.Sin(heading - actor.Heading), Math.Cos(heading - actor.Heading));
 
             if (Math.Abs(difference) > 0.05)
-                actor.ActorMove(actor.Pos3D, heading, speed);
+                actor.SendActorMove(actor.Pos3D, heading, speed);
         }
 
         private void CancelOwnCast(State state)
@@ -437,7 +437,7 @@ namespace Simulant.Simulation.Runtime
                 _tick = null;
             }
 
-            if (_bossStates.Values.Any(state => state.Mode != EnmityFollowMode.Disabled) ||
+            if (_bossStates.Values.Any(state => state.Mode != EnmityFollowMode.Disabled || state.AiFollowing) ||
                 _states.Values.Any(state => _target != null || state.Move != null || state.ManualMovement || state.InCombat ||
                     state.SelectedTarget != 0xE0000000))
                 _tick = _scheduler.ScheduleAfter(immediate ? 0 : TickSeconds, _update, "更新模拟战斗与走位");
