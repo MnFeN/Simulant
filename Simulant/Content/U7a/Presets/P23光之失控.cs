@@ -58,6 +58,7 @@ namespace Simulant.Content.U7a.Presets
 
         [SimOption] public LightRampantStrategy Strategy { get; set; }
         [SimOption] public LightRampantAssignment Assignment { get; set; }
+        protected override bool StartsInLightForm => true;
         protected override double OpeningLeadIn => 1.19;
         protected override Vector2 InitialBossPosition => _initialBossPosition;
         protected override float InitialBossHeading => Heading(Center - InitialBossPosition);

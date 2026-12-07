@@ -347,6 +347,10 @@ namespace Simulant.Simulation.Runtime
         internal void SetStatus(SimActor actor, ushort statusId, float seconds, ushort param, SimActor source)
             => ApplyStatus(actor, statusId, seconds, param, source ?? actor);
 
+        /// <summary>登记随演员存续的常驻状态，回收演员时清除。</summary>
+        internal void SetPersistentActorStatus(SimActor actor, ushort statusId, ushort param)
+            => ApplyStatus(actor, statusId, 0, param, actor);
+
         internal void SetMovementLockStatus(SimActor actor, ushort statusId, float seconds, ushort param, SimActor source)
             => ApplyStatus(actor, statusId, seconds, param, source, lockMovement: true);
 
