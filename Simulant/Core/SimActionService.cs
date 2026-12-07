@@ -48,12 +48,12 @@ namespace Simulant.Core
             }
         }
 
-        internal void EndSimulation(SimEntityManager encounterEntities)
+        internal void EndSimulation(SimEntityManager encounterEntities, bool restorePlayerState)
         {
             lock (_gate)
             {
                 if (ReferenceEquals(_encounterEntities, encounterEntities))
-                    ResetCore(endingSimulation: true);
+                    ResetCore(endingSimulation: restorePlayerState);
             }
         }
 
@@ -94,7 +94,8 @@ namespace Simulant.Core
             _entities = new SimEntityManager(_host.EntitySpawner, error => _host.LogWarning("清理模拟技能状态失败：" + error.Message))
             {
                 Scheduler = _scheduler,
-                CombatLog = new SimCombatLog(() => _host.Configuration.GenerateActLogs, XivNetworkLog.WriteLine, _host.LogWarning)
+                CombatLog = new SimCombatLog(() => EncounterEntities?.CombatLog?.Enabled ?? _host.Configuration.GenerateActLogs,
+                    XivNetworkLog.WriteLine, _host.LogWarning)
             };
             _scheduler.Start();
             StartPlayerTicks(_scheduler, _entities);

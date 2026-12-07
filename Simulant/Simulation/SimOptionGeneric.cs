@@ -23,6 +23,13 @@ namespace Simulant.Simulation
         internal override void RestoreValue(string value)
             => SetValue((T)TypeDescriptor.GetConverter(typeof(T)).ConvertFromInvariantString(value));
 
+        internal SimOption<T> WithDefault(T value)
+        {
+            _default = value;
+            SetValue(value);
+            return this;
+        }
+
         internal override void ApplyTo(object target, Random random = null)
         {
             if (target == null)

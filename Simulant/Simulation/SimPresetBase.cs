@@ -27,6 +27,19 @@ namespace Simulant.Simulation
         public abstract string Description { get; }
         /// <summary>占位预设设为 false，保留展示信息但禁止创建模拟会话。</summary>
         public virtual bool IsImplemented => true;
+        /// <summary>此预设支持团灭后自动重开。</summary>
+        public virtual bool RestartOnWipe => false;
+
+        internal virtual bool GenerateActLogs(PluginHost host, object snapshot) => host.Configuration.GenerateActLogs;
+
+        /// <summary>在手动开始时保存供本串尝试使用的有效选项。</summary>
+        internal virtual object CaptureOptions(PluginHost host) => null;
+
+        /// <summary>解析本次尝试的起跑环境。</summary>
+        internal virtual PhaseData GetInitialPhase(object snapshot) => Phase;
+
+        /// <summary>解析本次尝试启动与恢复共用的场地全表。</summary>
+        internal virtual IReadOnlyList<ushort?> GetInitialMapEffects(object snapshot) => InitialMapEffects;
 
         /// <summary> 全部 Option，包括纯 Label 这种仅用于显示 UI 的假 Option。</summary>
         public abstract List<SimOptionBase> Options { get; }
@@ -40,11 +53,15 @@ namespace Simulant.Simulation
             => CreateSimSession(host, null);
 
         public SimSession CreateSimSession(PluginHost host, int? randomSeed)
+            => CreateSimSession(host, randomSeed, CaptureOptions(host), 1);
+
+        /// <summary>使用给定种子和快照创建一次尝试。</summary>
+        internal SimSession CreateSimSession(PluginHost host, int? randomSeed, object snapshot, int attemptNumber)
         {
             if (!IsImplemented)
                 throw new InvalidOperationException($"预设「{Name}」尚未实现，暂不能开始模拟。");
 
-            return new SimSession(host, this, randomSeed);
+            return new SimSession(host, this, randomSeed, snapshot, attemptNumber);
         }
 
     }

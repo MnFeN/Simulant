@@ -94,9 +94,14 @@ namespace Simulant.Core.Zone
         }
 
         // 就绪条件决定执行时机的操作，也复用同一套替换与取消处理。
-        internal async Task<bool> ApplyAsync(Func<CancellationToken, Task> apply)
+        internal async Task<bool> ApplyAsync(Func<CancellationToken, Task> apply, CancellationToken cancellationToken = default)
         {
-            var source = new CancellationTokenSource();
+            if (cancellationToken.IsCancellationRequested)
+                return false;
+
+            var source = cancellationToken.CanBeCanceled
+                ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken)
+                : new CancellationTokenSource();
 
             lock (_gate)
             {

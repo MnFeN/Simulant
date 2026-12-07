@@ -35,12 +35,14 @@ namespace Simulant.Simulation.Runtime
         /// <param name="executeOnFinish">是否自动播放结算；由机制判定节点显式执行时设为 false。</param>
         /// <param name="packetTargetCapacity">自动结算时用于生成日志的实战结算包目标容量。</param>
         /// <param name="interruptible">是否显示可打断的读条，并允许插言和伤头取消结算。</param>
+        /// <param name="damageTargets">自动结算成功后提交的伤害目标。无伤害演出留空。</param>
         public void Cast<TActionEnum>(TActionEnum actionId, float omenDelay = 0, SimActor target = null,
             Vector3? omenPosition = null, float? omenHeading = null, float? castTime = null, float? effectDelay = null,
-            bool executeOnFinish = true, int? packetTargetCapacity = null, bool interruptible = false)
+            bool executeOnFinish = true, int? packetTargetCapacity = null, bool interruptible = false,
+            IEnumerable<SimActor> damageTargets = null)
             where TActionEnum : struct, Enum
             => Cast(Convert.ToUInt32(actionId), omenDelay, target, omenPosition, omenHeading, castTime, effectDelay,
-                executeOnFinish, packetTargetCapacity, interruptible);
+                executeOnFinish, packetTargetCapacity, interruptible, damageTargets);
 
         /// <summary>模拟实体咏唱的入口。让非本机的网络战斗角色读条并播放技能演出。</summary>
         /// <param name="omenDelay">预兆显示的延迟秒数，默认立即显示。是否有预兆由技能表决定。</param>
@@ -51,11 +53,13 @@ namespace Simulant.Simulation.Runtime
         /// <param name="executeOnFinish">是否自动播放结算；由机制判定节点显式执行时设为 false。</param>
         /// <param name="packetTargetCapacity">自动结算时用于生成日志的实战结算包目标容量。</param>
         /// <param name="interruptible">是否显示可打断的读条，并允许插言和伤头取消结算。</param>
+        /// <param name="damageTargets">自动结算成功后提交的伤害目标。无伤害演出留空。</param>
 
         // todo：支持更准确的参数
         public void Cast(uint actionId, float omenDelay = 0, SimActor target = null,
             Vector3? omenPosition = null, float? omenHeading = null, float? castTime = null, float? effectDelay = null,
-            bool executeOnFinish = true, int? packetTargetCapacity = null, bool interruptible = false)
+            bool executeOnFinish = true, int? packetTargetCapacity = null, bool interruptible = false,
+            IEnumerable<SimActor> damageTargets = null)
         {
             BehaviorController?.ManualAction(this);
             if (BossBehaviorController != null)
@@ -100,7 +104,7 @@ namespace Simulant.Simulation.Runtime
                 void ScheduleEffect()
                 {
                     state.EffectCompletion = scheduler.ScheduleAfter(duration + delayAfterCast,
-                        () => PlayCastEffect(state, action, packetTargetCapacity), "技能 " + actionId + " 结算演出");
+                        () => PlayCastEffect(state, action, packetTargetCapacity, damageTargets), "技能 " + actionId + " 结算演出");
                 }
 
                 try
@@ -242,7 +246,7 @@ namespace Simulant.Simulation.Runtime
             }
         }
 
-        private void PlayCastEffect(CastState state, ActionRow action, int? packetTargetCapacity)
+        private void PlayCastEffect(CastState state, ActionRow action, int? packetTargetCapacity, IEnumerable<SimActor> damageTargets)
         {
             lock (_castGate)
             {
@@ -259,11 +263,13 @@ namespace Simulant.Simulation.Runtime
                 var currentActionId = Entity.CastingActionId;
                 if (currentActionId != 0 && currentActionId != state.ActionId)
                     return;
-                if (!ExecuteCore(action, state.Target, state.OmenPosition, state.OmenHeading, packetTargetCapacity: packetTargetCapacity))
+                if (!ExecuteCore(action, state.Target, state.OmenPosition, state.OmenHeading, damageTargets, packetTargetCapacity))
                     return;
             }
 
             BossBehaviorController?.NoteBossAction(this, state.ActionId, resolved: true, 0);
+            if (damageTargets != null)
+                Manager.ResolveDamageHits(damageTargets);
         }
 
         private bool ExecuteCore(ActionRow action, SimActor target, Vector3? effectOrigin = null, float? effectHeading = null,

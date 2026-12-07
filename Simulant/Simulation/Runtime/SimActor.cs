@@ -191,7 +191,8 @@ namespace Simulant.Simulation.Runtime
             // 状态表一次读取，不在高频采样中调用原生 HasStatus 函数。
             var position = Entity.Pos3D;
             _judgementHistory.Add(_judgementClock.ElapsedSeconds, position, Entity.ReadInvulnerability(), Entity.Heading);
-            _judgementSample = _judgementClock.ScheduleAfter(0.02, SampleJudgementPosition, "记录自身判定位置");
+            _judgementSample = _judgementClock.ScheduleAfter(0.02, SampleJudgementPosition, "记录自身判定位置",
+                finishOnMechanicFailure: false, scope: _judgementClock.RootScope);
         }
 
         public Vector2 Pos

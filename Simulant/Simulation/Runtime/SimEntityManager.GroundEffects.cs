@@ -23,6 +23,7 @@ namespace Simulant.Simulation.Runtime
             internal EntityBase Visual;
             internal bool HasVfx;
             internal SimScheduledAction Expiry;
+            internal SimScheduleScope Scope;
 
             internal GroundEffect(Character source, uint actionId, Vector3 position, float heading,
                 ActionArea area, double expiresAt, Action<GroundEffect> onTick)
@@ -57,7 +58,7 @@ namespace Simulant.Simulation.Runtime
                 var origin = position ?? request.GroundPosition ?? source.Pos3D;
                 var shape = area ?? ActionArea.FromAction(request.ActionId, source.HitboxRadius);
                 var effect = new GroundEffect(source, request.ActionId, origin, request.Facing,
-                    shape, _scheduler.ElapsedSeconds + duration, onTick);
+                    shape, _scheduler.ElapsedSeconds + duration, onTick) { Scope = _scheduler.CurrentScope };
                 RemoveGroundEffect(source, request.ActionId);
                 _groundEffects.Add((source.Identity, request.ActionId), effect);
 
@@ -98,7 +99,7 @@ namespace Simulant.Simulation.Runtime
                 var effect = PlaceGroundEffect(source, request, duration, ActionArea.Circle(radius),
                     onTick: onTick, onExpire: onExpire, position: position);
                 var entity = _spawner.SpawnAreaObject(source, baseId, effect.Position, radius);
-                _owned.Add(entity);
+                OwnEntity(entity, effect.Scope);
                 effect.Visual = entity;
                 return effect;
             }
@@ -112,7 +113,7 @@ namespace Simulant.Simulation.Runtime
         {
             lock (_gate)
                 return _groundEffects.TryGetValue((source.Identity, actionId), out effect) &&
-                    source.IsAlive && _scheduler.ElapsedSeconds < effect.ExpiresAt;
+                    !effect.Scope.IsCancelled && source.IsAlive && _scheduler.ElapsedSeconds < effect.ExpiresAt;
         }
 
         internal void RemoveGroundEffect<TActionEnum>(Character source, TActionEnum actionId)

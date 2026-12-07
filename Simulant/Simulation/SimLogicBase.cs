@@ -17,9 +17,21 @@ namespace Simulant.Simulation
     {
         protected readonly PluginHost _host;
         protected readonly SimPresetBase _preset;
+        internal Action<byte, float> StageWeatherWrite { get; set; }
+        /// <summary>起跑场景就绪后等待编排层倒计时，阶段交界沿用各自的时刻。</summary>
+        internal Action<Action> StageOpeningCountdown { get; set; }
 
         internal SimEntityManager EntityManager { get; set; }
         internal SimScheduler Scheduler { get; set; }
+        /// <summary>持有本场模拟的结果和全局表现资源。</summary>
+        internal SimSession Session { get; set; }
+        /// <summary>由挑战编排开启，独立练习沿用各自的开始和结束方式。</summary>
+        internal bool IsStage { get; set; }
+        /// <summary>将阶段信号交给当前挑战编排。</summary>
+        internal Func<SimStageSignal, bool> StageSignal { get; set; }
+        /// <summary>停止后还要重试的逻辑层资源清理。</summary>
+        internal virtual bool HasPendingCleanup => false;
+        internal virtual void OnTerminalFailure() { }
         /// <summary>正常结束时间轴，并由会话统一回收实体和复原场地。</summary>
         internal Action FinishTimeline { get; set; }
 
@@ -33,9 +45,21 @@ namespace Simulant.Simulation
             _preset = preset ?? throw new ArgumentNullException(nameof(preset));
         }
 
+        /// <summary>写入本段天气，由当前尝试负责停止时复原。</summary>
+        protected void SetPhaseWeather(byte weatherId, float transitionSeconds = 1)
+        {
+            if (StageWeatherWrite != null)
+                StageWeatherWrite(weatherId, transitionSeconds);
+            else
+                Session.SetPhaseWeather(Scheduler, weatherId, transitionSeconds);
+        }
+
         /// <summary>提交当前模拟的场地动画。保存掩码未指定时取播放掩码右移一位，最小为 1。</summary>
         protected void PlayMapEffect(uint slot, ushort playTimelineMask, ushort? saveTimelineMask = null)
         {
+            if (IsStage && !Session.IsCurrentAttempt(Scheduler))
+                return;
+
             var directorId = _host.ZoneService.ContentDirectorId;
             var saveMask = saveTimelineMask ?? (ushort)Math.Max(1, playTimelineMask >> 1);
             _host.EnvironmentService.PlayMapEffect(directorId, slot, playTimelineMask, saveMask);
@@ -55,12 +79,16 @@ namespace Simulant.Simulation
         internal void Prepare()
         {
             _host.LogSim($"正在开始模拟：{_preset.Name}（{_preset.Phase.Name}）");
-            LoadOptionsFrom(_preset.Options);
+            LoadOptions();
         }
+
+        /// <summary>启动前加载本次逻辑的选项。</summary>
+        protected virtual void LoadOptions() => LoadOptionsFrom(_preset.Options);
 
         internal void Start()
         {
-            EntityManager.Attach(_host.EntityProvider.GetMyself());
+            if (!IsStage)
+                EntityManager.Attach(_host.EntityProvider.GetMyself());
             var timeline = new SimTimeline();
             BuildTimeline(timeline);
             // 准备入口从当前时刻开始；网络实体的后续机制由就绪回调排入。
@@ -92,6 +120,16 @@ namespace Simulant.Simulation
         protected virtual void OnStop()
         {
         }
+
+        /// <summary>执行阶段脚本的退场钩子，保留会话和共享小队。</summary>
+        internal void ExitStage() => OnStop();
+
+        /// <summary>返回编排层是否接受该信号。</summary>
+        protected bool Signal(SimStageSignal signal) => StageSignal?.Invoke(signal) ?? true;
+
+        /// <summary>以本会话的名义使用全局黑屏。</summary>
+        protected void FadeScreen(bool toBlack, uint frames)
+            => _host.EnvironmentService.FadeScreen(toBlack, frames, Session);
 
         /// <summary>子轴以当前节点的计划时间为原点，因此父节点迟到不会逐层积累漂移。</summary>
         protected void Play(SimTimeline timeline, double delaySeconds = 0)
@@ -252,6 +290,17 @@ namespace Simulant.Simulation
         protected void GeneratePartyMembers(int myPartyIdx, Action onReady)
         {
             SimTimeline.ValidateAction(onReady, nameof(onReady));
+
+            if (IsStage)
+            {
+                var player = _host.EntityProvider.GetMyself();
+                if (myPartyIdx < 1 || myPartyIdx > 8 || Party.Count != 8 || Party.Any(actor => !actor.IsActive) ||
+                    player == null || !player.IsAlive || Party[myPartyIdx - 1].Entity.Identity != player.Identity)
+                    throw new InvalidOperationException("阶段借用小队失败：队员未就绪，或自身玩家的职能槽位不一致。");
+
+                onReady();
+                return;
+            }
 
             if (_preparingParty || Party.Count != 0)
                 throw new InvalidOperationException("本次模拟已准备小队，不能重复追加队员；请停止并完成清理后重新开始。");

@@ -185,6 +185,20 @@ namespace Simulant.Simulation.Runtime
             }
         }
 
+        /// <summary>交还阶段暂停和走位意图，让同一批队员能进入下一段。</summary>
+        internal void ResetStage(SimActor actor)
+        {
+            lock (_gate)
+            {
+                var state = _states[actor];
+                state.SuspendedUntil = 0;
+                state.Move = null;
+                state.ManualMovement = false;
+                state.Initialized = false;
+                SetSprintEffect(state, false);
+            }
+        }
+
         private void Tick()
         {
             lock (_gate)
@@ -440,7 +454,8 @@ namespace Simulant.Simulation.Runtime
             if (_bossStates.Values.Any(state => state.Mode != EnmityFollowMode.Disabled || state.AiFollowing) ||
                 _states.Values.Any(state => _target != null || state.Move != null || state.ManualMovement || state.InCombat ||
                     state.SelectedTarget != 0xE0000000))
-                _tick = _scheduler.ScheduleAfter(immediate ? 0 : TickSeconds, _update, "更新模拟战斗与走位");
+                _tick = _scheduler.ScheduleAfter(immediate ? 0 : TickSeconds, _update, "更新模拟战斗与走位",
+                    finishOnMechanicFailure: false, scope: _scheduler.RootScope);
         }
 
         public void Dispose()

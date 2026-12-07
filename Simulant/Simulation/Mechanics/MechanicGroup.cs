@@ -69,6 +69,8 @@ namespace Simulant.Simulation.Mechanics
             for (var i = 0; i < _children.Count; i++)
                 _children[i].PublishForGroup(result.Children[i]);
 
+            result.FailureReported = result.Children.Where(child => !child.Success && child.FailureSeverity == MechanicFailureSeverity.Fatal)
+                .All(child => child.FailureReported);
             base.PublishForGroup(result);
         }
     }

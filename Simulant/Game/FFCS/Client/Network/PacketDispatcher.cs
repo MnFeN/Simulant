@@ -1,5 +1,6 @@
 ﻿using Simulant.Game.FFCS.Client.Game.Network;
 using System;
+using System.Runtime.InteropServices;
 
 namespace Simulant.Game.FFCS.Client.Network
 {
@@ -100,6 +101,31 @@ namespace Simulant.Game.FFCS.Client.Network
         public static void HandleActorCastPacket(uint entityId, ActorCastPacket packet)
             => HandleActorCastPacketFuncPtr.ThrowIfZero("原生读条函数尚未定位。")
                 .Call(entityId, RemoteInput.Struct(packet));
+
+        // 国服 7.59 的 NpcYell 分支把 32 字节正文直接交给此函数。函数自行排入客户端喊话队列。
+        [SigPattern("48 83 EC 68 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 44 24 50 0F 10 41 10 44 0F B7 41 0C 48 8D 44 24 40 44 8B 49 08 48 8B 11")]
+        internal static IntPtr HandleNpcYellPacketFuncPtr { get; set; }
+
+        internal static void HandleNpcYellPacket(uint speaker, uint name, ushort text)
+        {
+            if (HandleNpcYellPacketFuncPtr == IntPtr.Zero)
+                return;
+
+            HandleNpcYellPacketFuncPtr.Call(RemoteInput.Struct(new NpcYellPacket
+            {
+                Speaker = speaker,
+                Name = name,
+                Text = text
+            }));
+        }
+
+        [StructLayout(LayoutKind.Explicit, Size = 32)]
+        private struct NpcYellPacket
+        {
+            [FieldOffset(0x00)] internal ulong Speaker;
+            [FieldOffset(0x08)] internal uint Name;
+            [FieldOffset(0x0C)] internal ushort Text;
+        }
 
         // 改为使用 EventFramework 层的入口。
         // 签名为 7.58 国服，与 7.58 国际服不符。

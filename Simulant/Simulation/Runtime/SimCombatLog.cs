@@ -3,6 +3,7 @@ using Simulant.Core.Entity;
 using Simulant.Game;
 using Simulant.Game.Data;
 using Simulant.Game.FFCS.Client.Game.Network;
+using Simulant.Simulation.Runtime.PlayerActions;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -84,6 +85,17 @@ namespace Simulant.Simulation.Runtime
             float effectHeading, float animationLock, IReadOnlyList<(Character Target, List<ActionEffect> Effects)> hits)
             => Record(time => WriteAbility(time, source, actionId, animationTarget, effectOrigin, effectHeading,
                 animationLock, hits.Select(hit => hit.Target).ToArray(), null, true, index => hits[index].Effects));
+
+        internal void DamageResults(Character source, uint actionId, Vector3 origin,
+            IReadOnlyList<(Character Target, uint Damage)> hits)
+            => Record(time => WriteAbility(time, source, actionId, null, origin, 0, 0,
+                hits.Select(hit => hit.Target).ToArray(), null, true, index =>
+                {
+                    var effects = new List<ActionEffect>();
+                    if (hits[index].Damage != 0)
+                        PlayerActionRules.AddDamage(effects, actionId, 0, hits[index].Damage);
+                    return effects;
+                }));
 
         private void WriteAbility(DateTimeOffset time, Character source, uint actionId, Character animationTarget,
             Vector3? effectOrigin, float? effectHeading, float animationLock, IReadOnlyList<Character> actualHits,

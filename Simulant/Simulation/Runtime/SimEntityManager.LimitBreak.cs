@@ -175,7 +175,8 @@ namespace Simulant.Simulation.Runtime
                 return;
 
             SimScheduledAction tick = null;
-            tick = _scheduler.ScheduleRelativeToNode(LimitBreakChargeInterval, () => ChargeLimitBreak(tick), "极限技槽自然充能");
+            tick = _scheduler.ScheduleRelativeToNode(LimitBreakChargeInterval, () => ChargeLimitBreak(tick), "极限技槽自然充能",
+                scope: _scheduler.RootScope);
             _limitBreakChargeTick = tick;
         }
 
@@ -298,7 +299,8 @@ namespace Simulant.Simulation.Runtime
                     return false;
             }
 
-            _scheduler.ScheduleAfter(0, () => BeginLimitBreak(source, target, action, level, hostile, request), "开始模拟极限技");
+            _scheduler.ScheduleAfter(0, () => BeginLimitBreak(source, target, action, level, hostile, request), "开始模拟极限技",
+                finishOnMechanicFailure: false, scope: _scheduler.RootScope);
             _limitBreakPending = true;
             return true;
         }

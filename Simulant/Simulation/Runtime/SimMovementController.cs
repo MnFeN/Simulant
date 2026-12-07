@@ -22,6 +22,7 @@ namespace Simulant.Simulation.Runtime
             public bool AnimationFinished;
             public bool Arrived;
             public Action OnArrived;
+            public SimScheduleScope Scope;
             public bool Network;
             public byte SpeedParam;
             public bool NetworkStarted;
@@ -117,7 +118,8 @@ namespace Simulant.Simulation.Runtime
                     FaceMovement = faceMovement,
                     UpdatedAt = _scheduler.ElapsedSeconds,
                     AnimationId = animationId,
-                    OnArrived = onArrived
+                    OnArrived = onArrived,
+                    Scope = _scheduler.CurrentScope
                 };
                 _moving.Add(movement);
 
@@ -289,6 +291,7 @@ namespace Simulant.Simulation.Runtime
                     EnmityPursuit = enmityPursuit,
                     FixedHeading = knockback ? actor.Heading : fixedHeading,
                     OnArrived = onArrived,
+                    Scope = _scheduler.CurrentScope,
                     RequiredRoute = requiredRoute
                 };
                 _moving.Add(movement);
@@ -483,7 +486,8 @@ namespace Simulant.Simulation.Runtime
                 }
 
                 // 用户代码可继续移动、读条或回收实体，不能持有移动锁调用。
-                callback?.Invoke();
+                if (callback != null)
+                    _scheduler.RunInScope(movement.Scope, callback);
             }
         }
 
@@ -734,7 +738,7 @@ namespace Simulant.Simulation.Runtime
                 _tickDueAt = dueAt;
                 // 击退与普通移动共用此节点，失败期间只推进已经提交的击退。
                 _tick = _scheduler.ScheduleAfter(Math.Max(0, dueAt - now), _onTick, "更新实体移动",
-                    finishOnMechanicFailure: true);
+                    finishOnMechanicFailure: true, scope: _scheduler.RootScope);
             }
         }
 

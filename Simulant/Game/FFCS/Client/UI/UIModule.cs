@@ -21,6 +21,10 @@ namespace Simulant.Game.FFCS.Client.UI
 
         public AtkModule AtkModule => Ptr.CallVFunc<IntPtr>(7).As<AtkModule>();
 
+        /// <summary>显示客户端原生的快速横幅提示。</summary>
+        internal void ShowWideText(string text)
+            => Ptr.CallVFunc(183, RemoteInput.CString(text), 0, true, true, 0u);
+
         // FFCS 未声明。国服/国际服 7.58。
         // 从 WarpInfo 完成入区时的界面调用复核淡入虚槽，再沿相邻虚槽对 RaptureAtkModule 的调用核对淡出。
         // 淡入和淡出分别使用虚槽 148、149。

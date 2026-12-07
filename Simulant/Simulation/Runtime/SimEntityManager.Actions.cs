@@ -24,6 +24,7 @@ namespace Simulant.Simulation.Runtime
             internal Character Actor => Participant.Entity;
             internal Character Source;
             internal ushort StatusId;
+            internal SimScheduleScope Scope;
 
             internal bool TryGetParam(out ushort param)
             {
@@ -353,15 +354,15 @@ namespace Simulant.Simulation.Runtime
         internal void SetStatus(SimActor actor, ushort statusId, float seconds, ushort param, SimActor source)
             => ApplyStatus(actor, statusId, seconds, param, source ?? actor);
 
-        /// <summary>登记随演员存续的常驻状态，回收演员时清除。</summary>
+        /// <summary>登记随演员存续的常驻状态，留场演员交接时保留，回收演员时清除。</summary>
         internal void SetPersistentActorStatus(SimActor actor, ushort statusId, ushort param)
-            => ApplyStatus(actor, statusId, 0, param, actor);
+            => ApplyStatus(actor, statusId, 0, param, actor, scope: _scheduler.RootScope);
 
         internal void SetMovementLockStatus(SimActor actor, ushort statusId, float seconds, ushort param, SimActor source)
             => ApplyStatus(actor, statusId, seconds, param, source, lockMovement: true);
 
         private void ApplyStatus(SimActor actor, ushort statusId, float seconds, ushort param, SimActor source,
-            bool lockMovement = false, bool breaksOnDamage = false, double? expiresAt = null)
+            bool lockMovement = false, bool breaksOnDamage = false, double? expiresAt = null, SimScheduleScope scope = null)
         {
             if (actor == null)
                 throw new ArgumentNullException(nameof(actor));
@@ -382,7 +383,13 @@ namespace Simulant.Simulation.Runtime
                     status.StatusId == statusId && status.Source.Identity == source.Entity.Identity);
                 if (owned == null)
                 {
-                    owned = new OwnedStatus { Participant = actor, Source = source.Entity, StatusId = statusId };
+                    owned = new OwnedStatus
+                    {
+                        Participant = actor,
+                        Source = source.Entity,
+                        StatusId = statusId,
+                        Scope = scope ?? _scheduler.CurrentScope
+                    };
                     // 原生写入部分成功后抛错时，会话仍能清理。
                     _statuses.Add(owned);
                 }
@@ -461,7 +468,7 @@ namespace Simulant.Simulation.Runtime
         }
 
         private bool IsStatusActive(OwnedStatus owned)
-            => _acceptingEntities && owned.Actor.IsAlive && owned.Source.IsAlive && _statuses.Contains(owned) &&
+            => _acceptingEntities && !owned.Scope.IsCancelled && owned.Actor.IsAlive && owned.Source.IsAlive && _statuses.Contains(owned) &&
                 _scheduler.ElapsedSeconds < owned.ExpiresAt && owned.TryGetParam(out _);
 
         /// <summary>结算同一三秒刻度上的持续状态和地面效果。</summary>
@@ -497,7 +504,7 @@ namespace Simulant.Simulation.Runtime
                     if (_acceptingEntities && actor.IsAlive && owned.Source.IsAlive)
                         owned.OnExpire?.Invoke(actor);
                 }
-            }, "移除到期模拟状态");
+            }, "移除到期模拟状态", finishOnMechanicFailure: false, scope: owned.Scope);
 
         private void ForgetStatus(OwnedStatus owned)
         {
@@ -647,14 +654,14 @@ namespace Simulant.Simulation.Runtime
             ForgetStatus(owned);
         }
 
-        private void ClearStatuses(EntityBase dependency = null)
+        private void ClearStatuses(EntityBase dependency = null, SimScheduleScope scope = null)
         {
             lock (_gate)
             {
                 List<Exception> errors = null;
 
-                foreach (var owned in _statuses.Where(s => dependency == null ||
-                    s.Actor.Identity == dependency.Identity || s.Source.Identity == dependency.Identity).ToArray())
+                foreach (var owned in _statuses.Where(s => (scope == null || s.Scope == scope) && (dependency == null ||
+                    s.Actor.Identity == dependency.Identity || s.Source.Identity == dependency.Identity)).ToArray())
                 {
                     try
                     {

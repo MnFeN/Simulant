@@ -1,4 +1,5 @@
 ﻿using Simulant.Core;
+using Simulant.Core.Environment;
 using Simulant.Simulation;
 using Simulant.Game;
 using Simulant.Game.FFCS.Client.Game;
@@ -15,7 +16,9 @@ namespace Simulant.UI
     {
         private PluginHost _host;
         private SimPresetBase _preset;
-        private SimSession _session;
+        private volatile SimSession _session;
+        private readonly object _sessionGate = new object();
+        private readonly WipeRestart _wipeRestart = new WipeRestart();
         private (int World, int Seed)? _lastAttempt;
         private long _restartNotBefore;
         private volatile bool _preparingStart;
@@ -31,7 +34,6 @@ namespace Simulant.UI
         public PresetControl()
         {
             InitializeComponent();
-            toolTip.SetToolTip(btnRetry, "清理当前模拟，恢复本阶段场地和出生点，使用上一场的种子再次开始。");
             _optionEditor = new OptionEditor(tableOptions, toolTip);
             optionsScroll.SetContent(optionsContent);
             _optionEditor.ValueChanged += SavePresetOptions;
@@ -83,6 +85,9 @@ namespace Simulant.UI
 
             lblPreset.Text = preset.Name;
             toolTip.SetToolTip(lblPreset, preset.Name);
+            toolTip.SetToolTip(btnRetry, preset.RestartOnWipe
+                ? "清理当前模拟，恢复起点，并使用新种子再次开始挑战。"
+                : "清理当前模拟，恢复本阶段场地和出生点，使用上一场的种子再次开始。");
             lblAuthor.Text = "作者 " + preset.Author;
             lblLastChanged.Text = preset.LastUpdated.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             rtbInfo.Text = preset.Description?.Trim() ?? string.Empty;
@@ -188,6 +193,7 @@ namespace Simulant.UI
                 }
 
                 var world = _host.WorldGeneration;
+                var connection = GameInterop.Connection;
                 int? seed = null;
                 if (retry)
                 {
@@ -198,7 +204,8 @@ namespace Simulant.UI
                         return;
                     }
 
-                    seed = attempt.Value.Seed;
+                    if (!preset.RestartOnWipe)
+                        seed = attempt.Value.Seed;
                 }
 
                 // 只在实际启动时读取原生区域编号，状态轮询不访问游戏内存。
@@ -210,18 +217,25 @@ namespace Simulant.UI
                     return;
                 }
 
-                StopCurrentSession();
-                if (_session != null || !await PrepareNextStart(preset, retry))
+                object snapshot;
+                Task<bool> ready;
+                int version;
+                lock (_sessionGate)
+                {
+                    StopCurrentSession();
+                    if (_session != null || !IsCurrentStart(preset, world, connection, _stopVersion))
+                        return;
+
+                    snapshot = preset.CaptureOptions(_host);
+                    version = _stopVersion;
+                    ready = PrepareNextStart(preset.GetInitialPhase(snapshot), retry, version);
+                }
+                if (!await ready)
                     return;
 
-                if (IsDisposed || Disposing || !ReferenceEquals(_preset, preset) ||
-                    _host.WorldGeneration != world || GetStartBlockReason() != null)
-                    return;
-
-                _session = preset.CreateSimSession(_host, seed);
-                _session.Start();
-                _lastAttempt = (world, _session.RandomSeed);
-                _host.LogSim(FormattableString.Invariant($"本场模拟种子：{_session.RandomSeed}"));
+                lock (_sessionGate)
+                    if (_session == null && IsCurrentStart(preset, world, connection, version) && GetStartBlockReason() == null)
+                        StartSession(preset, seed, snapshot, 1, world, connection, version);
             }
             catch (Exception ex)
             {
@@ -235,18 +249,17 @@ namespace Simulant.UI
             }
         }
 
-        private async Task<bool> PrepareNextStart(SimPresetBase preset, bool retry)
+        private async Task<bool> PrepareNextStart(PhaseData phase, bool retry, int version)
         {
             var restartNotBefore = _restartNotBefore;
             if (!retry && SimSession.DelayMillisecondsUntil(restartNotBefore) == 0)
                 return true;
 
-            var version = Volatile.Read(ref _stopVersion);
             _preparingStart = true;
             try
             {
                 UpdateButtons();
-                if (retry && !await _host.ZoneService.PreparePhase(preset.Phase, applyMapEffects: false))
+                if (retry && !await _host.ZoneService.PreparePhase(phase, applyMapEffects: false))
                     return false;
 
                 int delay;
@@ -269,16 +282,27 @@ namespace Simulant.UI
             UpdateButtons();
         }
 
-        internal void StopCurrentSession()
+        internal void StopCurrentSession() => StopCurrentSession(SimSessionResult.Stopped);
+
+        /// <summary>停止会话并作废尚未启动的手动或自动重开。</summary>
+        internal void StopCurrentSession(SimSessionResult reason)
+        {
+            lock (_sessionGate)
+            {
+                Interlocked.Increment(ref _stopVersion);
+                _wipeRestart.Invalidate();
+                if (_preparingStart)
+                    _host.ZoneService.CancelPendingPhase();
+                StopSessionCore(reason);
+            }
+        }
+
+        private void StopSessionCore(SimSessionResult reason)
         {
             var session = _session;
             try
             {
-                Interlocked.Increment(ref _stopVersion);
-                if (_preparingStart)
-                    _host.ZoneService.CancelPendingPhase();
-
-                session?.Dispose();
+                session?.Dispose(reason);
             }
             finally
             {
@@ -290,8 +314,7 @@ namespace Simulant.UI
                 else
                     _session = null;
 
-                if (!IsDisposed && !Disposing)
-                    UpdateButtons();
+                RefreshSessionButtons();
             }
         }
 

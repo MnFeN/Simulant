@@ -16,12 +16,13 @@ namespace Simulant.Simulation.Timeline
         internal readonly long Sequence;
         internal readonly string Name;
         internal readonly bool FinishOnMechanicFailure;
+        internal readonly SimScheduleScope Scope;
         internal Action Action;
         internal int HeapIndex = -1;
         internal int State;
 
         internal SimScheduledAction(SimScheduler scheduler, double seconds, long sequence, Action action, string name,
-            bool finishOnMechanicFailure)
+            bool finishOnMechanicFailure, SimScheduleScope scope)
         {
             _scheduler = scheduler;
             Seconds = seconds;
@@ -29,6 +30,7 @@ namespace Simulant.Simulation.Timeline
             Action = action;
             Name = name;
             FinishOnMechanicFailure = finishOnMechanicFailure;
+            Scope = scope;
         }
 
         public bool IsCancelled => Volatile.Read(ref State) == Cancelled;

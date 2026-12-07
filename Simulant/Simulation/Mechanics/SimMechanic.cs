@@ -150,6 +150,8 @@ namespace Simulant.Simulation.Mechanics
             PresentForGroup(result);
             PublishForGroup(result);
             Stop();
+            if (!result.Success && result.FailureSeverity == MechanicFailureSeverity.Fatal && Context.IsWorldValid)
+                Context.Entities.FailMechanic(new SimMechanicFailedException(Name, result.Reason, result.FailureReported), result.FailureReported);
         }
 
         internal MechanicResult EvaluateForGroup(PartySnapshot snapshot)
@@ -201,7 +203,7 @@ namespace Simulant.Simulation.Mechanics
                 {
                     Failed?.Invoke(result);
 
-                    if (result.FailureSeverity == MechanicFailureSeverity.Fatal)
+                    if (result.FailureSeverity == MechanicFailureSeverity.Fatal && Context.Entities.ContinuedMechanicFailure == null)
                         throw new SimMechanicFailedException(Name, result.Reason, result.FailureReported);
                 }
 

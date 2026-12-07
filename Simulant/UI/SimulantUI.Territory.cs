@@ -5,6 +5,7 @@ using Simulant.Core.Zone;
 using Simulant.Game.Data;
 using Simulant.Game.FFCS.Client.Game;
 using Simulant.Simulation;
+using Simulant.Simulation.Runtime;
 using System;
 using System.Linq;
 using System.Reflection;
@@ -338,7 +339,7 @@ namespace Simulant.UI
                     return;
                 }
 
-                StopCurrentSession();
+                StopCurrentSession(SimSessionResult.ZoneChanged);
 
                 if (!_host.ZoneService.TryEnterTerritory(_selectedTerritoryId))
                     return;
@@ -359,7 +360,7 @@ namespace Simulant.UI
         private void btnSimExit_Click(object sender, EventArgs e)
         {
             _host.ZoneService.CancelPendingPhase();
-            StopCurrentSession();
+            StopCurrentSession(SimSessionResult.ZoneChanged);
             _host.StopDebugEntities();
             try
             {

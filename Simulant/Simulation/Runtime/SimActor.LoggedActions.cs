@@ -4,6 +4,7 @@ using Simulant.Game.FFCS.Client.Network;
 using Simulant.Game.FFCS.Client.UI;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 
 namespace Simulant.Simulation.Runtime
@@ -40,20 +41,31 @@ namespace Simulant.Simulation.Runtime
         }
 
         public void ExecuteActionEffectAt<TActionEnum>(TActionEnum actionId, Vector3 position, float heading,
-            float animationLock = 0, IEnumerable<SimActor> hitTargets = null, int? packetTargetCapacity = null)
+            float animationLock = 0, IEnumerable<SimActor> hitTargets = null, int? packetTargetCapacity = null, bool damageHits = true)
             where TActionEnum : struct, Enum
             => ExecuteActionEffectAt(Convert.ToUInt32(actionId), position, heading, animationLock, hitTargets,
-                packetTargetCapacity);
+                packetTargetCapacity, damageHits);
 
         /// <summary>播放指定落点的技能。如果机制已判定命中名单，传入 hitTargets 以生成逐目标日志。</summary>
         public void ExecuteActionEffectAt(uint actionId, Vector3 position, float heading, float animationLock = 0,
-            IEnumerable<SimActor> hitTargets = null, int? packetTargetCapacity = null)
+            IEnumerable<SimActor> hitTargets = null, int? packetTargetCapacity = null, bool damageHits = true)
         {
             Entity.ExecuteActionEffectAt(actionId, position, heading, animationLock);
             CombatLog?.Ability(Entity, actionId, null, position, heading, animationLock, hitTargets, packetTargetCapacity);
             BossBehaviorController?.NoteBossAction(this, actionId, resolved: true, animationLock);
-            if (hitTargets != null)
+            if (damageHits && hitTargets != null)
                 Manager.ResolveDamageHits(hitTargets);
+        }
+
+        internal void ExecuteDamagingActionAt<TActionEnum>(TActionEnum actionId, Vector3 position,
+            IEnumerable<SimActor> hitTargets, uint damage) where TActionEnum : struct, Enum
+        {
+            var id = Convert.ToUInt32(actionId);
+            var targets = hitTargets.ToArray();
+            Entity.ExecuteActionEffectAt(id, position, 0);
+            Manager.ResolveDamageHits(targets);
+            var hits = targets.Select(target => (target.Entity, target.TakeDamage(damage))).ToArray();
+            CombatLog?.DamageResults(Entity, id, position, hits);
         }
 
         public void ActorMove(Vector3 position, float heading, byte speed = 20, ActorMoveFlags flags = ActorMoveFlags.None)
@@ -138,6 +150,13 @@ namespace Simulant.Simulation.Runtime
 
             CombatLog.ActorControl(Id, category, a1, a2, a3, a4);
             return result;
+        }
+
+        internal void NpcYell(ushort name, ushort text)
+        {
+            EnsureActive();
+            PacketDispatcher.HandleNpcYellPacket(Id, name, text);
+            CombatLog?.NpcYell(Id, name, text);
         }
 
         /// <summary>调用 ActorControlSelf 的共享原生处理函数，按包类型生成日志。</summary>

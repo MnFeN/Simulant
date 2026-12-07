@@ -3,6 +3,7 @@ using Simulant.Core;
 using Simulant.Core.Entity;
 using Simulant.Game;
 using Simulant.Game.FFCS.Client.System.Framework;
+using Simulant.Simulation.Runtime;
 using Simulant.Utils;
 using System;
 using System.Collections.Generic;
@@ -194,7 +195,11 @@ namespace Simulant.UI
         }
 
         internal void StopCurrentSession()
-            => presetControl.StopCurrentSession();
+            => StopCurrentSession(SimSessionResult.Stopped);
+
+        /// <summary>将停止原因转交给预设控制。</summary>
+        internal void StopCurrentSession(SimSessionResult reason)
+            => presetControl.StopCurrentSession(reason);
 
         internal void ReceiveSimulationCommand(string command)
         {
@@ -275,7 +280,7 @@ namespace Simulant.UI
                 return;
             }
 
-            StopCurrentSession();
+            StopCurrentSession(SimSessionResult.ZoneChanged);
             _host.StopDebugEntities();
             _host.CompleteEntityWorldChange();
             _environmentEditorForm?.TryPost(form => form.RefreshStudioState());

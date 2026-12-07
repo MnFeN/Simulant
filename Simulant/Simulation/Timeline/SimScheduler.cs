@@ -10,20 +10,21 @@ namespace Simulant.Simulation.Timeline
     /// Runs timeline nodes serially on one dedicated background thread, without per-node tasks or timers.
     /// Callbacks should do short synchronous work; a blocking callback delays all following nodes.
     /// </summary>
-    public sealed class SimScheduler : IDisposable
+    public sealed partial class SimScheduler : IDisposable
     {
         private const double MechanicFailureDelay = 2;
         private readonly object _gate = new object();
         private readonly Stopwatch _clock = new Stopwatch();
         private readonly List<SimScheduledAction> _heap = new List<SimScheduledAction>();
         private readonly Action<Exception, string> _errorHandler;
-        private readonly Action _interruptAfterFailure;
+        private readonly Action<bool> _interruptAfterFailure;
         private readonly Thread _worker;
         private long _sequence;
         private bool _started;
         private bool _cancelled;
         private bool _failed;
         private bool _drainingFailure;
+        private bool _completedFailureDrain;
         private bool _disposed;
         private bool _executing;
         private double _currentNodeSeconds;
@@ -34,7 +35,7 @@ namespace Simulant.Simulation.Timeline
         {
         }
 
-        internal SimScheduler(Action<Exception, string> errorHandler, Action interruptAfterFailure)
+        internal SimScheduler(Action<Exception, string> errorHandler, Action<bool> interruptAfterFailure)
         {
             _errorHandler = errorHandler;
             _interruptAfterFailure = interruptAfterFailure;
@@ -113,15 +114,15 @@ namespace Simulant.Simulation.Timeline
         public SimScheduledAction Schedule(double seconds, Action action, string name = null)
             => Schedule(seconds, action, name, finishOnMechanicFailure: false);
 
-        internal SimScheduledAction Schedule(double seconds, Action action, string name, bool finishOnMechanicFailure)
+        internal SimScheduledAction Schedule(double seconds, Action action, string name, bool finishOnMechanicFailure,
+            SimScheduleScope scope = null)
         {
             SimTimeline.ValidateSeconds(seconds, nameof(seconds));
             SimTimeline.ValidateAction(action, nameof(action));
 
             lock (_gate)
             {
-                ThrowIfStopped();
-                var node = Enqueue(seconds, action, name, finishOnMechanicFailure);
+                var node = Enqueue(seconds, action, name, finishOnMechanicFailure, scope);
                 Monitor.Pulse(_gate);
                 return node;
             }
@@ -131,17 +132,17 @@ namespace Simulant.Simulation.Timeline
         public SimScheduledAction ScheduleAfter(double seconds, Action action, string name = null)
             => ScheduleAfter(seconds, action, name, finishOnMechanicFailure: false);
 
-        internal SimScheduledAction ScheduleAfter(double seconds, Action action, string name, bool finishOnMechanicFailure)
+        internal SimScheduledAction ScheduleAfter(double seconds, Action action, string name, bool finishOnMechanicFailure,
+            SimScheduleScope scope = null)
         {
             SimTimeline.ValidateSeconds(seconds, nameof(seconds));
             SimTimeline.ValidateAction(action, nameof(action));
 
             lock (_gate)
             {
-                ThrowIfStopped();
                 var time = _clock.Elapsed.TotalSeconds + seconds;
                 SimTimeline.ValidateSeconds(time, nameof(seconds));
-                var node = Enqueue(time, action, name, finishOnMechanicFailure);
+                var node = Enqueue(time, action, name, finishOnMechanicFailure, scope);
                 Monitor.Pulse(_gate);
                 return node;
             }
@@ -149,18 +150,17 @@ namespace Simulant.Simulation.Timeline
 
         /// <summary>供机制添加可取消节点；节点内部以计划时间为基准，避免开始演出的耗时推迟判定。</summary>
         internal SimScheduledAction ScheduleRelativeToNode(double seconds, Action action, string name = null,
-            bool finishOnMechanicFailure = false)
+            bool finishOnMechanicFailure = false, SimScheduleScope scope = null)
         {
             SimTimeline.ValidateSeconds(seconds, nameof(seconds));
             SimTimeline.ValidateAction(action, nameof(action));
 
             lock (_gate)
             {
-                ThrowIfStopped();
                 var anchor = IsSchedulerThread && _executing ? _currentNodeSeconds : _clock.Elapsed.TotalSeconds;
                 var time = anchor + seconds;
                 SimTimeline.ValidateSeconds(time, nameof(seconds));
-                var node = Enqueue(time, action, name, finishOnMechanicFailure);
+                var node = Enqueue(time, action, name, finishOnMechanicFailure, scope);
                 Monitor.Pulse(_gate);
                 return node;
             }
@@ -171,6 +171,10 @@ namespace Simulant.Simulation.Timeline
         /// preventing accumulated drift. From other threads, the anchor is the actual current time.
         /// </summary>
         public void Play(SimTimeline timeline, double delaySeconds = 0)
+            => Play(timeline, delaySeconds, null);
+
+        /// <summary>Queues a timeline in the specified scope.</summary>
+        internal void Play(SimTimeline timeline, double delaySeconds, SimScheduleScope scope)
         {
             if (timeline == null)
                 throw new ArgumentNullException(nameof(timeline));
@@ -180,7 +184,8 @@ namespace Simulant.Simulation.Timeline
 
             lock (_gate)
             {
-                ThrowIfStopped();
+                if (scope == null)
+                    ThrowIfStopped();
                 var anchor = (IsSchedulerThread && _executing ? _currentNodeSeconds : _clock.Elapsed.TotalSeconds) + delaySeconds;
                 SimTimeline.ValidateSeconds(anchor, nameof(delaySeconds));
 
@@ -188,17 +193,17 @@ namespace Simulant.Simulation.Timeline
                     SimTimeline.ValidateSeconds(anchor + node.Seconds, nameof(timeline));
 
                 foreach (var node in nodes)
-                    Enqueue(anchor + node.Seconds, node.Action, node.Name);
+                    Enqueue(anchor + node.Seconds, node.Action, node.Name, scope: scope);
 
                 Monitor.Pulse(_gate);
             }
         }
 
         /// <summary>按指定原点排入时间轴；早于开场的节点在开场时按添加顺序执行。</summary>
-        internal void PlayAt(SimTimeline timeline, double origin, double notBefore)
+        internal void PlayAt(SimTimeline timeline, double origin, double notBefore, SimScheduleScope scope = null)
         {
             foreach (var node in timeline.Snapshot())
-                Schedule(Math.Max(notBefore, origin + node.Seconds), node.Action, node.Name);
+                Schedule(Math.Max(notBefore, origin + node.Seconds), node.Action, node.Name, false, scope);
         }
 
         /// <summary>
@@ -263,6 +268,7 @@ namespace Simulant.Simulation.Timeline
                 return;
 
             _cancelled = true;
+            RootScope.Cancel();
             _clock.Stop();
 
             foreach (var node in _heap)
@@ -291,7 +297,7 @@ namespace Simulant.Simulation.Timeline
             {
                 try
                 {
-                    action();
+                    ExecuteInScope(node.Scope, action);
                 }
                 catch (Exception exception)
                 {
@@ -308,7 +314,7 @@ namespace Simulant.Simulation.Timeline
             {
                 try
                 {
-                    _interruptAfterFailure?.Invoke();
+                    _interruptAfterFailure?.Invoke(_completedFailureDrain);
                 }
                 catch
                 { /* 清理回调失败后仍保留现场，等待显式停止。 */ }
@@ -341,9 +347,17 @@ namespace Simulant.Simulation.Timeline
                     }
 
                     if (_heap.Count == 0)
+                    {
+                        _completedFailureDrain = true;
                         return false;
+                    }
 
                     node = _heap[0];
+                    if (node.Scope.IsCancelled)
+                    {
+                        Cancel(node);
+                        continue;
+                    }
                     RemoveAt(0);
                     Volatile.Write(ref node.State, SimScheduledAction.Running);
                     action = node.Action;
@@ -378,7 +392,8 @@ namespace Simulant.Simulation.Timeline
                 {
                     // 从第一次失败开始计时，期间后续判定仍按原时间运行并报告结果。
                     if (!_failed)
-                        Enqueue(_clock.Elapsed.TotalSeconds + MechanicFailureDelay, BeginFailureDrain, "机制失败后中断时间轴");
+                        Enqueue(_clock.Elapsed.TotalSeconds + MechanicFailureDelay, BeginFailureDrain, "机制失败后中断时间轴",
+                            scope: RootScope);
                 }
                 else
                     CancelCore();
@@ -406,10 +421,14 @@ namespace Simulant.Simulation.Timeline
             }
         }
 
-        private SimScheduledAction Enqueue(double seconds, Action action, string name, bool finishOnMechanicFailure = false)
+        private SimScheduledAction Enqueue(double seconds, Action action, string name, bool finishOnMechanicFailure = false,
+            SimScheduleScope scope = null)
         {
-            var node = new SimScheduledAction(this, seconds, _sequence++, action, name, finishOnMechanicFailure);
-            if (_drainingFailure && !finishOnMechanicFailure)
+            if (scope == null)
+                ThrowIfStopped();
+            scope = scope ?? CurrentScope;
+            var node = new SimScheduledAction(this, seconds, _sequence++, action, name, finishOnMechanicFailure, scope);
+            if (scope.IsCancelled || _drainingFailure && !finishOnMechanicFailure)
             {
                 node.Action = null;
                 Volatile.Write(ref node.State, SimScheduledAction.Cancelled);

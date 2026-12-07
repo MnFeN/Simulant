@@ -7,6 +7,7 @@ using Simulant.Game.FFCS.Client.Graphics.Environment;
 using Simulant.Game.FFCS.Client.LayoutEngine;
 using Simulant.Game.FFCS.Client.LayoutEngine.Group;
 using Simulant.Game.FFCS.Client.System.Framework;
+using Simulant.Simulation.Runtime;
 using System;
 
 namespace Simulant.Core.Environment
@@ -14,6 +15,9 @@ namespace Simulant.Core.Environment
     internal sealed class EnvironmentService
     {
         private readonly PluginHost _host;
+        private readonly object _fadeGate = new object();
+        private GameConnection _fadeConnection;
+        private SimSession _fadeOwner;
 
         public EnvironmentService(PluginHost host)
         {
@@ -213,16 +217,30 @@ namespace Simulant.Core.Environment
             });
         }
 
-        /// <summary>直接播放场地动画，用于阶段初始化、模拟启停时还原初始状态和调试预览。机制演出使用 PlayMapEffect。</summary>
+        internal bool RestoreMapEffect(uint slot, ushort mask)
+        {
+            var restored = false;
+            GameInterop.Connection.RunInFrame(() =>
+                restored = RestoreMapEffect(EventFramework.Instance.ContentDirector, slot, mask));
+            return restored;
+        }
+
+        internal bool RestoreMapEffect(ContentDirector director, uint slot, ushort mask)
+            => PlayMapEffectDirect(director, slot, mask, logFailure: false, saveTimelineMask: mask);
+
+        /// <summary>直接播放场地动画，用于调试预览。机制演出使用 PlayMapEffect。</summary>
         internal bool PlayMapEffectDirect(uint slot, ushort playTimelineMask, bool logFailure = true)
             => PlayMapEffectDirect(EventFramework.Instance.ContentDirector, slot, playTimelineMask, logFailure);
 
-        internal bool PlayMapEffectDirect(ContentDirector director, uint slot, ushort playTimelineMask, bool logFailure = true)
+        private bool PlayMapEffectDirect(ContentDirector director, uint slot, ushort playTimelineMask,
+            bool logFailure = true, ushort? saveTimelineMask = null)
         {
             // 原生入口直接读取 MapEffects 的槽位，调用前确认槽位已配置。
             var effects = director.IsNull() || slot >= ContentDirector.MapEffectList.Capacity ? default : director.MapEffects;
             var layoutId = !effects.IsNull() && slot < effects.ItemCount.Get() ? (uint)effects.GetItem((int)slot).LayoutId : 0u;
             var success = layoutId != 0 && director.PlayMapEffectTimeline(slot, playTimelineMask);
+            if (success && saveTimelineMask.HasValue)
+                effects.GetItem((int)slot).State.Set(saveTimelineMask.Value);
 
             if (!success && logFailure)
             {
@@ -243,8 +261,46 @@ namespace Simulant.Core.Environment
                 BGMSystem.SetBGM(songId, eventScene);
         }
 
-        internal void FadeScreen(bool toBlack, uint frames)
-            => Framework.Instance.UIModule.FadeMiddle(toBlack, frames);
+        /// <summary>按会话及连接记录全局黑屏，便于跨世代清理。</summary>
+        internal void FadeScreen(bool toBlack, uint frames, SimSession owner = null)
+        {
+            if (!toBlack && owner != null)
+            {
+                RestoreScreenFade(owner, frames);
+                return;
+            }
+
+            lock (_fadeGate)
+            {
+                if (owner != null && !owner.IsCurrentWorld)
+                    return;
+                _fadeOwner = owner;
+                _fadeConnection = GameInterop.Connection;
+                Framework.Instance.UIModule.FadeMiddle(toBlack, frames);
+            }
+        }
+
+        /// <summary>查询此会话是否仍需恢复黑屏。</summary>
+        internal bool HasScreenFade(SimSession owner)
+        {
+            lock (_fadeGate)
+                return ReferenceEquals(_fadeOwner, owner);
+        }
+
+        /// <summary>同一连接且黑屏仍归会话所有时执行淡入。</summary>
+        internal void RestoreScreenFade(SimSession owner, uint frames)
+        {
+            lock (_fadeGate)
+            {
+                if (!ReferenceEquals(_fadeOwner, owner))
+                    return;
+
+                if (_fadeConnection != null && ReferenceEquals(_fadeConnection, GameInterop.Connection))
+                    Framework.Instance.UIModule.FadeMiddle(false, frames);
+                _fadeOwner = null;
+                _fadeConnection = null;
+            }
+        }
     }
 
     internal readonly struct LiveEnvironment

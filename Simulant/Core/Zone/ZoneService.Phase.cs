@@ -16,6 +16,88 @@ namespace Simulant.Core.Zone
 
         public Task<bool> EnterPhase(PhaseData phaseData) => PreparePhase(phaseData, applyMapEffects: true);
 
+        /// <summary>写入会话内转场环境，调用方在同一把锁下撤销写入资格。</summary>
+        internal async Task<bool> ApplyPhaseEnvironmentAsync(PhaseData phaseData, object writeGate,
+            Func<bool> canWrite, CancellationToken cancellationToken, bool applyWeather = true, bool applyBgm = true,
+            float weatherTransitionSeconds = 1)
+        {
+            var connection = GameInterop.Connection;
+            var worldGeneration = _host.WorldGeneration;
+
+            bool IsCurrent() => connection != null && ReferenceEquals(connection, GameInterop.Connection) &&
+                worldGeneration == _host.WorldGeneration;
+
+            try
+            {
+                uint territoryId;
+                lock (_stateGate)
+                    territoryId = _simulatedTerritoryId ?? throw new OperationCanceledException();
+
+                void CheckCurrent(CancellationToken token)
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (!IsCurrent())
+                        throw new OperationCanceledException();
+                }
+
+                void CheckWrite(CancellationToken token)
+                {
+                    CheckCurrent(token);
+                    if (!canWrite())
+                        throw new OperationCanceledException();
+                }
+
+                void Write(CancellationToken token, Action apply)
+                {
+                    CheckCurrent(token);
+                    connection.RunInFrame(() =>
+                    {
+                        lock (writeGate)
+                        {
+                            CheckWrite(token);
+                            apply();
+                        }
+                    });
+                }
+
+                // 地图就绪时也可能立即写入，避免在模拟调度节点上等待原生帧锁。
+                return await _simulationPhaseApplication.ApplyAsync(token => Task.Run(async () =>
+                {
+                    await _simulationPhaseApplication.WaitUntilAsync(current =>
+                    {
+                        lock (writeGate)
+                            CheckWrite(current);
+                        return IsMapReady(territoryId, out _);
+                    }, token, "地图就绪");
+
+                    var environment = _host.EnvironmentService;
+                    if (applyWeather)
+                        Write(token, () => environment.SetWeather(phaseData.Weather, weatherTransitionSeconds));
+                    if (applyBgm)
+                        Write(token, () => environment.SetBgm(phaseData.BGM));
+                    await _simulationPhaseApplication.ApplyMapEffectsAsync(phaseData.MapEffectFlags, (slot, mask) =>
+                    {
+                        var played = false;
+                        Write(token, () =>
+                        {
+                            var framework = EventFramework.Instance;
+                            played = !framework.IsNull() &&
+                                environment.RestoreMapEffect(framework.ContentDirector, slot, mask);
+                        });
+                        return played;
+                    }, token);
+
+                    lock (writeGate)
+                        CheckWrite(token);
+                }, token), cancellationToken);
+            }
+            catch (Exception error) when (error is OperationCanceledException ||
+                cancellationToken.IsCancellationRequested || !IsCurrent())
+            {
+                return false;
+            }
+        }
+
         internal async Task<bool> PreparePhase(PhaseData phaseData, bool applyMapEffects)
         {
             try
@@ -149,7 +231,7 @@ namespace Simulant.Core.Zone
                     await _phaseApplication.ApplyMapEffectsAsync(mapEffectFlags, (slot, mask) =>
                     {
                         CheckCurrent(token);
-                        return _host.EnvironmentService.PlayMapEffectDirect(slot, mask, logFailure: false);
+                        return _host.EnvironmentService.RestoreMapEffect(slot, mask);
                     }, token);
                 }
 

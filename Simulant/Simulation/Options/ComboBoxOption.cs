@@ -8,12 +8,14 @@ namespace Simulant.Simulation.Options
     public class ComboBoxOption<T> : SimOption<T>
     {
         private readonly Map<T> _options;
+        private T _valueWithoutControl;
         public ComboBoxOption(string propName, string labelText, T defaultValue, Map<T> options, string hint = null)
         {
             _options = options;
             PropertyName = propName;
             _labelText = labelText;
             _default = defaultValue;
+            _valueWithoutControl = defaultValue;
             _hint = hint;
         }
 
@@ -35,6 +37,9 @@ namespace Simulant.Simulation.Options
 
         internal override T GetValue()
         {
+            if (Control == null)
+                return _valueWithoutControl;
+
             if (Control is ComboBox comboBox && _options.TryGetKeyAt(comboBox.SelectedIndex, out T key))
             {
                 return key;
@@ -48,7 +53,10 @@ namespace Simulant.Simulation.Options
             if (!_options.TryGetIndex(value, out var index))
                 throw new System.ArgumentException($"选项「{_labelText}」已不支持配置中的取值。");
 
-            ((ComboBox)Control).SelectedIndex = index;
+            if (Control == null)
+                _valueWithoutControl = value;
+            else
+                ((ComboBox)Control).SelectedIndex = index;
         }
     }
 }

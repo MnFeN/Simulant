@@ -19,6 +19,7 @@ namespace Simulant.Core.Zone
         private readonly PluginHost _host;
         private readonly object _stateGate = new object();
         private readonly PhaseApplication _phaseApplication = new PhaseApplication();
+        private readonly PhaseApplication _simulationPhaseApplication = new PhaseApplication();
         private readonly PhaseApplication _entranceApplication = new PhaseApplication();
         private Task _openingEntrance = Task.CompletedTask;
         private TerritorySpawnData _spawnData;
@@ -111,6 +112,7 @@ namespace Simulant.Core.Zone
             }
 
             CancelPendingPhase();
+            _simulationPhaseApplication.Cancel();
             _host.PlayerActions?.InvalidateSimLevel();
             ReleaseGreenScreen(greenScreen);
         }

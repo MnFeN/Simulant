@@ -13,6 +13,17 @@ namespace Simulant.Simulation.Runtime
         private SimScheduledAction _movementLockPoll;
         private Character _movementLockPlayer;
         private bool _originalMovementLock;
+        private bool _transitionLock;
+
+        /// <summary>将转场锁和状态移动锁一起结算。</summary>
+        internal void SetTransitionLock(bool locked)
+        {
+            lock (_gate)
+            {
+                _transitionLock = locked;
+                RefreshMovementLocks();
+            }
+        }
 
         private void RefreshMovementLocks()
         {
@@ -20,10 +31,14 @@ namespace Simulant.Simulation.Runtime
             var locked = new HashSet<SimActor>();
 
             if (_acceptingEntities && !_isClearing)
+            {
                 foreach (var status in _statuses)
                     if (status.LockMovement && now < status.ExpiresAt && status.Participant.IsActive &&
                         status.TryGetParam(out _))
                         locked.Add(status.Participant);
+                if (_transitionLock)
+                    locked.Add(_actors.Values.First(actor => actor.Entity.Identity.Slot == 0));
+            }
 
             foreach (var actor in _movementLockedActors)
                 if (!locked.Contains(actor))
@@ -66,7 +81,7 @@ namespace Simulant.Simulation.Runtime
                         _movementLockPoll = null;
                         RefreshMovementLocks();
                     }
-                }, "更新状态造成的移动限制");
+                }, "更新状态造成的移动限制", finishOnMechanicFailure: false, scope: _scheduler.RootScope);
         }
 
         private void RestorePlayerMovement()
@@ -82,6 +97,7 @@ namespace Simulant.Simulation.Runtime
         {
             lock (_gate)
             {
+                _transitionLock = false;
                 _movementLockPoll?.Cancel();
                 _movementLockPoll = null;
 

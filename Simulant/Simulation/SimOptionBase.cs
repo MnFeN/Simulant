@@ -65,6 +65,13 @@ namespace Simulant.Simulation
             return genericOption.GetValue();
         }
 
+        /// <summary>为新建选项指定应用到另一预设时使用的属性名。</summary>
+        internal SimOptionBase WithPropertyName(string propertyName)
+        {
+            PropertyName = propertyName;
+            return this;
+        }
+
         /// <summary>默认值和纯说明不写入配置；保存原始选择，不解析随机枚举。</summary>
         internal virtual string SerializeValue() => null;
 

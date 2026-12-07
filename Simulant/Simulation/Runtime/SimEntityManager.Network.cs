@@ -28,6 +28,7 @@ namespace Simulant.Simulation.Runtime
             internal double Deadline;
             internal SimActor Actor;
             internal Action<SimActor> OnSpawned;
+            internal SimScheduleScope Scope;
         }
 
         private readonly List<PendingNetworkSpawn> _networkSpawns = new List<PendingNetworkSpawn>();
@@ -324,6 +325,7 @@ namespace Simulant.Simulation.Runtime
                 {
                     OnReady = onReady,
                     OnSpawned = onSpawned,
+                    Scope = _scheduler.CurrentScope,
                     Deadline = deadline
                 };
 
@@ -386,7 +388,8 @@ namespace Simulant.Simulation.Runtime
                 return;
 
             var generation = _networkGeneration;
-            _networkPoll = _scheduler.ScheduleAfter(0.016, () => PollNetworkSpawns(generation), "等待网络实体就绪");
+            _networkPoll = _scheduler.ScheduleAfter(0.016, () => PollNetworkSpawns(generation), "等待网络实体就绪",
+                finishOnMechanicFailure: false, scope: _scheduler.RootScope);
         }
 
         private void PollNetworkSpawns(long generation)
@@ -395,13 +398,20 @@ namespace Simulant.Simulation.Runtime
 
             lock (_gate)
             {
-                if (!_acceptingEntities || generation != _networkGeneration)
+                if (!_acceptingEntities || generation != _networkGeneration || IsCurrentWorld?.Invoke() == false)
                     return;
 
                 _networkPoll = null;
 
-                foreach (var pending in _networkSpawns)
+                foreach (var pending in _networkSpawns.ToArray())
                 {
+                    if (pending.Scope.IsCancelled)
+                    {
+                        if (_networkSpawns.Contains(pending))
+                            CancelPendingNetworkSpawn(pending);
+                        continue;
+                    }
+
                     if (pending.Actor != null)
                         continue;
 
@@ -409,9 +419,7 @@ namespace Simulant.Simulation.Runtime
 
                     if (entity != null)
                     {
-                        pending.Actor = Own(entity);
-                        pending.OnSpawned?.Invoke(pending.Actor);
-                        CombatLog?.Targetable(entity.Id, entity, pending.Request.Targetable ? 1u : 0u);
+                        AdoptNetworkSpawn(pending, entity);
 
                         if (ready == null)
                             ready = new List<PendingNetworkSpawn>();
@@ -429,9 +437,22 @@ namespace Simulant.Simulation.Runtime
                 ScheduleNetworkPoll();
             }
 
-            if (ready == null)
-                return;
+            if (ready != null)
+                DeliverNetworkSpawns(ready, generation);
+        }
 
+        private void AdoptNetworkSpawn(PendingNetworkSpawn pending, Character entity)
+        {
+            _scheduler.RunInScope(pending.Scope, () =>
+            {
+                pending.Actor = Own(entity, pending.Scope);
+                pending.OnSpawned?.Invoke(pending.Actor);
+                CombatLog?.Targetable(entity.Id, entity, pending.Request.Targetable ? 1u : 0u);
+            });
+        }
+
+        private void DeliverNetworkSpawns(List<PendingNetworkSpawn> ready, long generation)
+        {
             foreach (var pending in ready)
             {
                 Action<SimActor> callback;
@@ -439,6 +460,7 @@ namespace Simulant.Simulation.Runtime
                 lock (_gate)
                 {
                     if (!_acceptingEntities || !_scheduler.IsRunning || generation != _networkGeneration ||
+                        pending.Scope.IsCancelled || IsCurrentWorld?.Invoke() == false ||
                         !_networkSpawns.Remove(pending))
                         continue;
 
@@ -453,8 +475,17 @@ namespace Simulant.Simulation.Runtime
                     }
                 }
 
-                callback(pending.Actor);
+                _scheduler.RunInScope(pending.Scope, () => callback(pending.Actor));
             }
+        }
+
+        private void CancelPendingNetworkSpawn(PendingNetworkSpawn pending)
+        {
+            pending.OnReady = null;
+            pending.OnSpawned = null;
+            if (pending.Actor == null)
+                _spawner.CancelNetworkCharacter(pending.Request);
+            _networkSpawns.Remove(pending);
         }
     }
 }

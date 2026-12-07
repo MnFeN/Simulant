@@ -41,6 +41,8 @@ namespace Simulant.Simulation.Runtime
         private readonly Dictionary<SimActor, Dictionary<SimActor, float>> _partyEnmity = new Dictionary<SimActor, Dictionary<SimActor, float>>();
         private static readonly int[] DefaultPartyEnmity = { 100, 50, 10, 10, 15, 15, 15, 15 };
         internal SimEnemyList EnemyList { get; set; }
+        /// <summary>由会话确认原生异步交付仍属于当前世界。</summary>
+        internal Func<bool> IsCurrentWorld { get; set; }
 
         private sealed class EnemyListEntry
         {
@@ -55,14 +57,22 @@ namespace Simulant.Simulation.Runtime
         {
             lock (_gate)
             {
+                if (IsCurrentWorld?.Invoke() == false)
+                    return;
+
                 var source = _spawner.Provider.GetMyself();
+                if (entityId != SimCombatLog.NoTarget && _scheduler.CurrentScope != _scheduler.RootScope)
+                    _stageMarkers.Add(marker);
                 GameMarkers.Mark(marker, entityId, source?.Id ?? MarkingController.NoTarget);
 
                 if (_simMarkers.TryGetValue(marker, out var previous) && previous != entityId)
                     CombatLog?.Mark(false, (int)marker, source, previous, FindLogActor(previous));
 
                 if (entityId == SimCombatLog.NoTarget)
+                {
+                    _stageMarkers.Remove(marker);
                     _simMarkers.Remove(marker);
+                }
                 else if (previous != entityId)
                 {
                     _simMarkers[marker] = entityId;
@@ -89,7 +99,8 @@ namespace Simulant.Simulation.Runtime
                 lock (_gate)
                     return _isClearing || _movementLockPlayer != null || _limitBreakPlayer != null || _owned.Count != 0 || _playerPet.HasValue || _networkSpawns.Count != 0 || _groundEffects.Count != 0 || _statuses.Count != 0 || _mechanics.Count != 0 || _names.Count != 0 ||
                         _spawner.HasPendingCreationCleanup || _movement?.HasPendingCleanup == true ||
-                        _partyService?.IsOwnedBy(this) == true || _combatPlayerToRestore != null || EnemyList?.HasPendingCleanup == true;
+                        _partyService?.IsOwnedBy(this) == true || _combatPlayerToRestore != null || EnemyList?.HasPendingCleanup == true ||
+                        _transitionLock;
             }
         }
 
@@ -214,6 +225,14 @@ namespace Simulant.Simulation.Runtime
             }
         }
 
+        /// <summary>仅在首领还没有仇恨表时设置本场小队的初值。</summary>
+        internal void EnsurePartyEnmity(SimActor target, params int[] percentages)
+        {
+            lock (_gate)
+                if (!_partyEnmity.ContainsKey(target))
+                    SetPartyEnmity(target, false, percentages);
+        }
+
         private void RegisterPartyEnmity(SimActor target, int[] percentages)
         {
             var scores = Party.Select((actor, index) => new { Actor = actor, Score = (float)percentages[index] })
@@ -324,7 +343,7 @@ namespace Simulant.Simulation.Runtime
                     _partyService.RefreshEnmity(this);
                     SchedulePartyEnmity();
                 }
-            }, "检查模拟目标的仇恨显示");
+            }, "检查模拟目标的仇恨显示", finishOnMechanicFailure: false, scope: _scheduler.RootScope);
         }
 
         internal void StartEnemyListLettersAt(char letter) => EnemyList?.StartLettersAt(letter);
@@ -386,7 +405,7 @@ namespace Simulant.Simulation.Runtime
 
                     ScheduleEnemyList();
                 }
-            }, "同步模拟敌对列表");
+            }, "同步模拟敌对列表", finishOnMechanicFailure: false, scope: _scheduler.RootScope);
         }
 
         public SimActor SpawnPlayer(Job job)
@@ -394,7 +413,7 @@ namespace Simulant.Simulation.Runtime
             lock (_gate)
             {
                 EnsureAcceptingEntities();
-                return Own(_spawner.SpawnPlayer(job));
+                return Own(_spawner.SpawnPlayer(job), _scheduler.CurrentScope);
             }
         }
 
@@ -411,17 +430,17 @@ namespace Simulant.Simulation.Runtime
             lock (_gate)
             {
                 EnsureAcceptingEntities();
-                var actor = Own(_spawner.SpawnBNpc(spec));
+                var actor = Own(_spawner.SpawnBNpc(spec), _scheduler.CurrentScope);
                 RegisterEnemy(actor);
                 return actor;
             }
         }
 
-        private SimActor Own(Character entity)
+        private SimActor Own(Character entity, SimScheduleScope scope)
         {
             lock (_gate)
             {
-                _owned.Add(entity);
+                OwnEntity(entity, scope);
                 var actor = Attach(entity);
                 var slot = entity.Identity.Slot;
 
@@ -452,7 +471,7 @@ namespace Simulant.Simulation.Runtime
             {
                 EnsureAcceptingEntities();
                 var entity = _spawner.SpawnEObj(spec);
-                _owned.Add(entity);
+                OwnEntity(entity, _scheduler.CurrentScope);
                 return entity;
             }
         }
@@ -568,6 +587,7 @@ namespace Simulant.Simulation.Runtime
                 {
                     DeleteOwnedEntity(entity);
                     _owned.Remove(entity);
+                    _stageEntities.Remove(entity);
                 }
             }
         }
@@ -667,7 +687,10 @@ namespace Simulant.Simulation.Runtime
 
                         if (TryCleanup(() => DeleteOwnedEntity(entity)))
                             lock (_gate)
+                            {
                                 _owned.Remove(entity);
+                                _stageEntities.Remove(entity);
+                            }
                     }
 
                 if (movement != null)

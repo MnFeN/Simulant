@@ -555,7 +555,7 @@ namespace Simulant.Core
                 }
             }
 
-            Cleanup(() => _ui?.StopCurrentSession());
+            Cleanup(() => _ui?.StopCurrentSession(SimSessionResult.ZoneChanged));
             Cleanup(StopDebugEntities);
             lock (_initLock)
                 Studio?.StopTracking();

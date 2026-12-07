@@ -433,7 +433,7 @@ namespace Simulant.Simulation.Runtime
                         return;
 
                 _sprintEffect(state.Actor, enabled);
-            }, enabled ? "显示模拟队员冲刺状态" : "移除模拟队员冲刺状态");
+            }, enabled ? "显示模拟队员冲刺状态" : "移除模拟队员冲刺状态", finishOnMechanicFailure: false, scope: _scheduler.RootScope);
         }
 
         // 每段移动最多开启一次冲刺；下一条移动指令重新从正常跑速开始。
