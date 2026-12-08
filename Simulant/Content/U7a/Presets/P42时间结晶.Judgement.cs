@@ -347,8 +347,8 @@ namespace Simulant.Content.U7a.Presets
 
         private void PlayStackHit(ActionId action, int target, PartySnapshot snapshot)
         {
-            var hits = snapshot.InArea(ActionArea.FromAction(action), snapshot.Get(target).Position).Select(member => member.Actor);
-            Effect(target, action, target, hits);
+            var hits = snapshot.InArea(ActionArea.FromAction(action), snapshot.Get(target).Position);
+            Effect(target, action, target, hits.Select(member => member.Actor));
         }
 
         private void ResolveSpiritTaker()

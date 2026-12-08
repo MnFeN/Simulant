@@ -70,7 +70,7 @@ namespace Simulant.Content.U7a.Presets
         [SimOption(Optional = true)] public bool ClearEnding { get; set; } = true;
         protected override double OpeningLeadIn => OpeningStunSeconds + TargetableAfterStun;
         protected override uint? BossMaxHp => PandoraMaxHp;
-        protected override float InitialBossHeading => PacketCodec.DecodeUShortHeading(0x7FFF); // 国服 7.59 R2 #122426
+        protected override float InitialBossHeading => 0;
 
         public PandoraLogic(PluginHost host, SimPresetBase preset) : base(host, preset, FulgentBladeHelper + FulgentBladeHelperCount)
         {
