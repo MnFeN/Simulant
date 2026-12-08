@@ -25,21 +25,23 @@ namespace Simulant.Content.U7a.Presets
         public override int Level => 100;
         public override Type SimLogicType => typeof(FallOfFaithLogic);
         public override WaymarkLayout Waymarks => U7a.Waymarks;
-        public override string Description => "暂未完成。\n\n罪壤断的四根雷火线。奇数线与偶数线分在对侧，火线三人分摊，雷线三向引导。无连线者按优先级补位。";
+        public override string Description => "暂未完成。\n\n罪壤断的四根雷火线。默认在东西两侧排队，奇数线去 A，偶数线去 C。四线出现后，无连线者按 H1、H2、MT、ST、D1、D2、D3、D4 的顺序补位，前两人去奇数线。火线四人分摊，雷线三向引导。";
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             U7aExerciseOptions.Player(),
-            new CheckBoxOption(nameof(FallOfFaithLogic.NorthSouth), "南北分组", false, "奇数线在北，偶数线在南。默认奇数线在西，偶数线在东。")
+            new CheckBoxOption(nameof(FallOfFaithLogic.EastWest), "东西分组", false,
+                "勾选时南北两侧各排一行，奇数线去 D（西），偶数线去 B（东）。默认东西两侧各排一列，奇数线去 A（北），偶数线去 C（南）。")
         };
     }
 
     internal sealed class FallOfFaithLogic : U7aEarlyExerciseLogic
     {
-        private const StatusId Fetters = StatusId.浮游拘束;
         private const float FettersDuration = 3.956f;
         private const double FirstCloneEntrance = 1.9;
         private const double CloneInterval = 2.51;
+        private const double FirstLinkAt = -0.130;
+        private static readonly int[] QueuePriority = { 2, 3, 0, 1, 4, 5, 6, 7 };
 
         private readonly SimActor[] _clones = new SimActor[3];
         private readonly Vector2[] _lockedPositions = new Vector2[4];
@@ -48,7 +50,7 @@ namespace Simulant.Content.U7a.Presets
         private int[] _free;
         private bool[] _fire;
 
-        [SimOption] public bool NorthSouth { get; set; }
+        [SimOption] public bool EastWest { get; set; }
         protected override uint BossBaseId => 17819;
         protected override uint BossNameId => 9707;
         protected override uint BossLayoutId => 0xA55BF4;
@@ -63,11 +65,16 @@ namespace Simulant.Content.U7a.Presets
         {
             var slots = Enumerable.Range(0, 8).OrderBy(_ => Random.Next()).ToArray();
             _targets = slots.Take(4).ToArray();
-            _free = slots.Skip(4).OrderBy(slot => slot).ToArray();
+            _free = QueuePriority.Where(slot => !_targets.Contains(slot)).ToArray();
             _fire = Enumerable.Range(0, 4).Select(_ => Random.Next(2) == 0).ToArray();
         }
 
-        protected override SimPosition InitialPartyPosition(int slot) => Spot(Center + new Vector2((slot % 4 - 1.5f) * 1.5f, slot < 2 ? -4 : 5), 0.25f);
+        protected override SimPosition InitialPartyPosition(int slot)
+        {
+            var index = Array.IndexOf(QueuePriority, slot);
+            var offset = new Vector2(index < 4 ? -7 : 7, (index % 4 - 1.5f) * 3);
+            return Spot(Center + Orient(offset, EastWest), 0.2f);
+        }
 
         protected override void PrepareAdditionalActors(Action ready)
         {
@@ -86,21 +93,23 @@ namespace Simulant.Content.U7a.Presets
         protected override void SchedulePrelude()
         {
             BeforeOpening(-3.7, () => SetTankTarget(Oracle), "绝命战士仇恨");
+            BeforeOpening(-3.7, () => MoveAll(InitialPartyPosition, FirstLinkAt, 9, urgent: true), "罪壤断全队先排两列");
             foreach (var time in new[] { -3.615, -0.573 })
                 BeforeOpening(time, AutoAttack, "绝命战士普攻");
-            BeforeOpening(-0.130, () => Link(0, Oracle), "罪壤断第一道连线");
+            BeforeOpening(FirstLinkAt, () => Link(0, Oracle, FirstLinkAt), "罪壤断第一道连线");
         }
 
-        private void AutoAttack() => Oracle.ExecuteActionEffect(ActionId.攻击_绝命战士, Party[0], null, null, 1, 0.1f);
+        private void AutoAttack() => AttackTopEnmity(ActionId.攻击_绝命战士);
 
         protected override SimTimeline BuildExercise()
         {
-            var timeline = new SimTimeline().At(0, BuildFallOfFaith(Oracle, 0));
+            var timeline = new SimTimeline().At(0, BuildFallOfFaith(Oracle, 0, 0));
             for (var i = 0; i < _clones.Length; i++)
-                timeline.At(FirstCloneEntrance + CloneInterval * i, BuildCloneFallOfFaith(_clones[i], i + 1));
+            {
+                var entrance = FirstCloneEntrance + CloneInterval * i;
+                timeline.At(entrance, BuildCloneFallOfFaith(_clones[i], i + 1, entrance));
+            }
 
-            timeline.At(2.1, () => PositionSide(0, 7.9, 13.4), "奇数线的第一组站位");
-            timeline.At(4.6, () => PositionSide(1, 10.6, 16.5), "偶数线的第一组站位");
             timeline.At(13.56, () => PositionSide(2, 14.92, 19.1), "奇数线换位");
             timeline.At(16.69, () => PositionSide(3, 17.45, 21.6), "偶数线换位");
             timeline.At(22.670, AutoAttack, "绝命战士普攻");
@@ -108,7 +117,7 @@ namespace Simulant.Content.U7a.Presets
             return timeline;
         }
 
-        private SimTimeline BuildCloneFallOfFaith(SimActor clone, int wave)
+        private SimTimeline BuildCloneFallOfFaith(SimActor clone, int wave, double entrance)
         {
             const double appearAt = 0.1;
             const double tetherAt = appearAt + 1.035;
@@ -120,11 +129,11 @@ namespace Simulant.Content.U7a.Presets
                     Play(clone, 7747);
                     EntityManager.SetEnemyListVisibility(clone, true);
                 }, "绝命战士分身现身")
-                .At(tetherAt, () => Link(wave, clone), "罪壤断连线")
-                .At(tetherAt + 0.055, BuildFallOfFaith(clone, wave));
+                .At(tetherAt, () => Link(wave, clone, entrance + tetherAt), "罪壤断连线")
+                .At(tetherAt + 0.055, BuildFallOfFaith(clone, wave, entrance + tetherAt + 0.055));
         }
 
-        private SimTimeline BuildFallOfFaith(SimActor caster, int wave)
+        private SimTimeline BuildFallOfFaith(SimActor caster, int wave, double castAt)
         {
             const double castDuration = 8.7;
             const double castEffectAt = castDuration + 0.3;
@@ -146,7 +155,11 @@ namespace Simulant.Content.U7a.Presets
                 .After(0.12, () => caster.ActorControl(ActorControlCategory.SetModelState, 0), "施法者恢复姿态");
 
             if (!fire)
+            {
+                timeline.At(lockAt, () => PositionSide(wave, castAt + hitAt - 0.2, castAt + hitAt + 0.45, spread: true),
+                    "雷线队尾向两侧分散");
                 timeline.At(hitAt + 0.33, () => ResolveLightningCones(wave), "雷线三道扇形结算");
+            }
             if (wave != 0)
             {
                 timeline.At(hitAt + 1.72, () => Play(caster, 7737), "绝命战士分身退场")
@@ -156,7 +169,19 @@ namespace Simulant.Content.U7a.Presets
             return timeline;
         }
 
-        private void Link(int wave, SimActor actor) => actor.TetherTo(Party[_targets[wave]], _fire[wave] ? 249u : 287u);
+        private void Link(int wave, SimActor actor, double at)
+        {
+            var target = _targets[wave];
+            actor.TetherTo(Party[target], _fire[wave] ? 249u : 287u);
+            var side = wave % 2;
+            MoveInLine(target, side, wave / 2, at + 3, side == 0 ? 13.4 : 16.5);
+
+            if (wave == _targets.Length - 1)
+            {
+                for (var i = 0; i < _free.Length; i++)
+                    MoveInLine(_free[i], i / 2, 2 + i % 2, at + 3, i < 2 ? 13.4 : 16.5);
+            }
+        }
 
         private int[] Group(int wave)
         {
@@ -164,23 +189,26 @@ namespace Simulant.Content.U7a.Presets
             return new[] { _targets[wave], _targets[wave ^ 2], _free[side * 2], _free[side * 2 + 1] };
         }
 
-        private void PositionSide(int wave, double arrive, double hold)
+        private void PositionSide(int wave, double arrive, double hold, bool spread = false)
         {
             var group = Group(wave);
-            for (var i = 0; i < group.Length; i++)
-                Move(group[i], Spot(Center + Position(wave, i, _fire[wave], NorthSouth), 0.2f), arrive, hold, urgent: wave >= 2);
+            for (var i = spread ? 2 : 0; i < group.Length; i++)
+                MoveInLine(group[i], wave, i, arrive, hold, spread);
         }
 
-        internal static Vector2 Position(int wave, int index, bool fire, bool northSouth)
+        private void MoveInLine(int slot, int wave, int index, double arrive, double hold, bool spread = false)
+            => Move(slot, Spot(Center + Position(wave, index, !spread, EastWest), 0.2f), arrive, hold, urgent: true);
+
+        private static Vector2 Orient(Vector2 offset, bool eastWest) => eastWest ? new Vector2(offset.Y, offset.X) : offset;
+
+        internal static Vector2 Position(int wave, int index, bool stack, bool eastWest)
         {
-            var axis = (northSouth ? new Vector2(0, -1) : new Vector2(-1, 0)) * (wave % 2 == 0 ? 1 : -1);
-            var across = new Vector2(-axis.Y, axis.X);
-            if (index == 0)
-                return axis * 5;
-            if (index == 1)
-                return axis * 8;
-            var side = index == 2 ? -1 : 1;
-            return fire ? axis * 9 + across * (side * 0.75f) : axis * 5 + across * (side * 2.8f);
+            var side = wave % 2 == 0 ? -1 : 1;
+            if (index < 2)
+                return Orient(new Vector2(0, side * (index == 0 ? 5 : 8)), eastWest);
+            var across = index == 2 ? -side : side;
+            var offset = stack ? new Vector2(across * 0.75f, side * 9) : new Vector2(across * 2.8f, side * 5);
+            return Orient(offset, eastWest);
         }
 
         private void Lock(int wave, SimActor actor)
@@ -196,7 +224,7 @@ namespace Simulant.Content.U7a.Presets
             if (wave == 0)
                 Helper(0, _lockedPositions[wave]).ExecuteActionEffect(ActionId.浮游拘束_追加, player, 0, null, 1, 1.1f);
             // 原生效果中另有拘束分支；Status 2304 本身没有 LockMovement 位。
-            EntityManager.SetMovementLockStatus(player, (ushort)Fetters, FettersDuration, 0xC8, actor);
+            EntityManager.SetMovementLockStatus(player, (ushort)StatusId.浮游拘束, FettersDuration, 0xC8, actor);
             player.SuspendBehavior(FettersDuration);
         }
 

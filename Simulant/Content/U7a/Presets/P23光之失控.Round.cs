@@ -25,7 +25,8 @@ namespace Simulant.Content.U7a.Presets
             private const double LinksEnd = 24.821;
             // 实战包没有距离字段；两套解法的近身错误按此距离判定。
             private const float ChainBreakDistance = 12;
-            private static readonly int[] LightBanishPartners = { 6, 5, 4, 7, 2, 1, 0, 3 };
+            // 中央塔后强放逐：A 为 MT/D3，B 为 ST/D4，C 为 H2/D2，D 为 H1/D1。
+            private static readonly int[] LightBanishPartners = { 6, 7, 4, 5, 2, 3, 0, 1 };
             private const int HammerRounds = 5;
             private static double HammerAt(int wave) => 12.873 + 1.553 * wave;
             private static double PuddleSpawnAt(int wave) => wave == HammerRounds - 1 ? 19.783 : 13.774 + 1.595 * wave;

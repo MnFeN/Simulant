@@ -70,6 +70,7 @@ namespace Simulant.Content.U7a.Presets
         [SimOption(Optional = true)] public bool ClearEnding { get; set; } = true;
         protected override double OpeningLeadIn => OpeningStunSeconds + TargetableAfterStun;
         protected override uint? BossMaxHp => PandoraMaxHp;
+        protected override float InitialBossHeading => 0;
 
         public PandoraLogic(PluginHost host, SimPresetBase preset) : base(host, preset, FulgentBladeHelper + FulgentBladeHelperCount)
         {
@@ -92,7 +93,6 @@ namespace Simulant.Content.U7a.Presets
             Pandora.SetTargetable(false);
             base.OnBossSpawned();
             LockBossFacing();
-            FaceBoss(0);
         }
 
         protected override void SchedulePrelude()

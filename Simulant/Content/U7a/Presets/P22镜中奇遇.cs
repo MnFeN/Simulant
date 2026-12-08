@@ -44,6 +44,7 @@ namespace Simulant.Content.U7a.Presets
 
         [SimOption] public ExerciseDirection BlueDirection { get; set; }
         [SimOption] public RedMirrorAssignment RedAssignment { get; set; }
+        protected override ushort? BossModel => LightShivaModel;
         protected override double OpeningLeadIn => 0.82;
         protected override float InitialBossHeading => _round.Plan.OpeningHeading;
 

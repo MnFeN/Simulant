@@ -80,6 +80,13 @@ namespace Simulant.Content.U7a.Presets
             boss.Entity.SetNetworkTarget(Party[0].Entity);
         }
 
+        protected void AttackTopEnmity(ActionId action)
+        {
+            var target = EntityManager.GetPartyEnmityOrder(Oracle).FirstOrDefault();
+            if (target != null)
+                Oracle.ExecuteActionEffect(action, target, null, null, 1, 0.1f);
+        }
+
         protected AreaMechanic HitArea(string name, ActionArea area, Vector2 position, float heading, Action<MechanicResult> visual,
             int[] expected, MechanicFailureSeverity severity = MechanicFailureSeverity.Warning)
             => new AreaMechanic(name, area, position)
@@ -103,6 +110,9 @@ namespace Simulant.Content.U7a.Presets
     internal abstract partial class U7aP2ExerciseLogic : U7aEarlyExerciseLogic
     {
         private const double IcePuddleActivationDelay = 3;
+        protected const ushort LightShivaModel = 4375;
+        private const ushort LightShivaTransformation = 546;
+        private const byte LightShivaModelAttributes = 0xFC;
         protected static readonly int[] NearGroup = { 0, 1, 4, 5 };
         protected static readonly int[] FarGroup = { 2, 3, 6, 7 };
         protected static readonly int[] Partners = { 4, 5, 6, 7, 0, 1, 2, 3 };
@@ -120,17 +130,33 @@ namespace Simulant.Content.U7a.Presets
         {
         }
 
+        protected override void ConfigureBossSpawn(NetworkNpcSpawnSpec spec)
+        {
+            if (BossModel == LightShivaModel)
+            {
+                spec.ModelAttributeFlags = LightShivaModelAttributes;
+                spec.ModelState = 4;
+            }
+        }
+
+        protected override void OnBossSpawned()
+        {
+            if (BossModel == LightShivaModel)
+                Oracle.SetStatus(StatusId.武器状态, 0, LightShivaTransformation);
+        }
+
         protected void AddAutos(SimTimeline timeline, params double[] times)
         {
             foreach (var time in times)
                 timeline.At(time, AutoAttack, "冰巫女普攻");
         }
 
-        protected void AutoAttack() => Oracle.ExecuteActionEffect(ActionId.攻撃_冰巫女, Party[0], null, null, 1, 0.1f);
+        protected void AutoAttack() => AttackTopEnmity(ActionId.攻撃_冰巫女);
 
         protected void BeginIceBoss()
         {
-            Oracle.ActorControl(ActorControlCategory.SetModelState, 4);
+            if (BossModel != LightShivaModel)
+                Oracle.ActorControl(ActorControlCategory.SetModelState, 4);
             SetTankTarget(Oracle);
         }
 
@@ -214,8 +240,8 @@ namespace Simulant.Content.U7a.Presets
 
         internal static Vector2 BanishOffset(int slot, bool spread)
         {
-            var direction = spread ? (8 - (int)U7aPartyPositions.EightWayDirection(slot)) % 8 : 2 * (slot % 4);
-            return Direction(Math.PI - direction * Math.PI / 4) * (spread ? 9.5f : 8);
+            var direction = (int)U7aPartyPositions.EightWayDirection(slot);
+            return Direction(Math.PI + direction * Math.PI / 4) * (spread ? 9.5f : 8);
         }
 
         protected void AddIcePuddle(int index, Vector2 position, float radius, double spawnAt, double fadeAt, double removeAt)

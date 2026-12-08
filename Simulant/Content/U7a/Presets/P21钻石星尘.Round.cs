@@ -61,7 +61,7 @@ namespace Simulant.Content.U7a.Presets
                 {
                     BNpcBaseId = 17824,
                     BNpcNameId = 13554,
-                    ModelCharaId = 4375,
+                    ModelCharaId = LightShivaModel,
                     LayoutId = 0xA55BF9,
                     EventId = _fight._host.ZoneService.ContentDirectorId,
                     Pos = new Vector3(Center, 0),
@@ -315,14 +315,20 @@ namespace Simulant.Content.U7a.Presets
 
             private void SwapArmor()
             {
+                // 交换形态后两人的武器状态均为常驻。
+                const ushort iceTransformation = 540;
                 _reflection.ActorControl(ActorControlCategory.StanceChange, 17);
-                _fight.Oracle.ActorControl(ActorControlCategory.StanceChange, 44);
-                _fight.Oracle.ActorControl(ActorControlCategory.SetModelAttributes, 252);
-                _reflection.SetStatus(WeaponState, 17.4f, 0x21C);
-                _fight.Oracle.SetStatus(WeaponState, 17.4f, 0x222);
+                _reflection.ActorControl(ActorControlCategory.GainEffect, (uint)WeaponState, iceTransformation);
                 if (_fight._host.ZoneService.ContentDirectorId == 0x800375BF)
                     _fight.Party[_fight.Self].ActorControlSelf(ActorControlCategory.DirectorUpdate, 0x800375BF, 0x80000027,
                         4, 2, 12809, _fight.Oracle.Id);
+
+                var shiva = _fight.Oracle;
+                shiva.ActorControl(ActorControlCategory.SetModelAttributes, LightShivaModelAttributes);
+                shiva.ActorControl(ActorControlCategory.StanceChange, 44);
+                shiva.ActorControl(ActorControlCategory.GainEffect, (uint)WeaponState, LightShivaTransformation);
+                _reflection.SetStatus(WeaponState, 0, iceTransformation);
+                shiva.SetStatus(WeaponState, 0, LightShivaTransformation);
             }
 
             private void FaceAway()
@@ -395,8 +401,6 @@ namespace Simulant.Content.U7a.Presets
                 {
                     for (var slot = 0; slot < 8; slot++)
                         _fight.ClearStatus(slot, ThinIce);
-                    _reflection.RemoveStatus(WeaponState);
-                    _fight.Oracle.RemoveStatus(WeaponState);
                     _fight.Map(23, 0x40, 1);
                     _fight.Oracle.ActorSetPos(new Vector3(Center, 0), (float)Math.PI);
                     _fight.Oracle.SetTargetable(true);

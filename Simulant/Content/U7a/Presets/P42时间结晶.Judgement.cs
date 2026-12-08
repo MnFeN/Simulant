@@ -345,6 +345,12 @@ namespace Simulant.Content.U7a.Presets
             Scheduler.ScheduleAfter(0.1, CheckArena, "电网即死检查");
         }
 
+        private void PlayStackHit(ActionId action, int target, PartySnapshot snapshot)
+        {
+            var hits = snapshot.InArea(ActionArea.FromAction(action), snapshot.Get(target).Position);
+            Effect(target, action, target, hits.Select(member => member.Actor));
+        }
+
         private void ResolveSpiritTaker()
         {
             var hit = new 碎灵一击(EntityManager, Self, _crystal, Random);
