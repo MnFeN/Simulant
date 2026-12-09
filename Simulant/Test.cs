@@ -217,10 +217,9 @@ namespace Simulant
             });
         }
 
-        private void TestEnvManager()
+        private void TestEnvManager(PhaseData phaseData)
         {
             _host.EnsureDebugAllowed();
-            var phaseData = Content.U6b.U6b.P3;
             _host.EnvironmentService.SetWeather(phaseData.Weather);
             _host.EnvironmentService.SetBgm(phaseData.BGM);
 
