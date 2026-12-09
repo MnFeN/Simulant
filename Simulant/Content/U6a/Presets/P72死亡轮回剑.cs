@@ -1,3 +1,4 @@
+using Simulant.Content.U6a.Abilities;
 using Simulant.Core;
 using Simulant.Core.Environment;
 using Simulant.Simulation;
@@ -13,16 +14,15 @@ using System.Numerics;
 namespace Simulant.Content.U6a.Presets
 {
     [PhaseSelectionOrder(7.2)]
-    internal sealed class P72死亡轮回剑 : P7Preset
+    internal sealed class P72死亡轮回剑 : U6aPreset
     {
         public override string Name => "P7-2 死亡轮回剑（三塔）";
         public override string Description => "练习钢铁或月环中进入三塔，保持站位分摊连击，之后接两次三剑一体。";
-        public override Type SimLogicType => typeof(死亡轮回剑Logic);
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             PlayerOption(),
             TowerGroupsOption(),
-            new ComboBoxOption<int>(nameof(死亡轮回剑Logic.TowerOccurrence), "死亡轮回剑轮次", 1,
+            new ComboBoxOption<int>(nameof(TowerOccurrence), "死亡轮回剑轮次", 1,
                 new Map<int>
                 {
                     [1] = "第一轮（5 击）",
@@ -33,28 +33,18 @@ namespace Simulant.Content.U6a.Presets
         };
 
         internal static ComboBoxOption<AkhMornGroups> TowerGroupsOption()
-            => new ComboBoxOption<AkhMornGroups>(nameof(死亡轮回剑Logic.TowerGroups), "三塔分摊",
+            => new ComboBoxOption<AkhMornGroups>(nameof(TowerGroups), "三塔分摊",
                 AkhMornGroups.FirstSharedThenSolo, new Map<AkhMornGroups>
                 {
                     [AkhMornGroups.FirstSharedThenSolo] = "首轮 3/3/2，之后 6/1/1",
                     [AkhMornGroups.ThreeThreeTwo] = "每轮 3/3/2",
                     [AkhMornGroups.SixOneOne] = "每轮 6/1/1"
                 }, "3/3/2 由双坦踩蓝塔。6/1/1 由双坦按轮次轮流单踩蓝塔。");
-    }
 
-    internal enum AkhMornGroups
-    {
-        FirstSharedThenSolo,
-        ThreeThreeTwo,
-        SixOneOne
-    }
-
-    internal sealed class 死亡轮回剑Logic : P7ExerciseLogic
-    {
         [SimOption] public AkhMornGroups TowerGroups { get; set; }
         [SimOption] public int TowerOccurrence { get; set; } = 1;
 
-        public 死亡轮回剑Logic(PluginHost host, SimPresetBase preset) : base(host, preset, 6)
+        public P72死亡轮回剑() : base(6)
         {
         }
 
@@ -62,31 +52,28 @@ namespace Simulant.Content.U6a.Presets
         {
             const double start = 3;
             var timeline = new SimTimeline();
-            timeline.At(start, () => Play(new TowerRound(this, start, TowerOccurrence, MainTankDirection, TowerGroups).Build()),
+            timeline.At(start, () => Play(new Round(this, start, TowerOccurrence, MainTankDirection, TowerGroups).Build()),
                 $"第 {TowerOccurrence} 轮死亡轮回剑");
             var firstTrinity = 21.49 + (TowerOccurrence - 1) * 1.073;
-            AddTrinity(timeline, 1 + (TowerOccurrence - 1) * 3, firstTrinity);
+            Trinity.Add(timeline, 1 + (TowerOccurrence - 1) * 3, firstTrinity);
             Finish(timeline, firstTrinity + 5.81);
             return timeline;
         }
-    }
 
-    internal abstract partial class P7ExerciseLogic
-    {
-        protected static Vector2[] TowerCenters(Vector2 front) => new[]
+        internal static Vector2[] TowerCenters(Vector2 front) => new[]
         {
             Relative(front, -6.928203f, 4), Relative(front, 6.928203f, 4), Relative(front, 0, -8)
         };
 
-        protected sealed class TowerRound
+        internal sealed class Round
         {
-            private readonly P7ExerciseLogic _fight;
+            private readonly U6aPreset _fight;
             private readonly double _offset;
             private readonly int _occurrence;
             private readonly Vector2 _front;
             private readonly AkhMornGroups _groups;
 
-            internal TowerRound(P7ExerciseLogic fight, double offset, int occurrence, Vector2 front, AkhMornGroups groups)
+            internal Round(U6aPreset fight, double offset, int occurrence, Vector2 front, AkhMornGroups groups)
             {
                 _fight = fight;
                 _offset = offset;
@@ -98,7 +85,7 @@ namespace Simulant.Content.U6a.Presets
             internal SimTimeline Build()
             {
                 var timeline = new SimTimeline();
-                var ice = _fight.Ice();
+                var ice = _fight.Random.Next(2) == 0;
                 var centers = TowerCenters(_front);
                 var shared = _groups == AkhMornGroups.ThreeThreeTwo ||
                     _groups == AkhMornGroups.FirstSharedThenSolo && _occurrence == 1;
@@ -135,12 +122,12 @@ namespace Simulant.Content.U6a.Presets
                 {
                     timeline.At(6.2, () =>
                     {
-                        if (blueTank != _fight._self)
-                            _fight.EntityManager.UseInvulnerability(_fight.Party[blueTank]);
+                        if (blueTank != _fight.PlayerIndex)
+                            _fight.Arena.EntityManager.UseInvulnerability(_fight.Arena.Party[blueTank]);
                     }, "假队员蓝塔坦使用无敌");
                 }
                 timeline.At(6.67, () => ResolveTowers(name, centers, assignments, casts), name + "三塔首次结算");
-                _fight.InOut(timeline, 0.933, 6.79, ice, _front, name);
+                阿斯卡隆冰焰.Add(timeline, _fight, 0.933, 6.79, ice, _front, name);
                 for (var i = 1; i < count; i++)
                 {
                     var pulse = i;
@@ -166,11 +153,18 @@ namespace Simulant.Content.U6a.Presets
                         RequiredPlayers = expected.Length,
                         Check = participants => AreaMechanic.CheckPartyAssignment(participants, expected),
                         Visual = result => _fight.PointEffect(helpers[index], result.Participants.Count == 0 ? ActionId.死亡轮回剑_漏塔 : actions[index],
-                            point, result.Participants.Count == 0 ? _fight.Party : result.HitActors),
+                            point, result.Participants.Count == 0 ? _fight.Arena.Party : result.HitActors),
                         Failed = result => _fight.Report(result.DescribeFailure(label, expected), result)
                     };
                 }));
             }
         }
+    }
+
+    internal enum AkhMornGroups
+    {
+        FirstSharedThenSolo,
+        ThreeThreeTwo,
+        SixOneOne
     }
 }

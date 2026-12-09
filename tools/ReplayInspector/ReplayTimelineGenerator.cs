@@ -6,7 +6,7 @@ using System.Linq;
 
 namespace Simulant.Replay
 {
-    /// <summary>只消费中间文档，生成可接入 SimLogicBase 的 C# 时间轴底稿。</summary>
+    /// <summary>只消费中间文档，生成可接入 SimPresetBase 的 C# 时间轴底稿。</summary>
     internal sealed class ReplayTimelineGenerator
     {
         private const int NodesPerMethod = 160;

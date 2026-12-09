@@ -1,10 +1,17 @@
-﻿using System.Linq;
+﻿using Simulant.Core.Entity;
 using Simulant.Core.Environment;
+using Simulant.Core;
+using Simulant.Simulation.Runtime;
+using Simulant.Simulation;
+using System.Linq;
+using System.Numerics;
+using System;
 
 namespace Simulant.Content.U6b
 {
+    /// <summary>绝欧米茄的阶段定义与本轮首领准备。</summary>
     [SimTerritory(1122)]
-    public static class U6b
+    public sealed class Scene : SimScene
     {
         public static readonly WaymarkLayout Waymarks = WaymarkLayout.Center(100, 100, 0).Circle("A4D3C2B1", true, 13);
 
@@ -21,7 +28,7 @@ namespace Simulant.Content.U6b
         [PhaseSelectionOrder(6)]
         public static readonly PhaseData P6;
 
-        static U6b()
+        static Scene()
         {
             var mapEffects = Enumerable.Repeat<ushort?>(0x4, 0x16).ToList();
             mapEffects[0] = 0x1; // 电网
@@ -48,5 +55,28 @@ namespace Simulant.Content.U6b
             var p6Effects = mapEffects.ToList();
             P6 = new PhaseData("P6", 175, 951, p6Effects);
         }
+
+        internal Scene(PluginHost host, SimEntityManager entities) : base(host, entities)
+        {
+        }
+
+        internal SimActor Omega { get; private set; }
+
+        internal void StartOmegaCombat()
+            => EntityManager.SetPartyEnmity(Omega, 100, 90, 30, 30, 50, 50, 50, 50);
+
+        internal void PrepareOmega(Action ready)
+            => EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec
+            {
+                BNpcBaseId = 15725,
+                BNpcNameId = 12256,
+                Level = 90,
+                Pos = new Vector3(100, 100, 0),
+                Heading = (float)Math.PI,
+            }, actor =>
+            {
+                Omega = actor;
+                ready();
+            });
     }
 }

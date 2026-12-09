@@ -14,10 +14,9 @@ using System.Numerics;
 namespace Simulant.Content.U7b.Presets
 {
     [PhaseSelectionOrder(5.3)]
-    internal sealed class P53三星 : P5Preset
+    internal sealed class P53三星 : U7bPreset
     {
         public override string Name => "P5-3 三星（三色塔）";
-        public override Type SimLogicType => typeof(三星Logic);
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             PlayerOption(),
@@ -26,7 +25,7 @@ namespace Simulant.Content.U7b.Presets
         };
 
         internal static ComboBoxOption<TowerRotation> TowerOrderOption()
-            => new ComboBoxOption<TowerRotation>(nameof(三星Logic.TowerOrder), "火易伤组首轮找塔方式",
+            => new ComboBoxOption<TowerRotation>(nameof(TowerOrder), "火易伤组首轮找塔方式",
                 TowerRotation.Clockwise, new Map<TowerRotation>
                 {
                     [TowerRotation.Clockwise] = "去火塔顺时针方向",
@@ -36,42 +35,28 @@ namespace Simulant.Content.U7b.Presets
                 });
 
         internal static ComboBoxOption<bool> IdleClockwiseOption()
-            => new ComboBoxOption<bool>(nameof(三星Logic.IdleClockwise), "闲人组踩同色双塔中哪一个",
+            => new ComboBoxOption<bool>(nameof(IdleClockwise), "闲人组踩同色双塔中哪一个",
                 true, new Map<bool>
                 {
                     [true] = "偏顺时针／面向场外偏右",
                     [false] = "偏逆时针／面向场外偏左"
                 });
-    }
 
-    internal enum TowerRotation
-    {
-        Clockwise,
-        Counterclockwise,
-        FireLightningIce,
-        FireIceLightning
-    }
-
-    internal sealed class 三星Logic : P5ExerciseLogic
-    {
         [SimOption] public TowerRotation TowerOrder { get; set; }
         [SimOption] public bool IdleClockwise { get; set; } = true;
 
-        public 三星Logic(PluginHost host, SimPresetBase preset) : base(host, preset, 6)
+        public P53三星() : base(6)
         {
         }
 
         protected override SimTimeline BuildExercise()
         {
-            var timeline = new TowerRound(this, 0, TowerOrder, IdleClockwise).Build();
+            var timeline = new Round(this, 0, TowerOrder, IdleClockwise).Build();
             Finish(timeline, 29);
             return timeline;
         }
-    }
 
-    internal abstract partial class P5ExerciseLogic
-    {
-        protected sealed class TowerRound
+        internal sealed class Round
         {
             private static readonly StatusId[] TowerStatus =
             {
@@ -81,12 +66,12 @@ namespace Simulant.Content.U7b.Presets
             private static readonly ActionId[] EmptyTowerAction = { ActionId.三星_漏火塔, ActionId.三星_漏雷塔, ActionId.三星_漏冰塔 };
             private static readonly string[] TowerColors = { "火", "雷", "冰" };
 
-            private readonly P5ExerciseLogic _fight;
+            private readonly U7bPreset _fight;
             private readonly double _offset;
             private readonly TowerRotation _order;
             private readonly bool _idleClockwise;
 
-            internal TowerRound(P5ExerciseLogic fight, double offset, TowerRotation order, bool idleClockwise)
+            internal Round(U7bPreset fight, double offset, TowerRotation order, bool idleClockwise)
             {
                 _fight = fight;
                 _offset = offset;
@@ -124,12 +109,12 @@ namespace Simulant.Content.U7b.Presets
                         var elementIndex = color == 0 ? 0 : 3 - color;
                         var baseId = 2015294u + (uint)elementIndex;
                         var layout = 12327430u + (uint)(elementIndex * 3 + i % 3);
-                        towers[i] = _fight.EntityManager.SpawnEObj(new EventObjectSpawnSpec
+                        towers[i] = _fight.Arena.EntityManager.SpawnEObj(new EventObjectSpawnSpec
                         {
                             Index = (byte)i,
                             BaseId = baseId,
                             LayoutId = layout,
-                            EventId = _fight._host.ZoneService.ContentDirectorId,
+                            EventId = _fight.DirectorId,
                             Pos = new Vector3(positions[i], 0),
                             Heading = Heading(Center - positions[i]),
                             SharedTimelineState = 2,
@@ -169,7 +154,7 @@ namespace Simulant.Content.U7b.Presets
                     timeline.At(hit - 6.04, () =>
                     {
                         foreach (var index in active)
-                            _fight.EntityManager.PlayEObjAnimation(towers[index], 0x20, 0x10);
+                            _fight.Arena.EntityManager.PlayEObjAnimation(towers[index], 0x20, 0x10);
                     }, $"第 {round + 1} 轮三色塔发光");
                     if (round != 1)
                     {
@@ -204,9 +189,9 @@ namespace Simulant.Content.U7b.Presets
                                 {
                                     var actor = _fight.Helper(helper, positions[tower]);
                                     var action = result.Participants.Count == 0 ? EmptyTowerAction[color] : TowerAction[color];
-                                    actor.ExecuteActionEffect(action, actor, hitTargets: result.Participants.Count == 0 ? _fight.Party : result.HitActors,
+                                    actor.ExecuteActionEffect(action, actor, hitTargets: result.Participants.Count == 0 ? _fight.Arena.Party : result.HitActors,
                                         packetTargetCapacity: 8);
-                                    _fight.EntityManager.PlayEObjAnimation(towers[tower], 0x40, 1);
+                                    _fight.Arena.EntityManager.PlayEObjAnimation(towers[tower], 0x40, 1);
                                     foreach (var member in result.Participants)
                                     {
                                         member.Actor.SetStatus(TowerStatus[color], 20, 0, actor);
@@ -229,8 +214,8 @@ namespace Simulant.Content.U7b.Presets
                 timeline.At(27.1, () =>
                 {
                     foreach (var tower in towers)
-                        _fight.EntityManager.Delete(tower);
-                    foreach (var actor in _fight.Party)
+                        _fight.Arena.EntityManager.Delete(tower);
+                    foreach (var actor in _fight.Arena.Party)
                         foreach (var status in TowerStatus)
                             actor.RemoveStatus(status);
                 }, "移除三星塔与练习用元素易伤");
@@ -242,9 +227,17 @@ namespace Simulant.Content.U7b.Presets
                 foreach (var slot in AllSlots)
                 {
                     if (statusBySlot[slot] < TowerStatus.Length)
-                        _fight.Party[slot].SetStatus(TowerStatus[statusBySlot[slot]], 20, 0, _fight.Boss);
+                        _fight.Arena.Party[slot].SetStatus(TowerStatus[statusBySlot[slot]], 20, 0, _fight.Boss);
                 }
             }
         }
+    }
+
+    internal enum TowerRotation
+    {
+        Clockwise,
+        Counterclockwise,
+        FireLightningIce,
+        FireIceLightning
     }
 }

@@ -4,6 +4,7 @@ using Simulant.Core.Environment;
 using Simulant.Game.FFCS.Client.Game.Object;
 using Simulant.Simulation;
 using Simulant.Simulation.Options;
+using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
 using System;
 using System.Collections.Generic;
@@ -15,38 +16,27 @@ namespace Simulant.Content.S4b.Presets
     [PhaseSelectionOrder(10.1)]
     internal class 异三角 : SimPresetBase
     {
+        internal override SimScene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
+
         public override int TerritoryId { get; } = 755;
         public override string Name { get; } = "本体 异三角";
         public override string Author { get; } = "阿洛";
         public override DateTime LastUpdated { get; } = new DateTime(2026, 6, 1);
-        public override PhaseData Phase { get; } = O8s.本体P1;
+        public override PhaseData Phase { get; } = Scene.本体P1;
         public override int Level => 80;
-        public override Type SimLogicType { get; } = typeof(O8s_异三角Logic);
         public override string Description { get; } = "新玩具";
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            new ComboBoxOption<bool>(nameof(O8s_异三角Logic.VerifyEntranceMovement), "入场移动验证", false,
+            new ComboBoxOption<bool>(nameof(VerifyEntranceMovement), "入场移动验证", false,
                 new Map<bool>
             {
                 [false ] = "关闭", [true ] = "开启：移动到场中后施法"
             }),
         };
 
-    }
-
-    internal class O8s_异三角Logic : SimLogicBase
-    {
         [SimOption]
         internal bool VerifyEntranceMovement { get; set; }
-
-        public O8s_异三角Logic(PluginHost host, SimPresetBase preset) : base(host, preset)
-        {
-        }
-
-        protected override void OnStop()
-        {
-        }
 
         protected override void BuildTimeline(SimTimeline timeline)
         {
@@ -54,14 +44,7 @@ namespace Simulant.Content.S4b.Presets
                 .Select((triangle, i) => (new Triangle(triangle.X, triangle.Y, triangle.Direction, Random), (byte)(10 + i)))
                 .ToList();
 
-            timeline.At(0, () => EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec
-            {
-                BNpcBaseId = 8528,
-                BNpcNameId = 7131,
-                Level = 80,
-                Pos = VerifyEntranceMovement ? new Vector3(0, 12, 0) : Vector3.Zero,
-                Heading = (float)Math.PI,
-            }, boss =>
+            timeline.At(0, () => ((Scene)CurrentScene).PrepareKefka(VerifyEntranceMovement ? new Vector3(0, 12, 0) : Vector3.Zero, boss =>
             {
                 // 准备 3 秒后，以本体读条为机制时间轴的零点。
                 var mechanic = new SimTimeline();
@@ -69,7 +52,7 @@ namespace Simulant.Content.S4b.Presets
                 mechanic.At(3.2, () => StartTriangles(2), "第一组异三角");
                 mechanic.At(5.2, () => StartTriangles(2), "第二组异三角");
                 mechanic.At(7.2, () => StartTriangles(3), "第三组异三角");
-                mechanic.At(20, () => EntityManager.Delete(boss), "回收本体");
+                mechanic.At(20, () => CurrentScene.EntityManager.Delete(boss), "回收本体");
 
                 if (VerifyEntranceMovement)
                     boss.MoveNetworkTo(Vector2.Zero, speedParam: 30,
@@ -90,16 +73,20 @@ namespace Simulant.Content.S4b.Presets
         private SimTimeline SingleTriangleTimeline()
         {
             (Triangle triangle, byte index) = GetRandomTriangleFromList();
-            var eobj = EntityManager.SpawnEObj(triangle.CreateSpawnSpec(index));
+            var eobj = CurrentScene.EntityManager.SpawnEObj(triangle.CreateSpawnSpec(index));
             var timeline = new SimTimeline();
-            timeline.At(1.1, () => EntityManager.PlayEObjAnimation(eobj, 0, 0x20), "异三角出现");
-            timeline.At(2.6, () => EntityManager.PlayEObjAnimation(eobj, 0, 0x80), "异三角旋转");
-            timeline.At(9.6, () => EntityManager.PlayEObjAnimation(eobj, 0, 0x8), "异三角消失");
+            timeline.At(1.1, () => CurrentScene.EntityManager.PlayEObjAnimation(eobj, 0, 0x20), "异三角出现");
+            timeline.At(2.6, () => CurrentScene.EntityManager.PlayEObjAnimation(eobj, 0, 0x80), "异三角旋转");
+            timeline.At(9.6, () => CurrentScene.EntityManager.PlayEObjAnimation(eobj, 0, 0x8), "异三角消失");
 
             timeline.At(9.7, () =>
             {
                 foreach (var pos in triangle.ResolveAbilityPos())
-                    DummyExecute(pos, 0f, ActionId.异三角_爆炸, 3f); // 实际爆炸的圆形 AoE
+                    CurrentScene.Dummy(pos, 0, actor =>
+                    {
+                        actor.Execute(ActionId.异三角_爆炸);
+                        Scheduler.ScheduleAfter(3, () => CurrentScene.EntityManager.Delete(actor), "回收技能假人");
+                    });
             }, "异三角爆炸");
 
             return timeline;
@@ -183,6 +170,5 @@ namespace Simulant.Content.S4b.Presets
                 };
             }
         }
-
     }
 }

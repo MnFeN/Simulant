@@ -1,3 +1,4 @@
+using Simulant.Content.U6a.Abilities;
 using Simulant.Core;
 using Simulant.Core.Environment;
 using Simulant.Simulation;
@@ -13,21 +14,17 @@ using System.Numerics;
 namespace Simulant.Content.U6a.Presets
 {
     [PhaseSelectionOrder(7.3)]
-    internal sealed class P73十亿核爆剑 : P7Preset
+    internal sealed class P73十亿核爆剑 : U6aPreset
     {
         public override string Name => "P7-3 十亿核爆剑（核爆）";
         public override string Description => "练习钢铁或月环与三轮距离衰减，之后接两次三剑一体。";
-        public override Type SimLogicType => typeof(十亿核爆剑Logic);
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             PlayerOption(),
             BaitOrderOption()
         };
-    }
 
-    internal sealed class 十亿核爆剑Logic : P7ExerciseLogic
-    {
-        public 十亿核爆剑Logic(PluginHost host, SimPresetBase preset) : base(host, preset, 4)
+        public P73十亿核爆剑() : base(4)
         {
         }
 
@@ -35,23 +32,20 @@ namespace Simulant.Content.U6a.Presets
         {
             const double start = 3;
             var timeline = new SimTimeline();
-            timeline.At(start, () => Play(new GigaflareRound(this, start, 1, MainTankDirection).Build()), "第 1 轮十亿核爆剑");
-            AddTrinity(timeline, 2, 30.19);
+            timeline.At(start, () => Play(new Round(this, start, 1, MainTankDirection).Build()), "第 1 轮十亿核爆剑");
+            Trinity.Add(timeline, 2, 30.19);
             Finish(timeline, 36);
             return timeline;
         }
-    }
 
-    internal abstract partial class P7ExerciseLogic
-    {
-        protected sealed class GigaflareRound
+        internal sealed class Round
         {
-            private readonly P7ExerciseLogic _fight;
+            private readonly U6aPreset _fight;
             private readonly double _offset;
             private readonly int _occurrence;
             private readonly Vector2 _front;
 
-            internal GigaflareRound(P7ExerciseLogic fight, double offset, int occurrence, Vector2 front)
+            internal Round(U6aPreset fight, double offset, int occurrence, Vector2 front)
             {
                 _fight = fight;
                 _offset = offset;
@@ -62,15 +56,15 @@ namespace Simulant.Content.U6a.Presets
             internal SimTimeline Build()
             {
                 var timeline = new SimTimeline();
-                var ice = _fight.Ice();
+                var ice = _fight.Random.Next(2) == 0;
                 var turn = _fight.Random.Next(2) == 0 ? -1 : 1;
-                var centers = TowerCenters(_front);
+                var centers = P72死亡轮回剑.TowerCenters(_front);
                 var first = _fight.Random.Next(centers.Length);
                 var name = $"第 {_occurrence} 轮十亿核爆剑";
                 var actions = new[] { ActionId.十亿核爆剑_第一击, ActionId.十亿核爆剑_第二击, ActionId.十亿核爆剑_第三击 };
                 timeline.At(0, () => _fight.CastBoss(ActionId.十亿核爆剑_读条, 7.7f, _front), name + "本体读条");
                 timeline.At(7.96, () => _fight.BossEffect(ActionId.十亿核爆剑_读条, _front), name + "读条结算");
-                _fight.InOut(timeline, 0.933, 9.12, ice, _front, name);
+                阿斯卡隆冰焰.Add(timeline, _fight, 0.933, 9.12, ice, _front, name);
                 for (var i = 0; i < 3; i++)
                 {
                     var round = i;
@@ -90,7 +84,7 @@ namespace Simulant.Content.U6a.Presets
                     }, name + $"远离第 {round + 1} 颗核爆");
                     timeline.At(hit, () =>
                     {
-                        var snapshot = PartySnapshot.Capture(_fight.Party);
+                        var snapshot = PartySnapshot.Capture(_fight.Arena.Party);
                         _fight.PointEffect(helper, cast, impact, snapshot.Members.Select(member => member.Actor));
                         // 宝宝椅以距核爆中心 21 米作为衰减后伤害的常数段。
                         var unsafeArea = ActionArea.Circle(21);

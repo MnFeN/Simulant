@@ -1,3 +1,4 @@
+using Simulant.Content.U7b.Abilities;
 using Simulant.Core;
 using Simulant.Core.Environment;
 using Simulant.Simulation;
@@ -11,10 +12,9 @@ using System.Collections.Generic;
 namespace Simulant.Content.U7b.Presets
 {
     [PhaseSelectionOrder(5.9)]
-    internal sealed class P5完整 : P5Preset
+    internal sealed class P5完整 : U7bPreset
     {
         public override string Name => "P5 完整阶段";
-        public override Type SimLogicType => typeof(P5完整Logic);
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             PlayerOption(),
@@ -22,15 +22,12 @@ namespace Simulant.Content.U7b.Presets
             P53三星.TowerOrderOption(),
             P53三星.IdleClockwiseOption(),
             P54混沌末世.AuxiliaryLinesOption(),
-            P54混沌末世.ExaflareOrderOption(nameof(P5完整Logic.LeftExaFlareOrder), "左上"),
-            P54混沌末世.ExaflareOrderOption(nameof(P5完整Logic.RightExaFlareOrder), "右上")
+            P54混沌末世.ExaflareOrderOption(nameof(LeftExaFlareOrder), "左上"),
+            P54混沌末世.ExaflareOrderOption(nameof(RightExaFlareOrder), "右上")
         };
-    }
 
-    internal sealed class P5完整Logic : P5ExerciseLogic
-    {
         private static readonly SimHealthTrack HealthTrack = new SimHealthTrack(
-            (0, BossMaxHp), (9.921, 54_248_910), (19.953, 51_193_373), (29.928, 48_461_318),
+            (0, Scene.BossMaxHp), (9.921, 54_248_910), (19.953, 51_193_373), (29.928, 48_461_318),
             (39.655, 45_859_301), (49.311, 43_800_640), (59.952, 41_377_109), (69.707, 39_398_192),
             (79.844, 37_047_158), (89.722, 33_045_581), (99.832, 30_441_928), (109.962, 27_500_080),
             (119.747, 25_258_514), (129.916, 23_252_548), (139.867, 21_189_049), (149.902, 18_172_703),
@@ -44,7 +41,7 @@ namespace Simulant.Content.U7b.Presets
         [SimOption] public ExaFlareOrder RightExaFlareOrder { get; set; }
         [SimOption] public bool EnableAuxiliaryLines { get; set; }
 
-        public P5完整Logic(PluginHost host, SimPresetBase preset) : base(host, preset, 12)
+        public P5完整() : base(12)
         {
         }
 
@@ -55,22 +52,22 @@ namespace Simulant.Content.U7b.Presets
 
             // 以本体可选中为零点。间隔取 CN7.58 过本回放和 11 月 17 日 ACT 日志。
             BuildUltima(timeline, 3.13);
-            AddRoleStacks(timeline, new[] { 13.08, 16.25, 19.37 }, 0);
+            魔击.Add(timeline, this, new[] { 13.08, 16.25, 19.37 }, 0);
             const double flood = 19.69;
-            timeline.At(flood, BuildFlood(flood));
+            timeline.At(flood, P51洪水.BuildFlood(this, flood));
             AddOrchestra(32.87, 0);
-            AddRoleStacks(timeline, new[] { 50.07, 53.20 }, 1, invulnerableTank: true);
+            魔击.Add(timeline, this, new[] { 50.07, 53.20 }, 1, invulnerableTank: true);
             const double towers = 54.63;
-            timeline.At(towers, new TowerRound(this, towers, TowerOrder, IdleClockwise).Build());
+            timeline.At(towers, new P53三星.Round(this, towers, TowerOrder, IdleClockwise).Build());
             BuildUltima(timeline, 85.09);
-            AddRoleStacks(timeline, new[] { 95.02, 98.18 }, 1);
+            魔击.Add(timeline, this, new[] { 95.02, 98.18 }, 1);
             const double exaflares = 99.61;
-            timeline.At(exaflares, new ExaflareRound(this, exaflares, LeftExaFlareOrder, RightExaFlareOrder,
+            timeline.At(exaflares, new P54混沌末世.Round(this, exaflares, LeftExaFlareOrder, RightExaFlareOrder,
                 EnableAuxiliaryLines).Build());
             AddOrchestra(124.93, 1);
-            AddRoleStacks(timeline, new[] { 142.09, 145.22, 148.35 }, 0, invulnerableTank: true);
+            魔击.Add(timeline, this, new[] { 142.09, 145.22, 148.35 }, 0, invulnerableTank: true);
             const double forsaken = 149.68;
-            timeline.At(forsaken, new ForsakenRound(this, forsaken, completePhase: true).Build());
+            timeline.At(forsaken, new P55遗弃末世.Round(this, forsaken, completePhase: true).Build());
             timeline.At(194.25, () => CastBoss(ActionId.遗弃末点, 25.7f), "遗弃末点读条");
             timeline.At(212.913, () =>
             {
@@ -79,13 +76,13 @@ namespace Simulant.Content.U7b.Presets
                 Boss.ActorControl(ActorControlCategory.DeathAnimation);
                 Boss.ActorControl(ActorControlCategory.SetStatus, 2);
                 Boss.SetTargetable(false);
-                EntityManager.SetCombatTarget(null);
+                Arena.EntityManager.SetCombatTarget(null);
             }, "完成阶段，凯夫卡倒下");
             Finish(timeline, 214.3);
             return timeline;
 
             void AddOrchestra(double offset, int opener)
-                => timeline.At(offset, new OrchestraRound(this, offset, Spread, opener).Build());
+                => timeline.At(offset, new P52癫狂交响曲.Round(this, offset, Spread, opener).Build());
         }
 
         private void BuildUltima(SimTimeline timeline, double start)
@@ -95,7 +92,7 @@ namespace Simulant.Content.U7b.Presets
             timeline.Repeat(start + 5.1, 0.7, 4, hit =>
             {
                 var caster = Helper(hit, Center, Boss.Heading);
-                caster.ExecuteActionEffect(ActionId.连续究极_结算, caster, hitTargets: Party, packetTargetCapacity: 8);
+                caster.ExecuteActionEffect(ActionId.连续究极_结算, caster, hitTargets: Arena.Party, packetTargetCapacity: 8);
             }, "连续究极结算");
         }
     }

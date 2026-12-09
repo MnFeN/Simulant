@@ -24,12 +24,11 @@ namespace Simulant.Simulation.Runtime
         }
 
         private readonly PluginHost _host;
-        private readonly SimLogicBase _logic;
+        private SimPresetBase _run;
         private readonly SimEntityManager _entityManager;
         private readonly SimPresetBase _preset;
         private readonly object _lifecycleLock = new object();
         private SimScheduler _scheduler;
-        private int _cleanupRequired;
         private int _failureRetained;
         private volatile bool _waymarksPendingCleanup;
         private volatile IReadOnlyList<ushort?> _initialMapEffects;
@@ -53,12 +52,7 @@ namespace Simulant.Simulation.Runtime
         internal SimSession(PluginHost host, SimPresetBase preset, int? randomSeed = null)
         {
             _host = host ?? throw new ArgumentNullException(nameof(host));
-            _preset = preset;
-            _ = preset ?? throw new ArgumentNullException(nameof(preset));
-            _ = preset.SimLogicType ?? throw new NullReferenceException($"{preset.GetType().Name} 预设类型未定义 SimLogicType，或 SimLogicType 为 null。");
-
-            if (!typeof(SimLogicBase).IsAssignableFrom(preset.SimLogicType))
-                throw new InvalidOperationException($"{preset.GetType().Name} 预设的逻辑类型 {preset.SimLogicType.Name} 不继承自 SimLogicBase。");
+            _preset = preset ?? throw new ArgumentNullException(nameof(preset));
 
             _entityManager = new SimEntityManager(_host.EntitySpawner,
                 ex => _host.LogError("清理模拟实体失败：" + ex))
@@ -68,17 +62,16 @@ namespace Simulant.Simulation.Runtime
             };
 
             RandomSeed = randomSeed ?? (BitConverter.ToInt32(Guid.NewGuid().ToByteArray(), 0) & int.MaxValue);
-            _logic = (SimLogicBase)Activator.CreateInstance(preset.SimLogicType, _host, preset);
-            _logic.EntityManager = _entityManager;
-            _logic.FinishTimeline = () =>
-            {
-                if (Volatile.Read(ref _failureRetained) != 0)
-                    return;
+        }
 
-                _scheduler.Cancel();
-                // 自然收尾时保留场地标点，显式停止时再清除并发送重开通知。
-                Cleanup(clearWaymarks: false);
-            };
+        private void FinishTimeline()
+        {
+            if (Volatile.Read(ref _failureRetained) != 0)
+                return;
+
+            _scheduler.Cancel();
+            // 自然收尾时保留场地标点，显式停止时再清除并发送重开通知。
+            Cleanup(clearWaymarks: false);
         }
 
         public void Start()
@@ -114,14 +107,15 @@ namespace Simulant.Simulation.Runtime
                     // 假队员的轮询读盘与技能间隔不影响机制随机序列。
                     var random = new Random(RandomSeed);
                     _entityManager.BehaviorRandom = new Random(random.Next());
-                    _logic.Random = random;
+                    _run = _preset.CreateRun(_host);
+                    _run.FinishTimeline = FinishTimeline;
+                    _run.Random = random;
                     _entityManager.Scheduler = _scheduler;
-                    _logic.Scheduler = _scheduler;
-                    Interlocked.Exchange(ref _cleanupRequired, 1);
+                    _run.Scheduler = _scheduler;
                     // 行为来自插件全局配置；每次模拟取独立快照，不受窗口编辑或预设切换影响。
                     _entityManager.PlayerBehavior = _host.Configuration.SimulatedParty.Copy();
                     _entityManager.SelfJudgementAdvance = _host.Configuration.SimLatency;
-                    _logic.Prepare();
+                    _run.Prepare(_entityManager);
 
                     _initialMapEffects = _preset.InitialMapEffects;
                     _nextMapEffectToRestore = 0;
@@ -137,7 +131,7 @@ namespace Simulant.Simulation.Runtime
                         GameMarkers.PlaceWaymarks(waymarks);
                     }
 
-                    _scheduler.Schedule(0, _logic.Start, "初始化模拟");
+                    _scheduler.Schedule(0, _run.Start, "初始化模拟");
                     _directorId = _host.ZoneService?.ContentDirectorId ?? 0;
                     _host.PlayerActions.BeginSimulation(_entityManager, checked((byte)_preset.Level));
                     _host.PlayerActions.ResetCooldowns();
@@ -299,8 +293,19 @@ namespace Simulant.Simulation.Runtime
 
             try
             {
-                if (Interlocked.Exchange(ref _cleanupRequired, 0) != 0)
-                    _logic.Stop();
+                var run = Interlocked.Exchange(ref _run, null);
+                if (run != null)
+                {
+                    try
+                    {
+                        run.Stop();
+                    }
+                    finally
+                    {
+                        _entityManager.Clear();
+                    }
+                    _host.LogSim("模拟已停止。");
+                }
                 else if (_entityManager.HasPendingCleanup)
                     _entityManager.Clear();
             }

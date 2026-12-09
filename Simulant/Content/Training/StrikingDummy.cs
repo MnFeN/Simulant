@@ -25,13 +25,12 @@ namespace Simulant.Content.Training
         public override DateTime LastUpdated => new DateTime(2026, 12, 4);
         public override PhaseData Phase => PhaseData.TerritoryDefaults;
         public override int Level => 100;
-        public override Type SimLogicType => typeof(StrikingDummyLogic);
         public override string Description => "用于测试战斗循环";
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            new CheckBoxOption(nameof(StrikingDummyLogic.FollowPlayer), "跟随玩家", false),
-            new ComboBoxOption<int>(nameof(StrikingDummyLogic.SheepCount), "羊的数量", 1, new Map<int>
+            new CheckBoxOption(nameof(FollowPlayer), "跟随玩家", false),
+            new ComboBoxOption<int>(nameof(SheepCount), "羊的数量", 1, new Map<int>
             {
                 [1] = "1 只",
                 [2] = "2 只",
@@ -40,10 +39,7 @@ namespace Simulant.Content.Training
                 [25] = "你不要过来啊"
             })
         };
-    }
 
-    internal sealed class StrikingDummyLogic : SimLogicBase
-    {
         private const uint SheepBaseId = 18344;
         private const uint SheepNameId = 13832;
         private const uint SheepMaxHp = 2_835_798;
@@ -59,29 +55,25 @@ namespace Simulant.Content.Training
         [SimOption] public bool FollowPlayer { get; set; }
         [SimOption] public int SheepCount { get; set; }
 
-        public StrikingDummyLogic(PluginHost host, SimPresetBase preset) : base(host, preset)
-        {
-        }
-
         protected override void BuildTimeline(SimTimeline timeline)
             => timeline.At(0, SpawnSheep, "生成羊");
 
         private void SpawnSheep()
         {
-            var player = EntityManager.Attach(_host.EntityProvider.GetMyself());
-            Party.Add(player);
-            EntityManager.EnterCombatOnHostileAction = true;
+            CurrentScene.PrepareSoloParty();
+            var player = CurrentScene.Party[0];
+            CurrentScene.EntityManager.EnterCombatOnHostileAction = true;
             var playerPosition = player.Pos;
             var offsets = GetSheepOffsets().ToArray();
             var sheep = new List<(SimActor Actor, double? AttackAt)>(offsets.Length);
-            var allReady = WhenAllActorsReady(offsets.Length, () => CheckAttacks(player, sheep));
+            var allReady = SimScene.WhenAllActorsReady(offsets.Length, () => CheckAttacks(player, sheep));
             var followMode = FollowPlayer ? EnmityFollowMode.MoveAndFace : EnmityFollowMode.FacingOnly;
 
             foreach (var offset in offsets)
             {
                 var position = Center + offset;
                 var direction = playerPosition - position;
-                EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec
+                CurrentScene.EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec
                 {
                     BNpcBaseId = SheepBaseId,
                     BNpcNameId = SheepNameId,
@@ -92,7 +84,7 @@ namespace Simulant.Content.Training
                 }, actor =>
                 {
                     actor.Entity.HitboxRadius = SheepHitboxRadius;
-                    EntityManager.SetPartyEnmity(actor, alsoSetCombatTarget: false, 100);
+                    CurrentScene.EntityManager.SetPartyEnmity(actor, alsoSetCombatTarget: false, 100);
                     actor.FollowTopEnmity = followMode;
                     sheep.Add((actor, null));
                     allReady();
@@ -176,7 +168,7 @@ namespace Simulant.Content.Training
             var damage = player.Entity.HP / 50;
             var effects = new List<ActionEffect>(1);
             PlayerActionRules.AddDamage(effects, SheepAutoAttack, weaponAttackType: 3, amount: damage);
-            EntityManager.ResolveActionResults(sheep.Entity, null, player.Entity, SheepAutoAttack,
+            CurrentScene.EntityManager.ResolveActionResults(sheep.Entity, null, player.Entity, SheepAutoAttack,
                 new[] { (player.Entity, effects) }, animationLockOverride: 0.1f);
             player.TakeDamage(damage);
         }

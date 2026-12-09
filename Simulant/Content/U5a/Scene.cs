@@ -1,9 +1,16 @@
-﻿using Simulant.Core.Environment;
+﻿using Simulant.Core.Entity;
+using Simulant.Core.Environment;
+using Simulant.Core;
+using Simulant.Simulation.Runtime;
+using Simulant.Simulation;
+using System.Numerics;
+using System;
 
 namespace Simulant.Content.U5a
 {
+    /// <summary>绝亚历山大的阶段定义与本轮首领准备。</summary>
     [SimTerritory(887)]
-    public static class U5a
+    public sealed class Scene : SimScene
     {
         public static readonly WaymarkLayout Waymarks = WaymarkLayout.Center(100, 100, 0)
             .At("A", 0, -13.75)
@@ -26,7 +33,7 @@ namespace Simulant.Content.U5a
         [PhaseSelectionOrder(4)]
         public static readonly PhaseData P4;
 
-        static U5a()
+        static Scene()
         {
 
             // MapEffects:
@@ -74,5 +81,19 @@ namespace Simulant.Content.U5a
             }
             );
         }
+
+        internal Scene(PluginHost host, SimEntityManager entities) : base(host, entities)
+        {
+        }
+
+        internal void PrepareAlexander(Action<SimActor> ready)
+            => EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec
+            { // 提供的国服回放中，完美亚历山大的本体参数。
+                BNpcBaseId = 11349,
+                BNpcNameId = 9042,
+                Level = 80,
+                Pos = new Vector3(100, 100, 0),
+                Heading = (float)Math.PI,
+            }, ready);
     }
 }

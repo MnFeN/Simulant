@@ -1,44 +1,48 @@
 using Simulant.Content.U7a.Abilities;
 using Simulant.Content.U7a.Entities;
-using Simulant.Core;
 using Simulant.Core.Entity;
 using Simulant.Core.Environment;
-using Simulant.Game;
+using Simulant.Core;
+using Simulant.Game.Data;
 using Simulant.Game.FFCS.Client.Game.UI;
-using Simulant.Simulation;
+using Simulant.Game;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Mechanics;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
-using System;
+using Simulant.Simulation;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System;
 
 namespace Simulant.Content.U7a.Presets
 {
     /// <summary>绝伊甸练习共用的小队、场景和判定演出；机制各自定义选项、解法与时间轴。</summary>
-    internal abstract class U7aExerciseLogic : SimLogicBase
+    internal abstract class U7aPreset : SimPresetBase
     {
+        public sealed override int TerritoryId => 1238;
+        public sealed override int Level => 100;
+        public override WaymarkLayout Waymarks => Scene.Waymarks;
+
+        protected const StatusId MagicVulnerability = StatusId.魔法受伤加重;
+        protected const StatusId DamageDown = StatusId.伤害降低;
         protected const ushort SpiritTakerKnockbackRow = 173;
-        protected static readonly Vector2 Center = new Vector2(100, 100);
+        protected static Vector2 Center => Scene.Center;
         protected static readonly string[] Roles = { "MT", "ST", "H1", "H2", "D1", "D2", "D3", "D4" };
-        protected readonly SimActor[] Helpers;
-        protected SimActor Oracle;
-        protected SimActor Shiva;
-        protected SimActor Wyrm;
-        protected 未来的碎片 Crystal;
-        protected double Origin;
-        protected double Now => Scheduler.ElapsedSeconds - Origin;
-        protected int Self => Solo ? 0 : (int)PlayerSlot - 1;
-        protected virtual bool Solo => false;
+        internal readonly SimActor[] Helpers;
+        internal override SimScene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
+        internal Scene Eden => (Scene)CurrentScene;
+        protected SimActor Boss { get; private set; }
+        protected SimActor Shiva => Eden.Shiva;
+        protected SimActor Wyrm => Eden.Wyrm;
+        protected 未来的碎片 Crystal => Eden.Crystal;
+        internal double Origin;
+        internal double Now => Scheduler.ElapsedSeconds - Origin;
+        internal int Self => Solo ? 0 : (int)PlayerSlot - 1;
+        internal virtual bool Solo => false;
         protected virtual bool IsP4 => false;
-        protected virtual uint BossBaseId => IsP4 ? 17835u : 17831u;
-        protected virtual uint BossNameId => 9832;
-        protected virtual uint BossLayoutId => 0;
-        protected virtual ushort? BossModel => null;
-        protected virtual uint? BossMaxHp => null;
-        protected virtual uint HelperNameId => 0;
+        protected uint HelperNameId { get; }
         protected virtual double OpeningAdvance => 0;
         protected virtual double OpeningLeadIn => 0;
         private readonly HashSet<int> _marked = new HashSet<int>();
@@ -50,8 +54,9 @@ namespace Simulant.Content.U7a.Presets
         [SimOption(Optional = true)]
         public ExerciseRole PlayerSlot { get; set; } = ExerciseRole.MT;
 
-        protected U7aExerciseLogic(PluginHost host, SimPresetBase preset, int helperCount = 11) : base(host, preset)
+        protected U7aPreset(int helperCount = 11, uint helperNameId = 0)
         {
+            HelperNameId = helperNameId;
             Helpers = new SimActor[helperCount];
         }
 
@@ -60,35 +65,25 @@ namespace Simulant.Content.U7a.Presets
             _marked.Clear();
             _failedSelf = false;
             _complete = false;
-            PreparePlan();
+            PrepareExercise();
             timeline.At(0, () =>
             {
                 if (Solo)
                 {
-                    Party.Add(EntityManager.Attach(_host.EntityProvider.GetMyself()));
+                    CurrentScene.PrepareSoloParty();
                     PrepareScene();
                 }
                 else
-                    GeneratePartyMembers((int)PlayerSlot, PrepareScene);
+                    Eden.GeneratePartyMembers((int)PlayerSlot, PrepareScene);
             }, "准备模拟小队和场景");
         }
 
-        protected virtual void PreparePlan()
+        protected virtual void PrepareExercise()
         {
         }
 
         protected abstract SimTimeline BuildExercise();
         protected virtual SimPosition InitialPartyPosition(int slot) => Spot(Center, 5);
-        protected virtual Vector2 InitialBossPosition => IsP4 ? Center + new Vector2(0, 5) : Center;
-        protected virtual float InitialBossHeading => (float)Math.PI;
-        protected virtual void ConfigureBossSpawn(NetworkNpcSpawnSpec spec)
-        {
-        }
-
-        protected virtual void OnBossSpawned()
-        {
-        }
-
         protected virtual void PrepareAdditionalActors(Action ready) => ready();
         protected virtual void SchedulePrelude()
         {
@@ -96,64 +91,30 @@ namespace Simulant.Content.U7a.Presets
 
         private void PrepareScene()
         {
-            for (var slot = 0; !Solo && slot < Party.Count; slot++)
+            for (var slot = 0; !Solo && slot < Eden.Party.Count; slot++)
             {
-                Party[slot].Pos = InitialPartyPosition(slot).Sample(Random);
-                Party[slot].Heading = (float)Math.PI;
+                Eden.Party[slot].Pos = InitialPartyPosition(slot).Sample(Random);
+                Eden.Party[slot].Heading = (float)Math.PI;
             }
 
-            var actorReady = WhenAllActorsReady(Helpers.Length + (IsP4 ? 6 : 1), () =>
+            var actorReady = SimScene.WhenAllActorsReady(Helpers.Length + 1, () =>
                 PrepareAdditionalActors(() => Scheduler.ScheduleAfter(2, BeginExercise, "场景就绪后开始机制")));
-
-            void Spawn(uint id, uint name, Vector2 position, Action<SimActor> accept, ushort? model = null, uint layout = 0,
-                uint? maxHp = null, float heading = (float)Math.PI, Action<NetworkNpcSpawnSpec> configure = null)
+            PrepareBosses(actor =>
             {
-                var spec = new NetworkNpcSpawnSpec
-                {
-                    BNpcBaseId = id,
-                    BNpcNameId = name,
-                    ModelCharaId = model,
-                    LayoutId = id == 17831 ? 0xA55BFFu : id == 17833 ? 0xA55C01u : id == 17835 ? 0xA55C02u : id == 17839 ? 0xA55C06u : layout,
-                    Pos = new Vector3(position, 0),
-                    Heading = heading,
-                    Level = 100
-                };
-                if (maxHp.HasValue)
-                    spec.MaxHealthPoints = maxHp.Value;
-                configure?.Invoke(spec);
-
-                EntityManager.SpawnNetworkBNpc(spec, actor =>
-                {
-                    accept(actor);
-                    actorReady();
-                });
-            }
-
-            Spawn(BossBaseId, BossNameId, InitialBossPosition, actor =>
-            {
-                Oracle = actor;
-                OnBossSpawned();
-            }, BossModel, BossLayoutId, BossMaxHp, InitialBossHeading, ConfigureBossSpawn);
-            if (IsP4)
-            {
-                Spawn(17833, 12809, Center, actor => Shiva = actor, model: 4376);
-                Spawn(17834, 9324, Center, actor =>
-                {
-                    Wyrm = actor;
-                    actor.SetTargetable(false);
-                });
-                未来的碎片.Spawn(EntityManager, Scheduler,
-                    actor => Crystal = new 未来的碎片(actor, (slot, animation) => Map(slot, animation)), actorReady, health: 201481);
-            }
-
-            SpawnHelpers(Helpers, new Vector3(Center, 0), actorReady, HelperNameId);
+                Boss = actor;
+                actorReady();
+            });
+            Eden.SpawnHelpers(Helpers, new Vector3(Center, 0), actorReady, HelperNameId);
         }
+
+        /// <summary>准备本段开场的首领。所需实体全部就绪后，将主首领交给 ready。</summary>
+        protected abstract void PrepareBosses(Action<SimActor> ready);
 
         private void BeginExercise()
         {
             var start = Scheduler.ElapsedSeconds;
             Origin = start + OpeningLeadIn - OpeningAdvance;
-            EntityManager.SetCombatTarget(Shiva ?? Oracle);
+            Eden.EntityManager.SetCombatTarget(IsP4 ? Shiva : Boss);
             if (IsP4)
                 Map(0x2E, 2);
             if (!Solo)
@@ -162,28 +123,28 @@ namespace Simulant.Content.U7a.Presets
             Scheduler.PlayAt(BuildExercise(), Origin, notBefore: start);
         }
 
-        protected static Vector2 Direction(double angle) => new Vector2((float)Math.Sin(angle), (float)Math.Cos(angle));
-        protected static float Heading(Vector2 direction) => (float)Math.Atan2(direction.X, direction.Y);
+        internal static Vector2 Direction(double angle) => new Vector2((float)Math.Sin(angle), (float)Math.Cos(angle));
+        internal static float Heading(Vector2 direction) => (float)Math.Atan2(direction.X, direction.Y);
         protected static SimPosition Spot(Vector2 position, float radius = 0.8f) => SimPosition.Ellipse(position, radius);
 
-        protected void Move(int slot, SimPosition position, double arrive, double hold, bool urgent = false, bool gapClose = false)
+        internal void Move(int slot, SimPosition position, double arrive, double hold, bool urgent = false, bool gapClose = false)
         {
             if (slot != Self)
-                Party[slot].MoveForMechanic(position, Origin + arrive, Origin + hold, urgent, gapClose: gapClose);
+                Eden.Party[slot].MoveForMechanic(position, Origin + arrive, Origin + hold, urgent, gapClose: gapClose);
         }
 
-        protected void MoveAll(Func<int, SimPosition> destination, double arrive, double hold, bool urgent = false, bool gapClose = false)
+        internal void MoveAll(Func<int, SimPosition> destination, double arrive, double hold, bool urgent = false, bool gapClose = false)
         {
             for (var slot = 0; slot < 8; slot++)
                 Move(slot, destination(slot), arrive, hold, urgent, gapClose);
         }
 
         protected void Status(int slot, StatusId status, float seconds, ushort param = 0)
-            => Party[slot].SetStatus(status, seconds, param, Oracle);
+            => Eden.Party[slot].SetStatus(status, seconds, param, Boss);
 
-        protected void ClearStatus(int slot, StatusId status) => Party[slot].RemoveStatus(status);
+        protected void ClearStatus(int slot, StatusId status) => Eden.Party[slot].RemoveStatus(status);
 
-        protected void Icon(int slot, uint icon) => Party[slot].ActorControl(ActorControlCategory.TargetIcon, icon, Party[slot].Id);
+        protected void Icon(int slot, uint icon) => Eden.Party[slot].ActorControl(ActorControlCategory.TargetIcon, icon, Eden.Party[slot].Id);
 
         protected void ApplyDelayedDarkWater(int slot, float duration, float markerDuration)
         {
@@ -204,7 +165,7 @@ namespace Simulant.Content.U7a.Presets
             if (_partyMarks.Count == 0)
                 _partyMarksWorld = _host.WorldGeneration;
             _partyMarks.Add(markType);
-            EntityManager.Mark(markType, Party[slot].Id);
+            Eden.EntityManager.Mark(markType, Eden.Party[slot].Id);
         }
 
         protected void ClearPartyMarks()
@@ -219,7 +180,7 @@ namespace Simulant.Content.U7a.Presets
             foreach (var markType in _partyMarks.ToArray())
                 try
                 {
-                    EntityManager.Mark(markType, SimCombatLog.NoTarget);
+                    Eden.EntityManager.Mark(markType, SimCombatLog.NoTarget);
                     _partyMarks.Remove(markType);
                 }
                 catch (Exception ex)
@@ -230,7 +191,7 @@ namespace Simulant.Content.U7a.Presets
                 throw new AggregateException("清除小队头标失败。", failures);
         }
 
-        protected SimActor Helper(int index, Vector2 position, float heading = 0)
+        internal SimActor Helper(int index, Vector2 position, float heading = 0)
         {
             var actor = Helpers[index];
             // 辅助施法者只承载瞬时特效；原生瞬移同步位置和显示朝向，不能等插值移动后再播放。
@@ -246,11 +207,14 @@ namespace Simulant.Content.U7a.Presets
         }
 
         protected void TargetEffect(int helper, ActionId action, int target, IEnumerable<SimActor> hitTargets = null)
-            => Helper(helper, Party[target].Pos).ExecuteActionEffect(action, Party[target], hitTargets: hitTargets);
+            => Helper(helper, Eden.Party[target].Pos).ExecuteActionEffect(action, Eden.Party[target], hitTargets: hitTargets);
 
-        protected void Run(SimMechanic mechanic) => EntityManager.RunMechanic(mechanic);
+        internal void GroundEffect(int helper, ActionId action, Vector2 position, IEnumerable<SimActor> hit = null, float duration = 2.1f)
+            => Helper(helper, position).ExecuteActionEffectAt(action, new Vector3(position, -0.0153f), 0, duration, hit, 8);
 
-        protected void Run(IEnumerable<SimMechanic> mechanics)
+        internal void Run(SimMechanic mechanic) => Eden.EntityManager.RunMechanic(mechanic);
+
+        internal void Run(IEnumerable<SimMechanic> mechanics)
         {
             var group = mechanics as IReadOnlyList<SimMechanic> ?? mechanics.ToArray();
             if (group.Count != 0)
@@ -269,7 +233,7 @@ namespace Simulant.Content.U7a.Presets
                     if (helper.HasValue)
                         PointEffect(helper.Value, action, center, heading, result.HitActors);
                     else
-                        Dummy(new Vector3(center, 0), heading,
+                        Eden.Dummy(new Vector3(center, 0), heading,
                             actor => actor.ExecuteActionEffectAt(action, new Vector3(center, 0), heading, hitTargets: result.HitActors));
                 },
                 Failed = result => Report(MechanicError.Fixed(name, Array.Empty<int>(), result.Participants.Select(p => p.Slot))
@@ -277,7 +241,7 @@ namespace Simulant.Content.U7a.Presets
             };
 
         protected AreaMechanic DarkWaterStack(string name, int target, IEnumerable<int> expected)
-            => WithStackEffects(黑暗狂水.CreateStack(EntityManager, name, target, expected),
+            => WithStackEffects(黑暗狂水.CreateStack(Eden.EntityManager, name, target, expected),
                 ActionId.黑暗狂水_分摊, target, expected);
 
         protected AreaMechanic Stack(string name, int target, int minimum, IEnumerable<int> expected, ActionId action)
@@ -293,7 +257,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 TargetEffect(target, action, target, result.HitActors);
                 if (action == ActionId.黑暗狂水_分摊 || action == ActionId.黑暗神圣)
-                    死亡刻印.ApplyIfUnderfilled(result, stack.RequiredPlayers ?? stack.MinPlayers.Value, Oracle);
+                    死亡刻印.ApplyIfUnderfilled(result, stack.RequiredPlayers ?? stack.MinPlayers.Value, Boss);
             };
             stack.Failed = result => Report(result.DescribeFailure(stack.Name, expected, target)
                 .WithAttribution(Responsible(result, expected, target), target == Self ? "可能是自身站歪了" : null), result);
@@ -328,7 +292,7 @@ namespace Simulant.Content.U7a.Presets
 
         protected void ResolveSpiritTaker(SimActor source)
         {
-            var hit = new 碎灵一击(EntityManager, Self, Crystal, Random);
+            var hit = new 碎灵一击(Eden.EntityManager, Self, Crystal, Random);
             var target = hit.Target;
             var landing = JumpLanding(source, target.Position);
             var heading = Heading(target.Position - source.Pos);
@@ -351,7 +315,7 @@ namespace Simulant.Content.U7a.Presets
         {
             if (_complete)
                 return;
-            var outside = Enumerable.Range(0, Party.Count).Where(i => Vector2.DistanceSquared(Party[i].JudgementPosition, Center) > 400).ToArray();
+            var outside = Enumerable.Range(0, Eden.Party.Count).Where(i => Vector2.DistanceSquared(Eden.Party[i].JudgementPosition, Center) > 400).ToArray();
             foreach (var slot in outside)
                 Report(MechanicError.Boundary("电网", slot));
             if (outside.Length != 0)
@@ -359,8 +323,8 @@ namespace Simulant.Content.U7a.Presets
             Scheduler.ScheduleAfter(0.1, CheckArena, "电网检查");
         }
 
-        protected void Map(uint index, ushort playTimelineMask, ushort? saveTimelineMask = null)
-            => PlayMapEffect(index, playTimelineMask, saveTimelineMask);
+        internal void Map(uint index, ushort playTimelineMask, ushort? saveTimelineMask = null)
+            => Eden.PlayMapEffect(index, playTimelineMask, saveTimelineMask);
 
         protected override void OnStop() => ClearPartyMarks();
 
@@ -368,10 +332,10 @@ namespace Simulant.Content.U7a.Presets
         {
             _failedSelf |= slot == Self;
             if (_marked.Add(slot))
-                VfxManager.ShowLockOn(Party[slot].Address, "m0489trg_b0c");
+                VfxManager.ShowLockOn(Eden.Party[slot].Address, "m0489trg_b0c");
         }
 
-        protected void Report(MechanicError error, MechanicResult result = null)
+        internal void Report(MechanicError error, MechanicResult result = null)
         {
             foreach (var slot in error.Offenders)
                 MarkOffender(slot);
@@ -386,8 +350,90 @@ namespace Simulant.Content.U7a.Presets
         {
             _complete = true;
             if (!_failedSelf)
-                VfxManager.ShowLockOn(Party[Self].Address, "m0489trg_a0c");
+                VfxManager.ShowLockOn(Eden.Party[Self].Address, "m0489trg_a0c");
             _host.LogSim("本轮机制已结束，可停止或重新开始模拟。");
         }
+
+        protected void SpawnMechanicActor(uint id, uint name, ushort model, uint layout, Vector2 position, float heading,
+            Action<SimActor> ready, bool visibleInEnemyList = false)
+            => Eden.EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec
+            {
+                BNpcBaseId = id,
+                BNpcNameId = name,
+                ModelCharaId = model,
+                LayoutId = layout,
+                Pos = new Vector3(position, 0),
+                Heading = heading,
+                Level = 100,
+                Targetable = false,
+                EnemyListVisibility = visibleInEnemyList
+            }, ready);
+
+        internal static void CastFrom(SimActor actor, ActionId action, float duration, float? heading = null, Vector2? ground = null)
+            => actor.Cast(action, target: ground.HasValue ? null : actor, castTime: duration, omenHeading: heading,
+                omenPosition: ground.HasValue ? new Vector3(ground.Value, 0) : (Vector3?)null, executeOnFinish: false);
+
+        protected static void Play(SimActor actor, uint timeline) => actor.ActorControl(ActorControlCategory.PlayActionTimeline, timeline);
+        internal static void Voice(SimActor actor, uint voice) => actor.ActorControl(ActorControlCategory.PlayVoiceLine, voice);
+        protected void BeforeOpening(double relativeTime, Action action, string name)
+            => Scheduler.Schedule(Math.Max(Scheduler.ElapsedSeconds, Origin + relativeTime), action, name);
+
+        internal void RefreshStatus(MechanicResult result, StatusId id, float duration, SimActor source, double delay = 0)
+        {
+            void Apply()
+            {
+                foreach (var member in result.Participants)
+                    RefreshStatus(member.Slot, id, duration, source);
+            }
+
+            if (delay > 0)
+                Scheduler.ScheduleRelativeToNode(delay, Apply, "结算机制状态", finishOnMechanicFailure: true);
+            else
+                Apply();
+        }
+
+        internal void RefreshStatus(int slot, StatusId id, float duration, SimActor source, ushort param = 0)
+        {
+            ClearStatus(slot, id);
+            Eden.Party[slot].SetStatus(id, duration, param, source);
+        }
+
+        internal void Vulnerability(MechanicResult result, SimActor source, float duration)
+        {
+            foreach (var player in result.Participants)
+                RefreshStatus(player.Slot, MagicVulnerability, duration, source);
+        }
+
+        protected void ApplyDamageDown(IEnumerable<int> hit, SimActor source)
+        {
+            foreach (var slot in hit)
+                RefreshStatus(slot, DamageDown, 180, source, 0xA6);
+        }
+
+        protected void AttackTopEnmity(ActionId action)
+        {
+            var target = Eden.EntityManager.GetPartyEnmityOrder(Boss).FirstOrDefault();
+            if (target != null)
+                Boss.ExecuteActionEffect(action, target, null, null, 1, 0.1f);
+        }
+
+        internal AreaMechanic HitArea(string name, ActionArea area, Vector2 position, float heading, Action<MechanicResult> visual,
+            int[] expected, MechanicFailureSeverity severity = MechanicFailureSeverity.Warning)
+            => new AreaMechanic(name, area, position)
+            {
+                Heading = heading,
+                RequiredPlayers = expected.Length,
+                FailureSeverity = severity,
+                Check = players => AreaMechanic.CheckPartyAssignment(players, expected),
+                Visual = visual,
+                Failed = result => Report(result.DescribeFailure(name, expected)
+                    .WithAttribution(expected.Except(result.Participants.Select(p => p.Slot))
+                        .Concat(result.Participants.Select(p => p.Slot).Except(expected))), result)
+            };
+
+        internal static int[] Nearest(PartySnapshot snapshot, Vector2 point, int count, Func<int, bool> eligible = null)
+            => snapshot.Members.Where(p => eligible == null || eligible(p.Slot))
+                .OrderBy(p => Vector2.DistanceSquared(p.Position, point)).ThenBy(p => p.Slot)
+                .Take(count).Select(p => p.Slot).ToArray();
     }
 }

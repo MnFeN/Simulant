@@ -1,43 +1,35 @@
-using Simulant.Core;
 using Simulant.Core.Environment;
+using Simulant.Core;
 using Simulant.Game.FFCS.Client.Network;
-using Simulant.Simulation;
 using Simulant.Simulation.Options;
 using Simulant.Simulation.Timeline;
-using System;
+using Simulant.Simulation;
 using System.Collections.Generic;
+using System;
 
 namespace Simulant.Content.U7a.Presets
 {
     [PhaseSelectionOrder(5.01)]
-    internal sealed class P5收尾测试 : SimPresetBase
+    internal sealed class P5收尾测试 : P5完整
     {
-        public override int TerritoryId => 1238;
         public override string Name => "P5 收尾测试";
         public override string Author => "阿洛";
         public override DateTime LastUpdated => new DateTime(2026, 11, 23);
-        public override PhaseData Phase => U7a.P5;
-        public override int Level => 100;
-        public override Type SimLogicType => typeof(PandoraClearTestLogic);
-        public override WaymarkLayout Waymarks => U7a.Waymarks;
         public override string Description => "从失乐园读条开始，检查 P5 的过本收尾。";
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             U7aExerciseOptions.Player(),
-            new CheckBoxOption(nameof(PandoraClearTestLogic.UseNativeClearEvent), "播放原生过场（测试）", false,
+            new CheckBoxOption(nameof(UseNativeClearEvent), "播放原生过场（测试）", false,
                 "开启防火墙后，按回放执行副本过本 Event。")
         };
-    }
 
-    internal sealed class PandoraClearTestLogic : PandoraLogic
-    {
         private const byte ClearEventType = 0x0D;
         private uint _clearEventId;
 
         [SimOption] public bool UseNativeClearEvent { get; set; }
 
-        public PandoraClearTestLogic(PluginHost host, SimPresetBase preset) : base(host, preset, 1)
+        public P5收尾测试() : base(1)
         {
         }
 
@@ -45,9 +37,9 @@ namespace Simulant.Content.U7a.Presets
 
         protected override void SchedulePrelude()
         {
-            Pandora.Entity.SetNetworkVitals(4_419_532);
-            Pandora.SetTargetable(true);
-            EntityManager.ShowLimitBreakGauge(Party[Self], 3, 30_000);
+            Eden.Pandora.Entity.SetNetworkVitals(4_419_532);
+            Eden.Pandora.SetTargetable(true);
+            Eden.EntityManager.ShowLimitBreakGauge(Eden.Party[Self], 3, 30_000);
         }
 
         protected override SimTimeline BuildExercise() => ParadiseLost();
@@ -68,7 +60,7 @@ namespace Simulant.Content.U7a.Presets
                 throw new InvalidOperationException("当前副本的原生过场入口未就绪。");
 
             // 国服 7.58 两份回放的 EventStart 与 EventPlay8 参数一致。
-            var playerId = (ulong)Party[Self].Id;
+            var playerId = (ulong)Eden.Party[Self].Id;
             _clearEventId = eventId;
             PacketDispatcher.HandleEventStartPacket(eventId, playerId, ClearEventType, 1, 1);
             PacketDispatcher.HandleEventPlayPacket(playerId, eventId, 3, 0x08502403,

@@ -1,15 +1,16 @@
 ﻿using Simulant.Core;
 using Simulant.Core.Environment;
+using Simulant.Simulation.Mechanics;
 using Simulant.Simulation.Runtime;
+using Simulant.Simulation.Timeline;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using System.Reflection;
 
 namespace Simulant.Simulation
 {
-    /// <summary> 模拟副本预设的元数据。</summary>
+    /// <summary>练习的场地、选项和时间轴入口。每轮使用独立实例执行，界面实例保留选项。</summary>
     public abstract class SimPresetBase
     {
         public abstract int TerritoryId
@@ -32,7 +33,27 @@ namespace Simulant.Simulation
         public abstract List<SimOptionBase> Options { get; }
         /// <summary>开始模拟时应用到本机角色的等级。</summary>
         public abstract int Level { get; }
-        public abstract Type SimLogicType { get; }
+
+        /// <summary>本轮运行使用的插件宿主。</summary>
+        protected PluginHost _host { get; private set; }
+        /// <summary>界面选中的预设实例，提供本轮的配置值。</summary>
+        protected SimPresetBase _preset { get; private set; }
+
+        internal SimScheduler Scheduler { get; set; }
+        /// <summary>正常结束时间轴，并由会话统一回收实体和复原场地。</summary>
+        internal Action FinishTimeline { get; set; }
+
+        /// <summary>本场模拟的机制随机源。在加载选项、构建时间轴和执行节点时可用。</summary>
+        protected internal Random Random { get; internal set; }
+
+        /// <summary>为会话创建独立的执行实例，界面保存的选项在每轮开始时读入。</summary>
+        internal SimPresetBase CreateRun(PluginHost host)
+        {
+            var run = (SimPresetBase)Activator.CreateInstance(GetType());
+            run._host = host ?? throw new ArgumentNullException(nameof(host));
+            run._preset = this;
+            return run;
+        }
 
         public override string ToString() => $"[模拟] {Name}";
 
@@ -47,6 +68,94 @@ namespace Simulant.Simulation
             return new SimSession(host, this, randomSeed);
         }
 
+        /// <summary>本轮练习共享的场景，在加载预设选项前创建。</summary>
+        internal SimScene CurrentScene { get; private set; }
+
+        /// <summary>有专用场景的副本在每轮开始时创建自己的实例。</summary>
+        internal virtual SimScene CreateScene(SimEntityManager entities) => new SimScene(_host, entities);
+
+        internal void Prepare(SimEntityManager entities)
+        {
+            _host.LogSim($"正在开始模拟：{_preset.Name}（{_preset.Phase.Name}）");
+            CurrentScene = CreateScene(entities);
+            LoadOptionsFrom(_preset.Options);
+        }
+
+        internal void Start()
+        {
+            CurrentScene.EntityManager.Attach(_host.EntityProvider.GetMyself());
+            var timeline = new SimTimeline();
+            BuildTimeline(timeline);
+            // 准备入口从当前时刻开始；网络实体的后续机制由就绪回调排入。
+            Scheduler.ScheduleAfter(0, () => Play(timeline), "开始时间轴");
+            _host.LogSim("模拟已开始。");
+        }
+
+        internal void Stop()
+        {
+            try
+            {
+                _host.LogSim($"正在停止模拟：{_preset.Name}（{_preset.Phase.Name}）");
+                OnStop();
+            }
+            catch (Exception ex)
+            {
+                _host.LogError($"模拟停止失败：{ex}");
+            }
+        }
+
+        /// <summary>在调度线程上定义准备节点；网络实体就绪后再排入机制时间轴。时间单位为秒，节点应为短同步动作。</summary>
+        protected virtual void BuildTimeline(SimTimeline timeline)
+            => throw new NotSupportedException("本预设没有定义时间轴。");
+
+        protected virtual void OnStop()
+        {
+        }
+
+        /// <summary>子轴以当前节点的计划时间为原点，因此父节点迟到不会逐层积累漂移。</summary>
+        protected void Play(SimTimeline timeline, double delaySeconds = 0)
+            => Scheduler.Play(timeline, delaySeconds);
+
+        /// <summary>把一次机制接入子时间轴；开始、判定和清理由当前会话管理。</summary>
+        protected SimTimeline Mechanic(SimMechanic mechanic)
+        {
+            if (mechanic == null)
+                throw new ArgumentNullException(nameof(mechanic));
+
+            return new SimTimeline().At(0, () => CurrentScene.EntityManager.RunMechanic(mechanic), mechanic.Name);
+        }
+
+        internal void LoadOptionsFrom(IEnumerable<SimOptionBase> options)
+        {
+            // 传入的所有 UI 选项构建为字典，过滤掉非 SimOption<T> 子类（没有 PropertyName）
+            var dict = (options ?? Enumerable.Empty<SimOptionBase>())
+                .Where(o => !string.IsNullOrEmpty(o.PropertyName))
+                .ToDictionary(o => o.PropertyName);
+
+            var simOptionProps = GetType()
+                .GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                .Where(p => p.GetCustomAttribute<SimOptionAttribute>() != null);
+
+            foreach (var prop in simOptionProps)
+            {
+                if (!dict.TryGetValue(prop.Name, out var option))
+                {
+                    if (prop.GetCustomAttribute<SimOptionAttribute>().Optional)
+                        continue;
+                    throw new InvalidOperationException($"配置选项 {GetType().Name} 的标记属性 {prop.Name} 在界面中未找到对应选项。");
+                }
+
+                option.ApplyTo(this, Random);
+
+                var optionValue = prop.GetValue(this);
+                _host.LogSim(FormattableString.Invariant($"应用当前模拟选项：{prop.Name} = {optionValue}"));
+            }
+        }
     }
 
+    [AttributeUsage(AttributeTargets.Property)]
+    public sealed class SimOptionAttribute : Attribute
+    {
+        public bool Optional { get; set; }
+    }
 }

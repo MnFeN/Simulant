@@ -220,7 +220,7 @@ namespace Simulant
         private void TestEnvManager()
         {
             _host.EnsureDebugAllowed();
-            var phaseData = Content.U6b.U6b.P3;
+            var phaseData = Content.U6b.Scene.P3;
             _host.EnvironmentService.SetWeather(phaseData.Weather);
             _host.EnvironmentService.SetBgm(phaseData.BGM);
 

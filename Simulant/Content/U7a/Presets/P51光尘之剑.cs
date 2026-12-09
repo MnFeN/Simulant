@@ -1,78 +1,22 @@
-﻿using Simulant.Core;
-using Simulant.Core.Environment;
+﻿using Simulant.Content.U7a.Abilities;
 using Simulant.Core.Entity;
-using Simulant.Simulation;
+using Simulant.Core.Environment;
+using Simulant.Core;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Mechanics;
 using Simulant.Simulation.Options;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
-using System;
+using Simulant.Simulation;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using static System.Math;
+using System;
 using static Simulant.Utils.Maths.Angles;
+using static System.Math;
 
 namespace Simulant.Content.U7a.Presets
 {
-    [PhaseSelectionOrder(5.1)]
-    internal class P51光尘之剑 : SimPresetBase
-    {
-        public override int TerritoryId { get; } = 1238;
-        public override string Name { get; } = "P5-1 光尘之剑";
-        public override string Author { get; } = "阿洛";
-        public override DateTime LastUpdated { get; } = new DateTime(2026, 11, 23);
-        public override PhaseData Phase { get; } = U7a.P5;
-        public override WaymarkLayout Waymarks => U7a.Waymarks;
-        public override int Level => 100;
-        public override Type SimLogicType { get; } = typeof(FulgentBladeLogic);
-        public override string Description { get; } = "躲避光尘之剑地火，随后处理死亡轮回。面向 Boss 一组左二组右。开启模拟队友后可练习两组四人分摊。";
-
-        public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
-        {
-            new CheckBoxOption(nameof(FulgentBladeLogic.GenerateSimulatedParty), "生成模拟队友", false),
-            U7aExerciseOptions.Player(),
-            new ComboBoxOption<CenterDir4>(
-                nameof(FulgentBladeLogic.CenterDir4),
-                "地火安全点相对于中心的方向",
-                CenterDir4.Random,
-                new Map<CenterDir4>
-            {
-                [CenterDir4.Random] = "随机",
-                    [CenterDir4.N] = "北 (0)",
-                    [CenterDir4.W] = "西 (1)",
-                    [CenterDir4.S] = "南 (2)",
-                    [CenterDir4.E] = "东 (3)",
-            }),
-
-            new ComboBoxOption<FirstLineDir4>(
-                nameof(FulgentBladeLogic.FirstLineDir4),
-                "地火第一根线相对于安全点的方向",
-                FirstLineDir4.Random,
-                new Map<FirstLineDir4>
-            {
-                [FirstLineDir4.Random] = "随机",
-                    [FirstLineDir4.N] = "北 (0)",
-                    [FirstLineDir4.W] = "西 (1)",
-                    [FirstLineDir4.S] = "南 (2)",
-                    [FirstLineDir4.E] = "东 (3)",
-            }),
-
-            new ComboBoxOption<RotateDirection>(
-                nameof(FulgentBladeLogic.RotateDirection),
-                "地火旋转方向",
-                RotateDirection.Random,
-                new Map<RotateDirection>
-            {
-                [RotateDirection.Random] = "随机",
-                    [RotateDirection.ClockWise] = "顺时针",
-                    [RotateDirection.CounterClockwise] = "逆时针",
-            }),
-        };
-
-    }
-
     internal enum CenterDir4
     {
         [RandomEnum(N, W, S, E)]
@@ -101,22 +45,76 @@ namespace Simulant.Content.U7a.Presets
         CounterClockwise
     }
 
-    internal sealed class FulgentBladeLogic : U7aP5ExerciseLogic
+    [PhaseSelectionOrder(5.1)]
+    internal sealed class P51光尘之剑 : U7aPreset
     {
+        internal const int HelperCount = PandoraAutoAttack.NextHelperIndex + 12;
+
+        public override PhaseData Phase => Scene.P5;
+
+        protected override void PrepareBosses(Action<SimActor> ready) => Eden.PreparePandora(ready);
+
+        public override string Name { get; } = "P5-1 光尘之剑";
+        public override string Author { get; } = "阿洛";
+        public override DateTime LastUpdated { get; } = new DateTime(2026, 11, 23);
+                public override string Description { get; } = "躲避光尘之剑地火，随后处理死亡轮回。面向 Boss 一组左二组右。开启模拟队友后可练习两组四人分摊。";
+
+        public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
+        {
+            new CheckBoxOption(nameof(GenerateSimulatedParty), "生成模拟队友", false),
+            U7aExerciseOptions.Player(),
+            new ComboBoxOption<CenterDir4>(
+                nameof(CenterDir4),
+                "地火安全点相对于中心的方向",
+                CenterDir4.Random,
+                new Map<CenterDir4>
+            {
+                [CenterDir4.Random] = "随机",
+                    [CenterDir4.N] = "北 (0)",
+                    [CenterDir4.W] = "西 (1)",
+                    [CenterDir4.S] = "南 (2)",
+                    [CenterDir4.E] = "东 (3)",
+            }),
+
+            new ComboBoxOption<FirstLineDir4>(
+                nameof(FirstLineDir4),
+                "地火第一根线相对于安全点的方向",
+                FirstLineDir4.Random,
+                new Map<FirstLineDir4>
+            {
+                [FirstLineDir4.Random] = "随机",
+                    [FirstLineDir4.N] = "北 (0)",
+                    [FirstLineDir4.W] = "西 (1)",
+                    [FirstLineDir4.S] = "南 (2)",
+                    [FirstLineDir4.E] = "东 (3)",
+            }),
+
+            new ComboBoxOption<RotateDirection>(
+                nameof(RotateDirection),
+                "地火旋转方向",
+                RotateDirection.Random,
+                new Map<RotateDirection>
+            {
+                [RotateDirection.Random] = "随机",
+                    [RotateDirection.ClockWise] = "顺时针",
+                    [RotateDirection.CounterClockwise] = "逆时针",
+            }),
+        };
+
         [SimOption] internal bool GenerateSimulatedParty { get; set; }
         [SimOption] internal CenterDir4 CenterDir4 { get; set; }
         [SimOption] internal FirstLineDir4 FirstLineDir4 { get; set; }
         [SimOption] internal RotateDirection RotateDirection { get; set; }
 
-        private FulgentBladeRound _round;
-        protected override bool Solo => !GenerateSimulatedParty;
+        private Round _round;
+        internal override bool Solo => !GenerateSimulatedParty;
 
-        public FulgentBladeLogic(PluginHost host, SimPresetBase preset) : base(host, preset, FulgentBladeHelper + FulgentBladeHelperCount)
+        public P51光尘之剑() : base(HelperCount, 9707)
         {
         }
 
-        protected override void PreparePlan()
-            => _round = new FulgentBladeRound(this, 0, 1, CenterDir4, FirstLineDir4, RotateDirection);
+        protected override void PrepareExercise()
+            => _round = new Round(this, 0, 1, CenterDir4, FirstLineDir4, RotateDirection);
 
         protected override SimTimeline BuildExercise()
         {
@@ -124,15 +122,12 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(42, () =>
             {
                 Complete();
-                EntityManager.Delete(Pandora);
+                Eden.EntityManager.Delete(Eden.Pandora);
             }, "光尘之剑练习结束");
             return timeline;
         }
-    }
 
-    internal abstract partial class U7aP5ExerciseLogic
-    {
-        protected sealed class FulgentBladeRound
+        internal sealed class Round
         {
             private const float StepDistance = 5;
             private const float LastLineOriginRadius = 22.001f;
@@ -161,7 +156,8 @@ namespace Simulant.Content.U7a.Presets
                 where offset.LengthSquared() <= 16 * 16
                 orderby offset.LengthSquared()
                 select offset).ToArray();
-            private readonly U7aP5ExerciseLogic _fight;
+            private readonly U7aPreset _fight;
+            private Scene Eden => _fight.Eden;
             private readonly double _offset;
             private readonly int _occurrence;
             private readonly Vector2 _octagonCenter;
@@ -180,7 +176,7 @@ namespace Simulant.Content.U7a.Presets
             private Vector2 _leftOfBoss;
             private int _previousMainTank = -1;
 
-            internal FulgentBladeRound(U7aP5ExerciseLogic fight, double offset, int occurrence,
+            internal Round(U7aPreset fight, double offset, int occurrence,
                 CenterDir4 center, FirstLineDir4 firstLine, RotateDirection rotation)
             {
                 _fight = fight;
@@ -203,17 +199,17 @@ namespace Simulant.Content.U7a.Presets
                 var timeline = new SimTimeline();
                 timeline.At(0, () =>
                 {
-                    _fight.LockBossFacing();
-                    _fight.CastBoss(ActionId.光尘之剑, 5.7f);
+                    Eden.LockPandoraFacing();
+                    CastFrom(Eden.Pandora, ActionId.光尘之剑, 5.7f, Eden.PandoraHeading);
                 }, "光尘之剑读条");
                 timeline.At(0.10, SpawnLines, "生成六条地火线");
-                timeline.At(5.98, () => _fight.Raidwide(ActionId.光尘之剑, 3.1f), "光尘之剑全屏分伤结算");
+                timeline.At(5.98, () => Eden.Pandora.ExecuteActionEffect(ActionId.光尘之剑, Eden.Pandora, Eden.PandoraHeading, Eden.Party, 8, 3.1f), "光尘之剑全屏分伤结算");
                 timeline.At(FineLinesAt, () =>
                 {
                     foreach (var line in _lineObjects)
-                        _fight.EntityManager.PlayEObjAnimation(line, 1, 2);
+                        Eden.EntityManager.PlayEObjAnimation(line, 1, 2);
                 }, "六条地火细线出现");
-                timeline.At(9.10, () => _fight.Pandora.FollowTopEnmity = EnmityFollowMode.FacingOnly, "地火后跟随一仇转向");
+                timeline.At(9.10, () => Eden.Pandora.FollowTopEnmity = EnmityFollowMode.FacingOnly, "地火后跟随一仇转向");
 
                 _remainingFlares.Clear();
                 for (var index = 0; index < _lines.Length; index++)
@@ -223,14 +219,14 @@ namespace Simulant.Content.U7a.Presets
 
                 timeline.At(24.90, () =>
                 {
-                    _fight.LockBossFacing();
-                    _stackCastOrigin = _fight.Pandora.Pos;
-                    _stackCastHeading = _fight.BossHeading;
-                    _fight.CastBoss(ActionId.死亡轮回_潘多拉读条, 7.7f);
+                    Eden.LockPandoraFacing();
+                    _stackCastOrigin = Eden.Pandora.Pos;
+                    _stackCastHeading = Eden.PandoraHeading;
+                    CastFrom(Eden.Pandora, ActionId.死亡轮回_潘多拉读条, 7.7f, Eden.PandoraHeading);
                 }, "死亡轮回读条");
-                timeline.At(32.88, () => _fight.BossEffect(ActionId.死亡轮回_潘多拉读条, 3.1f), "死亡轮回本体结算");
+                timeline.At(32.88, () => Eden.Pandora.ExecuteActionEffect(ActionId.死亡轮回_潘多拉读条, Eden.Pandora, Eden.PandoraHeading, null, 1, 3.1f), "死亡轮回本体结算");
                 timeline.At(SplitHit, ResolveStacks, "两组四人分摊结算");
-                timeline.At(35.95, () => _fight.Pandora.FollowTopEnmity = EnmityFollowMode.FacingOnly, "双分摊后恢复一仇转向");
+                timeline.At(35.95, () => Eden.Pandora.FollowTopEnmity = EnmityFollowMode.FacingOnly, "双分摊后恢复一仇转向");
                 AddDialogueAndAutos(timeline);
                 return timeline;
             }
@@ -239,25 +235,25 @@ namespace Simulant.Content.U7a.Presets
             {
                 if (_occurrence == 2)
                 {
-                    _fight.AddDialogue(timeline, 15.300, 43, RyneNameId, "琳的第二轮地火台词");
-                    _fight.AddDialogue(timeline, 20.307, 44, GaiaNameId, "盖娅的第二轮地火台词");
-                    _fight.AddDialogue(timeline, 27.392, 37, _fight.BossNameId, "潘多拉的第二轮地火台词");
+                    timeline.At(15.300, () => Eden.ShowDialogue(_fight.Self, 43, Scene.RyneNameId), "琳的第二轮地火台词");
+                    timeline.At(20.307, () => Eden.ShowDialogue(_fight.Self, 44, Scene.GaiaNameId), "盖娅的第二轮地火台词");
+                    timeline.At(27.392, () => Eden.ShowDialogue(_fight.Self, 37, Scene.PandoraNameId), "潘多拉的第二轮地火台词");
                 }
                 else if (_occurrence == 3)
                 {
-                    _fight.AddDialogue(timeline, 24.853, 45, GaiaNameId, "盖娅的第三轮地火台词");
-                    _fight.AddDialogue(timeline, 29.858, 46, RyneNameId, "琳的第三轮地火台词");
-                    _fight.AddDialogue(timeline, 34.836, 47, _fight.BossNameId, "潘多拉的第三轮地火台词");
+                    timeline.At(24.853, () => Eden.ShowDialogue(_fight.Self, 45, Scene.GaiaNameId), "盖娅的第三轮地火台词");
+                    timeline.At(29.858, () => Eden.ShowDialogue(_fight.Self, 46, Scene.RyneNameId), "琳的第三轮地火台词");
+                    timeline.At(34.836, () => Eden.ShowDialogue(_fight.Self, 47, Scene.PandoraNameId), "潘多拉的第三轮地火台词");
                 }
 
-                _fight.AddDoubleAuto(timeline, 9.152, 9.830);
-                _fight.AddDoubleAuto(timeline, 12.274, 13.020);
-                _fight.AddDoubleAuto(timeline, 15.413, 16.117);
-                _fight.AddDoubleAuto(timeline, 18.604, 19.292);
-                _fight.AddDoubleAuto(timeline, 21.711, 22.429);
-                _fight.AddDoubleAuto(timeline, 35.992, 36.741);
+                PandoraAutoAttack.Add(timeline, _fight, 9.152, 9.830);
+                PandoraAutoAttack.Add(timeline, _fight, 12.274, 13.020);
+                PandoraAutoAttack.Add(timeline, _fight, 15.413, 16.117);
+                PandoraAutoAttack.Add(timeline, _fight, 18.604, 19.292);
+                PandoraAutoAttack.Add(timeline, _fight, 21.711, 22.429);
+                PandoraAutoAttack.Add(timeline, _fight, 35.992, 36.741);
                 if (_occurrence > 1)
-                    _fight.AddDoubleAuto(timeline, 39.182, 39.901);
+                    PandoraAutoAttack.Add(timeline, _fight, 39.182, 39.901);
             }
 
             private void SpawnLines()
@@ -266,7 +262,7 @@ namespace Simulant.Content.U7a.Presets
                 for (var index = _lines.Length - 1; index >= 0; index--)
                 {
                     var line = _lines[index];
-                    _lineObjects[index] = _fight.EntityManager.SpawnEObj((ushort)index, 2014199,
+                    _lineObjects[index] = Eden.EntityManager.SpawnEObj((ushort)index, 2014199,
                         new Vector3(line.Position, 0), line.Heading);
                 }
             }
@@ -275,7 +271,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 var line = _lines[index];
                 var firstHit = FirstHitAt(index / 2);
-                timeline.At(firstHit - GlowLead, () => _fight.EntityManager.PlayEObjAnimation(_lineObjects[index], 0x20, 0x10), "地火线发光");
+                timeline.At(firstHit - GlowLead, () => Eden.EntityManager.PlayEObjAnimation(_lineObjects[index], 0x20, 0x10), "地火线发光");
                 timeline.At(firstHit - 6.94, () =>
                 {
                     for (var side = 0; side < FirstActions.Length; side++)
@@ -286,8 +282,8 @@ namespace Simulant.Content.U7a.Presets
                             omenDelay: 0, executeOnFinish: false);
                     }
                 }, "地火光暗预兆");
-                timeline.At(firstHit - 0.06, () => _fight.EntityManager.PlayEObjAnimation(_lineObjects[index], 4, 8), "地火双向箭头");
-                timeline.At(firstHit + 2.12, () => _fight.EntityManager.Delete(_lineObjects[index]), "地火线消失");
+                timeline.At(firstHit - 0.06, () => Eden.EntityManager.PlayEObjAnimation(_lineObjects[index], 4, 8), "地火双向箭头");
+                timeline.At(firstHit + 2.12, () => Eden.EntityManager.Delete(_lineObjects[index]), "地火线消失");
 
                 for (var side = 0; side < FirstActions.Length; side++)
                 {
@@ -311,7 +307,7 @@ namespace Simulant.Content.U7a.Presets
                 }
             }
 
-            private static int LineHelper(int index, int side) => FulgentBladeHelper + index * 2 + side;
+            private static int LineHelper(int index, int side) => PandoraAutoAttack.NextHelperIndex + index * 2 + side;
 
             private void ResolveLine(int index, ActionId action, Vector2 position, float heading, string name)
             {
@@ -350,7 +346,7 @@ namespace Simulant.Content.U7a.Presets
                 timeline.At(SplitFormationAt, () =>
                 {
                     SetStackPositions();
-                    for (var slot = 0; slot < _fight.Party.Count; slot++)
+                    for (var slot = 0; slot < Eden.Party.Count; slot++)
                     {
                         var side = slot & 1;
                         var approach = _stackApproach[side];
@@ -360,7 +356,7 @@ namespace Simulant.Content.U7a.Presets
                 }, "地火末段分成两组");
                 timeline.At(SplitAfterFlareAt, () =>
                 {
-                    for (var slot = 0; slot < _fight.Party.Count; slot++)
+                    for (var slot = 0; slot < Eden.Party.Count; slot++)
                         if (_stackApproach[slot & 1].HasValue)
                             _fight.Move(slot, _stackAreas[slot & 1], _offset + SplitHit - 0.12, _offset + SplitHit, urgent: true);
                 }, "最后一组地火通过后进入分摊区");
@@ -371,8 +367,8 @@ namespace Simulant.Content.U7a.Presets
 
             private void MoveToSafeAreas(int leg, Vector2 pocket, double arrive, bool moveBoth)
             {
-                var mainTank = _fight.MainTank;
-                for (var slot = 0; slot < _fight.Party.Count; slot++)
+                var mainTank = Eden.PandoraMainTank;
+                for (var slot = 0; slot < Eden.Party.Count; slot++)
                 {
                     if (slot == _fight.Self)
                         continue;
@@ -386,14 +382,14 @@ namespace Simulant.Content.U7a.Presets
                         : SimplePosition(leg, slot == mainTank);
                     var member = slot;
                     var deadline = _offset + arrive;
-                    if (leg == 0 || !_fight.EntityManager.PlayerBehavior.DelayArrival)
+                    if (leg == 0 || !Eden.EntityManager.PlayerBehavior.DelayArrival)
                     {
                         _fight.Move(member, destination, deadline, _offset + SplitFormationAt);
                         continue;
                     }
 
                     // 按队员还要走的距离分配反应余量，实际取点和走位继续交给实体。
-                    var distance = Vector2.Distance(_fight.Party[member].Pos, destination.Midpoint()) + destination.DeviationRadius;
+                    var distance = Vector2.Distance(Eden.Party[member].Pos, destination.Midpoint()) + destination.DeviationRadius;
                     var spare = deadline - _fight.Now - distance / 6 - 0.18;
                     var delay = Max(0, Min(0.58, spare)) * (0.15 + 0.85 * _fight.Random.NextDouble());
                     _fight.Scheduler.ScheduleAfter(delay, () => _fight.Move(member, destination, deadline, _offset + SplitFormationAt), "队员穿地火");
@@ -536,7 +532,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 if (_fight.Solo)
                     SetStackPositions();
-                var snapshot = PartySnapshot.Capture(_fight.Party);
+                var snapshot = PartySnapshot.Capture(Eden.Party);
                 var stackSize = _fight.Solo ? 1 : 4;
                 var stacks = new List<SimMechanic>(2);
                 var targets = SelectStackTargets(snapshot, _fight.Self);
@@ -558,7 +554,7 @@ namespace Simulant.Content.U7a.Presets
                     var member = target.Value;
                     var name = $"双分摊第 {side + 1} 组";
                     var expected = _fight.Solo ? new[] { _fight.Self } :
-                        Enumerable.Range(0, _fight.Party.Count).Where(slot => (slot & 1) == side).ToArray();
+                        Enumerable.Range(0, Eden.Party.Count).Where(slot => (slot & 1) == side).ToArray();
                     stacks.Add(new AreaMechanic(name, _stackArea, location)
                     {
                         LockedSnapshot = snapshot,
@@ -568,7 +564,7 @@ namespace Simulant.Content.U7a.Presets
                         Visual = result =>
                         {
                             helper.ExecuteActionEffect(StackActions[side], member.Actor, heading, result.HitActors, 8, 2.1f);
-                            _fight.ApplyStatus(result, MagicVulnerability, 1, helper);
+                            _fight.RefreshStatus(result, MagicVulnerability, 1, helper);
                         },
                         Failed = result => _fight.Report(result.DescribeFailure(name, expected, member.Slot), result)
                     });

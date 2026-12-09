@@ -17,14 +17,15 @@ namespace Simulant.Content.U5a.Presets
     [PhaseSelectionOrder(4)]
     internal sealed class P4神圣大审判 : SimPresetBase
     {
+        internal override SimScene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
+
         public override int TerritoryId => 887;
         public override string Name => "P4 神圣大审判";
         public override string Author => "阿洛";
         public override DateTime LastUpdated => new DateTime(2026, 11, 14);
-        public override PhaseData Phase => U5a.P4;
-        public override WaymarkLayout Waymarks => U5a.Waymarks;
+        public override PhaseData Phase => Scene.P4;
+        public override WaymarkLayout Waymarks => Scene.Waymarks;
         public override int Level => 80;
-        public override Type SimLogicType => typeof(P4神圣大审判Logic);
         public override string Description =>
             "记忆三组地火预兆，依次躲避爆炸，株连分摊仅为演出效果。\n\n" +
             "左、中、右指各包含 Boss 南侧三个地火之一的三组预兆。";
@@ -32,7 +33,7 @@ namespace Simulant.Content.U5a.Presets
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             new ComboBoxOption<JudgmentOrder>(
-                nameof(P4神圣大审判Logic.FlareOrder), "地火刷新模式", JudgmentOrder.Random,
+                nameof(FlareOrder), "地火刷新模式", JudgmentOrder.Random,
                 new Map<JudgmentOrder>
                 {
                     [JudgmentOrder.Random] = "随机",
@@ -44,22 +45,7 @@ namespace Simulant.Content.U5a.Presets
                     [JudgmentOrder.RightMiddleLeft] = "右 - 中 - 左",
                 }),
         };
-    }
 
-    internal enum JudgmentOrder
-    {
-        [RandomEnum(LeftMiddleRight, LeftRightMiddle, MiddleLeftRight, MiddleRightLeft, RightLeftMiddle, RightMiddleLeft)]
-        Random = -1,
-        LeftMiddleRight,
-        LeftRightMiddle,
-        MiddleLeftRight,
-        MiddleRightLeft,
-        RightLeftMiddle,
-        RightMiddleLeft,
-    }
-
-    internal sealed class P4神圣大审判Logic : SimLogicBase
-    {
         // 北起五行、西起五列，坐标 84～116、间隔 8 米。
         // 每个字表示该点所属的固定组；第 4 行中间三列依次为左、中、右。
         private static readonly string[] Layout =
@@ -84,20 +70,9 @@ namespace Simulant.Content.U5a.Presets
         [SimOption]
         internal JudgmentOrder FlareOrder { get; set; }
 
-        public P4神圣大审判Logic(PluginHost host, SimPresetBase preset) : base(host, preset)
-        {
-        }
-
         protected override void BuildTimeline(SimTimeline timeline)
         {
-            timeline.At(0, () => EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec
-            { // 提供的国服回放中，完美亚历山大的本体参数。
-                BNpcBaseId = 11349,
-                BNpcNameId = 9042,
-                Level = 80,
-                Pos = new Vector3(100, 100, 0),
-                Heading = (float)Math.PI,
-            }, PrepareFlareCasters), "生成完美亚历山大");
+            timeline.At(0, () => ((Scene)CurrentScene).PrepareAlexander(PrepareFlareCasters), "生成完美亚历山大");
         }
 
         private void PrepareFlareCasters(SimActor boss)
@@ -109,7 +84,7 @@ namespace Simulant.Content.U5a.Presets
                 ['右'] = new List<SimActor>(),
             };
             // 全部就绪后才开始计时；同组预兆与爆炸复用同一批实体。
-            var actorReady = WhenAllActorsReady(25, () => BeginJudgment(boss, groups));
+            var actorReady = SimScene.WhenAllActorsReady(25, () => BeginJudgment(boss, groups));
 
             for (var row = 0; row < 5; row++)
             {
@@ -117,7 +92,7 @@ namespace Simulant.Content.U5a.Presets
                 {
                     var group = Layout[row][column];
 
-                    Dummy(new Vector3(84 + 8 * column, 84 + 8 * row, 0), 0, actor =>
+                    CurrentScene.Dummy(new Vector3(84 + 8 * column, 84 + 8 * row, 0), 0, actor =>
                     {
                         groups[group].Add(actor);
                         actorReady();
@@ -128,9 +103,9 @@ namespace Simulant.Content.U5a.Presets
 
         private void BeginJudgment(SimActor boss, Dictionary<char, List<SimActor>> groups)
         {
-            var myself = EntityManager.Attach(_host.EntityProvider.GetMyself());
-            Party.Add(myself);
-            EntityManager.SetPartyEnmity(boss, 100);
+            CurrentScene.PrepareSoloParty();
+            var myself = CurrentScene.Party[0];
+            CurrentScene.EntityManager.SetPartyEnmity(boss, 100);
             var order = Orders[(int)FlareOrder];
             var mechanic = new SimTimeline();
             mechanic.At(0, () => boss.Cast(ActionId.神圣大审判_读条), "神圣大审判读条");
@@ -163,7 +138,7 @@ namespace Simulant.Content.U5a.Presets
             }, "神圣大审判结果");
 
             // 保留最后的技能动画，手动取消仍由会话统一回收实体、预兆和标点。
-            mechanic.At(24, () => EntityManager.Clear(), "回收神圣大审判实体");
+            mechanic.At(24, () => CurrentScene.EntityManager.Clear(), "回收神圣大审判实体");
             Scheduler.ScheduleAfter(3, () => Play(mechanic), "实体就绪后开始神圣大审判");
         }
 
@@ -172,7 +147,7 @@ namespace Simulant.Content.U5a.Presets
             var area = ActionArea.FromAction(ActionId.神圣大审判_结算);
 
             // 同一快照判定整组圆形；先播放全部爆炸，再汇总一次提示，避免重叠圆重复报错。
-            EntityManager.RunMechanic(new MechanicGroup(casters.Select(actor => new AreaMechanic(name, area, actor.Pos)
+            CurrentScene.EntityManager.RunMechanic(new MechanicGroup(casters.Select(actor => new AreaMechanic(name, area, actor.Pos)
             {
                 MaxPlayers = 0,
                 FailureSeverity = MechanicFailureSeverity.Warning,
@@ -212,5 +187,17 @@ namespace Simulant.Content.U5a.Presets
                 _host.LogWarning("[神圣大审判] 结果提示特效显示失败：" + error.Message);
             }
         }
+    }
+
+    internal enum JudgmentOrder
+    {
+        [RandomEnum(LeftMiddleRight, LeftRightMiddle, MiddleLeftRight, MiddleRightLeft, RightLeftMiddle, RightMiddleLeft)]
+        Random = -1,
+        LeftMiddleRight,
+        LeftRightMiddle,
+        MiddleLeftRight,
+        MiddleRightLeft,
+        RightLeftMiddle,
+        RightMiddleLeft,
     }
 }
