@@ -60,7 +60,7 @@ namespace Simulant.Simulation.Runtime
             赋彩幻想 = 34867 // 画家 3
         }
 
-        // 国服 7.58 回放中坦克极限技确认包的减伤状态、名义时长和效果参数。
+        // 坦克极限技结算时写入确认包的减伤状态参数，时长单位为秒。
         private static readonly IReadOnlyDictionary<LimitBreakActionId, (ushort Status, float Duration, ushort EffectParam)> TankLimitBreakEffects =
             new Dictionary<LimitBreakActionId, (ushort Status, float Duration, ushort EffectParam)>
             {
@@ -74,7 +74,7 @@ namespace Simulant.Simulation.Runtime
 
         private const byte LimitBreakReviveEffectType = 0x32;
 
-        /// <summary>国服极限技结算包实测动画锁，单位为秒。</summary>
+        /// <summary>极限技结算包的动画锁时长，单位为秒。</summary>
         private static readonly IReadOnlyDictionary<LimitBreakActionId, float> LimitBreakAnimationLocks =
             new Dictionary<LimitBreakActionId, float>
             {

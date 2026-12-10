@@ -126,7 +126,7 @@ namespace Simulant.Content.U7a.Presets
                 }, "沙漏罪熔毁读条");
                 timeline.At(new[] { 26.85, 36.81, 47.88 }[round], () =>
                 {
-                    // 2970 是常驻旋转标记，按回放的移除包主动结束。
+                    // 2970 是常驻旋转标记，需要主动移除。
                     for (var relativeDir8 = 0; relativeDir8 < 8; relativeDir8++)
                         if (HourglassWave(relativeDir8) == wave)
                             _hourglasses[relativeDir8].RemoveStatus(StatusId.沙漏_旋转);

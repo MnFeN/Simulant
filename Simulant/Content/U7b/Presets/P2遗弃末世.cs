@@ -434,7 +434,7 @@ namespace Simulant.Content.U7b.Presets
                         // 圆形伤害仍以目标为中心；施法者沿场中心到目标的方向，停在目标前四米。
                         actor.ExecuteActionEffect(action, Arena.Party[target], hitTargets: result.HitActors);
 
-                        // 回放在动作效果后约 0.65 秒以速度参数 90 更新落点，后续半场刀读取该实体位置。
+                        // 跳跃演出后同步落点，后续半场刀以该实体的位置为起点。
                         Scheduler.ScheduleAfter(0.65, () =>
                         {
                             if (actor.IsActive)
@@ -660,7 +660,6 @@ namespace Simulant.Content.U7b.Presets
             PolarDir8(8, 5), // 右下
         };
 
-        // 参考点 (94.16974, 105.0749)、(95.60394, 103.6675) 的平均方向取最近的三度倍数。
         private static readonly double InitialDirection = (-51).Deg();
 
         internal static SimPosition InitialPosition(int slot, bool melee)
@@ -740,7 +739,7 @@ namespace Simulant.Content.U7b.Presets
         internal bool[] GroupA { get; private set; }
         internal ForsakenRound[] Rounds { get; private set; }
 
-        /// <summary>按「U7b 绝妖星宝宝椅 v1.0.6」和预设选项分配八轮塔。初始北向从正北顺时针计数，塔每轮转过 45 度。</summary>
+        /// <summary>按预设选项分配八轮塔。初始北向从正北顺时针计数，塔每轮转过 45 度（数据源：宝宝椅触发器）。</summary>
         internal void AssignPositions(Random random, int selfSlot = 0,
             ForsakenAssignment assignment = ForsakenAssignment.Random, bool optimizeMelee = false, bool helpersByRole = true)
         {
@@ -912,7 +911,7 @@ namespace Simulant.Content.U7b.Presets
         private static int MarkerOrder(ForsakenMarker marker) => marker == ForsakenMarker.Fan ? 0 : marker == ForsakenMarker.Circle ? 1 : 2;
     }
 
-    /// <summary>机制时刻取自参考日志，以 BABC 开始读条为零点。</summary>
+    /// <summary>以 BABC 开始读条为零点的机制时间轴。</summary>
     internal static class ForsakenTiming
     {
         // 每组包含两轮塔，强制移动前后两轮各有自己的起始时刻。

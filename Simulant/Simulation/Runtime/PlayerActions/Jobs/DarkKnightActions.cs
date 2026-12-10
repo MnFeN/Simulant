@@ -221,7 +221,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 25, selectedTarget: target);
                     break;
                 case ActionId.腐秽大地:
-                    // 国服回放中同一 OwnerId 的 AreaObject 380 与腐秽大地对应，半径 5 米。
                     var saltedEarthPosition = request.GroundPosition ?? player.Pos3D;
                     AddSourceStatus(player, effects, StatusId.腐秽大地, 15, onApply: () =>
                         Entities.PlaceGroundAreaEffect(player, request, 15, 380, 5, onTick: area =>
@@ -370,7 +369,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         private void Summon掠影(Character player)
         {
-            // 国服回放中英雄的掠影使用 BNpcBase 10489、BNpcName 8229，约六秒后开始六段攻击。
+            // 英雄的掠影在生成约 6 秒后开始六段攻击。
             SpawnActionPet(player, 10489, 8229, 17, pet =>
             {
                 Schedule掠影Attack(pet, player, ActionId.吸血深渊_掠影, 6);

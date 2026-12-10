@@ -86,7 +86,7 @@ namespace Simulant.Content.U7a.Entities
         internal static void Spawn(SimEntityManager entities, SimScheduler scheduler, Action<SimActor> crystalReady,
             Action ready, uint health = 169245)
         {
-            // 水晶、琳和盖娅是三个独立实体；幻影先播放回放中的动作，再切换冻结姿势。
+            // 水晶、琳和盖娅是独立实体。幻影先播放动作，再冻结在指定姿势。
             var specs = new[]
             {
                 new NetworkNpcSpawnSpec
@@ -115,7 +115,7 @@ namespace Simulant.Content.U7a.Entities
                 spec.Level = 100;
                 spec.CharacterDataFlags = 1;
 
-                // 回放中的实体高度约为 0，视觉抬升由永久「浮空」状态控制
+                // 幻影的视觉高度由永久「浮空」状态控制。
                 if (spec.BNpcBaseId != 17841)
                     spec.InitialStatuses = new[]
                     {

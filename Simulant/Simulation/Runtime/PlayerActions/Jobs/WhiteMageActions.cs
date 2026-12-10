@@ -77,7 +77,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         private const short BlueLilyIntervalMs = 20000;
         private const short 无中生有MpModifier = -100;
         private const int 神速咏唱Haste = 20;
-        // 庇护所技能结算后，按相同 OwnerId 匹配 ObjectSpawn 的区域对象编号及半径。
         private const uint 庇护所AreaObject = 1771;
         private const float 庇护所Radius = 15;
         private const byte BellPetId = 33;
@@ -168,7 +167,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         AddTargetStatus(player, hit.Target, hit.Effects, StatusId.眩晕, 4);
                     break;
                 case ActionId.神速咏唱:
-                    // 国服回放的状态确认参数为 0，回包的 Param0 为有符号的 -20。
+                    // 神速咏唱的状态确认参数为 0，ActionEffect.Param0 用有符号的 -20 表示加速。
                     AddSelfStatus(player, effects, StatusId.神速咏唱, 15,
                         effectParam: unchecked((byte)-神速咏唱Haste),
                         onApply: () => _神速咏唱Haste.Apply(player, 神速咏唱Haste));
@@ -245,7 +244,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         request.ActionId, WeaponAttackType);
                     break;
                 case ActionId.无中生有:
-                    // 国服回放中 EffectResult 写入 -100，ActionEffect.Param2 只携带低字节 0x9C。
+                    // EffectResult 写入 -100，ActionEffect.Param2 只携带其低字节 0x9C。
                     // GetActionCost 按有符号的状态参数计算百分比，原生快捷栏和技能可用性共用该结果。
                     AddSourceStatus(player, effects, StatusId.无中生有, 12, param: unchecked((ushort)无中生有MpModifier));
                     break;
@@ -389,7 +388,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             bell = entities.PlaceGroundEffect(player, request, BellDuration, ActionArea.Circle(20),
                 onExpire: effect => FinishBell(effect, stacks));
 
-            // 国服回放里铃是 SubKind 为 Pet 的网络角色。OwnerId 为放置者，出生坐标是地面落点。
+            // 在地面落点生成礼仪之铃，实体类型为宠物，归属于放置者。
             entities.SpawnPet(player, new NetworkNpcSpawnSpec
             {
                 BNpcBaseId = 13961,
@@ -410,7 +409,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 }
 
                 bell.Visual = pet.Entity;
-                // 提前结束的 Action.SecondaryCostType 分支读取本机 PetInfo。白魔视角的回放在放铃后同步 Pet 33。
+                // 提前结束礼仪之铃时，Action.SecondaryCostType 分支从本机 PetInfo 查找铃。
                 entities.RegisterPlayerPet(player, pet, BellPetId);
             });
 

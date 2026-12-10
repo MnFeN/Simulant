@@ -350,7 +350,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     if (player.Level >= 74)
                     {
                         AddSourceStatus(player, effects, StatusId.回退预备, 10);
-                        // 国服实战中地狱之门是区域对象 1219，半径 0.5 米。
                         Entities.PlaceGroundAreaEffect(player, request, 10, 1219, 0.5f, onTick: null);
                     }
                     break;

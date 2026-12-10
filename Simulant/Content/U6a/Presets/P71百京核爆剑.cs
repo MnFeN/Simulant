@@ -212,7 +212,7 @@ namespace Simulant.Content.U6a.Presets
                     for (var i = 0; i < volleys[beat].Length; i++)
                     {
                         var blast = volleys[beat][i];
-                        // 回放最远结算点离场心 31.77 米，最近的省略落点离场心 32.74 米。
+                        // 只结算落点距场心 32 米以内的地火。
                         if (Vector2.DistanceSquared(Center, blast.Point) > 32 * 32)
                             continue;
                         var helper = i < 3 ? i : i + 1;

@@ -151,7 +151,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             var before = ReadGauge(gauge);
             var after = before;
             int mpCost;
-            // 国服/国际服 7.58。
             // Action 表以类型 96 或 92 保存绘灵色魔法的魔力消耗，每单位为 100 MP。
             if (row.PrimaryCostType == 96 || row.PrimaryCostType == 92)
             {
@@ -328,7 +327,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             if (action == ActionId.星空构想)
                 PlaceStarryField(player, request);
             if (action == ActionId.天星棱光)
-                // 国服 7.58 的 52 次配对中，治疗包在主包后 1252 ms 发出。
+                // 天星棱光主效果结算后，再单独结算治疗。
                 Entities.Scheduler.Schedule(resolvedAt + 1.252, () => Resolve天星棱光治疗(player, target), "结算天星棱光治疗");
             return true;
         }
@@ -356,7 +355,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             {
                 foreach (var hit in hits)
                 {
-                    // 国服技能记录的伤害标志 0x60 表示暴击且直击。
+                    // 伤害标志 0x60 表示暴击且直击。
                     var damage = hit.Effects[0];
                     damage.Param0 = 0x60;
                     hit.Effects[0] = damage;

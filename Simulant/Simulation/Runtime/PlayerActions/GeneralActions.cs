@@ -71,7 +71,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             真北 = 1250
         }
 
-        // 国服营救的 ActionEffect 使用 0x20，Value 指向 Attract 表的第 72 行。
+        // 营救的吸引效果类型为 0x20，Value 为 Attract 表行号。
         private const ushort 营救AttractId = 72;
 
         private static readonly IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays =
@@ -128,7 +128,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     });
                     break;
                 case ActionId.铁壁:
-                    // 国服效果参数低字节为减伤 -20。94 级特性把高字节的受治疗提高量设为 15。
+                    // 状态参数的低字节为减伤 -20。94 级特性将高字节的受治疗提高量设为 15。
                     AddSelfStatus(player, effects, StatusId.铁壁, 20, effectParam: player.Level >= 94 ? (ushort)0x0FEC : (ushort)0x00EC);
                     break;
                 case ActionId.雪仇:
@@ -163,7 +163,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     if (!TryGetEnemyInRange(player, request, out target))
                         return true;
                     var physical = action == ActionId.牵制;
-                    // 国服效果参数低字节是物理减伤，高字节是魔法减伤，按有符号数解释。
+                    // 参数的低字节为物理减伤，高字节为魔法减伤。两者均按有符号数解释。
                     AddTargetStatus(player, target, effects, physical ? StatusId.牵制 : StatusId.昏乱,
                         player.Level >= 98 ? 15 : 10, effectParam: physical ? (ushort)0xFBF6 : (ushort)0xF6FB);
                     break;
@@ -257,7 +257,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             var actor = FindEncounterActor(target);
             if (actor?.BossBehaviorController != null)
             {
-                // 首领的控制免疫沿用国服下踢结算中的状态抵抗效果。
+                // 首领免疫控制，结算时记录对应状态的抵抗效果。
                 effects.Add(new ActionEffect
                 {
                     Type = 0x37,
@@ -284,7 +284,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             if (actor == null)
                 return;
 
-            // 国服三个样本的远端移动包将起步夹在结算后的 0.493 至 0.527 秒之间。
+            // 营救结算后延迟启动目标的吸引位移。
             actor.Manager.Scheduler.ScheduleAfter(0.5, () =>
             {
                 if (!actor.IsActive || actor.IsKnockbackImmune)

@@ -307,7 +307,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 Eden.Oracle.ActorMove(Eden.Oracle.Entity.Pos3D, heading, 0);
                 Eden.Oracle.ExecuteActionEffect(second ? ActionId.真夜舞蹈_最近 : ActionId.真夜舞蹈_最远, Eden.Party[target], heading, result.HitActors);
-                // 尚无真夜舞蹈波及队员的样本，模拟借用同阶段碎灵一击（40289）的击退距离和速度。
+                // 真夜舞蹈波及队员时，模拟沿用碎灵一击的击退距离和速度。
                 SimKnockback.Resolve(Scheduler, result.HitActors, KnockbackEffect.RadialFromRow(targetPosition, SpiritTakerKnockbackRow),
                     movementAt: Scheduler.ElapsedSeconds + 1.05, exclude: Eden.Party[target],
                     beforeMovement: () => Eden.Oracle.ActorMove(new Vector3(landing, 0), heading, 0), name: "真夜舞蹈落点与击退");

@@ -213,7 +213,7 @@ namespace Simulant.Content.U7a.Presets
             actor.CancelTether();
             actor.ActorMove(actor.Pos3D, _chargeHeadings[wave], 0);
             actor.ExecuteActionEffect(ActionId.浮游拘束, player, _chargeHeadings[wave], null, 1, 2.1f);
-            // 回放 A 的首次拘束另有拉向当前位置的单体效果，落点仍用拘束快照。
+            // 首次拘束追加单体吸引，落点取拘束时锁定的位置。
             if (wave == 0)
                 Helper(0, _lockedPositions[wave]).ExecuteActionEffect(ActionId.浮游拘束_追加, player, 0, null, 1, 1.1f);
             // 原生效果中另有拘束分支；Status 2304 本身没有 LockMovement 位。

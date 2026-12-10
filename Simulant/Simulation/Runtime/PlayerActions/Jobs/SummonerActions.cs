@@ -186,7 +186,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         return true;
                     effects.Add(new ActionEffect { Type = 0x3D });
                     var 守护之光判定 = ResolvePlayerAction(player, request, player, effects);
-                    // 国服 7.58 回放中，主人技能结算至宝石兽结算的中位数约为 0.14 秒。
+                    // 召唤师结算守护之光后，由宝石兽延迟施加护盾。
                     Entities.Scheduler.Schedule(守护之光判定 + 0.1405, () => Resolve守护之光(player, carbuncle), "宝石兽发动守护之光");
                     return true;
                 case ActionId.灼热之光:
@@ -286,7 +286,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     effects.Add(new ActionEffect { Type = 0x3D });
                     AddWeaponCombo(effects, action);
                     var 迸发判定 = ResolvePlayerAction(player, request, target, effects);
-                    // 国服 7.58 主人迸发至宠物结算的配对中位数。
+                    // 宠物在召唤师结算迸发后按当前迸发技能延迟执行。
                     var 迸发延迟 = action == ActionId.龙神迸发 ? 0.7675 : action == ActionId.不死鸟迸发 ? 0.101 : 0.783;
                     var 迸发时刻 = 迸发判定 + 迸发延迟;
                     if (_亚灵神Action.HasValue)
@@ -370,7 +370,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     if (action == ActionId.螺旋气流)
                     {
                         AddSourceStatus(player, hits[0].Effects, StatusId.螺旋气流, 15);
-                        // 国服回放在目标落点生成 AreaObject 691，半径 5 米。
                         Entities.PlaceGroundAreaEffect(player, request, 15, 691, 5, onTick: area =>
                         {
                             var origin = new Vector2(area.Position.X, area.Position.Y);
@@ -566,7 +565,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 }
 
                 Entities.RegisterPlayerPet(player, pet, petId);
-                // 国服回放中召唤兽以隐藏标志 0x20 生成，约 0.75 秒后渐显并播放 specialpop（142）。
+                // 召唤兽以隐藏标志 0x20 生成，0.75 秒后渐显并播放 specialpop（142）。
                 Entities.Scheduler.ScheduleAfter(0.75, () =>
                 {
                     if (sequence == _summonSequence && pet.IsActive)

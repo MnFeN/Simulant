@@ -73,7 +73,7 @@ namespace Simulant.Content.U7b.Presets
                 var target = stacks[wave];
                 var omen = 0.1 + wave * 1.01;
                 var hit = 6.10 + wave * 1.02;
-                // 回放第四组预兆复用第一组的两名施法者。
+                // 第四组预兆复用第一组的两名施法者。
                 var helper = wave % 3 * 2;
                 timeline.At(omen, () =>
                 {

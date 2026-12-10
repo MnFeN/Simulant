@@ -186,7 +186,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 return;
 
             var amount = (ushort)(effects[index].Value / 4);
-            // 国服浴血的治疗紧随伤害，Param0 为 1，Param4 的来源标志指向施法者。
+            // 浴血治疗紧随伤害效果写入，Param0 为 1，Param4 的来源标志指向施法者。
             if (effects.Count < 8)
             {
                 effects.Insert(index + 1, new ActionEffect
@@ -580,7 +580,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             out (ushort Param, float RemainingTime) snapshot, Character source = null) where TStatusEnum : struct, Enum
             => target.TryGetStatus(Convert.ToUInt16(status), out snapshot, source);
 
-        /// <summary>按国服回放的 0x3E 效果项记录量谱变化。调用方负责写入职业量谱字段。</summary>
+        /// <summary>用 0x3E 效果项记录量谱变化。调用方负责写入职业量谱字段。</summary>
         internal static void AddGaugeEffect(List<ActionEffect> effects, ushort resource, byte amount,
             bool atSource = true, byte secondaryAmount = 0)
         {
@@ -773,12 +773,11 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             Entities.CombatLog?.PeriodicEffect(source, target, statusId, amount, isHealing);
         }
 
-        /// <summary>为倒地目标加复活状态，并按国服结算顺序写入复活与技能确认效果。</summary>
+        /// <summary>为倒地目标施加复活状态，依次写入复活效果和技能确认效果。</summary>
         internal static void OfferRaise<TActionEnum>(Character player, Character target, List<ActionEffect> effects,
             TActionEnum action) where TActionEnum : struct, Enum
         {
             const GeneralActions.StatusId status = GeneralActions.StatusId.复活;
-            // 国服复活结算先附加 60 秒状态，效果槽记录 Param1 = 20、Param2 = 8。
             ApplyStatus(target, status, 60, 8, player);
             effects.Add(new ActionEffect
             {

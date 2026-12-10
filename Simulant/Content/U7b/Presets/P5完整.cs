@@ -50,7 +50,7 @@ namespace Simulant.Content.U7b.Presets
             var timeline = new SimTimeline();
             timeline.At(0, () => HealthTrack.Play(Boss, Scheduler, Origin), "开始回放本体血量");
 
-            // 以本体可选中为零点。间隔取 CN7.58 过本回放和 11 月 17 日 ACT 日志。
+            // 时间轴以本体可选中为零点。
             BuildUltima(timeline, 3.13);
             魔击.Add(timeline, this, new[] { 13.08, 16.25, 19.37 }, 0);
             const double flood = 19.69;

@@ -111,7 +111,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         private SimActor _clone;
         private SimScheduledAction _cloneFade;
 
-        // 国服 7.58 主人技能包至分身包的配对中位数。
+        // 从忍者技能结算到分身技能结算的延迟，单位为秒。
         private static readonly IReadOnlyDictionary<ActionId, double> 分身结算延迟 = new Dictionary<ActionId, double>
         {
             [ActionId.分身双刃旋] = 0.094,
@@ -574,7 +574,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             if (player.Level >= 82)
                 AddSourceStatus(player, effects, StatusId.残影镰鼬预备, 45);
 
-            // 国服 7.58 的分身生成包使用 BNpcBase 10897、BNpcName 8313、Pet 19。
             SpawnActionPet(player, 10897, 8313, 19, pet => _clone = pet,
                 duration: player.Level >= 82 ? 45 : 30, displayFlags: 0x4002B);
             ObserveStatus(player, StatusId.分身之术, onAction: (owner, result) =>
@@ -637,7 +636,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         {
             clone.Entity.ActorControl(ActorControlCategory.SetActorTransparency);
             _cloneFade?.Cancel();
-            // 国服回放中分身在该次结算的动画锁结束前约 0.15 秒渐隐。
+            // 分身在本次结算的动画锁结束前 0.15 秒渐隐。
             var fadeDelay = GetAnimationLock(null, action) - 0.15f;
             _cloneFade = Entities.Scheduler.ScheduleAfter(fadeDelay, () =>
             {

@@ -159,7 +159,7 @@ namespace Simulant.Content.U7a.Presets
 
         protected override void BuildTimeline(SimTimeline timeline)
         {
-            // 双读条参考回放里，希瓦和盖娅已用到 V、W，后续沙漏和龙头接着分配。
+            // 希瓦和盖娅的敌对列表编号为 V、W，沙漏和龙头顺延。
             Eden.EntityManager.StartEnemyListLettersAt('V');
             AssignPositions(Self, InitialDebuff, Wave, Purple, Random, RedPriority);
             timeline.At(0, () => Eden.GeneratePartyMembers((int)PlayerSlot, PrepareActors), "准备时间结晶小队");
@@ -204,10 +204,10 @@ namespace Simulant.Content.U7a.Presets
         private void BeginEncounter()
         {
             var start = Scheduler.ElapsedSeconds;
-            // 保留回放的相对时间，统一提前节点、走位期限与龙头轨迹。
+            // 快速开场缩短等待，时间轴节点、走位期限与龙头轨迹仍共用同一零点。
             _origin = start - (FastOpening ? 9 : 0);
             Eden.EntityManager.SetCombatTarget(Eden.Shiva);
-            // 回放双读条时：南侧希瓦朝南，中央暗之巫女朝北；目标不再驱动模型转向。
+            // 双读条时南侧希瓦面朝南，中央暗之巫女面朝北。两者以自身为目标，保持各自朝向。
             Eden.Shiva.Entity.SetNetworkTarget(Eden.Shiva.Entity);
             Eden.Oracle.Entity.SetNetworkTarget(Eden.Oracle.Entity);
             Eden.Shiva.FaceNetwork(0);
@@ -221,7 +221,7 @@ namespace Simulant.Content.U7a.Presets
 
         private void SpawnHeads()
         {
-            // 回放在连线后 0.083 秒直接生成龙头，没有提前生成后的额外显现控制。
+            // 沙漏连线后直接生成可见的龙头。
             for (var i = _heads.Length - 1; i >= 0; i--)
             {
                 var index = i;
@@ -465,7 +465,7 @@ namespace Simulant.Content.U7a.Presets
                 }
                 else
                 {
-                    // 该动作没有预兆行；内圈按上游机制定义取 3 米，外圈仍读取技能表。
+                    // 技能表缺少预兆行。内圈半径指定为 3 米，外圈半径从技能表读取。
                     var mechanic = Avoid(Roles[slot] + " 的黑暗冰封", ActionArea.FromAction(ActionId.黑暗冰封, innerRadius: 3), Eden.Party[slot].JudgementPosition, target: slot);
                     mechanic.Visual = result => Effect(target, ActionId.黑暗冰封, target, result.HitActors);
                     mechanics.Add(ProtectCrystal(mechanic, slot));
@@ -537,7 +537,7 @@ namespace Simulant.Content.U7a.Presets
                     var helper = _helpers[16 + head];
                     // 辅助施法者立即定位到本次碰撞处；ActorMove 的插值尚未结束时不能播放原地特效。
                     helper.ActorSetPos(new Vector3(center, 0), 0);
-                    // 实战的圣龙气息用 ActionEffect8，单人命中也记录 16 行。
+                    // 圣龙气息按 ActionEffect8 写入日志，单人命中也记录 16 行。
                     helper.Execute(ActionId.圣龙气息, result.HitActors, packetTargetCapacity: 8);
                 },
                 Failed = result =>
@@ -693,7 +693,7 @@ namespace Simulant.Content.U7a.Presets
             var order = FrontFour(positions, wave, wave == 0 ? FirstSide : SecondSide);
             var front = order.Take(4).ToArray();
 
-            // 回放：ActionEffect 为 53.241 / 57.697 秒，击退移动从 54.625 / 59.065 秒开始。
+            // 圣翼演出时锁定前排，命中时再施加易伤和击退。
             SimKnockback.Resolve(Scheduler, Eden.Party, KnockbackEffect.DirectionalFromRow(WaveHeading(wave), 108),
                 movementAt: _origin + (wave == 0 ? 54.625 : 59.065),
                 beforeMovement: () =>
@@ -779,7 +779,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(13.1, () =>
             {
                 Eden.Shiva.SetTargetable(false);
-                // 回放通过隐藏时间轴离场，不能只关闭当前绘制对象。
+                // 用隐藏动作时间轴让希瓦离场。
                 Eden.Shiva.ActorControl(ActorControlCategory.PlayActionTimeline, 0x11E5);
             }, "希瓦离场");
 
@@ -910,7 +910,7 @@ namespace Simulant.Content.U7a.Presets
 
             timeline.At(24.837, () =>
             {
-                // 回放先将希瓦放回场中，再播放 warp/warp_end，随后才到场边释放光波。
+                // 希瓦先在场中播放回场动作，之后再去场边释放光波。
                 Eden.Shiva.ActorSetPos(new Vector3(Center, 0), 0);
                 Eden.Shiva.ActorControl(ActorControlCategory.PlayActionTimeline, 0x1E43);
                 ResolveIceWindDark();
@@ -1163,7 +1163,7 @@ namespace Simulant.Content.U7a.Presets
 
         private void Return()
         {
-            // 回放在眩晕后 1.015 秒传送。
+            // 回返点在眩晕施加 1.015 秒后传送玩家。
             for (var slot = 0; slot < 8; slot++)
                 _returnPoints[slot].Return(Eden.Party[slot]);
         }

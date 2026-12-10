@@ -384,7 +384,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         private static void ReadyFollowUp(List<ActionEffect> effects, ViperGauge gauge, byte combo)
         {
-            // 国服 7.58 的 0x3E / 332 按蛇尾术、双牙和飞蛇之尾分别给出派生编号。
+            // 用 0x3E / 332 效果项同步蛇尾术、双牙和飞蛇之尾的派生编号。
             gauge.SerpentComboState.Set((byte)(combo << 2));
             AddGaugeEffect(effects, 332, combo);
         }

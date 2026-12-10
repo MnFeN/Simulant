@@ -41,7 +41,7 @@ namespace Simulant.Simulation.Runtime
 
         private const double TickIntervalSeconds = 0.016;
         private const double NetworkPollIntervalSeconds = 0.1;
-        // 回放中其他玩家的击退移动包间隔中位数为 333 毫秒；自身逐帧记录不能用于远端发包节奏。
+        // 远端角色的击退位置按每秒三次的频率同步。
         private const double KnockbackPacketIntervalSeconds = 1.0 / 3;
         // 坐标量化在水平面的误差小于 2.2 厘米；不得用十厘米的提前完成吞掉机制边界余量。
         internal const float NetworkArrivalTolerance = 0.025f;

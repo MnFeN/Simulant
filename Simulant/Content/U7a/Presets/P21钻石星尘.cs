@@ -245,7 +245,7 @@ namespace Simulant.Content.U7a.Presets
                 Pos = new Vector3(Center, 0),
                 Heading = 0,
                 Level = 100,
-                // 国服回放中，镜像提前以此标志生成在场中，显现时不移动。
+                // 镜像提前在场中生成，显现时留在原位。
                 DisplayFlags = 0x6000B,
                 Targetable = false,
                 EnemyListVisibility = false
@@ -642,7 +642,7 @@ namespace Simulant.Content.U7a.Presets
             var heading = (float)actor.Pos.HeadingTo(new Vector2(destination.X, destination.Y));
             var xy = (uint)PacketCodec.EncodeUShortCoord(destination.X) << 16 | PacketCodec.EncodeUShortCoord(destination.Z);
             var zh = (uint)PacketCodec.EncodeUShortCoord(destination.Y) << 16 | PacketCodec.EncodeUShortHeading(heading);
-            // 网络队友沿回放的 0xDF / 0xEF 分支播放滑冰；本机由冰面状态保留玩家控制。
+            // 网络队友用 0xDF / 0xEF 播放滑冰，本机由冰面状态保留玩家控制。
             _sliding[slot] = true;
             actor.ActorControl(ActorControlCategory.PlayRemoteTimelineMove, xy, zh, 1, 3788);
             Scheduler.ScheduleAfter(SlideDuration, () =>
@@ -677,7 +677,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(57.368, () => Shiva.ExecuteActionEffect(ActionId.神圣射线_读条, Shiva, null, null, 1, 0.4f), "神圣射线读条结算");
             timeline.At(57.942, () =>
             {
-                // 射线特效跟随本体模型。按回放在结算前同步转向，再用同一朝向判定。
+                // 射线特效跟随本体模型。结算前同步转向，判定使用同一朝向。
                 _rayHeading = (float)Center.HeadingTo(Eden.Party[0].JudgementPosition);
                 Shiva.ActorMove(Shiva.Pos3D, _rayHeading, 90);
             }, "神圣射线锁定面向");

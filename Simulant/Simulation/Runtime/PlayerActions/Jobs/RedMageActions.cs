@@ -380,7 +380,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 white /= 2;
             GainGauge(gauge.WhiteMana, white);
             GainGauge(gauge.BlackMana, black);
-            // 7.58 的魔元结算在同一个效果项中携带白魔元、黑魔元。
+            // 白魔元和黑魔元的增量共用同一个效果项。
             AddGaugeEffect(effects, 186, white, secondaryAmount: black);
         }
 

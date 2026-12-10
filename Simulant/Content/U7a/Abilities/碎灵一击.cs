@@ -41,7 +41,7 @@ namespace Simulant.Content.U7a.Abilities
 
         internal void Resolve(AreaMechanic mechanic)
         {
-            // 回放中跳跃演出先于伤害和击退 0.934 秒，期间沿用选人时的站位。
+            // 跳跃演出后 0.934 秒结算伤害和击退，沿用锁定目标时的站位。
             mechanic.LockedSnapshot = _snapshot;
             mechanic.ResolveAfter = 0.934;
             _entities.RunMechanic(mechanic);

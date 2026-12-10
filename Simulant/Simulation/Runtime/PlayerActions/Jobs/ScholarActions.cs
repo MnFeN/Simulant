@@ -307,7 +307,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     const float soilDuration = 15;
                     var soilHealing = (ushort)(player.Level >= 78 ? 2500 : 0);
                     AddFairyGauge(player, effects);
-                    // 国服 7.58 回放中，状态与首轮治疗通常在技能结算约 0.6 秒后生效。
+                    // 野战治疗阵状态生效时生成区域并触发首轮治疗。
                     AddSourceStatus(player, effects, StatusId.野战治疗阵, soilDuration,
                         onApply: () => PlaceGroundHoT(player, request, soilDuration, 1770, 15,
                             StatusId.野战治疗阵, StatusId.野战治疗阵_减伤, soilHealing));
@@ -532,7 +532,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             var previous = FindPet(player).Actor;
             if (previous != null)
                 Entities.DismissPet(previous);
-            // 国服 7.58 回放的朝日小仙女使用 BNpcBase 1008、BNpcName 1398、Pet 6。
             SpawnActionPet(player, 1008, 1398, FairyPet,
                 pet => Entities.RegisterPlayerPet(player, pet, FairyPet), displayFlags: 0x40008);
         }
@@ -640,7 +639,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     return;
                 }
 
-                // 回放中的融光两端同时生效，共用目标状态的延迟。
+                // 融光在目标和小仙女身上同时生效，共用目标状态的延迟。
                 ApplyStatus(pet.Entity, StatusId.异想的融光_宠物, 0, param: 300, source: player);
                 ApplyStatus(target, StatusId.异想的融光, 0, source: player);
                 ObserveStatus(target, StatusId.异想的融光, player, onTick: member =>

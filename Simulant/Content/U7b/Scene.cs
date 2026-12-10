@@ -144,7 +144,7 @@ namespace Simulant.Content.U7b
             }
         }
 
-        // 国服 7.58 回放中，凯夫卡的 NpcYell 与原生语音成对出现。
+        // 播放凯夫卡的语音时同步写入对应的 NpcYell 日志。
         internal void PlayKefkaVoice(ushort npcYell, uint voiceLine)
         {
             LogNpcYell(Kefka.Id, (ushort)BossNameId, npcYell);

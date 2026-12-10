@@ -72,7 +72,7 @@ namespace Simulant.Content.U6a.Presets
                 {
                     var snapshot = PartySnapshot.Capture(fight.Arena.Party);
                     fight.PointEffect(helper, cast, impact, snapshot.Members.Select(member => member.Actor));
-                    // 距核爆中心 21 米为衰减后伤害的常数段。
+                    // 核爆伤害在距落点 21 米处衰减至最低值。
                     var unsafeArea = ActionArea.Circle(21);
                     var tooClose = snapshot.InArea(unsafeArea, impact).Select(member => member.Slot).ToArray();
                     if (tooClose.Length == 0)

@@ -344,7 +344,7 @@ namespace Simulant.Content.U7a.Presets
             private SimPosition SimplePosition(int leg, bool mainTank)
             {
                 var dirN8 = _simpleDirsN8[leg];
-                // 沿中轴避开回放线位偏差，扇形顶点也能完整留在安全侧。
+                // 取样区沿中轴摆放，扇形顶点也留在安全侧。
                 var origin = _octagonCenter + PolarDirN8(SectorCenterOffset, dirN8);
                 if (mainTank)
                     return origin + PolarDirN8(3, dirN8);
@@ -518,7 +518,7 @@ namespace Simulant.Content.U7a.Presets
                     var dir8 = firstDir8 + turn * index;
                     var normal = PolarDir8(1, dir8);
                     var cardinal = dir8 % 2 == 0;
-                    // 回放的正线垂足是 3、10、17 米，斜线是 5.071、15.071 米。
+                    // 正向线到场心的垂距为 3、10、17 米，斜向线为 5.071、15.071 米。
                     var distance = 10 + Vector2.Dot(innerOffset, normal);
                     distance = cardinal ? (float)Round(distance) : distance + (float)Sqrt(50) - 7;
                     result[index] = (Center + normal * distance, normal, (float)(cardinal ? dir8 + 4 : dir8).Dir8ToRad());

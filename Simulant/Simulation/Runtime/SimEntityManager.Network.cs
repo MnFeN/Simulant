@@ -89,8 +89,8 @@ namespace Simulant.Simulation.Runtime
             pet.PetOwner = null;
             pet.StopMoving();
 
-            // 回放中重新召唤宝石兽时，旧实体先播放死亡动作并切到死亡模式，
-            // 约 2 秒后收到 DeadFadeOut，约 4 秒后才从角色表回收。
+            // 重新召唤宝石兽时，旧实体先播放死亡动作并切到死亡模式。
+            // 2 秒后开始淡出，4 秒后从角色表回收。
             pet.ActorControl(ActorControlCategory.DeathAnimation);
             pet.ActorControl(ActorControlCategory.SetStatus, (uint)CharacterModes.Dead);
             _scheduler.ScheduleAfter(2, () =>
@@ -181,7 +181,7 @@ namespace Simulant.Simulation.Runtime
                         GameChat.SendEcho($"<se.11> 暂未实现召唤兽{command}");
                         return true;
                     case PetCommand.移动 when destination is Vector3 position:
-                        // 国服 7.58 回放中宝石兽常规跑动使用的速度参数为 60，约 6 米/秒。
+                        // 宝石兽的跑动速度参数 60 对应约 6 米/秒。
                         // 沿用网络移动的水平路径，到达后同步落点高度和停止状态。
                         actor.MoveNetworkTo(new Vector2(position.X, position.Y), speedParam: 60, onArrived: () =>
                             actor.ActorMove(position, actor.Heading, 0));

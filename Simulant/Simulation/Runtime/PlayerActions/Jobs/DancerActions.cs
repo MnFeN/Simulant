@@ -381,7 +381,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     }, interval: 3, param: 0x1B59, onApply: () =>
                     {
                         ApplyStatus(player, StatusId.舞动的热情, 15);
-                        // 7.58 回放使用 714 号区域，半径 8 米。
                         stage = Entities.PlaceGroundAreaEffect(player, request, 15, 714, 8, onTick: null);
                         RefreshImprovHeals(player, stage);
                     });
@@ -461,7 +460,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             main.AddHits(CreateMixedAreaDamageHits(GetAreaEnemies(player, request, origin), origin, new[] { (player, sourceEffects) },
                 (uint)action, WeaponAttackType, decayPercent: 60));
 
-            // 7.58 回放的预备状态随首槽发送，实际受者仍为施放者。
+            // 预备状态随第一个目标槽发送，实际生效对象是施放者。
             var firstEffects = main.Hits[0].Effects;
             if (player.Level >= 82)
                 AddSourceStatus(player, firstEffects, StatusId.提拉纳预备, 30);
@@ -470,7 +469,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
             if (steps != 0)
             {
-                // 双色的 315 ms 来自一份配对，四色使用 340 次国服 7.58 配对的中位数。
+                // 双色和四色舞步的团队增益延迟单独指定，其余情况用技能的效果延迟。
                 var delay = steps == 2 ? 0.315 : steps == 4 ? 0.569 :
                     GameDataService.Instance.GetActionEffectTiming((uint)action)?.FirstTargetDelay ?? StatusDelayInfo.DefaultInitDelay;
                 var team = packets.Add(delay);
@@ -489,7 +488,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 (uint)action, WeaponAttackType, decayPercent: 60);
             if (player.Level >= 92)
             {
-                // 国服回放落幕舞预备随首槽发送。无伤害和舞步增益时仍需向自身发送预备状态。
+                // 落幕舞预备随第一个目标槽发送。无伤害和增益目标时，用施放者占据首槽。
                 if (hits.Length == 0)
                     hits = CreateHits(new[] { player });
                 AddSourceStatus(player, hits[0].Effects, StatusId.落幕舞预备, 30);

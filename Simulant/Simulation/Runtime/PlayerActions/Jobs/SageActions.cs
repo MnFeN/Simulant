@@ -392,7 +392,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             {
                 var amount = HealingAmount(player, 15000);
                 ConsumeZoe(player);
-                // 国服 7.58 的 189 次配对中，治疗包在主包后 584 ms 发出。
+                // 魂灵风息主效果结算后，再单独结算治疗。
                 Entities.Scheduler.Schedule(resolvedAt + 0.584, () => Resolve魂灵风息治疗(player, amount), "结算魂灵风息治疗");
             }
             if (healKardia)

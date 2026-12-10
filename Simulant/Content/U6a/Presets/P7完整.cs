@@ -28,7 +28,7 @@ namespace Simulant.Content.U6a.Presets
             new CheckBoxOption(nameof(PlayEnrage), "直至无尽顿悟剑狂暴结算", false)
         };
 
-        // 9 月 3 日过本回放的异史终结相对时间与本体血量。
+        // 本体血量曲线以异史终结结算为零点。
         private static readonly SimHealthTrack Health = new SimHealthTrack(
             (0, Scene.BossMaxHp), (9.970, 12_175_509), (21.977, 11_321_577), (33.991, 10_623_101),
             (46.029, 10_061_470), (58.155, 9_390_511), (70.181, 8_935_917), (82.256, 7_953_291),
@@ -55,7 +55,7 @@ namespace Simulant.Content.U6a.Presets
             if (!PlayEnrage)
                 timeline.At(0, () => Health.Play(Boss, Scheduler, Origin), "开始回放本体血量");
 
-            // 零点取 8 月 29 日 P7 原生回放的异史终结结算。
+            // 时间轴从异史终结结算开始。
             timeline.At(0, () =>
             {
                 _world = _host.WorldGeneration;

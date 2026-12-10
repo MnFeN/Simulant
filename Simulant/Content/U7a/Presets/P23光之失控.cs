@@ -107,7 +107,7 @@ namespace Simulant.Content.U7a.Presets
                     if (slot != Self)
                         Eden.Party[slot].SuspendBehavior(hold);
             }, "冰巫女仇恨及放逐站位");
-            // CN7.58 回放中先播放回场技能，再在读条前 0.542 秒同步跳跃落点。
+            // 先播放冰巫女的回场动作，再于读条前 0.542 秒同步落点。
             BeforeOpening(-1.182, () => ShivaActions.StartJump(Shiva, Center, InitialBossHeading), "冰巫女跳回场中");
             BeforeOpening(-0.542, () => ShivaActions.FinishJump(Shiva, Center, InitialBossHeading), "冰巫女回场落地");
             BeforeOpening(-0.238, () => AttackTopEnmity(ActionId.AA_P2), "冰巫女普攻");
@@ -412,7 +412,7 @@ namespace Simulant.Content.U7a.Presets
         private const double CenterTowerHit = 30.906;
         private const double CurseAt = 15.797;
         private const double LinksEnd = 24.821;
-        // 实战包没有距离字段；两套解法的近身错误按此距离判定。
+        // 两套解法共用这个距离阈值判定连线是否拉开。
         private const float ChainBreakDistance = 12;
         // 中央塔后强放逐：A 为 MT/D3，B 为 ST/D4，C 为 H2/D2，D 为 H1/D1。
         private static readonly int[] LightBanishPartners = { 6, 7, 4, 5, 2, 3, 0, 1 };

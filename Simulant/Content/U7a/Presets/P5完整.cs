@@ -42,7 +42,7 @@ namespace Simulant.Content.U7a.Presets
         private const uint Memories = 0x2F;
         private const uint PandoraMaxHp = 48_541_857;
         private const uint TotemItemId = 44_743;
-        // 2026.11.15 01.05.50 国服回放，潘多拉可选中为零点，最后一点是过本前的有效血量。
+        // 血量曲线以潘多拉可选中为零点，末点为击破前的剩余血量。
         private static readonly SimHealthTrack HealthTrack = new SimHealthTrack(
             (0, PandoraMaxHp), (10, 46_661_100), (20, 42_925_906), (30, 40_614_513),
             (40, 39_321_179), (50, 37_930_947), (60, 36_530_857), (70, 35_022_902),
@@ -51,7 +51,7 @@ namespace Simulant.Content.U7a.Presets
             (160, 18_052_802), (170, 16_840_709), (180, 15_583_431), (190, 14_141_900),
             (200, 11_975_841), (210, 10_572_687), (220, 9_144_724), (230, 7_719_414),
             (240, 6_588_630), (250, 4_419_532), (260, 705_151), (262.823, 74_100));
-        // 回放中由机制触发的额外充能，沿用血量回放的时间原点。
+        // 机制额外充能与血量曲线共用时间零点。
         private static readonly (double At, uint Units, uint Presentation)[] LimitBreakBonuses =
         {
             (38.299, 1800, 3), (112.301, 2400, 3), (124.394, 600, 3), (151.396, 1800, 3),
@@ -90,7 +90,7 @@ namespace Simulant.Content.U7a.Presets
 
         protected override void SchedulePrelude()
         {
-            // 两份回放均以辅助施法者的击倒状态锁住全队，解除后才开放 Boss。
+            // 开场由辅助施法者给全队施加击倒，解除后潘多拉才可选中。
             foreach (var actor in Eden.Party)
                 actor.SetStatus(OpeningStun, OpeningStunSeconds, OpeningStunParam, Helpers[0]);
             Eden.EntityManager.ShowLimitBreakGauge(Eden.Party[Self], 3, 30_000);

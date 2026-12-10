@@ -89,7 +89,7 @@ namespace Simulant.Content.U5a
 
         internal void PrepareAlexander(Action<SimActor> ready)
             => EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec
-            { // 提供的国服回放中，完美亚历山大的本体参数。
+            {
                 BNpcBaseId = 11349,
                 BNpcNameId = 9042,
                 Level = 80,

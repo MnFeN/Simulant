@@ -83,7 +83,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             沥血剑预备 = 3847
         }
 
-        // 技能表以 -1 表示采用武器伤害类型，国服回放中的骑士剑技为斩击。
+        // 技能表以 -1 表示使用武器伤害类型，骑士剑技使用斩击。
         private const byte WeaponAttackType = 1;
         private const ushort SpellHealing = 10000;
         private const ushort ClemencyHealing = 25000;
@@ -424,7 +424,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             if (next == 0 && gauge.ConfiteorComboStep == 0)
                 return;
 
-            // 国服回放中，悔罪、信念之剑、真理之剑各同步 30 秒及阶段 1、2、3，英勇之剑归零。
+            // 悔罪、信念之剑、真理之剑分别同步阶段 1、2、3，并刷新 30 秒计时。英勇之剑清空阶段和计时。
             // 从 JobGaugeManager 的骑士对象沿技能可用性虚函数可见只比较连段阶段，忠义值无需修改。
             gauge.ConfiteorComboTimer.Set(next == 0 ? (ushort)0 : ComboDurationMilliseconds);
             gauge.ConfiteorComboStep.Set(next);

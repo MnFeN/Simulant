@@ -10,7 +10,7 @@ namespace Simulant.Content.U7a.Abilities
 
         internal ReturnPoint(SimActor member) => _position = member.JudgementPosition3D;
 
-        // 回放通过自身的 ActorControlSelf 0xB7 播放位置特效，没有生成或删除 EObj。
+        // 回返点用 ActorControlSelf 0xB7 在指定坐标播放特效。
         internal void ShowTo(SimActor self) => self.Entity.PlayPositionVfx(1013, _position);
 
         // 回返保留传送当下的面向，0xF1 让客户端在 return_warp 动画中完成位移。

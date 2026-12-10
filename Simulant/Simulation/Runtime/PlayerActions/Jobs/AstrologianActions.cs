@@ -376,7 +376,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     effects.Add(new ActionEffect { Type = 0x3D });
                     var empowered = HasStatus(player, StatusId.巨星主宰);
                     var resolvedAt = ResolvePlayerAction(player, request, target, effects);
-                    // 7.58 手动引爆后，星体破裂和星体爆炸的独立包中位间隔分别为 87、92 ms。
+                    // 手动引爆后另行结算地星伤害和治疗，巨星的结算稍晚。
                     Detonate地星(player, star, empowered, resolvedAt + (empowered ? 0.092 : 0.087));
                     return true;
                 case ActionId.天宫图:
@@ -489,9 +489,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         {
             var entities = Entities;
             var field = entities.PlaceGroundEffect(player, request, 20, ActionArea.Circle(20),
-                // 7.58 自动引爆的首个伤害及治疗包距放置中位 20.139 秒。
+                // 地星到期后延迟 139 毫秒结算伤害和治疗。
                 onExpire: star => Detonate地星(player, star, true, star.ExpiresAt + 0.139));
-            // 7.58 回放在地星落点生成 BNpcBase 7245、BNpcName 6565、Pet 11。
+            // 在地面落点生成地星宠物，用于显示地星。
             SpawnActionPet(player, 7245, 6565, StarPetId, pet =>
             {
                 if (!entities.TryGetGroundEffect(player, ActionId.地星, out var current) || !ReferenceEquals(field, current))

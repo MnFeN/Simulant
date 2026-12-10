@@ -61,7 +61,7 @@ namespace Simulant.Content.U7b.Presets
             const double holeCheckStart = 15.75;
             const double holeCheckInterval = 0.15;
             var holeChecks = completePhase ? 317 : 180;
-            // 后续轮次会替换移动意图，持续黑洞判定期间保持在已验证的集合区。
+            // 队员留在当前集合区，直到下一轮更新站位或黑洞判定结束。
             var holdUntil = offset + holeCheckStart + holeChecks * holeCheckInterval;
 
             timeline.At(0, () =>

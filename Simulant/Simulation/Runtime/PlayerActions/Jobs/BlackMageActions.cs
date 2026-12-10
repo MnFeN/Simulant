@@ -436,7 +436,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         private void PlaceLeyLines(Character player, ActionRequest request, List<ActionEffect> effects, float duration)
         {
-            // 回放 ObjectSpawn 的区域编号为 377，半径为 3 米。区域和加速从黑魔纹生效时起算。
+            // 黑魔纹状态生效时生成区域，区域时长和加速从此时起算。
             var position = player.Pos3D;
             AddSourceStatus(player, effects, StatusId.黑魔纹, duration,
                 onApply: () => Entities.PlaceGroundAreaEffect(player, request, duration, 377, 3, onTick: null, position: position));

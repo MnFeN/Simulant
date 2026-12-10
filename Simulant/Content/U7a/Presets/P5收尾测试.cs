@@ -59,7 +59,6 @@ namespace Simulant.Content.U7a.Presets
             if (eventId == 0 || !PacketDispatcher.EventHandlersReady)
                 throw new InvalidOperationException("当前副本的原生过场入口未就绪。");
 
-            // 国服 7.58 两份回放的 EventStart 与 EventPlay8 参数一致。
             var playerId = (ulong)Eden.Party[Self].Id;
             _clearEventId = eventId;
             PacketDispatcher.HandleEventStartPacket(eventId, playerId, ClearEventType, 1, 1);

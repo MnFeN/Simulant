@@ -127,7 +127,7 @@ namespace Simulant.Content.U7b.Presets
             }, "混沌核爆与最近三人神圣结算");
             timeline.At(9.15, () =>
             {
-                // 宝宝椅按神圣坦接一仇、开无敌单吃，核爆坦独自往场边处理。
+                // 神圣坦接一仇并开无敌单吃神圣，核爆坦独自去场边。
                 if (holy != fight.LocalSlot)
                     fight.Arena.EntityManager.UsePartyEnmityAction(fight.Arena.Party[holy], provoke: true, target: fight.Boss);
                 fight.Move(flare, edge, offset + 12.20, offset + 12.7, urgent: true);

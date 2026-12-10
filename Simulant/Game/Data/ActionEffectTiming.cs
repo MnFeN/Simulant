@@ -11,7 +11,7 @@ namespace Simulant.Game.Data
     internal readonly struct ActionEffectTiming
     {
         private const double FramesPerSecond = 30;
-        // 国服回放中，延迟施加的结果比 C011/C006 标出的演出节点晚约四帧。
+        // 将 C011/C006 演出节点向后偏移四帧，估算效果的实际应用时刻。
         private const int TimingOffsetFrames = 4;
 
         internal double? FirstTargetDelay { get; }

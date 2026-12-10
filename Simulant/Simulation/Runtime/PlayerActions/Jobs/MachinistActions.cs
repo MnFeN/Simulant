@@ -386,7 +386,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             gauge.TimerActive.Set((byte)(gauge.TimerActive.Get() | SummonTimer));
             _超档 = false;
             var petId = queen ? (byte)18 : (byte)8;
-            // 后式人偶的生成数据取自 7.58 回放，车式炮塔的 BNpcBase 可从齐射和超负荷技能的施法者索引核对。
             SpawnActionPet(player, queen ? 10490u : 3256u, queen ? 8230u : 3666u, petId, pet =>
             {
                 _人偶 = pet;
