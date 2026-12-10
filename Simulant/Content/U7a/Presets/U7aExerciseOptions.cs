@@ -2,6 +2,13 @@ using Simulant.Simulation.Options;
 
 namespace Simulant.Content.U7a.Presets
 {
+    internal enum Dir4
+    {
+        [RandomEnum(N, W, S, E)]
+        Random = -1,
+        N = 0, W = 1, S = 2, E = 3
+    }
+
     internal enum ExerciseDirection
     {
         [RandomEnum(N, NW, W, SW, S, SE, E, NE)]
@@ -17,20 +24,18 @@ namespace Simulant.Content.U7a.Presets
         Counterclockwise
     }
 
-    internal static class U7aPartyPositions
-    {
-        // MT、ST、H1、H2、D1、D2、D3、D4 的正八方站位。
-        private static readonly ExerciseDirection[] PartyDir8s =
-        {
-            ExerciseDirection.N, ExerciseDirection.E, ExerciseDirection.W, ExerciseDirection.S,
-            ExerciseDirection.SW, ExerciseDirection.SE, ExerciseDirection.NW, ExerciseDirection.NE
-        };
-
-        internal static int PartyDir8(int slot) => (int)PartyDir8s[slot];
-    }
-
     internal static class U7aExerciseOptions
     {
+        internal static ComboBoxOption<Dir4> Direction4(string property, string label)
+            => new ComboBoxOption<Dir4>(property, label, Dir4.Random, new Map<Dir4>
+            {
+                [Dir4.Random] = "随机",
+                [Dir4.N] = "北 (0)",
+                [Dir4.W] = "西 (1)",
+                [Dir4.S] = "南 (2)",
+                [Dir4.E] = "东 (3)"
+            });
+
         internal static ComboBoxOption<ExerciseDirection> Direction(string property, string label)
             => new ComboBoxOption<ExerciseDirection>(property, label, ExerciseDirection.Random, new Map<ExerciseDirection>
             {
@@ -39,8 +44,8 @@ namespace Simulant.Content.U7a.Presets
                 [ExerciseDirection.SE] = "东南 (5)", [ExerciseDirection.E] = "东 (6)", [ExerciseDirection.NE] = "东北 (7)"
             });
 
-        internal static ComboBoxOption<ExerciseTurn> Turn(string label)
-            => new ComboBoxOption<ExerciseTurn>("Rotation", label, ExerciseTurn.Random, new Map<ExerciseTurn>
+        internal static ComboBoxOption<ExerciseTurn> Turn(string property, string label)
+            => new ComboBoxOption<ExerciseTurn>(property, label, ExerciseTurn.Random, new Map<ExerciseTurn>
             {
                 [ExerciseTurn.Random] = "随机", [ExerciseTurn.Clockwise] = "顺时针", [ExerciseTurn.Counterclockwise] = "逆时针"
             });

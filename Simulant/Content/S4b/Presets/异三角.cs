@@ -72,7 +72,9 @@ namespace Simulant.Content.S4b.Presets
 
         private SimTimeline SingleTriangleTimeline()
         {
-            (Triangle triangle, byte index) = GetRandomTriangleFromList();
+            var pick = Random.Next(_remainingTriangles.Count);
+            var (triangle, index) = _remainingTriangles[pick];
+            _remainingTriangles.RemoveAt(pick);
             var eobj = CurrentScene.EntityManager.SpawnEObj(triangle.CreateSpawnSpec(index));
             var timeline = new SimTimeline();
             timeline.At(1.1, () => CurrentScene.EntityManager.PlayEObjAnimation(eobj, 0, 0x20), "异三角出现");
@@ -103,27 +105,7 @@ namespace Simulant.Content.S4b.Presets
             (-2.8868f, 15.0000f, TriangleDirection.Left),
         };
 
-        private readonly object _randomLock = new object();
         private List<(Triangle Triangle, byte ObjectIndex)> _remainingTriangles;
-
-        /// <summary>
-        /// 从候选三角形列表中随机选择一个。
-        /// </summary>
-        /// <returns></returns>
-        private (Triangle triangle, byte index) GetRandomTriangleFromList()
-        {
-            lock (_randomLock)
-            {
-                if (_remainingTriangles == null || _remainingTriangles.Count == 0)
-                    throw new InvalidOperationException("没有可用的异三角候选位置。");
-
-                int i = Random.Next(_remainingTriangles.Count);
-                var item = _remainingTriangles[i];
-                _remainingTriangles.RemoveAt(i);
-
-                return (item.Triangle, item.ObjectIndex);
-            }
-        }
 
         public enum TriangleDirection
         {

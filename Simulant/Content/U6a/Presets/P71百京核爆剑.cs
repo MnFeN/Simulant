@@ -46,7 +46,7 @@ namespace Simulant.Content.U6a.Presets
         {
             const double start = 3;
             var timeline = new SimTimeline();
-            timeline.At(start, () => Play(new Round(this, start, 1, MainTankDirection, FireStrategy).Build()), "第 1 轮百京核爆剑");
+            timeline.At(start, () => Play(BuildRound(this, start, 1, MainTankDirection, FireStrategy)), "第 1 轮百京核爆剑");
             Trinity.Add(timeline, 0, 18.17, 15.75);
             Finish(timeline, 24);
             return timeline;
@@ -162,95 +162,77 @@ namespace Simulant.Content.U6a.Presets
         private static bool Safe(Vector2 point, IEnumerable<(Vector2 Point, float Heading)> wave)
             => wave.All(blast => Vector2.DistanceSquared(point, blast.Point) > Clearance * Clearance);
 
-        internal sealed class Round
+        internal static SimTimeline BuildRound(U6aPreset fight, double offset, int occurrence, Vector2 front, ExaflareStrategy strategy)
         {
-            private readonly U6aPreset _fight;
-            private readonly double _offset;
-            private readonly int _occurrence;
-            private readonly Vector2 _front;
-            private readonly ExaflareStrategy _strategy;
-
-            internal Round(U6aPreset fight, double offset, int occurrence, Vector2 front, ExaflareStrategy strategy)
+            var timeline = new SimTimeline();
+            var ice = fight.Random.Next(2) == 0;
+            var fireDir8 = Enumerable.Range(0, 3).Select(_ => fight.Random.Next(8)).ToArray();
+            var volleys = Blasts(front, fireDir8);
+            var route = Find(front, fireDir8, ice, strategy, volleys);
+            var name = $"第 {occurrence} 轮百京核爆剑";
+            timeline.At(0, () =>
             {
-                _fight = fight;
-                _offset = offset;
-                _occurrence = occurrence;
-                _front = front;
-                _strategy = strategy;
+                fight.CastBoss(ActionId.百京核爆剑_读条, 5.7f, front);
+                for (var i = 0; i < 3; i++)
+                {
+                    var blast = volleys[0][i];
+                    fight.CastAt(i, ActionId.百京核爆剑_初始地火, blast.Point, blast.Heading, 6.6f);
+                }
+            }, name + "本体与三向地火读条");
+            timeline.At(0.95, () =>
+            {
+                foreach (var slot in Slots)
+                    fight.Move(slot, route.Start, offset + 6.68, offset + 7.16, 0.18f);
+            }, name + "准备钢铁或月环并等候地火");
+            timeline.At(5.96, () => fight.BossEffect(ActionId.百京核爆剑_读条, front), name + "本体结算");
+            阿斯卡隆冰焰.Add(timeline, fight, 0.933, 7.12, ice, front, name);
+            timeline.At(7.18, () =>
+            {
+                foreach (var slot in Slots)
+                    fight.Move(slot, route.Cross, offset + 8.65, offset + (route.Exit.HasValue ? 8.86 : 12.65), 0.16f, urgent: true);
+            }, name + "穿过已结算的地火");
+            if (route.Exit.HasValue)
+            {
+                var destination = route.Exit.Value;
+                timeline.At(8.9, () =>
+                {
+                    foreach (var slot in Slots)
+                        fight.Move(slot, destination, offset + 10.52, offset + 12.65, 0.16f, urgent: true);
+                }, name + "两步火转移至末次安全区");
             }
 
-            internal SimTimeline Build()
+            for (var wave = 0; wave < volleys.Length; wave++)
             {
-                var timeline = new SimTimeline();
-                var ice = _fight.Random.Next(2) == 0;
-                var fireDir8 = Enumerable.Range(0, 3).Select(_ => _fight.Random.Next(8)).ToArray();
-                var volleys = Blasts(_front, fireDir8);
-                var route = Find(_front, fireDir8, ice, _strategy, volleys);
-                var name = $"第 {_occurrence} 轮百京核爆剑";
-                timeline.At(0, () =>
+                var beat = wave;
+                timeline.At(beat == 0 ? 6.90 : 6.94 + beat * 1.87, () =>
                 {
-                    _fight.CastBoss(ActionId.百京核爆剑_读条, 5.7f, _front);
-                    for (var i = 0; i < 3; i++)
+                    var action = beat == 0 ? ActionId.百京核爆剑_初始地火 : ActionId.百京核爆剑_后续地火;
+                    var area = ActionArea.FromAction(action);
+                    var mechanics = new List<SimMechanic>();
+                    for (var i = 0; i < volleys[beat].Length; i++)
                     {
-                        var blast = volleys[0][i];
-                        _fight.CastAt(i, ActionId.百京核爆剑_初始地火, blast.Point, blast.Heading, 6.6f);
-                    }
-                }, name + "本体与三向地火读条");
-                timeline.At(0.95, () =>
-                {
-                    foreach (var slot in Slots)
-                        _fight.Move(slot, route.Start, _offset + 6.68, _offset + 7.16, 0.18f);
-                }, name + "准备钢铁或月环并等候地火");
-                timeline.At(5.96, () => _fight.BossEffect(ActionId.百京核爆剑_读条, _front), name + "本体结算");
-                阿斯卡隆冰焰.Add(timeline, _fight, 0.933, 7.12, ice, _front, name);
-                timeline.At(7.18, () =>
-                {
-                    foreach (var slot in Slots)
-                        _fight.Move(slot, route.Cross, _offset + 8.65, _offset + (route.Exit.HasValue ? 8.86 : 12.65), 0.16f, urgent: true);
-                }, name + "穿过已结算的地火");
-                if (route.Exit.HasValue)
-                {
-                    var destination = route.Exit.Value;
-                    timeline.At(8.9, () =>
-                    {
-                        foreach (var slot in Slots)
-                            _fight.Move(slot, destination, _offset + 10.52, _offset + 12.65, 0.16f, urgent: true);
-                    }, name + "两步火转移至末次安全区");
-                }
-
-                for (var wave = 0; wave < volleys.Length; wave++)
-                {
-                    var beat = wave;
-                    timeline.At(beat == 0 ? 6.90 : 6.94 + beat * 1.87, () =>
-                    {
-                        var action = beat == 0 ? ActionId.百京核爆剑_初始地火 : ActionId.百京核爆剑_后续地火;
-                        var area = ActionArea.FromAction(action);
-                        var mechanics = new List<SimMechanic>();
-                        for (var i = 0; i < volleys[beat].Length; i++)
+                        var blast = volleys[beat][i];
+                        // 回放最远结算点离场心 31.77 米，最近的省略落点离场心 32.74 米。
+                        if (Vector2.DistanceSquared(Center, blast.Point) > 32 * 32)
+                            continue;
+                        var helper = i < 3 ? i : i + 1;
+                        mechanics.Add(fight.Avoid($"{name}／第 {beat + 1} 次地火", area, blast.Point, result =>
                         {
-                            var blast = volleys[beat][i];
-                            // 回放最远结算点离场心 31.77 米，最近的省略落点离场心 32.74 米。
-                            if (Vector2.DistanceSquared(Center, blast.Point) > 32 * 32)
-                                continue;
-                            var helper = i < 3 ? i : i + 1;
-                            mechanics.Add(_fight.Avoid($"{name}／第 {beat + 1} 次地火", area, blast.Point, result =>
+                            if (beat == 0)
+                                fight.PointEffect(helper, action, blast.Point, result.HitActors, blast.Heading);
+                            else
                             {
-                                if (beat == 0)
-                                    _fight.PointEffect(helper, action, blast.Point, result.HitActors, blast.Heading);
-                                else
-                                {
-                                    var caster = _fight.Helper(helper, blast.Point, blast.Heading);
-                                    caster.ExecuteActionEffectAt(action, new Vector3(blast.Point, 0), blast.Heading,
-                                        hitTargets: result.HitActors, packetTargetCapacity: 8);
-                                }
-                            }));
-                        }
-                        if (mechanics.Count != 0)
-                            _fight.Resolve(mechanics);
-                    }, name + $"第 {beat + 1} 次地火结算");
-                }
-                return timeline;
+                                var caster = fight.Helper(helper, blast.Point, blast.Heading);
+                                caster.ExecuteActionEffectAt(action, new Vector3(blast.Point, 0), blast.Heading,
+                                    hitTargets: result.HitActors, packetTargetCapacity: 8);
+                            }
+                        }));
+                    }
+                    if (mechanics.Count != 0)
+                        fight.Resolve(mechanics);
+                }, name + $"第 {beat + 1} 次地火结算");
             }
+            return timeline;
         }
     }
 

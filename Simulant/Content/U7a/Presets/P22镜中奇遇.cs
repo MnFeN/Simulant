@@ -70,7 +70,7 @@ namespace Simulant.Content.U7a.Presets
         {
             HoldOpeningTank();
             BeforeOpening(-0.82, () => Eden.SetTankTarget(Shiva), "冰巫女仇恨及初始形态");
-            BeforeOpening(-0.789, () => AttackTopEnmity(ActionId.攻撃_冰巫女), "冰巫女普攻");
+            BeforeOpening(-0.789, () => AttackTopEnmity(ActionId.AA_P2), "冰巫女普攻");
         }
 
         private const double MirrorsAppear = 5.082;
@@ -114,7 +114,7 @@ namespace Simulant.Content.U7a.Presets
         {
             var timeline = new SimTimeline();
             foreach (var time in new[] { 5.234, 8.264, 17.306, 20.303, 23.311, 26.348, 34.386 })
-                timeline.At(time, () => AttackTopEnmity(ActionId.攻撃_冰巫女), "冰巫女普攻");
+                timeline.At(time, () => AttackTopEnmity(ActionId.AA_P2), "冰巫女普攻");
             timeline.At(0, () => CastFrom(Shiva, ActionId.镜中奇遇, 2.7f), "镜中奇遇读条");
             timeline.At(2.991, () => Shiva.ExecuteActionEffect(ActionId.镜中奇遇, Shiva, null, null, 1, 2.1f), "镜中奇遇结算");
             timeline.At(MirrorsAppear, ShowMirrors, "一白两红镜面出现");
@@ -132,13 +132,13 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(12.124, () => Shiva.ActorControl(ActorControlCategory.SetModelAttributes, 249), "镰踢模型属性");
             timeline.At(17.107, () =>
             {
-                IceMaidenActions.Kick(this, Shiva, ActionId.镰形回旋踢, IceMaidenActions.KickDonut);
+                ShivaActions.Kick(this, Shiva, ActionId.镰形回旋踢, ShivaActions.KickDonut);
                 Map(MapEffectSlot(_layout.NearRed), 0x800, 1);
                 Map(MapEffectSlot(_layout.FarRed), 0x800, 1);
             }, "首领月环及红镜蓄力");
             timeline.At(17.237, () =>
             {
-                IceMaidenActions.Kick(this, _mirrors[0], ActionId.连锁反射镰形回旋踢_白镜, IceMaidenActions.KickDonut);
+                ShivaActions.Kick(this, _mirrors[0], ActionId.连锁反射镰形回旋踢_白镜, ShivaActions.KickDonut);
                 CastFrom(_mirrors[1], ActionId.连锁反射镰形回旋踢_红镜, 9.7f);
                 CastFrom(_mirrors[2], ActionId.连锁反射镰形回旋踢_红镜, 9.7f);
             }, "白镜月环与红镜读条");
@@ -268,7 +268,7 @@ namespace Simulant.Content.U7a.Presets
 
         private void ResolveRedDonuts()
         {
-            Run(_mirrors.Skip(1).Select(actor => HitArea("红镜月环", IceMaidenActions.KickDonut, actor.Pos, actor.Heading, result =>
+            Run(_mirrors.Skip(1).Select(actor => HitArea("红镜月环", ShivaActions.KickDonut, actor.Pos, actor.Heading, result =>
                 actor.ExecuteActionEffect(ActionId.连锁反射镰形回旋踢_红镜, actor, result.Heading, result.HitActors, 8, 2.1f), Array.Empty<int>())));
         }
     }

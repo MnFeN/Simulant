@@ -11,7 +11,7 @@ namespace Simulant.Content.U7a.Abilities
 
         internal static void Add(SimTimeline timeline, U7aPreset fight, double start, double hit)
         {
-            timeline.At(start, () => fight.Eden.Pandora.ExecuteActionEffect(ActionId.攻击_潘多拉起手,
+            timeline.At(start, () => fight.Eden.Pandora.ExecuteActionEffect(ActionId.AA_P5动作,
                 fight.Eden.Pandora, fight.Eden.PandoraHeading, null, 1, 0.2f), "潘多拉双坦普攻起手");
             timeline.At(hit - 0.12, () =>
             {
@@ -22,7 +22,7 @@ namespace Simulant.Content.U7a.Abilities
             {
                 var targets = fight.Eden.EntityManager.GetPartyEnmityOrder(fight.Eden.Pandora);
                 for (var index = 0; index < Math.Min(2, targets.Length); index++)
-                    fight.Helpers[FirstHelper + index].ExecuteActionEffect(ActionId.攻击_潘多拉命中, targets[index], fight.Eden.PandoraHeading, null, 1, 0.6f);
+                    fight.Helpers[FirstHelper + index].ExecuteActionEffect(ActionId.AA_P5结算, targets[index], fight.Eden.PandoraHeading, null, 1, 0.6f);
             }, "双坦普攻结算");
         }
     }

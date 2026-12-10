@@ -9,12 +9,9 @@ namespace Simulant.Simulation.Options
     {
         private readonly Map<T> _options;
         public ComboBoxOption(string propName, string labelText, T defaultValue, Map<T> options, string hint = null)
+            : base(propName, labelText, defaultValue, hint)
         {
             _options = options;
-            PropertyName = propName;
-            _labelText = labelText;
-            _default = defaultValue;
-            _hint = hint;
         }
 
         protected override Control CreateControl(OptionEditor editor)

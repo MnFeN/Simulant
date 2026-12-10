@@ -42,7 +42,7 @@ namespace Simulant.Content.U7a.Abilities
                     var hit = fight.HitArea(spread ? "放逐分散" : "放逐双人分摊", ActionArea.Circle(5), position, 0, result =>
                     {
                         fight.GroundEffect(helper, spread ? ActionId.分裂强放逐 : ActionId.强放逐_分摊, position, result.HitActors);
-                        fight.Vulnerability(result, fight.Helpers[helper], 1.956f);
+                        fight.RefreshStatus(result, StatusId.魔法受伤加重, 1.956f, fight.Helpers[helper]);
                     }, assignment);
                     hit.LockedSnapshot = snapshot;
                     return (SimMechanic)hit;

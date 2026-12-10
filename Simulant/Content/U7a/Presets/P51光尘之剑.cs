@@ -17,34 +17,6 @@ using static System.Math;
 
 namespace Simulant.Content.U7a.Presets
 {
-    internal enum CenterDir4
-    {
-        [RandomEnum(N, W, S, E)]
-        Random = -1,
-        N = 0,
-        W = 1,
-        S = 2,
-        E = 3
-    }
-
-    internal enum FirstLineDir4
-    {
-        [RandomEnum(N, W, S, E)]
-        Random = -1,
-        N = 0,
-        W = 1,
-        S = 2,
-        E = 3
-    }
-
-    internal enum RotateDirection
-    {
-        [RandomEnum(ClockWise, CounterClockwise)]
-        Random,
-        ClockWise,
-        CounterClockwise
-    }
-
     [PhaseSelectionOrder(5.1)]
     internal sealed class P51光尘之剑 : U7aPreset
     {
@@ -63,48 +35,15 @@ namespace Simulant.Content.U7a.Presets
         {
             new CheckBoxOption(nameof(GenerateSimulatedParty), "生成模拟队友", false),
             RoleOption<Role8>(nameof(PlayerSlot)),
-            new ComboBoxOption<CenterDir4>(
-                nameof(CenterDir4),
-                "地火安全点相对于中心的方向",
-                CenterDir4.Random,
-                new Map<CenterDir4>
-            {
-                [CenterDir4.Random] = "随机",
-                    [CenterDir4.N] = "北 (0)",
-                    [CenterDir4.W] = "西 (1)",
-                    [CenterDir4.S] = "南 (2)",
-                    [CenterDir4.E] = "东 (3)",
-            }),
-
-            new ComboBoxOption<FirstLineDir4>(
-                nameof(FirstLineDir4),
-                "地火第一根线相对于安全点的方向",
-                FirstLineDir4.Random,
-                new Map<FirstLineDir4>
-            {
-                [FirstLineDir4.Random] = "随机",
-                    [FirstLineDir4.N] = "北 (0)",
-                    [FirstLineDir4.W] = "西 (1)",
-                    [FirstLineDir4.S] = "南 (2)",
-                    [FirstLineDir4.E] = "东 (3)",
-            }),
-
-            new ComboBoxOption<RotateDirection>(
-                nameof(RotateDirection),
-                "地火旋转方向",
-                RotateDirection.Random,
-                new Map<RotateDirection>
-            {
-                [RotateDirection.Random] = "随机",
-                    [RotateDirection.ClockWise] = "顺时针",
-                    [RotateDirection.CounterClockwise] = "逆时针",
-            }),
+            U7aExerciseOptions.Direction4(nameof(CenterDir4), "地火安全点相对于中心的方向"),
+            U7aExerciseOptions.Direction4(nameof(FirstLineDir4), "地火第一根线相对于安全点的方向"),
+            U7aExerciseOptions.Turn(nameof(RotateDirection), "地火旋转方向"),
         };
 
         [SimOption] internal bool GenerateSimulatedParty { get; set; }
-        [SimOption] internal CenterDir4 CenterDir4 { get; set; }
-        [SimOption] internal FirstLineDir4 FirstLineDir4 { get; set; }
-        [SimOption] internal RotateDirection RotateDirection { get; set; }
+        [SimOption] internal Dir4 CenterDir4 { get; set; }
+        [SimOption] internal Dir4 FirstLineDir4 { get; set; }
+        [SimOption] internal ExerciseTurn RotateDirection { get; set; }
 
         private Round _round;
         internal override bool Solo => !GenerateSimulatedParty;
@@ -177,7 +116,7 @@ namespace Simulant.Content.U7a.Presets
             private int _previousMainTank = -1;
 
             internal Round(U7aPreset fight, double offset, int occurrence,
-                CenterDir4 center, FirstLineDir4 firstLine, RotateDirection rotation)
+                Dir4 center, Dir4 firstLine, ExerciseTurn rotation)
             {
                 _fight = fight;
                 _offset = offset;
@@ -185,7 +124,7 @@ namespace Simulant.Content.U7a.Presets
                 var centerDir4 = (int)center;
                 var firstDir8 = (int)firstLine * 2;
                 var innerOffset = PolarDir4(Sqrt(50), centerDir4);
-                var turn = rotation == RotateDirection.ClockWise ? -1 : 1;
+                var turn = rotation == ExerciseTurn.Clockwise ? -1 : 1;
                 _octagonCenter = Center + innerOffset;
                 _approachArea = Spot(Center + PolarDir4(6, centerDir4), 4);
                 _lines = CalculateLines(innerOffset, firstDir8, turn);
@@ -563,7 +502,7 @@ namespace Simulant.Content.U7a.Presets
                         Visual = result =>
                         {
                             helper.ExecuteActionEffect(StackActions[side], member.Actor, heading, result.HitActors, 8, 2.1f);
-                            _fight.RefreshStatus(result, MagicVulnerability, 1, helper);
+                            _fight.RefreshStatus(result, StatusId.魔法受伤加重, 1, helper);
                         },
                         Failed = result => _fight.Report(result.DescribeFailure(name, expected, member.Slot), result)
                     });

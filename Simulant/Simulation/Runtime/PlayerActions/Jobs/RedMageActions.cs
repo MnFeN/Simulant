@@ -119,10 +119,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             gauge.ManaStacks.Set(0);
         }
 
-        internal override void OnSimEnd(bool canWritePlayerState)
-        {
-        }
-
         internal override bool TryHandleAction(Character player, ActionRequest request)
         {
             var action = (ActionId)request.ActionId;

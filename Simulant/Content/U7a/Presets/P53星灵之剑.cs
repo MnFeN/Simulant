@@ -40,16 +40,13 @@ namespace Simulant.Content.U7a.Presets
         {
             RoleOption<Role8>(nameof(PlayerSlot)),
             U7aExerciseOptions.Direction(nameof(Facing), "潘多拉朝向"),
-            OrderOption()
-        };
-
-        private static SimOptionBase OrderOption()
-            => new ComboBoxOption<PolarizingOrder>(nameof(Order), "挡枪职能顺序", DefaultOrder, new Map<PolarizingOrder>
+            new ComboBoxOption<PolarizingOrder>(nameof(Order), "挡枪职能顺序", DefaultOrder, new Map<PolarizingOrder>
             {
                 [PolarizingOrder.TMRH] = "T → 近 → 远 → H",
                 [PolarizingOrder.THMR] = "T → H → 近 → 远",
                 [PolarizingOrder.TMRT] = "T → 近 → 远 → T"
-            });
+            })
+        };
 
         internal static PolarizingOrder ConfiguredOrder(Configuration configuration)
         {
@@ -232,7 +229,7 @@ namespace Simulant.Content.U7a.Presets
                     {
                         var helper = _fight.Helpers[HelperIndex(round, side)];
                         helper.ExecuteActionEffect(BeamActions[side], helper, heading, result.HitActors, 8, 2.1f);
-                        _fight.RefreshStatus(result, MagicVulnerability, 1, helper);
+                        _fight.RefreshStatus(result, StatusId.魔法受伤加重, 1, helper);
                         if (target.HasValue && result.Participants.Any(member => member.Slot == target))
                         {
                             var slot = target.Value;

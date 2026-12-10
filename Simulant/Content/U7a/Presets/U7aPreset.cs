@@ -26,10 +26,11 @@ namespace Simulant.Content.U7a.Presets
         public sealed override int Level => 100;
         public override WaymarkLayout Waymarks => Scene.Waymarks;
 
-        protected const StatusId MagicVulnerability = StatusId.魔法受伤加重;
         protected const StatusId DamageDown = StatusId.伤害降低;
         protected const ushort SpiritTakerKnockbackRow = 173;
         protected static Vector2 Center => Scene.Center;
+        // 钻石星尘开场、光之失控灰九开场和后段强放逐共用的正八方，按 MT、ST、H1、H2、D1、D2、D3、D4 排列。
+        protected static readonly IReadOnlyList<int> P2SpreadDir8 = new[] { 0, 6, 2, 4, 3, 5, 1, 7 };
         internal readonly SimActor[] Helpers;
         internal override SimScene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
         internal Scene Eden => (Scene)CurrentScene;
@@ -62,9 +63,6 @@ namespace Simulant.Content.U7a.Presets
 
         protected sealed override void BuildTimeline(SimTimeline timeline)
         {
-            _marked.Clear();
-            _failedSelf = false;
-            _complete = false;
             PrepareExercise();
             timeline.At(0, () =>
             {
@@ -204,8 +202,8 @@ namespace Simulant.Content.U7a.Presets
             actor.ExecuteActionEffect(action, actor, heading, hitTargets);
         }
 
-        protected void TargetEffect(int helper, ActionId action, int target, IEnumerable<SimActor> hitTargets = null)
-            => Helper(helper, Eden.Party[target].Pos).ExecuteActionEffect(action, Eden.Party[target], hitTargets: hitTargets);
+        protected void TargetEffect(ActionId action, int target, IEnumerable<SimActor> hitTargets = null)
+            => Helper(target, Eden.Party[target].Pos).ExecuteActionEffect(action, Eden.Party[target], hitTargets: hitTargets);
 
         internal void GroundEffect(int helper, ActionId action, Vector2 position, IEnumerable<SimActor> hit = null, float duration = 2.1f)
             => Helper(helper, position).ExecuteActionEffectAt(action, new Vector3(position, -0.0153f), 0, duration, hit, 8);
@@ -253,7 +251,7 @@ namespace Simulant.Content.U7a.Presets
             stack.FailureSeverity = MechanicFailureSeverity.Warning;
             stack.Visual = result =>
             {
-                TargetEffect(target, action, target, result.HitActors);
+                TargetEffect(action, target, result.HitActors);
                 if (action == ActionId.黑暗狂水_分摊 || action == ActionId.黑暗神圣)
                     死亡刻印.ApplyIfUnderfilled(result, stack.RequiredPlayers ?? stack.MinPlayers.Value, Boss);
             };
@@ -267,7 +265,7 @@ namespace Simulant.Content.U7a.Presets
             var mechanic = new AreaMechanic(name, area ?? ActionArea.FromAction(action), centerSlot: target)
             {
                 MaxPlayers = 1,
-                Visual = result => TargetEffect(target, action, target, result.HitActors),
+                Visual = result => TargetEffect(action, target, result.HitActors),
                 Failed = result => Report(result.DescribeFailure(name, new[] { target }, target)
                     .WithAttribution(Responsible(result, new[] { target }, target), "可能是自身站歪了"), result)
             };
@@ -280,6 +278,9 @@ namespace Simulant.Content.U7a.Presets
 
         protected AreaMechanic ProtectCrystal(AreaMechanic mechanic, int target)
             => Crystal?.Protect(mechanic, target, Self, Report) ?? mechanic;
+
+        protected static bool FacingGaze(SimActor actor, Vector2 position, Vector2 source)
+            => ActionArea.Cone(100, 90).Contains(source, position, actor.JudgementHeading);
 
         protected static Vector2 JumpLanding(SimActor actor, Vector2 target)
         {
@@ -395,12 +396,6 @@ namespace Simulant.Content.U7a.Presets
             Eden.Party[slot].SetStatus(id, duration, param, source);
         }
 
-        internal void Vulnerability(MechanicResult result, SimActor source, float duration)
-        {
-            foreach (var player in result.Participants)
-                RefreshStatus(player.Slot, MagicVulnerability, duration, source);
-        }
-
         protected void ApplyDamageDown(IEnumerable<int> hit, SimActor source)
         {
             foreach (var slot in hit)
@@ -428,9 +423,5 @@ namespace Simulant.Content.U7a.Presets
                         .Concat(result.Participants.Select(p => p.Slot).Except(expected))), result)
             };
 
-        internal static int[] Nearest(PartySnapshot snapshot, Vector2 point, int count, Func<int, bool> eligible = null)
-            => snapshot.Members.Where(p => eligible == null || eligible(p.Slot))
-                .OrderBy(p => Vector2.DistanceSquared(p.Position, point)).ThenBy(p => p.Slot)
-                .Take(count).Select(p => p.Slot).ToArray();
     }
 }

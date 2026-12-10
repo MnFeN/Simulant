@@ -92,7 +92,7 @@ namespace Simulant.Content.U7a.Presets
                 [ParadiseTower.Northeast] = "东北",
                 [ParadiseTower.Northwest] = "西北"
             }),
-            U7aExerciseOptions.Turn("塔出现顺序"),
+            U7aExerciseOptions.Turn(nameof(Rotation), "塔出现顺序"),
             new ComboBoxOption<ParadiseWings>(nameof(Wings), "光暗顺序", ParadiseWings.Random, new Map<ParadiseWings>
             {
                 [ParadiseWings.Random] = "随机",
@@ -443,7 +443,7 @@ namespace Simulant.Content.U7a.Presets
                 var until = _fight.Now + delay + duration;
                 foreach (var member in result.Participants)
                     _magicVulnerableUntil[member.Slot] = Math.Max(until, _magicVulnerableUntil[member.Slot]);
-                _fight.RefreshStatus(result, MagicVulnerability, duration, source, delay);
+                _fight.RefreshStatus(result, StatusId.魔法受伤加重, duration, source, delay);
             }
 
             private int TankForWing(int wave) => wave == 0 ? _initialTank : 1 - _initialTank;

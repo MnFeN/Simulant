@@ -382,7 +382,7 @@ namespace Simulant.Content.U7a.Presets
             Baiters = _lineup.Where(i => !Cycle.Contains(i)).ToArray();
             var waterQuadrant = Array.IndexOf(Baiters, Waters[1]);
             if ((Array.IndexOf(Soakers, Waters[0]) < 2) == (waterQuadrant < 2))
-                Swap(Baiters, waterQuadrant, waterQuadrant ^ 2);
+                (Baiters[waterQuadrant], Baiters[waterQuadrant ^ 2]) = (Baiters[waterQuadrant ^ 2], Baiters[waterQuadrant]);
             for (var i = 0; i < 4; i++)
             {
                 Quadrants[Soakers[i]] = i;
@@ -392,13 +392,6 @@ namespace Simulant.Content.U7a.Presets
             SecondTank = tanks == SomberDanceBait.MTThenST ? 1 : tanks == SomberDanceBait.STThenMT ? 0 : FirstTank;
             NeedsInvulnerability = FirstTank == SecondTank;
             RightSafe = wing.ResolveRandom(random) == WingSide.Left;
-        }
-
-        private static void Swap(int[] values, int first, int second)
-        {
-            var value = values[first];
-            values[first] = values[second];
-            values[second] = value;
         }
 
         internal int[] Group(int quadrant) => Enumerable.Range(0, 8).Where(i => Quadrants[i] / 2 == quadrant / 2).ToArray();

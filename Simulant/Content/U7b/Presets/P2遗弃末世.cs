@@ -91,9 +91,6 @@ namespace Simulant.Content.U7b.Presets
 
         protected override void BuildTimeline(SimTimeline timeline)
         {
-            _mistakes = 0;
-            _failedPlayers.Clear();
-            Array.Clear(_helpers, 0, _helpers.Length);
             var me = _host.EntityProvider.GetMyself();
 
             if (me == null || !me.IsAlive)
@@ -107,7 +104,6 @@ namespace Simulant.Content.U7b.Presets
             for (var i = 0; i < 8; i++)
             {
                 _stacks[i] = 4;
-                _lastMagicHit[i] = double.NegativeInfinity;
                 _markers[i] = InitialMarkers[i];
                 _triggered[i] = new List<int>();
             }
@@ -843,7 +839,7 @@ namespace Simulant.Content.U7b.Presets
                     ForsakenMarker.Stack,
                     ForsakenMarker.Stack
                 };
-                Shuffle(nextMarkers, random);
+                AssignmentRandom.Shuffle(nextMarkers, random);
 
                 for (var i = 0; i < active.Length; i++)
                 {
@@ -914,15 +910,6 @@ namespace Simulant.Content.U7b.Presets
             => Center + position.RotateDir(-northDirection, 8);
 
         private static int MarkerOrder(ForsakenMarker marker) => marker == ForsakenMarker.Fan ? 0 : marker == ForsakenMarker.Circle ? 1 : 2;
-
-        private static void Shuffle(ForsakenMarker[] values, Random random)
-        {
-            for (var i = values.Length - 1; i > 0; i--)
-            {
-                var target = random.Next(i + 1);
-                (values[i], values[target]) = (values[target], values[i]);
-            }
-        }
     }
 
     /// <summary>机制时刻取自参考日志，以 BABC 开始读条为零点。</summary>

@@ -58,16 +58,16 @@ namespace Simulant.Content.U7b.Presets
             AddOrchestra(32.87, 0);
             魔击.Add(timeline, this, new[] { 50.07, 53.20 }, 1, invulnerableTank: true);
             const double towers = 54.63;
-            timeline.At(towers, new P53三星.Round(this, towers, TowerOrder, IdleClockwise).Build());
+            timeline.At(towers, P53三星.BuildRound(this, towers, TowerOrder, IdleClockwise));
             BuildUltima(timeline, 85.09);
             魔击.Add(timeline, this, new[] { 95.02, 98.18 }, 1);
             const double exaflares = 99.61;
-            timeline.At(exaflares, new P54混沌末世.Round(this, exaflares, LeftExaFlareOrder, RightExaFlareOrder,
-                EnableAuxiliaryLines).Build());
+            timeline.At(exaflares, P54混沌末世.BuildRound(this, exaflares, LeftExaFlareOrder, RightExaFlareOrder,
+                EnableAuxiliaryLines));
             AddOrchestra(124.93, 1);
             魔击.Add(timeline, this, new[] { 142.09, 145.22, 148.35 }, 0, invulnerableTank: true);
             const double forsaken = 149.68;
-            timeline.At(forsaken, new P55遗弃末世.Round(this, forsaken, completePhase: true).Build());
+            timeline.At(forsaken, P55遗弃末世.BuildRound(this, forsaken, completePhase: true));
             timeline.At(194.25, () => CastBoss(ActionId.遗弃末点, 25.7f), "遗弃末点读条");
             timeline.At(212.913, () =>
             {
@@ -82,7 +82,7 @@ namespace Simulant.Content.U7b.Presets
             return timeline;
 
             void AddOrchestra(double offset, int opener)
-                => timeline.At(offset, new P52癫狂交响曲.Round(this, offset, Spread, opener).Build());
+                => timeline.At(offset, P52癫狂交响曲.BuildRound(this, offset, Spread, opener));
         }
 
         private void BuildUltima(SimTimeline timeline, double start)

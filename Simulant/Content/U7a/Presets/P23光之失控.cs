@@ -108,9 +108,9 @@ namespace Simulant.Content.U7a.Presets
                         Eden.Party[slot].SuspendBehavior(hold);
             }, "冰巫女仇恨及放逐站位");
             // CN7.58 回放中先播放回场技能，再在读条前 0.542 秒同步跳跃落点。
-            BeforeOpening(-1.182, () => IceMaidenActions.StartJump(Shiva, Center, InitialBossHeading), "冰巫女跳回场中");
-            BeforeOpening(-0.542, () => IceMaidenActions.FinishJump(Shiva, Center, InitialBossHeading), "冰巫女回场落地");
-            BeforeOpening(-0.238, () => AttackTopEnmity(ActionId.攻撃_冰巫女), "冰巫女普攻");
+            BeforeOpening(-1.182, () => ShivaActions.StartJump(Shiva, Center, InitialBossHeading), "冰巫女跳回场中");
+            BeforeOpening(-0.542, () => ShivaActions.FinishJump(Shiva, Center, InitialBossHeading), "冰巫女回场落地");
+            BeforeOpening(-0.238, () => AttackTopEnmity(ActionId.AA_P2), "冰巫女普攻");
         }
 
         protected override void OnStop()
@@ -136,7 +136,7 @@ namespace Simulant.Content.U7a.Presets
         private const float OpeningRadialTolerance = 1.05f;
         private static readonly double OpeningAngularTolerance = 6.2.Deg();
         internal static readonly int[] PartySlots = Enumerable.Range(0, 8).ToArray();
-        private static readonly int[] GreyNineInitDir16 = PartySlots.Select(slot => 2 * U7aPartyPositions.PartyDir8(slot)).ToArray();
+        private static readonly int[] GreyNineInitDir16 = P2SpreadDir8.Select(dir8 => 2 * dir8).ToArray();
         private static readonly int[] MmwInitDir16 = { 3, 1, 15, 13, 5, 7, 9, 11 };
         private static readonly int[] GreyNineChainPrio = { 0, 7, 1, 5, 3, 4, 2, 6 };
         private static readonly int[] MmwChainPrio = { 0, 1, 2, 3, 7, 6, 5, 4 };
@@ -445,7 +445,7 @@ namespace Simulant.Content.U7a.Presets
         private void AddOpening(SimTimeline timeline)
         {
             foreach (var time in new[] { 7.769, 37.136 })
-                timeline.At(time, () => AttackTopEnmity(ActionId.攻撃_冰巫女), "冰巫女普攻");
+                timeline.At(time, () => AttackTopEnmity(ActionId.AA_P2), "冰巫女普攻");
             timeline.At(0, () =>
             {
                 Shiva.ActorMove(Shiva.Pos3D, πf, 90);
@@ -634,7 +634,7 @@ namespace Simulant.Content.U7a.Presets
                     {
                         var helper = Helper(side + 6, position);
                         helper.ExecuteActionEffect(ActionId.光流侵蚀, Eden.Party[slot], 0, result.HitActors, 8, 1.6f);
-                        Vulnerability(result, helper, 0.956f);
+                        RefreshStatus(result, StatusId.魔法受伤加重, 0.956f, helper);
                         _icePuddles.Add(this, wave * 2 + side, position, PuddleRadius,
                             PuddleSpawnAt(wave), PuddleFadeAt(wave), PuddleRemovalAt(wave));
                     }
@@ -846,7 +846,7 @@ namespace Simulant.Content.U7a.Presets
         }
 
         private static Vector2 BanishOffset(int slot, bool spread)
-            => PolarDir8(spread ? 9.5f : 8, U7aPartyPositions.PartyDir8(slot));
+            => PolarDir8(spread ? 9.5f : 8, P2SpreadDir8[slot]);
 
         private void MoveForBanish(double arrive, double hold)
         {

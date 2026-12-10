@@ -68,7 +68,7 @@ namespace Simulant.Content.U7b.Presets
 
         protected override SimTimeline BuildExercise()
         {
-            var timeline = new Round(this, 0, LeftExaFlareOrder, RightExaFlareOrder, EnableAuxiliaryLines).Build();
+            var timeline = BuildRound(this, 0, LeftExaFlareOrder, RightExaFlareOrder, EnableAuxiliaryLines);
             Finish(timeline, 24);
             return timeline;
         }
@@ -202,131 +202,113 @@ namespace Simulant.Content.U7b.Presets
             }
         }
 
-        internal sealed class Round
+        private static readonly Vector2[] PartyOffsets =
         {
-            private static readonly Vector2[] PartyOffsets =
-            {
-                Vector2.Zero, Vector2.Zero, new Vector2(-10, 0), new Vector2(10, 0),
-                Vector2.Zero, Vector2.Zero, new Vector2(0, -10), new Vector2(0, 10)
-            };
+            Vector2.Zero, Vector2.Zero, new Vector2(-10, 0), new Vector2(10, 0),
+            Vector2.Zero, Vector2.Zero, new Vector2(0, -10), new Vector2(0, 10)
+        };
 
-            private readonly U7bPreset _fight;
-            private readonly double _offset;
-            private readonly ExaFlareOrder _leftOrder;
-            private readonly ExaFlareOrder _rightOrder;
-            private readonly bool _enableAuxiliaryLines;
-
-            internal Round(U7bPreset fight, double offset,
-                ExaFlareOrder leftOrder, ExaFlareOrder rightOrder, bool enableAuxiliaryLines)
+        internal static SimTimeline BuildRound(U7bPreset fight, double timelineOffset,
+            ExaFlareOrder leftOrder, ExaFlareOrder rightOrder, bool enableAuxiliaryLines)
+        {
+            var timeline = new SimTimeline();
+            var blasts = new List<ExaflareBlast>();
+            var left = RoundsFor(leftOrder);
+            var right = RoundsFor(rightOrder);
+            timeline.At(0, () =>
             {
-                _fight = fight;
-                _offset = offset;
-                _leftOrder = leftOrder;
-                _rightOrder = rightOrder;
-                _enableAuxiliaryLines = enableAuxiliaryLines;
+                fight.CastBoss(ActionId.混沌末世_读条, 3.7f);
+                if (enableAuxiliaryLines)
+                    CreateAuxiliaryLines(fight);
+            }, "混沌末世读条与地火辅助线");
+            timeline.At(3.97, () => fight.BossEffect(ActionId.混沌末世_读条), "混沌末世本体结算");
+
+            for (var i = 0; i < 6; i++)
+            {
+                var wave = i;
+                var isLeft = wave % 2 == 0;
+                var pair = (isLeft ? left : right)[wave / 2];
+                var heading = isLeft ? πf / 4 : -πf / 4;
+                var offset = new Vector2(isLeft ? 5 : -5, 5);
+                var lineA = LineStart(pair.First, isLeft);
+                var lineB = LineStart(pair.Second, isLeft);
+                var at = WaveInterval * wave;
+                var helper = wave * 2;
+                timeline.At(at, () =>
+                {
+                    fight.CastAt(helper, ActionId.混沌末世_地火预兆, lineA, heading, 3.7f);
+                    fight.CastAt(helper + 1, ActionId.混沌末世_地火预兆, lineB, heading, 3.7f);
+                }, $"第 {wave + 1} 组地火预兆");
+                for (var j = 0; j < 7; j++)
+                {
+                    var step = j;
+                    var time = BlastAt(wave, step);
+                    var originA = lineA + step * offset;
+                    var originB = lineB + step * offset;
+                    var action = step == 0 ? ActionId.混沌末世_地火预兆 : ActionId.混沌末世_地火;
+                    var effectHeading = step == 0 ? heading : 0;
+                    // 最后一组地火的后四跳留在原地，八个施法者接混沌涡旋。
+                    var source = wave == 5 && step >= 3 ? (step - 3) * 2 : helper;
+                    blasts.Add(new ExaflareBlast(time, originA));
+                    blasts.Add(new ExaflareBlast(time, originB));
+                    timeline.At(time, () => fight.Resolve(new[]
+                    {
+                        fight.Ground($"地火第 {wave + 1} 组第 {step + 1} 次（{pair.First} 列）", action, source, originA, effectHeading),
+                        fight.Ground($"地火第 {wave + 1} 组第 {step + 1} 次（{pair.Second} 列）", action, source + 1, originB, effectHeading)
+                    }), $"第 {wave + 1} 组第 {step + 1} 次地火结算");
+                }
             }
 
-            internal SimTimeline Build()
+            if (!fight.Solo)
             {
-                var timeline = new SimTimeline();
-                var blasts = new List<ExaflareBlast>();
-                var left = P54混沌末世.RoundsFor(_leftOrder);
-                var right = P54混沌末世.RoundsFor(_rightOrder);
-                timeline.At(0, () =>
+                foreach (var slot in AllSlots.Where(i => i != fight.LocalSlot))
                 {
-                    _fight.CastBoss(ActionId.混沌末世_读条, 3.7f);
-                    if (_enableAuxiliaryLines)
-                        CreateAuxiliaryLines(_fight);
-                }, "混沌末世读条与地火辅助线");
-                timeline.At(3.97, () => _fight.BossEffect(ActionId.混沌末世_读条), "混沌末世本体结算");
-
-                for (var i = 0; i < 6; i++)
-                {
-                    var wave = i;
-                    var isLeft = wave % 2 == 0;
-                    var pair = (isLeft ? left : right)[wave / 2];
-                    var heading = isLeft ? πf / 4 : -πf / 4;
-                    var offset = new Vector2(isLeft ? 5 : -5, 5);
-                    var lineA = LineStart(pair.First, isLeft);
-                    var lineB = LineStart(pair.Second, isLeft);
-                    var at = WaveInterval * wave;
-                    var helper = wave * 2;
-                    timeline.At(at, () =>
+                    var member = slot;
+                    var preferred = Center + PartyOffsets[member];
+                    var spread = ExaflareSpread(member);
+                    var route = Find(blasts, preferred, spread, fight.Random);
+                    var first = route[0];
+                    timeline.At(0, () => fight.Move(member, first.Position, timelineOffset + 3.66, timelineOffset + first.Arrival, 0.14f),
+                        "假队员进入各职能地火安全区");
+                    for (var i = 1; i < route.Count; i++)
                     {
-                        _fight.CastAt(helper, ActionId.混沌末世_地火预兆, lineA, heading, 3.7f);
-                        _fight.CastAt(helper + 1, ActionId.混沌末世_地火预兆, lineB, heading, 3.7f);
-                    }, $"第 {wave + 1} 组地火预兆");
-                    for (var j = 0; j < 7; j++)
-                    {
-                        var step = j;
-                        var time = BlastAt(wave, step);
-                        var originA = lineA + step * offset;
-                        var originB = lineB + step * offset;
-                        var action = step == 0 ? ActionId.混沌末世_地火预兆 : ActionId.混沌末世_地火;
-                        var effectHeading = step == 0 ? heading : 0;
-                        // 最后一组地火的后四跳留在原地，八个施法者接混沌涡旋。
-                        var source = wave == 5 && step >= 3 ? (step - 3) * 2 : helper;
-                        blasts.Add(new ExaflareBlast(time, originA));
-                        blasts.Add(new ExaflareBlast(time, originB));
-                        timeline.At(time, () => _fight.Resolve(new[]
-                        {
-                            _fight.Ground($"地火第 {wave + 1} 组第 {step + 1} 次（{pair.First} 列）", action, source, originA, effectHeading),
-                            _fight.Ground($"地火第 {wave + 1} 组第 {step + 1} 次（{pair.Second} 列）", action, source + 1, originB, effectHeading)
-                        }), $"第 {wave + 1} 组第 {step + 1} 次地火结算");
+                        var leg = route[i];
+                        var until = i + 1 < route.Count ? route[i + 1].Start : 21.97;
+                        timeline.At(leg.Start, () => fight.Move(member, leg.Position, timelineOffset + leg.Arrival, timelineOffset + until,
+                            0.14f, urgent: leg.Arrival - leg.Start < 2.2), "假队员转移到下一处安全区");
                     }
                 }
-
-                if (!_fight.Solo)
-                {
-                    foreach (var slot in AllSlots.Where(i => i != _fight.LocalSlot))
-                    {
-                        var member = slot;
-                        var preferred = Center + PartyOffsets[member];
-                        var spread = ExaflareSpread(member);
-                        var route = Find(blasts, preferred, spread, _fight.Random);
-                        var first = route[0];
-                        timeline.At(0, () => _fight.Move(member, first.Position, _offset + 3.66, _offset + first.Arrival, 0.14f),
-                            "假队员进入各职能地火安全区");
-                        for (var i = 1; i < route.Count; i++)
-                        {
-                            var leg = route[i];
-                            var until = i + 1 < route.Count ? route[i + 1].Start : 21.97;
-                            timeline.At(leg.Start, () => _fight.Move(member, leg.Position, _offset + leg.Arrival, _offset + until,
-                                0.14f, urgent: leg.Arrival - leg.Start < 2.2), "假队员转移到下一处安全区");
-                        }
-                    }
-                }
-
-                timeline.At(16.16, () =>
-                {
-                    _fight.CastBoss(ActionId.混沌涡旋_读条, 4.7f);
-                    _fight.Arena.PlayKefkaVoice(19495, 8206500);
-                }, "混沌涡旋读条");
-                timeline.At(21.12, () => _fight.BossEffect(ActionId.混沌涡旋_读条), "混沌涡旋起手");
-                timeline.At(22.02, () =>
-                {
-                    var snapshot = PartySnapshot.Capture(_fight.Arena.Party);
-                    _fight.Resolve(_fight.Slots.Select(slot => _fight.Targeted(snapshot, "混沌涡旋／八方分散", ActionId.混沌涡旋_分散, slot, slot, new[] { slot })));
-                    VfxManager.Remove(_fight);
-                }, "混沌涡旋结算");
-                return timeline;
             }
 
-            private static Vector2 ExaflareSpread(int slot)
+            timeline.At(16.16, () =>
             {
-                switch (slot)
-                {
-                    case 0:
-                        return Center + new Vector2(0, -4.4f);
-                    case 1:
-                        return Center + new Vector2(0, 4.4f);
-                    case 4:
-                        return Center + new Vector2(-4.4f, 0);
-                    case 5:
-                        return Center + new Vector2(4.4f, 0);
-                    default:
-                        return Center + PartyOffsets[slot] * 1.35f;
-                }
+                fight.CastBoss(ActionId.混沌涡旋_读条, 4.7f);
+                fight.Arena.PlayKefkaVoice(19495, 8206500);
+            }, "混沌涡旋读条");
+            timeline.At(21.12, () => fight.BossEffect(ActionId.混沌涡旋_读条), "混沌涡旋起手");
+            timeline.At(22.02, () =>
+            {
+                var snapshot = PartySnapshot.Capture(fight.Arena.Party);
+                fight.Resolve(fight.Slots.Select(slot => fight.Targeted(snapshot, "混沌涡旋／八方分散", ActionId.混沌涡旋_分散, slot, slot, new[] { slot })));
+                VfxManager.Remove(fight);
+            }, "混沌涡旋结算");
+            return timeline;
+        }
+
+        private static Vector2 ExaflareSpread(int slot)
+        {
+            switch (slot)
+            {
+                case 0:
+                    return Center + new Vector2(0, -4.4f);
+                case 1:
+                    return Center + new Vector2(0, 4.4f);
+                case 4:
+                    return Center + new Vector2(-4.4f, 0);
+                case 5:
+                    return Center + new Vector2(4.4f, 0);
+                default:
+                    return Center + PartyOffsets[slot] * 1.35f;
             }
         }
     }

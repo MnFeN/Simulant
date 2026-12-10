@@ -91,7 +91,7 @@ namespace Simulant.Content.U7a.Presets
             BeforeOpening(FirstLinkAt, () => Link(0, Boss, FirstLinkAt), "罪壤断第一道连线");
         }
 
-        private void AutoAttack() => AttackTopEnmity(ActionId.攻击_绝命战士);
+        private void AutoAttack() => AttackTopEnmity(ActionId.AA_P1);
 
         protected override SimTimeline BuildExercise()
         {
@@ -229,18 +229,18 @@ namespace Simulant.Content.U7a.Presets
             {
                 var helper = Helper(0, position);
                 helper.ExecuteActionEffect(ActionId.罪雷, Eden.Party[target], 0, null, 1, 3.1f);
-                RefreshStatus(target, MagicVulnerability, 3.955f, helper);
+                RefreshStatus(target, StatusId.魔法受伤加重, 3.955f, helper);
                 return;
             }
 
             var snapshot = PartySnapshot.Capture(Eden.Party);
-            var nearest = Nearest(snapshot, position, 1, slot => slot != target)[0];
-            var heading = (float)position.HeadingTo(snapshot.Get(nearest).Position);
+            var nearest = snapshot.Nearest(position, 1, Eden.Party[target])[0];
+            var heading = (float)position.HeadingTo(nearest.Position);
             var mechanic = HitArea("火线四人分摊", ActionArea.Cone(60, 90), position, heading, result =>
             {
                 var helper = Helper(0, position, heading);
                 helper.ExecuteActionEffect(ActionId.罪烈焰, helper, heading, result.HitActors, 8, 0.6f);
-                Vulnerability(result, helper, 3.955f);
+                RefreshStatus(result, StatusId.魔法受伤加重, 3.955f, helper);
             }, Group(wave));
             mechanic.LockedSnapshot = snapshot;
             Run(mechanic);
@@ -252,15 +252,15 @@ namespace Simulant.Content.U7a.Presets
             var target = _targets[wave];
             var position = _lockedPositions[wave];
             var group = Group(wave);
-            Run(Nearest(snapshot, position, 3, slot => slot != target).Select((slot, i) =>
+            Run(snapshot.Nearest(position, 3, Eden.Party[target]).Select((member, i) =>
             {
-                var heading = (float)position.HeadingTo(snapshot.Get(slot).Position);
+                var heading = (float)position.HeadingTo(member.Position);
                 var cone = HitArea("雷线扇形", ActionArea.Cone(60, 120), position, heading, result =>
                 {
                     var helper = Helper(i + 1, position, heading);
                     helper.ExecuteActionEffect(ActionId.弓形冲波, helper, heading, result.HitActors, 1, 0.6f);
-                    Vulnerability(result, helper, 3.955f);
-                }, group.Contains(slot) ? new[] { slot } : Array.Empty<int>());
+                    RefreshStatus(result, StatusId.魔法受伤加重, 3.955f, helper);
+                }, group.Contains(member.Slot) ? new[] { member.Slot } : Array.Empty<int>());
                 cone.Exclude = Eden.Party[target];
                 cone.LockedSnapshot = snapshot;
                 return (SimMechanic)cone;

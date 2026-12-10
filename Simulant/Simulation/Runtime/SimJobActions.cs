@@ -64,40 +64,26 @@ namespace Simulant.Simulation.Runtime
             [Job.BLU] = new SimJobActions(false, 11423, 0, 0, 18308), // 音爆／投掷沙丁鱼
         };
 
+        // 基础职业缺少独立演出配置时，暂时借用对应特职的循环。
+        private static readonly Dictionary<Job, Job> ClassLoopFallbacks = new Dictionary<Job, Job>
+        {
+            [Job.GLA] = Job.PLD,
+            [Job.MRD] = Job.WAR,
+            [Job.PGL] = Job.MNK,
+            [Job.LNC] = Job.DRG,
+            [Job.ROG] = Job.NIN,
+            [Job.ARC] = Job.BRD,
+            [Job.CNJ] = Job.WHM,
+            [Job.THM] = Job.BLM,
+            [Job.ACN] = Job.SMN,
+        };
+
         public static SimJobActions For(Job job)
         {
-            switch (job)
-            {
-                case Job.GLA:
-                    job = Job.PLD;
-                    break;
-                case Job.MRD:
-                    job = Job.WAR;
-                    break;
-                case Job.PGL:
-                    job = Job.MNK;
-                    break;
-                case Job.LNC:
-                    job = Job.DRG;
-                    break;
-                case Job.ROG:
-                    job = Job.NIN;
-                    break;
-                case Job.ARC:
-                    job = Job.BRD;
-                    break;
-                case Job.CNJ:
-                    job = Job.WHM;
-                    break;
-                case Job.THM:
-                    job = Job.BLM;
-                    break;
-                case Job.ACN:
-                    job = Job.SMN;
-                    break;
-            }
+            if (Jobs.TryGetValue(job, out var actions))
+                return actions;
 
-            return Jobs.TryGetValue(job, out var actions) ? actions : null;
+            return ClassLoopFallbacks.TryGetValue(job, out var fallback) ? Jobs[fallback] : null;
         }
     }
 }

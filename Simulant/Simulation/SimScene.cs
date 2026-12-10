@@ -97,6 +97,115 @@ namespace Simulant.Simulation
                     onAllReady();
             };
 
+        private static readonly AutoRole[] DefaultPartyRoles =
+        {
+            AutoRole.Asc(JobRole.Tank),
+            AutoRole.Desc(JobRole.Tank),
+            AutoRole.Asc(JobRole.Healer),
+            AutoRole.Desc(JobRole.Healer),
+            AutoRole.Asc(JobRole.Melee),
+            AutoRole.Desc(JobRole.Melee),
+            AutoRole.Asc(JobRole.PhysicalRanged),
+            AutoRole.Asc(JobRole.MagicalRanged),
+        };
+
+        private bool _preparingParty;
+
+        /// <summary>按职能顺序准备网络玩家，全部就绪后在调度线程继续；自己只借用，不重复生成。</summary>
+        internal void GeneratePartyMembers(int myPartyIdx, Action onReady, IReadOnlyList<AutoRole> partyRoles = null)
+        {
+            SimTimeline.ValidateAction(onReady, nameof(onReady));
+
+            if (_preparingParty || Party.Count != 0)
+                throw new InvalidOperationException("本次模拟已准备小队，不能重复追加队员；请停止并完成清理后重新开始。");
+
+            partyRoles = partyRoles ?? DefaultPartyRoles;
+            if (myPartyIdx < 1 || myPartyIdx > partyRoles.Count)
+                throw new ArgumentOutOfRangeException(nameof(myPartyIdx), $"小队职能序号必须在小队范围内（1-{partyRoles.Count}）。");
+
+            var myself = _host.EntityProvider.GetMyself();
+
+            if (myself == null || !myself.IsAlive)
+                throw new InvalidOperationException("未找到有效的自身玩家，无法准备模拟小队。");
+
+            var myJob = myself.Job;
+            var usedJobs = new HashSet<Job>
+            {
+                myJob
+            };
+
+            var partyJobs = new Job[partyRoles.Count];
+            for (var slot = 0; slot < partyJobs.Length; slot++)
+            {
+                var job = slot == myPartyIdx - 1 ? myJob : partyRoles[slot].ChooseJob(usedJobs, slot + 1);
+                partyJobs[slot] = job;
+                usedJobs.Add(job);
+            }
+
+            var partyNames = partyJobs.Select((job, slot) => SimPartyNames.Get(slot + 1, job, partyJobs.Length)).ToArray();
+            var position = myself.Pos3D;
+            var heading = myself.Heading;
+            var members = new SimActor[partyJobs.Length];
+            members[myPartyIdx - 1] = EntityManager.Attach(myself);
+            EntityManager.SetTemporaryName(members[myPartyIdx - 1], partyNames[myPartyIdx - 1]);
+            _preparingParty = true;
+
+            void CompleteParty()
+            {
+                Party.AddRange(members);
+
+                if (members.Length > 1)
+                    EntityManager.ShowParty(_host.PartyService);
+
+                _preparingParty = false;
+                onReady();
+            }
+
+            if (members.Length == 1)
+            {
+                CompleteParty();
+                return;
+            }
+
+            var actorReady = WhenAllActorsReady(members.Length - 1, CompleteParty);
+            var specs = new NetworkPlayerSpawnSpec[partyJobs.Length];
+            for (var i = 0; i < partyJobs.Length; i++)
+                if (i != myPartyIdx - 1)
+                    specs[i] = new NetworkPlayerSpawnSpec
+                    {
+                        Job = partyJobs[i],
+                        Name = partyNames[i],
+                        AppearanceSource = myself,
+                        Pos = position,
+                        Heading = heading,
+                    };
+
+            EntityManager.SpawnNetworkParty(specs, ids =>
+            {
+                ids[myPartyIdx - 1] = myself.Id;
+                TriggernometryPartyVariables.Write(ids, partyNames, partyJobs, myPartyIdx, _host.LogWarning);
+            }, (slot, player) =>
+            {
+                members[slot] = player;
+                actorReady();
+            });
+        }
+    }
+
+    /// <summary>分配模拟队员职业时使用的职能。</summary>
+    public enum JobRole
+    {
+        None,
+        Tank,
+        Healer,
+        Melee,
+        PhysicalRanged,
+        MagicalRanged
+    }
+
+    /// <summary>一个队伍位置的职业选择规则，可指定固定职业或按职能顺序选择。</summary>
+    public struct AutoRole
+    {
         private static readonly Dictionary<JobRole, Job[]> JobsByRole = new Dictionary<JobRole, Job[]>()
         {
             [JobRole.None] = Array.Empty<Job>(),
@@ -138,177 +247,42 @@ namespace Simulant.Simulation
             },
         };
 
-        private static readonly AutoRole[] DefaultPartyRoles =
-        {
-            AutoRole.Asc(JobRole.Tank),
-            AutoRole.Desc(JobRole.Tank),
-            AutoRole.Asc(JobRole.Healer),
-            AutoRole.Desc(JobRole.Healer),
-            AutoRole.Asc(JobRole.Melee),
-            AutoRole.Desc(JobRole.Melee),
-            AutoRole.Asc(JobRole.PhysicalRanged),
-            AutoRole.Asc(JobRole.MagicalRanged),
-        };
-
-        private bool _preparingParty;
-
-        /// <summary>按职能顺序准备网络玩家，全部就绪后在调度线程继续；自己只借用，不重复生成。</summary>
-        internal void GeneratePartyMembers(int myPartyIdx, Action onReady, IReadOnlyList<AutoRole> partyRoles = null)
-        {
-            SimTimeline.ValidateAction(onReady, nameof(onReady));
-
-            if (_preparingParty || Party.Count != 0)
-                throw new InvalidOperationException("本次模拟已准备小队，不能重复追加队员；请停止并完成清理后重新开始。");
-
-            partyRoles = partyRoles ?? DefaultPartyRoles;
-            var isOutOfRange = myPartyIdx < 1 || myPartyIdx > partyRoles.Count;
-
-            if (isOutOfRange)
-                throw new ArgumentOutOfRangeException(nameof(myPartyIdx), $"小队职能序号必须在小队范围内（1-{partyRoles.Count}）。");
-
-            var myself = _host.EntityProvider.GetMyself();
-
-            if (myself == null || !myself.IsAlive)
-                throw new InvalidOperationException("未找到有效的自身玩家，无法准备模拟小队。");
-
-            var myJob = myself.Job;
-            var usedJobs = new HashSet<Job>
-            {
-                myJob
-            };
-
-            List<Job?> jobs = new List<Job?>();
-
-            for (int partyIdx = 1; partyIdx <= partyRoles.Count; partyIdx++)
-            {
-                if (partyIdx == myPartyIdx)
-                {
-                    jobs.Add(null);
-                    continue;
-                }
-
-                var autoRole = partyRoles[partyIdx - 1];
-
-                if (autoRole.IsFixedJob)
-                {
-                    jobs.Add(autoRole.Job);
-                    usedJobs.Add(autoRole.Job);
-                    continue;
-                }
-
-                var role = autoRole.Role;
-                var jobList = JobsByRole[role].Cast<Job?>().ToList();
-
-                Job? job = null;
-
-                if (autoRole.IsAscending)
-                    job = jobList.FirstOrDefault(j => j.HasValue && !usedJobs.Contains(j.Value))
-                        ?? jobList.FirstOrDefault();
-                else
-                    job = jobList.LastOrDefault(j => j.HasValue && !usedJobs.Contains(j.Value))
-                        ?? jobList.LastOrDefault();
-
-                _ = job ?? throw new InvalidOperationException($"无法为队员 # {partyIdx} 的职能 {role} 分配合适的职业。");
-
-                jobs.Add(job);
-                usedJobs.Add(job.Value);
-            }
-
-            var partyJobs = jobs.Select(job => job ?? myJob).ToArray();
-            var partyNames = partyJobs.Select((job, slot) => SimPartyNames.Get(slot + 1, job, partyJobs.Length)).ToArray();
-            var position = myself.Pos3D;
-            var heading = myself.Heading;
-            var members = new SimActor[jobs.Count];
-            members[myPartyIdx - 1] = EntityManager.Attach(myself);
-            EntityManager.SetTemporaryName(members[myPartyIdx - 1], partyNames[myPartyIdx - 1]);
-            _preparingParty = true;
-
-            void CompleteParty()
-            {
-                Party.AddRange(members);
-
-                if (members.Length > 1)
-                    EntityManager.ShowParty(_host.PartyService);
-
-                _preparingParty = false;
-                onReady();
-            }
-
-            if (members.Length == 1)
-            {
-                CompleteParty();
-                return;
-            }
-
-            var actorReady = WhenAllActorsReady(members.Length - 1, CompleteParty);
-            var specs = new NetworkPlayerSpawnSpec[jobs.Count];
-            for (var i = 0; i < jobs.Count; i++)
-                if (jobs[i].HasValue)
-                    specs[i] = new NetworkPlayerSpawnSpec
-                    {
-                        Job = partyJobs[i],
-                        Name = partyNames[i],
-                        AppearanceSource = myself,
-                        Pos = position,
-                        Heading = heading,
-                    };
-
-            EntityManager.SpawnNetworkParty(specs, ids =>
-            {
-                ids[myPartyIdx - 1] = myself.Id;
-                TriggernometryPartyVariables.Write(ids, partyNames, partyJobs, myPartyIdx, _host.LogWarning);
-            }, (slot, player) =>
-            {
-                members[slot] = player;
-                actorReady();
-            });
-        }
-    }
-
-    /// <summary>分配模拟队员职业时使用的职能。</summary>
-    public enum JobRole
-    {
-        None,
-        Tank,
-        Healer,
-        Melee,
-        PhysicalRanged,
-        MagicalRanged
-    }
-
-    /// <summary>一个队伍位置的职业选择规则，可指定固定职业或按职能顺序选择。</summary>
-    public struct AutoRole
-    {
-        internal JobRole Role;
-        internal Job Job;
-        /// <summary>
-        /// 自动分配职能时，从对应职能的职业列表中选择职业的顺序。
-        /// </summary>
-        internal bool IsAscending;
-        internal bool IsFixedJob;
+        private JobRole _role;
+        private Job? _fixedJob;
+        private bool _ascending;
 
         public static AutoRole Asc(JobRole role)
             => new AutoRole
             {
-                Role = role,
-                IsAscending = true,
-                IsFixedJob = false
+                _role = role,
+                _ascending = true
             };
 
         public static AutoRole Desc(JobRole role)
             => new AutoRole
             {
-                Role = role,
-                IsAscending = false,
-                IsFixedJob = false
+                _role = role
             };
 
         public static AutoRole Fixed(Job job)
             => new AutoRole
             {
-                Role = JobRole.None,
-                Job = job,
-                IsFixedJob = true
+                _fixedJob = job
             };
+
+        internal Job ChooseJob(HashSet<Job> usedJobs, int partyIndex)
+        {
+            if (_fixedJob.HasValue)
+                return _fixedJob.Value;
+
+            var jobs = JobsByRole[_role];
+            if (jobs.Length == 0)
+                throw new InvalidOperationException($"无法为队员 # {partyIndex} 的职能 {_role} 分配合适的职业。");
+
+            var available = jobs.Where(job => !usedJobs.Contains(job));
+            return _ascending
+                ? available.DefaultIfEmpty(jobs[0]).First()
+                : available.DefaultIfEmpty(jobs[jobs.Length - 1]).Last();
+        }
     }
 }

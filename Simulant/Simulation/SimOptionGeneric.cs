@@ -10,6 +10,18 @@ namespace Simulant.Simulation
     {
         protected T _default;
 
+        protected SimOption()
+        {
+        }
+
+        protected SimOption(string propName, string labelText, T defaultValue, string hint)
+        {
+            PropertyName = propName;
+            _labelText = labelText;
+            _default = defaultValue;
+            _hint = hint;
+        }
+
         internal abstract T GetValue();
         protected abstract void SetValue(T value);
 

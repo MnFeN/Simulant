@@ -77,15 +77,15 @@ namespace Simulant.Content.U6a.Presets
                 switch (i % 3)
                 {
                     case 0:
-                        timeline.At(start, () => Play(new P71百京核爆剑.Round(this, start, occurrence, MainTankDirection, FireStrategy).Build()),
+                        timeline.At(start, () => Play(P71百京核爆剑.BuildRound(this, start, occurrence, MainTankDirection, FireStrategy)),
                             $"第 {occurrence} 轮百京核爆剑");
                         break;
                     case 1:
-                        timeline.At(start, () => Play(new P72死亡轮回剑.Round(this, start, occurrence, MainTankDirection, TowerGroups).Build()),
+                        timeline.At(start, () => Play(P72死亡轮回剑.BuildRound(this, start, occurrence, MainTankDirection, TowerGroups)),
                             $"第 {occurrence} 轮死亡轮回剑");
                         break;
                     case 2:
-                        timeline.At(start, () => Play(new P73十亿核爆剑.Round(this, start, occurrence, MainTankDirection).Build()),
+                        timeline.At(start, () => Play(P73十亿核爆剑.BuildRound(this, start, occurrence, MainTankDirection)),
                             $"第 {occurrence} 轮十亿核爆剑");
                         break;
                 }

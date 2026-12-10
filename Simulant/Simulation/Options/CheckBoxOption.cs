@@ -7,11 +7,8 @@ namespace Simulant.Simulation.Options
     public class CheckBoxOption : SimOption<bool>
     {
         public CheckBoxOption(string propName, string labelText, bool defaultValue, string hint = null)
+            : base(propName, labelText, defaultValue, hint)
         {
-            PropertyName = propName;
-            _labelText = labelText;
-            _default = defaultValue;
-            _hint = hint;
         }
 
         protected override Control CreateControl(OptionEditor editor)

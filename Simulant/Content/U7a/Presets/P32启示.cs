@@ -97,7 +97,7 @@ namespace Simulant.Content.U7a.Presets
                 "开启此选项后，会调整全队点名的生成算法，使玩家当前所选职能被分到两组的概率相等。\n\n" +
                 "此选项对于优先级最高、最低的玩家无效。"),
             U7aExerciseOptions.Direction(nameof(StartDirection), "地火起始方向"),
-            U7aExerciseOptions.Turn("地火旋转")
+            U7aExerciseOptions.Turn(nameof(Rotation), "地火旋转")
         };
 
         [SimOption] public ApocalypseSolution Solution { get; set; }
@@ -140,7 +140,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 for (var slot = 0; slot < 8; slot++)
                     if (Orders[slot] != 0)
-                        TargetEffect(slot, ActionId.黑暗狂水_点名, slot);
+                        TargetEffect(ActionId.黑暗狂水_点名, slot);
             }, "延迟水点名演出");
             timeline.At(5.54, () =>
             {

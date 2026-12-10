@@ -128,8 +128,8 @@ namespace Simulant.Content.U7a.Presets
             {
                 var offset = PullLeadIn + start;
                 timeline.At(offset, new P51光尘之剑.Round(this, offset, occurrence,
-                    CenterDir4.Random.ResolveRandom(Random), FirstLineDir4.Random.ResolveRandom(Random),
-                    RotateDirection.Random.ResolveRandom(Random)).Build());
+                    Dir4.Random.ResolveRandom(Random), Dir4.Random.ResolveRandom(Random),
+                    ExerciseTurn.Random.ResolveRandom(Random)).Build());
             }
 
             void ParadiseRegained(double start, int occurrence)

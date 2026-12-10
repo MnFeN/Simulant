@@ -15,22 +15,22 @@ namespace Simulant.Content.U7a.Abilities
         internal static IEnumerable<AreaMechanic> Cones(U7aPreset fight, PartySnapshot snapshot, Vector2 source, int firstHelper, int[] expected,
             ActionId action = ActionId.光之海啸_扇形, Action<MechanicResult, SimActor> onHit = null)
         {
-            var targets = U7aPreset.Nearest(snapshot, source, expected.Length);
+            var targets = snapshot.Nearest(source, expected.Length);
             var area = ActionArea.Cone(60, 30);
-            for (var i = 0; i < targets.Length; i++)
+            for (var i = 0; i < targets.Count; i++)
             {
                 var target = targets[i];
                 var index = firstHelper + i;
-                var heading = (float)source.HeadingTo(snapshot.Get(target).Position);
+                var heading = (float)source.HeadingTo(target.Position);
                 var cone = fight.HitArea("光之海啸扇形", area, source, heading, result =>
                 {
                     var helper = fight.Helper(index, source, heading);
                     helper.ExecuteActionEffect(action, helper, heading, result.HitActors, 1, 2.1f);
                     if (onHit == null)
-                        fight.Vulnerability(result, helper, 1.956f);
+                        fight.RefreshStatus(result, StatusId.魔法受伤加重, 1.956f, helper);
                     else
                         onHit(result, helper);
-                }, expected.Contains(target) ? new[] { target } : Array.Empty<int>());
+                }, expected.Contains(target.Slot) ? new[] { target.Slot } : Array.Empty<int>());
                 cone.LockedSnapshot = snapshot;
                 yield return cone;
             }

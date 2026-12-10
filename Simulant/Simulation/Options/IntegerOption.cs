@@ -10,13 +10,10 @@ namespace Simulant.Simulation.Options
         private readonly int _max;
 
         public IntegerOption(string propName, string labelText, int defaultValue, int max = 100, int min = 0, string hint = null)
+            : base(propName, labelText, defaultValue, hint)
         {
-            PropertyName = propName;
-            _labelText = labelText;
-            _default = defaultValue;
             _min = min;
             _max = max;
-            _hint = hint;
         }
 
         protected override Control CreateControl(OptionEditor editor)

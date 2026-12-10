@@ -56,9 +56,9 @@ namespace Simulant.Content.U7a.Presets
                 Shiva.ActorControl(ActorControlCategory.SetModelState, 4);
                 Eden.SetTankTarget(Shiva);
             }, "冰巫女仇恨及初始形态");
-            BeforeOpening(SouthernJumpAt, StartSouthernJump, "冰巫女跳向南侧");
-            BeforeOpening(-0.567, FinishSouthernJump, "冰巫女在南侧落地");
-            BeforeOpening(-0.455, () => AttackTopEnmity(ActionId.攻撃_冰巫女), "冰巫女普攻");
+            BeforeOpening(SouthernJumpAt, () => ShivaActions.StartJump(Shiva, SouthernLanding, 0), "冰巫女跳向南侧");
+            BeforeOpening(-0.567, () => ShivaActions.FinishJump(Shiva, SouthernLanding, 0), "冰巫女在南侧落地");
+            BeforeOpening(-0.455, () => AttackTopEnmity(ActionId.AA_P2), "冰巫女普攻");
         }
 
         private const float MaxTolerance = 2;
@@ -93,7 +93,7 @@ namespace Simulant.Content.U7a.Presets
         }
 
         internal SimPosition OpeningArea(Vector2 center, int slot)
-            => SimPosition.Ellipse(center + PolarDir8(4, U7aPartyPositions.PartyDir8(slot)), MaxTolerance);
+            => SimPosition.Ellipse(center + PolarDir8(4, P2SpreadDir8[slot]), MaxTolerance);
 
         internal SimPosition KickArea(Vector2 center, int slot)
         {
@@ -255,12 +255,6 @@ namespace Simulant.Content.U7a.Presets
                 ready();
             });
 
-        internal void StartSouthernJump()
-            => IceMaidenActions.StartJump(Shiva, SouthernLanding, 0);
-
-        internal void FinishSouthernJump()
-            => IceMaidenActions.FinishJump(Shiva, SouthernLanding, 0);
-
         protected override SimTimeline BuildExercise()
         {
             var timeline = new SimTimeline();
@@ -278,7 +272,7 @@ namespace Simulant.Content.U7a.Presets
         private void AddOpening(SimTimeline timeline)
         {
             foreach (var time in new[] { 52.290, 60.400, 63.388 })
-                timeline.At(time, () => AttackTopEnmity(ActionId.攻撃_冰巫女), "冰巫女普攻");
+                timeline.At(time, () => AttackTopEnmity(ActionId.AA_P2), "冰巫女普攻");
             timeline.At(0, () =>
             {
                 Shiva.ActorMove(Shiva.Pos3D, πf, 90);
@@ -326,7 +320,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(14.018, () => _reflection.ActorControl(ActorControlCategory.SetModelAttributes, 249), "回旋踢模型属性");
             timeline.At(18.947, () =>
             {
-                IceMaidenActions.Kick(this, _reflection, kick, Axe ? ActionArea.Circle(16) : IceMaidenActions.KickDonut);
+                ShivaActions.Kick(this, _reflection, kick, Axe ? ActionArea.Circle(16) : ShivaActions.KickDonut);
                 foreach (var slot in Marked)
                     Move(slot, IceMarkerArea(Center, slot), 21.02, 21.30, urgent: true);
             }, "斧踢或镰踢结算与冰石外放");
@@ -429,7 +423,7 @@ namespace Simulant.Content.U7a.Presets
                 var mechanic = HitArea("冰石分散", FlowerCircle, position, 0, result =>
                 {
                     GroundEffect(ConeHelper + i, ActionId.冰石, position, result.HitActors);
-                    Vulnerability(result, Helpers[ConeHelper + i], 1.956f);
+                    RefreshStatus(result, StatusId.魔法受伤加重, 1.956f, Helpers[ConeHelper + i]);
                 }, new[] { slot });
                 mechanic.LockedSnapshot = snapshot;
                 return (SimMechanic)mechanic;
@@ -486,7 +480,7 @@ namespace Simulant.Content.U7a.Presets
                 var mechanic = HitArea("罪神圣四人分摊", ActionArea.Circle(6), position, 0, result =>
                 {
                     GroundEffect(ConeHelper + i, ActionId.罪神圣_分摊, position, result.HitActors, 1.6f);
-                    Vulnerability(result, Helpers[ConeHelper + i], 0.956f);
+                    RefreshStatus(result, StatusId.魔法受伤加重, 0.956f, Helpers[ConeHelper + i]);
                     _icePuddles.Add(this, 2 * wave + i, position, 6, PuddleSpawnAt(wave), PuddleFadeAt(wave), PuddleRemovalAt(wave));
                 }, group);
                 mechanic.LockedSnapshot = snapshot;
@@ -530,7 +524,7 @@ namespace Simulant.Content.U7a.Presets
             frost.ExecuteActionEffect(ActionId.冰霜护甲, frost, ReflectionHeading, null, 1, 2.1f);
             var look = Helper(23, GazePoint, GazeHeading);
             var hit = PartySnapshot.Capture(Eden.Party).Members.Where(player =>
-                P31时间压缩绝.FacingGaze(player.Actor, player.Position, GazePoint)).ToArray();
+                FacingGaze(player.Actor, player.Position, GazePoint)).ToArray();
             look.ExecuteActionEffect(ActionId.闪光护甲, look, look.Heading, hit.Select(player => player.Actor), 8, 2.1f);
             if (hit.Length == 0)
                 return;

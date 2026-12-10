@@ -251,7 +251,7 @@ namespace Simulant.Content.U7a.Presets
                     mechanics.Add(new AreaMechanic("黑暗冰封月环", ActionArea.Donut(4, 12), centerSlot: target)
                     {
                         MaxPlayers = 0,
-                        Visual = result => TargetEffect(target, ActionId.黑暗冰封, target, result.HitActors),
+                        Visual = result => TargetEffect(ActionId.黑暗冰封, target, result.HitActors),
                         Failed = result => Report(result.DescribeFailure("黑暗冰封月环", Array.Empty<int>())
                             .WithAttribution(result.Participants.Select(p => p.Slot)), result)
                     });
@@ -331,7 +331,7 @@ namespace Simulant.Content.U7a.Presets
                     ClearStatus(i, StatusId.延迟咏唱暗影之眼);
                     var gaze = new AreaMechanic(Roles[i] + "的暗影之眼", ActionArea.Circle(100), centerSlot: target)
                     {
-                        Visual = result => TargetEffect(target, ActionId.暗影之眼, target, result.HitActors),
+                        Visual = result => TargetEffect(ActionId.暗影之眼, target, result.HitActors),
                         Check = members => members.Any(p => p.Slot != target && FacingGaze(p.Actor, p.Position, Eden.Party[target].JudgementPosition))
                             ? "面前 90° 范围内存在石化源。" : null,
                         Failed = result => Report(MechanicError.Rule("暗影之眼", result.Participants.Where(p => p.Slot != target &&
@@ -350,9 +350,6 @@ namespace Simulant.Content.U7a.Presets
             }
             Run(mechanics);
         }
-
-        internal static bool FacingGaze(SimActor actor, Vector2 position, Vector2 source)
-            => ActionArea.Cone(100, 90).Contains(source, position, actor.JudgementHeading);
 
         internal int[] Codes;
         internal int[] Spins;

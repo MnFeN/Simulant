@@ -4,15 +4,11 @@ using System.Windows.Forms;
 
 namespace Simulant.Simulation.Options
 {
-    // No logic, just a label
     public class TextBoxOption : SimOption<string>
     {
         public TextBoxOption(string propName, string labelText, string defaultValue, string hint = null)
+            : base(propName, labelText, defaultValue ?? string.Empty, hint)
         {
-            PropertyName = propName;
-            _labelText = labelText;
-            _default = defaultValue ?? string.Empty;
-            _hint = hint;
         }
 
         protected override Control CreateControl(OptionEditor editor)

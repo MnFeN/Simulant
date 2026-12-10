@@ -11,14 +11,11 @@ namespace Simulant.Simulation.Options
         private int _decimalPlaces;
 
         public DecimalOption(string propName, string labelText, double defaultValue, double max = 100, double min = 0, int decimalPlaces = 1, string hint = null)
+            : base(propName, labelText, defaultValue, hint)
         {
-            PropertyName = propName;
-            _labelText = labelText;
-            _default = defaultValue;
             _min = min;
             _max = max;
             _decimalPlaces = decimalPlaces;
-            _hint = hint;
         }
 
         protected override Control CreateControl(OptionEditor editor)

@@ -116,8 +116,7 @@ namespace Simulant.Content.U7a.Presets
                     [CrystalPurple.MainDiagonal] = "主斜向（＼）", 
                     [CrystalPurple.AntiDiagonal] = "副斜向（／）"
                 }),
-            new CheckBoxOption(nameof(FastOpening), "开场读条加速", false,
-                "开场咏唱缩短为 1 秒，后续机制同步提前。")
+            U7aExerciseOptions.FastOpeningOption()
         };
 
         [SimOption]
@@ -1170,20 +1169,6 @@ namespace Simulant.Content.U7a.Presets
         }
 
         private static Vector2 Center => Scene.Center;
-        internal static readonly int[] LeftParty =
-        {
-            0,
-            2,
-            4,
-            6
-        };
-        internal static readonly int[] RightParty =
-        {
-            1,
-            3,
-            5,
-            7
-        };
         // 各位分别对应 MT、ST、H1、H2、D1–D4 的优先级，数值越小越靠左。
         internal const string DefaultRedPriority = "34125678";
         internal CrystalDebuff[] Debuffs;
@@ -1463,10 +1448,11 @@ namespace Simulant.Content.U7a.Presets
                 return Circle(slot < 2 ? RelativeNorth(slot == 0 ? -diagonal : diagonal, -diagonal - 2) : RelativeNorth(0, -4), 2);
             }
 
-            var left = LeftParty.Contains(slot);
+            // 偶数下标为 MT、H1、D1、D3，奇数下标为另一组；两组都按坦、奶、近、远排列。
+            var left = slot % 2 == 0;
             // 两列在两个坐标轴上的前后关系相反；各轴第一人是坦克，前四人互补。
             var firstGroup = (FirstSide == SecondSide) == left;
-            var rank = Array.IndexOf(left ? LeftParty : RightParty, slot);
+            var rank = slot / 2;
             var front = rank == 0 ? 14.5f : 11.5f + (rank - 1) * 0.2f;
             var back = rank == 0 ? 9 : 8.5f;
             return Circle(Center + new Vector2(FirstSide * (firstGroup ? front : back), SecondSide * (firstGroup ? back : front)));
@@ -1482,7 +1468,7 @@ namespace Simulant.Content.U7a.Presets
                 return Circle(RelativeNorth(slot % 2 == 0 ? -point.X : point.X, point.Y), 2);
             }
 
-            var firstGroup = (FirstSide == SecondSide) == LeftParty.Contains(slot);
+            var firstGroup = (FirstSide == SecondSide) == (slot % 2 == 0);
             // 双 T 贴边，近战留在侧后，治疗略退，远程展开；两列按原回返分工就近散开。
             var position = slot < 2 ? (firstGroup ? new Vector2(16, 8) : new Vector2(11, 14)) :
                 slot < 4 ? (firstGroup ? new Vector2(13, -4) : new Vector2(-7, 9)) :
@@ -1494,7 +1480,7 @@ namespace Simulant.Content.U7a.Presets
         internal bool WingTanksCorrect(int[] order, int wave)
             => order.Take(IsY && wave == 1 ? 2 : 1).All(slot => slot < 2);
 
-        internal static SimPosition AkhMorn(int slot) => Circle(Center + new Vector2(LeftParty.Contains(slot) ? -5 : 5, 3));
+        internal static SimPosition AkhMorn(int slot) => Circle(Center + new Vector2(slot % 2 == 0 ? -5 : 5, 3));
         internal static SimPosition MornAfah => Circle(Center + new Vector2(0, 4));
 
         internal static int[] FrontFour(Vector2[] positions, int wave, int side)

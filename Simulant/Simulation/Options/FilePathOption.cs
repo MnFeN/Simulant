@@ -12,12 +12,9 @@ namespace Simulant.Simulation.Options
         private Button _browse;
 
         public FilePathOption(string propName, string labelText, string defaultValue, string filter, string hint = null)
+            : base(propName, labelText, defaultValue ?? string.Empty, hint)
         {
-            PropertyName = propName;
-            _labelText = labelText;
-            _default = defaultValue ?? string.Empty;
             _filter = filter;
-            _hint = hint;
         }
 
         protected override Control CreateControl(OptionEditor editor)

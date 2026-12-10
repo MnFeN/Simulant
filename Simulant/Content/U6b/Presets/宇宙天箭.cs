@@ -71,8 +71,6 @@ namespace Simulant.Content.U6b.Presets
             if (SelfSlot < 0 || SelfSlot >= 8)
                 throw new InvalidOperationException("宇宙天箭的职能必须在 MT 至 D4 范围内。");
 
-            _mistakes = 0;
-            _marked.Clear();
             timeline.At(0, () => Arena.GeneratePartyMembers((int)PlayerSlot, PrepareActors), "生成天箭模拟小队");
         }
 
@@ -96,15 +94,7 @@ namespace Simulant.Content.U6b.Presets
         {
             _origin = Scheduler.ElapsedSeconds;
             _beamOrder = Enumerable.Range(0, 8).ToArray();
-
-            for (var i = 7; i > 0; i--)
-            {
-                var j = Random.Next(i + 1);
-                var value = _beamOrder[i];
-                _beamOrder[i] = _beamOrder[j];
-                _beamOrder[j] = value;
-            }
-
+            AssignmentRandom.Shuffle(_beamOrder, Random);
             _chargeTarget = Random.Next(8);
             Arena.StartOmegaCombat();
             _host.LogSim($"[宇宙天箭] 你的职能为 {Roles[SelfSlot]}；{(Occurrence == ArrowOccurrence.First ? "第一次，后接宇宙龙炎" : "第二次，后接波动炮")}；{(ArrowMode == ArrowMode.InsideFirst ? "先内侧" : "先外侧")}。");

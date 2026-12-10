@@ -7,7 +7,7 @@ using System;
 
 namespace Simulant.Content.U7a.Abilities
 {
-    internal static class IceMaidenActions
+    internal static class ShivaActions
     {
         internal static readonly ActionArea KickDonut = ActionArea.Donut(4, 20);
 

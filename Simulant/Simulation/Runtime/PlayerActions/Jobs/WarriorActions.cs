@@ -101,10 +101,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         internal override void OnSimStart() => GetGauge().BeastGauge.Set(0);
 
-        internal override void OnSimEnd(bool canWritePlayerState)
-        {
-        }
-
         internal override bool TryHandleAction(Character player, ActionRequest request)
         {
             var target = player;
