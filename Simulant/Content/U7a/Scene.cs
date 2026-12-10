@@ -8,6 +8,7 @@ using System;
 using System.Linq;
 using System.Numerics;
 using Simulant.Core.Environment;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U7a
 {
@@ -107,7 +108,7 @@ namespace Simulant.Content.U7a
                 ModelCharaId = 3021,
                 LayoutId = 0xA55BF4,
                 Pos = new Vector3(Center, 0),
-                Heading = (float)Math.PI,
+                Heading = πf,
                 Level = 100
             }, ready);
         }
@@ -147,8 +148,8 @@ namespace Simulant.Content.U7a
         {
             var actorReady = WhenAllActorsReady(6, () => ready(Oracle));
             SpawnOracle(Center + new Vector2(0, 5), actorReady);
-            SpawnShiva(Center, (float)Math.PI, actorReady);
-            SpawnWyrm(Center, (float)Math.PI, actorReady);
+            SpawnShiva(Center, πf, actorReady);
+            SpawnWyrm(Center, πf, actorReady);
             SpawnCrystal(201481, actorReady);
         }
 
@@ -172,7 +173,7 @@ namespace Simulant.Content.U7a
         }
 
         /// <summary>生成本轮 P5 的潘多拉，完整阶段可指定开场血量和朝向。</summary>
-        internal void PreparePandora(Action<SimActor> ready, float heading = (float)Math.PI, uint? maxHp = null, bool targetable = true)
+        internal void PreparePandora(Action<SimActor> ready, float heading = πf, uint? maxHp = null, bool targetable = true)
         {
             var spec = new NetworkNpcSpawnSpec
             {
@@ -203,7 +204,7 @@ namespace Simulant.Content.U7a
             boss.Entity.SetNetworkTarget(Party[0].Entity);
         }
 
-        private float _pandoraHeading = (float)Math.PI;
+        private float _pandoraHeading = πf;
         internal float PandoraHeading => Pandora.FollowTopEnmity == EnmityFollowMode.Disabled ? _pandoraHeading : Pandora.Heading;
         internal int PandoraMainTank => Party.IndexOf(EntityManager.GetPartyEnmityOrder(Pandora).FirstOrDefault() ?? Party[0]);
 
@@ -238,7 +239,7 @@ namespace Simulant.Content.U7a
                 BNpcNameId = 9832,
                 LayoutId = layoutId,
                 Pos = new Vector3(position, 0),
-                Heading = (float)Math.PI,
+                Heading = πf,
                 Level = 100
             }, actor =>
             {

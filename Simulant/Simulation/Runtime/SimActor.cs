@@ -9,6 +9,7 @@ using System.Numerics;
 using System.Threading;
 using GeneralStatusId = Simulant.Simulation.Runtime.PlayerActions.GeneralActions.StatusId;
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Simulation.Runtime
 {
@@ -252,12 +253,12 @@ namespace Simulant.Simulation.Runtime
         /// gapClose 允许 T 和近战先突进当前 Boss，再前往安全范围；会等待击退等强制移动结束。
         /// </summary>
         public void MoveForMechanic(SimPosition destination, double arriveBy, double? holdUntil = null,
-            bool urgent = false, double northHeading = Math.PI, bool gapClose = false)
+            bool urgent = false, double northHeading = π, bool gapClose = false)
             => MoveForMechanic(destination, arriveBy, holdUntil, urgent, northHeading, gapClose, null);
 
         /// <summary>立即出发，依次经过指定的绝对坐标，再前往最终站位。赶时间时仍保留途经点。</summary>
         public void MoveForMechanic(SimPosition destination, IReadOnlyList<Vector2> waypoints, double arriveBy,
-            double? holdUntil = null, double northHeading = Math.PI)
+            double? holdUntil = null, double northHeading = π)
             => MoveForMechanic(destination, arriveBy, holdUntil, true, northHeading, false, waypoints);
 
         private void MoveForMechanic(SimPosition destination, double arriveBy, double? holdUntil, bool urgent,
@@ -281,7 +282,7 @@ namespace Simulant.Simulation.Runtime
                 throw new InvalidOperationException("机制突进只支持本会话生成的网络假玩家。");
 
             BehaviorController.MoveForMechanic(this, Pos, holdUntil, holdUntil, urgent: true,
-                northHeading: Math.PI, gapClose: true, gapCloseOnly: true);
+                northHeading: π, gapClose: true, gapCloseOnly: true);
         }
 
         /// <summary>
@@ -289,7 +290,7 @@ namespace Simulant.Simulation.Runtime
         /// 立即移动，来不及时最多使用 1.3 倍速；不因目标临时改变而抛出到位超时，交由机制判定。
         /// 新移动指令、强制移动或停止会取消跟随。
         /// </summary>
-        public void FollowForMechanic(Func<SimPosition> destination, double until, double northHeading = Math.PI)
+        public void FollowForMechanic(Func<SimPosition> destination, double until, double northHeading = π)
         {
             EnsureActive();
 

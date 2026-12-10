@@ -12,6 +12,7 @@ using System.Threading;
 using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandler.Effect;
 using ActionRow = Lumina.Excel.Sheets.Action;
 using StatusRow = Lumina.Excel.Sheets.Status;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Simulation.Runtime
 {
@@ -302,7 +303,7 @@ namespace Simulant.Simulation.Runtime
             => FormattableString.Invariant($"{point.X:0.00}|{point.Y:0.00}|{point.Z:0.00}|{heading:0.00}");
 
         private static float Direction(Vector3 from, Vector3 to, float fallback)
-            => from.X == to.X && from.Y == to.Y ? fallback : (float)Math.Atan2(to.X - from.X, to.Y - from.Y);
+            => from.X == to.X && from.Y == to.Y ? fallback : (float)new Vector2(to.X - from.X, to.Y - from.Y).Heading();
 
         private static string PacketPosition(Vector3 position, float heading, int decimals)
         {

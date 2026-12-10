@@ -13,7 +13,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System;
-using static Simulant.Utils.Maths.Angles;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U7a.Presets
 {
@@ -124,7 +124,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 Eden.EntityManager.SetSecondaryBossEnmity(Eden.Oracle);
                 Eden.Oracle.FaceNetwork(0);
-                Shiva.FaceNetwork((float)Math.PI);
+                Shiva.FaceNetwork(πf);
                 Eden.Oracle.Entity.SetNetworkTarget(Eden.Oracle.Entity);
                 Shiva.Entity.SetNetworkTarget(Shiva.Entity);
                 Eden.Oracle.Cast(ActionId.光与暗的龙诗_暗, target: Eden.Oracle, castTime: FastOpening ? 1 : 4.7f);
@@ -172,7 +172,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(19.3, () =>
             {
                 Shiva.Cast(WingAction, omenPosition: new Vector3(WingOrigin, 0),
-                    omenHeading: (float)Math.PI, castTime: 4.7f, executeOnFinish: false);
+                    omenHeading: πf, castTime: 4.7f, executeOnFinish: false);
             }, "希瓦神圣之翼半场刀");
             timeline.At(19.2, () => Eden.Oracle.ExecuteActionEffect(ActionId.碎灵一击_读条, Eden.Oracle), "碎灵一击读条结束演出");
             timeline.At(19.47, () => ResolveSpiritTaker(Eden.Oracle), "碎灵一击锁定与跳跃");
@@ -190,8 +190,8 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(24.2, () =>
             {
                 var wing = Avoid("神圣之翼", WingAction, WingOrigin,
-                    area: ActionArea.FromAction(WingAction), heading: (float)Math.PI);
-                wing.Visual = result => Shiva.ExecuteActionEffect(WingAction, Shiva, (float)Math.PI, result.HitActors);
+                    area: ActionArea.FromAction(WingAction), heading: πf);
+                wing.Visual = result => Shiva.ExecuteActionEffect(WingAction, Shiva, πf, result.HitActors);
                 Run(wing);
             }, "半场刀判定");
             timeline.At(24.35, () => MoveAll(FirstBait, 27.25, 27.9, true), "指定坦克引导最远死刑");
@@ -274,7 +274,7 @@ namespace Simulant.Content.U7a.Presets
             var mechanics = new List<SimMechanic>();
             foreach (var target in snapshot.Nearest(Center, 4))
             {
-                var heading = Heading(target.Position - Center);
+                var heading = (float)Center.HeadingTo(target.Position);
                 var bait = Avoid(Roles[target.Slot] + "引导的光之波动", ActionId.光之波动_引导, Center, target.Slot,
                     ActionArea.Cone(60, 60), heading);
                 bait.LockedSnapshot = snapshot;
@@ -296,7 +296,7 @@ namespace Simulant.Content.U7a.Presets
             var expected = second ? SecondTank : FirstTank;
             var targetPosition = snapshot.Get(target).Position;
             var landing = JumpLanding(Eden.Oracle, targetPosition);
-            var heading = Heading(targetPosition - Eden.Oracle.Pos);
+            var heading = (float)Eden.Oracle.Pos.HeadingTo(targetPosition);
             var invulnerable = Eden.Party[target].JudgementInvulnerable;
             var mechanic = Spread(second ? "真夜舞蹈最近死刑" : "真夜舞蹈最远死刑", target,
                 second ? ActionId.真夜舞蹈_最近 : ActionId.真夜舞蹈_最远, false);
@@ -434,7 +434,7 @@ namespace Simulant.Content.U7a.Presets
             // 北侧点名者必须比队友更靠场中；跟着队友站位会使分摊波及水晶。
             var targeted = Waters.Contains(slot);
             return SimPosition.AnnularSector(crystal, safeDistance + (targeted ? 1.05f : -1),
-                Deg(RightSafe ? 15 : -15), targeted ? 0.95f : 1, Deg(targeted ? 5 : 13));
+                (RightSafe ? 15 : -15).Deg(), targeted ? 0.95f : 1, (targeted ? 5 : 13).Deg());
         }
         internal SimPosition FirstBait(int slot) => SimPosition.Ellipse(Center +
             (slot == FirstTank ? new Vector2(RightSafe ? 15 : -15, 11) : new Vector2(RightSafe ? 2 : -2, 0)), 0.45f);

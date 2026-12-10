@@ -11,6 +11,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandler.Effect;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.Training
 {
@@ -72,7 +73,6 @@ namespace Simulant.Content.Training
             foreach (var offset in offsets)
             {
                 var position = Center + offset;
-                var direction = playerPosition - position;
                 CurrentScene.EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec
                 {
                     BNpcBaseId = SheepBaseId,
@@ -80,7 +80,7 @@ namespace Simulant.Content.Training
                     MaxHealthPoints = SheepMaxHp,
                     Level = 100,
                     Pos = new Vector3(position, 0),
-                    Heading = (float)Math.Atan2(direction.X, direction.Y)
+                    Heading = (float)position.HeadingTo(playerPosition)
                 }, actor =>
                 {
                     actor.Entity.HitboxRadius = SheepHitboxRadius;

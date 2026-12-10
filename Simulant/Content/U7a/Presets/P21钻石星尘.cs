@@ -13,7 +13,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System;
-using static Simulant.Utils.Maths.Angles;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U7a.Presets
 {
@@ -89,16 +89,8 @@ namespace Simulant.Content.U7a.Presets
                 .Concat(new[] { (First + 2) % 8, (First + 6) % 8 }).ToArray();
         }
 
-        internal static Vector2 At(int direction, float radius) => AtDegrees(direction * 45, radius);
-
-        private static Vector2 AtDegrees(int angle, float radius)
-        {
-            var heading = Math.PI + angle * Math.PI / 180;
-            return new Vector2((float)Math.Sin(heading), (float)Math.Cos(heading)) * radius;
-        }
-
         internal SimPosition OpeningArea(Vector2 center, int slot)
-            => SimPosition.Ellipse(center + At((int)U7aPartyPositions.EightWayDirection(slot), 4), MaxTolerance);
+            => SimPosition.Ellipse(center + PolarDir8(4, U7aPartyPositions.PartyDir8(slot)), MaxTolerance);
 
         internal SimPosition KickArea(Vector2 center, int slot)
         {
@@ -119,24 +111,24 @@ namespace Simulant.Content.U7a.Presets
             return BaitArea(center, slot, true, Axe ? 19.2f : 8.05f, 0.55f, Axe ? 1.55 : 3.1);
         }
 
-        private double KnockbackHeading(int group) => Math.PI + Deg(45 * (First + group * 4));
+        private double KnockbackHeading(int group) => (First + group * 4).Dir8ToRad();
 
         internal SimPosition KnockbackArea(Vector2 center, int group)
         {
             const float inner = 4;
             // 击退十二米后接近二十米电网，外沿留五厘米用于坐标量化。
             const float outer = 7.95f;
-            return SimPosition.AnnularSector(center, (inner + outer) / 2, KnockbackHeading(group), (outer - inner) / 2, Deg(10));
+            return SimPosition.AnnularSector(center, (inner + outer) / 2, KnockbackHeading(group), (outer - inner) / 2, 10.Deg());
         }
 
         internal SimPosition FlowerDodgeArea(Vector2 center, int group)
-            => SimPosition.AnnularSector(center, 17.35f, KnockbackHeading(group), 0.38f, Deg(2.8));
+            => SimPosition.AnnularSector(center, 17.35f, KnockbackHeading(group), 0.38f, 2.8.Deg());
 
-        private int TrailCase => (Reflection - First + 8) % 4;
+        private int TrailCase => Mod(Reflection - First, 4);
 
         private int TrailIndex(int group)
         {
-            var relative = (Reflection - First - group * 4 + 8) % 8;
+            var relative = Mod(Reflection - First - group * 4, 8);
             return relative >= 4 ? 0 : 1;
         }
 
@@ -150,40 +142,39 @@ namespace Simulant.Content.U7a.Presets
         {
             var route = TrailIndex(group);
             var radius = TrailCase == 0 ? 16f : TrailCase == 3 || TrailCase == 2 && route == 1 ? 18.75f : 18f;
-            var heading = Math.PI + Deg(Reflection * 45 + StackAngle(route, wave));
-            return SimPosition.AnnularSector(center, radius, heading, radius == 18.75f ? 1.15f : 1.2f, Deg(3.3));
+            var heading = StackAngle(route, wave).Deg().ToWorldHeading(ReflectionHeading);
+            return SimPosition.AnnularSector(center, radius, heading, radius == 18.75f ? 1.15f : 1.2f, 3.3.Deg());
         }
 
-        internal bool StartsBehind(int group) => Math.Cos(Deg(StackAngle(TrailIndex(group), 3))) > 0;
+        internal bool StartsBehind(int group) => Math.Abs(StackAngle(TrailIndex(group), 3)) < 90;
 
-        internal bool IsBehind(Vector2 center, Vector2 position) => Vector2.Dot(position - center, At(Reflection, 1)) > 0;
+        internal bool IsBehind(Vector2 center, Vector2 position) => Vector2.Dot(position - center, PolarDir8(1, Reflection)) > 0;
 
         private Vector2 IceOffset(float slot, bool behind)
         {
-            var axis = At(Reflection, 1);
             var side = behind ? 1 : -1;
             // 同轴时两侧落点横向让开冰圈，给正式滑冰留出穿场通道。
             var aligned = ReflectionOnKnockbackAxis;
             var shift = aligned ? 4.1f * side : 0;
             var distance = aligned ? 15.95f : 16.15f;
-            return axis * (distance * side) + new Vector2(axis.Y, -axis.X) * ((slot - 3.5f) * 0.14f + shift);
+            return PolarDir8(distance * side, Reflection) + PolarDir8((slot - 3.5f) * 0.14f + shift, Reflection + 2);
         }
 
         internal SimPosition IceArea(Vector2 center, int slot, bool behind)
-            => SimPosition.Ellipse(center + IceOffset(slot, behind), 1.04f, 0.8f, Math.PI + Deg(Reflection * 45));
+            => SimPosition.Ellipse(center + IceOffset(slot, behind), 1.04f, 0.8f, Reflection.Dir8ToRad());
 
         internal SimPosition IceStartArea(Vector2 center, int group)
         {
             var behind = StartsBehind(group);
             var offset = IceOffset(3.5f, behind);
-            var outward = At(Reflection, behind ? 1 : -1);
-            var lateral = new Vector2(outward.Y, -outward.X);
+            var dir8 = behind ? Reflection : Reflection + 4;
+            var lateral = PolarDir8(1, dir8 + 2);
             // 同轴与垂轴时，移动起滑区中心给残留留出通道。镜像背后的同轴区域还要留出第一刀的角度。
             if (ReflectionOnKnockbackAxis)
             {
                 offset += lateral * 0.5f;
                 if (behind)
-                    return SimPosition.Ellipse(center + offset + outward * 1.4f, 2, 1.7f, Math.PI + Deg(Reflection * 45));
+                    return SimPosition.Ellipse(center + offset + PolarDir8(1.4f, dir8), 2, 1.7f, Reflection.Dir8ToRad());
             }
             else if (TrailCase == 2)
                 offset -= lateral * (behind ? 0.75f : 0.45f);
@@ -195,16 +186,14 @@ namespace Simulant.Content.U7a.Presets
             var side = IceOffset(3.5f, SecondSafeBehind);
             var radius = Math.Max(1, hitboxRadius + 0.5f);
             var radialTolerance = Math.Min(1.6f, radius - 0.5f);
-            // 目标圈半径取自首领，仍需按实际半径限制最外侧角点。
-            var angleLimit = Math.Acos(1 - (MaxTolerance * MaxTolerance - radialTolerance * radialTolerance) /
-                (2.0 * radius * (radius + radialTolerance)));
-            return SimPosition.AnnularSector(center, radius, Math.Atan2(side.X, side.Y), radialTolerance, Math.Min(Deg(3), angleLimit));
+            // 集合区对齐近战突进落点；半径 8.5 米时，径向 ±1.6 米、角度 ±3° 的外侧角点距中点约 1.67 米。
+            return SimPosition.AnnularSector(center, radius, side.Heading(), radialTolerance, 3.Deg());
         }
 
         private SimPosition BaitArea(Vector2 center, int slot, bool marked, float radius, float radialTolerance, double angleTolerance)
         {
             var parity = (First % 2) ^ (marked ? 1 : 0);
-            return SimPosition.AnnularSector(center, radius, Math.PI + Deg(45 * (Cardinal[slot] + parity)), radialTolerance, Deg(angleTolerance));
+            return SimPosition.AnnularSector(center, radius, (Cardinal[slot] + parity).Dir8ToRad(), radialTolerance, angleTolerance.Deg());
         }
 
         private const ushort HeavenlyStrikeKnockback = 156;
@@ -236,9 +225,10 @@ namespace Simulant.Content.U7a.Presets
         private int _lateWalkBackSlot = -1;
         private float _rayHeading;
 
-        private Vector2 ReflectionPoint => Center + At(Reflection, 10);
-        private Vector2 GazePoint => Center + At(Gaze, 20);
-        private float ReflectionHeading => Heading(Center - ReflectionPoint);
+        private Vector2 ReflectionPoint => Center + PolarDir8(10, Reflection);
+        private float ReflectionHeading => (float)(Reflection + 4).Dir8ToRad();
+        private Vector2 GazePoint => Center + PolarDir8(20, Gaze);
+        private float GazeHeading => (float)(Gaze + 4).Dir8ToRad();
         private static Vector2 SouthernLanding => Center + new Vector2(0, 5);
 
         protected override void PrepareAdditionalActors(Action ready)
@@ -288,8 +278,8 @@ namespace Simulant.Content.U7a.Presets
                 timeline.At(time, () => AttackTopEnmity(ActionId.攻撃_冰巫女), "冰巫女普攻");
             timeline.At(0, () =>
             {
-                Shiva.ActorMove(Shiva.Pos3D, (float)Math.PI, 90);
-                CastFrom(Shiva, ActionId.镜中显影, 2.7f, (float)Math.PI);
+                Shiva.ActorMove(Shiva.Pos3D, πf, 90);
+                CastFrom(Shiva, ActionId.镜中显影, 2.7f, πf);
             }, "本体转向场中，镜中显影读条");
             timeline.At(2.923, () => Shiva.ExecuteActionEffect(ActionId.镜中显影, Shiva, null, null, 1, 2.1f), "镜中显影结算");
             timeline.At(5.020, () => Map(0, 2, 1), "镜中显影场地变化");
@@ -318,8 +308,8 @@ namespace Simulant.Content.U7a.Presets
             var kick = Axe ? ActionId.阔斧回旋踢 : ActionId.镰形回旋踢;
             timeline.At(12.979, () =>
             {
-                _reflection.ActorMove(_reflection.Pos3D, (float)Math.PI, 90);
-                CastFrom(_reflection, kick, 5.7f, (float)Math.PI);
+                _reflection.ActorMove(_reflection.Pos3D, πf, 90);
+                CastFrom(_reflection, kick, 5.7f, πf);
                 Eden.Yell(_reflection, Axe ? 8205519u : 8205520u, 13554, Axe ? (ushort)18187 : (ushort)18188);
             }, "分身斧踢或镰踢读条与喊话");
             timeline.At(13.165, () =>
@@ -353,7 +343,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(21.74, () => MoveAll(slot => KnockbackArea(Center, slot % 2), 25.24, KnockbackStartsAt, urgent: true),
                 "两队就位等待天降一击");
             timeline.At(22.432, () => _reflection.ExecuteActionEffectAt(ActionId.跳跃_光, new Vector3(ReflectionPoint, -0.0153f),
-                Heading(ReflectionPoint - Center), 1.6f), "镜像跳向场边");
+                (float)Reflection.Dir8ToRad(), 1.6f), "镜像跳向场边");
             timeline.At(23.138, () => _reflection.ActorSetPos(new Vector3(ReflectionPoint, 0), ReflectionHeading), "镜像跳跃落地");
             timeline.At(23.361, () =>
             {
@@ -372,7 +362,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(28.704, () => Play(Shiva, 4581), "本体再次隐去");
             timeline.At(28.758, () => _reflection.ExecuteActionEffect(ActionId.罪神圣_读条, _reflection, ReflectionHeading, null, 1, 3.1f),
                 "罪神圣读条结算");
-            timeline.At(30.761, () => Shiva.ActorSetPos(new Vector3(GazePoint, 0), Heading(Center - GazePoint)), "本体移至场边");
+            timeline.At(30.761, () => Shiva.ActorSetPos(new Vector3(GazePoint, 0), GazeHeading), "本体移至场边");
             timeline.At(30.847, () => Play(Shiva, 7747), "本体在场边重新出现");
             for (var i = 0; i < StackRounds; i++)
             {
@@ -414,13 +404,14 @@ namespace Simulant.Content.U7a.Presets
             {
                 for (var i = first; i < first + count; i++)
                 {
-                    var center = Center + At(IcicleDirections[i], 16);
-                    CastFrom(Helper(i, center, Heading(Center - center)), ActionId.冰柱冲击, 8.7f, ground: center);
+                    var dir8 = IcicleDirections[i];
+                    var center = Center + PolarDir8(16, dir8);
+                    CastFrom(Helper(i, center, (float)(dir8 + 4).Dir8ToRad()), ActionId.冰柱冲击, 8.7f, ground: center);
                 }
             }, "冰柱冲击预兆");
             timeline.At(hitAt, () => Run(Enumerable.Range(first, count).Select(index =>
             {
-                var position = Center + At(IcicleDirections[index], 16);
+                var position = Center + PolarDir8(16, IcicleDirections[index]);
                 return HitArea("冰柱冲击", ActionArea.Circle(10), position, 0, result =>
                     GroundEffect(index, ActionId.冰柱冲击, position, result.HitActors), Array.Empty<int>());
             })), "冰柱冲击结算");
@@ -448,7 +439,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 var index = FlowerHelper + 3 * i;
                 for (var shape = 0; shape < 3; shape++)
-                    CastFrom(Helper(index + shape, _flowers[i], shape == 2 ? -(float)Math.PI / 4 : 0),
+                    CastFrom(Helper(index + shape, _flowers[i], shape == 2 ? -πf / 4 : 0),
                         shape == 0 ? ActionId.冰针_圆形 : ActionId.冰针_十字, 4.7f);
             }
         }
@@ -458,7 +449,7 @@ namespace Simulant.Content.U7a.Presets
             Run(Enumerable.Range(0, 12).Select(i =>
             {
                 var helper = Helpers[FlowerHelper + i];
-                var heading = i % 3 == 2 ? -(float)Math.PI / 4 : 0;
+                var heading = i % 3 == 2 ? -πf / 4 : 0;
                 var position = _flowers[i / 3];
                 var circle = i % 3 == 0;
                 return HitArea("冰针", circle ? FlowerCircle : FlowerCross, position, heading, result =>
@@ -526,7 +517,7 @@ namespace Simulant.Content.U7a.Presets
                     continue;
                 var actor = Eden.Party[slot];
                 actor.SuspendBehavior(0.65);
-                actor.ActorMove(actor.Pos3D, Heading(actor.Pos - GazePoint), 0);
+                actor.ActorMove(actor.Pos3D, (float)GazePoint.HeadingTo(actor.Pos), 0);
             }
         }
 
@@ -534,7 +525,7 @@ namespace Simulant.Content.U7a.Presets
         {
             var frost = Helper(22, ReflectionPoint, ReflectionHeading);
             frost.ExecuteActionEffect(ActionId.冰霜护甲, frost, ReflectionHeading, null, 1, 2.1f);
-            var look = Helper(23, GazePoint, Heading(Center - GazePoint));
+            var look = Helper(23, GazePoint, GazeHeading);
             var hit = PartySnapshot.Capture(Eden.Party).Members.Where(player =>
                 P31时间压缩绝.FacingGaze(player.Actor, player.Position, GazePoint)).ToArray();
             look.ExecuteActionEffect(ActionId.闪光护甲, look, look.Heading, hit.Select(player => player.Actor), 8, 2.1f);
@@ -589,7 +580,7 @@ namespace Simulant.Content.U7a.Presets
                 for (var slot = 0; slot < 8; slot++)
                     ClearStatus(slot, ThinIce);
                 Map(23, 0x40, 1);
-                Shiva.ActorSetPos(new Vector3(Center, 0), (float)Math.PI);
+                Shiva.ActorSetPos(new Vector3(Center, 0), πf);
                 Shiva.SetTargetable(true);
             }, "恢复普通地面、本体归位并可选中");
             timeline.At(BossAppearsAt, () =>
@@ -605,7 +596,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(51.0, () => Eden.EntityManager.Delete(_reflection), "回收巫女的镜像");
         }
 
-        private float SwordHeading(bool front) => front ? ReflectionHeading : Heading(ReflectionPoint - Center);
+        private float SwordHeading(bool front) => front ? ReflectionHeading : (float)Reflection.Dir8ToRad();
 
         private void ResolveSword(ActionId action, bool front, float animationLock)
             => Run(HitArea("双剑技", ActionArea.Cone(front ? 30 : 40, front ? 270 : 90), ReflectionPoint, SwordHeading(front),
@@ -651,7 +642,7 @@ namespace Simulant.Content.U7a.Presets
             var actor = Eden.Party[slot];
             actor.SuspendBehavior(Math.Max(SlideDuration, holdUntil - Now));
             var destination = new Vector3(IceArea(Center, slot, behind).Sample(Random), actor.Pos3D.Z);
-            var heading = Heading(new Vector2(destination.X, destination.Y) - actor.Pos);
+            var heading = (float)actor.Pos.HeadingTo(new Vector2(destination.X, destination.Y));
             var xy = (uint)PacketCodec.EncodeUShortCoord(destination.X) << 16 | PacketCodec.EncodeUShortCoord(destination.Z);
             var zh = (uint)PacketCodec.EncodeUShortCoord(destination.Y) << 16 | PacketCodec.EncodeUShortHeading(heading);
             // 网络队友沿回放的 0xDF / 0xEF 分支播放滑冰；本机由冰面状态保留玩家控制。
@@ -690,7 +681,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(57.942, () =>
             {
                 // 射线特效跟随本体模型。按回放在结算前同步转向，再用同一朝向判定。
-                _rayHeading = Heading(Eden.Party[0].JudgementPosition - Center);
+                _rayHeading = (float)Center.HeadingTo(Eden.Party[0].JudgementPosition);
                 Shiva.ActorMove(Shiva.Pos3D, _rayHeading, 90);
             }, "神圣射线锁定面向");
             timeline.At(58.068, () =>

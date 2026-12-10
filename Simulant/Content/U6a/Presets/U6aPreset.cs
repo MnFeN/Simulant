@@ -12,6 +12,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U6a.Presets
 {
@@ -111,7 +112,8 @@ namespace Simulant.Content.U6a.Presets
         {
             var ready = SimScene.WhenAllActorsReady(Helpers.Length + 1, () =>
                 Scheduler.ScheduleAfter(2, Begin, "龙威骑神与演出实体就绪"));
-            Arena.PrepareThordan(InitialBossPosition, Heading(InitialBossPosition == Center ? North : Center - InitialBossPosition), InitialBossTargetable, ready);
+            var heading = InitialBossPosition == Center ? π : InitialBossPosition.HeadingTo(Center);
+            Arena.PrepareThordan(InitialBossPosition, (float)heading, InitialBossTargetable, ready);
             Arena.SpawnHelpers(Helpers, new Vector3(Center, 0), ready, Scene.BossName);
         }
 
@@ -121,7 +123,7 @@ namespace Simulant.Content.U6a.Presets
             for (var slot = 0; slot < Arena.Party.Count; slot++)
             {
                 Arena.Party[slot].Pos = SimPosition.Ellipse(三剑一体.Position(North, slot, -1), 0.3f).Sample(Random);
-                Arena.Party[slot].Heading = Heading(Center - Arena.Party[slot].Pos);
+                Arena.Party[slot].Heading = (float)Arena.Party[slot].Pos.HeadingTo(Center);
             }
 
             var timeline = BuildExercise();
@@ -148,13 +150,22 @@ namespace Simulant.Content.U6a.Presets
                 var center = Boss.Pos;
                 var tank = Arena.EntityManager.GetPartyEnmityOrder(Boss).FirstOrDefault();
                 var direction = (tank?.Pos ?? center) - center;
-                return direction.LengthSquared() < 0.01f ? Direction(Boss.Heading) : Vector2.Normalize(direction);
+                return direction.LengthSquared() < 0.01f ? UnitVector(Boss.Heading) : Vector2.Normalize(direction);
             }
         }
-        private static Vector2 Direction(double angle) => new Vector2((float)Math.Sin(angle), (float)Math.Cos(angle));
-        internal static float Heading(Vector2 direction) => (float)Math.Atan2(direction.X, direction.Y);
         internal static Vector2 Relative(Vector2 front, float right, float forward)
-            => Center + new Vector2(-front.Y, front.X) * right + front * forward;
+            => Center + front.RotateDir(-1, 4) * right + front * forward;
+
+        /// <summary>以首领正面为相对北，依次取左前、右前、后方三剑的单位方向。</summary>
+        protected static Vector2[] P7SwordDirections(Vector2 front)
+        {
+            var rotation = North.RelAngleTo(front);
+            Vector2 Direction(int dirN3) => PolarDirN3(1, dirN3).Rotate(rotation);
+            return new[] { Direction(0), Direction(2), Direction(1) };
+        }
+
+        /// <summary>取得地火和塔共用的八米落点。</summary>
+        protected static Vector2 SwordCenter(Vector2 direction) => Center + 8 * direction;
 
         internal void Move(int slot, Vector2 position, double arrive, double hold, float tolerance = 0.22f, bool urgent = false)
         {
@@ -163,7 +174,7 @@ namespace Simulant.Content.U6a.Presets
         }
 
         internal void CastBoss(ActionId action, float duration, Vector2 front)
-            => Boss.Cast(action, target: Boss, castTime: duration, omenHeading: Heading(front), executeOnFinish: false);
+            => Boss.Cast(action, target: Boss, castTime: duration, omenHeading: (float)front.Heading(), executeOnFinish: false);
 
         internal SimActor Helper(int index, Vector2 position, float heading = 0)
         {
@@ -186,7 +197,7 @@ namespace Simulant.Content.U6a.Presets
         }
 
         internal void BossEffect(ActionId action, Vector2? castDirection = null)
-            => Boss.ExecuteActionEffect(action, Boss, castDirection.HasValue ? Heading(castDirection.Value) : (float?)null);
+            => Boss.ExecuteActionEffect(action, Boss, castDirection.HasValue ? (float)castDirection.Value.Heading() : (float?)null);
 
         internal AreaMechanic Avoid(string name, ActionArea area, Vector2 center, Action<MechanicResult> visual)
             => new AreaMechanic(name, area, center)

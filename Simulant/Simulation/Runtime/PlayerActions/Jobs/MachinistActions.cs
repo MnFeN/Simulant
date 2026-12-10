@@ -10,6 +10,7 @@ using System.Numerics;
 using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandler.Effect;
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
 using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
@@ -409,7 +410,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         if (enemy == null)
                             return;
                         var attack = queen ? ActionId.铁臂拳 : ActionId.齐射;
-                        if (queen && initial && Vector2.Distance(pet.Pos, enemy.Pos) > 5)
+                        if (queen && initial && Distance(pet.Pos, enemy.Pos) > 5)
                             attack = ActionId.滚轮冲;
                         ResolvePetAttack(pet, enemy, attack, WeaponAttackType);
                     }, "机工士召唤物攻击");

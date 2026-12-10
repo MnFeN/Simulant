@@ -1,4 +1,4 @@
-using Simulant.Utils.Maths;
+using static Simulant.Utils.Maths;
 using System.Numerics;
 
 namespace Simulant.Core.Environment
@@ -59,7 +59,7 @@ namespace Simulant.Core.Environment
             => Position + new Vector3(RelativeXY ? player.X : 0f, RelativeXY ? player.Y : 0f, RelativeZ ? player.Z : 0f);
 
         internal Quaternion ResolveRotation(float playerHeading)
-            => Quaternion.CreateFromAxisAngle(Vector3.UnitY, (float)Angles.Deg(Angle) + (RelativeAngle ? playerHeading : 0f));
+            => Quaternion.CreateFromAxisAngle(Vector3.UnitY, Angle.Deg() + (RelativeAngle ? playerHeading : 0f));
 
         internal bool SameMaterial(StudioSettings other) => FloorType == other.FloorType &&
             DrawLayer == other.DrawLayer && DepthTest == other.DepthTest && DepthWrite == other.DepthWrite &&

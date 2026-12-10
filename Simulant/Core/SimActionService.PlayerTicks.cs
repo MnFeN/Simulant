@@ -9,6 +9,7 @@ using System;
 using System.Linq;
 using System.Numerics;
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Core
 {
@@ -88,7 +89,7 @@ namespace Simulant.Core
             var ranged = job == Job.BRD || job == Job.MCH || job == Job.DNC;
             var action = ranged ? GeneralActions.ActionId.远程自动攻击 : GeneralActions.ActionId.近战自动攻击;
             var range = ActionManager.GetActionRange((uint)action);
-            if (Vector2.Distance(player.Pos, target.Pos) > range + target.HitboxRadius + player.HitboxRadius ||
+            if (Distance(player.Pos, target.Pos) > range + target.HitboxRadius + player.HitboxRadius ||
                 player.AreActionsLocked())
                 return false;
 

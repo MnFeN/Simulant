@@ -6,6 +6,7 @@ using Simulant.Simulation;
 using System.Linq;
 using System.Numerics;
 using System;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U6b
 {
@@ -72,7 +73,7 @@ namespace Simulant.Content.U6b
                 BNpcNameId = 12256,
                 Level = 90,
                 Pos = new Vector3(100, 100, 0),
-                Heading = (float)Math.PI,
+                Heading = πf,
             }, actor =>
             {
                 Omega = actor;

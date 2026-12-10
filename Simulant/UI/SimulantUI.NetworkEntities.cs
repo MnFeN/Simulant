@@ -4,6 +4,7 @@ using Simulant.Utils;
 using System;
 using System.Numerics;
 using System.Windows.Forms;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.UI
 {
@@ -70,10 +71,7 @@ namespace Simulant.UI
         }
 
         private static Vector3 GetManualSpawnPosition(Character source)
-        {
-            var heading = source.Heading;
-            return source.Pos3D + new Vector3((float)Math.Sin(heading) * 3, (float)Math.Cos(heading) * 3, 0);
-        }
+            => source.Pos3D + new Vector3(Polar(3, source.Heading), 0);
 
         private void SpawnManualNetworkNpc()
         {

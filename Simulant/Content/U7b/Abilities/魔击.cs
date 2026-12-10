@@ -4,6 +4,7 @@ using Simulant.Simulation.Timeline;
 using System;
 using System.Linq;
 using System.Numerics;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U7b.Abilities
 {
@@ -46,9 +47,6 @@ namespace Simulant.Content.U7b.Abilities
         }
 
         internal static Vector2 Position(int slot)
-        {
-            var angle = slot < 2 ? 0 : slot < 4 ? 2 * Math.PI / 3 : 4 * Math.PI / 3;
-            return U7bPreset.Center + U7bPreset.NorthVector(angle) * 8;
-        }
+            => U7bPreset.Center + PolarDir3(8, slot < 2 ? 0 : slot < 4 ? 2 : 1);
     }
 }

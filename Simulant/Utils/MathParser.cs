@@ -4,9 +4,9 @@ using System.Globalization;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Text.RegularExpressions;
-using static Simulant.Utils.Maths.Angles;
+using static Simulant.Utils.Maths;
 
-namespace Simulant.Utils.Maths
+namespace Simulant.Utils
 {
 
     /// <summary>
@@ -86,8 +86,8 @@ namespace Simulant.Utils.Maths
             LocalFunctions.Add("arctan", x => Math.Atan(x[0]));
             LocalFunctions.Add("arctan2", x => Math.Atan2(x[0], x[1]));
             LocalFunctions.Add("atan2", x => Math.Atan2(x[0], x[1]));
-            LocalFunctions.Add("radtodeg", x => ToDegrees(x[0]));
-            LocalFunctions.Add("degtorad", x => Deg(x[0]));
+            LocalFunctions.Add("radtodeg", x => x[0].ToDeg());
+            LocalFunctions.Add("degtorad", x => x[0].Deg());
             LocalFunctions.Add("DirToRad", DirectionToRadFunction);
             LocalFunctions.Add("dir2rad", DirectionToRadFunction); // old name
             LocalFunctions.Add("distance", DistanceFunction);
@@ -103,8 +103,8 @@ namespace Simulant.Utils.Maths
             LocalFunctions.Add("ispointinray", IsPointInRayFunction);
             LocalFunctions.Add("angle", x => Math.Atan2(x[2] - x[0], x[3] - x[1]));
             LocalFunctions.Add("θ", x => Math.Atan2(x[2] - x[0], x[3] - x[1]));
-            LocalFunctions.Add("relangle", x => ModFunction(x[1] - x[0] + Math.PI, Deg(360)) - Math.PI);
-            LocalFunctions.Add("relθ", x => ModFunction(x[1] - x[0] + Math.PI, Deg(360)) - Math.PI);
+            LocalFunctions.Add("relangle", x => ModFunction(x[1] - x[0] + Math.PI, 360.Deg()) - Math.PI);
+            LocalFunctions.Add("relθ", x => ModFunction(x[1] - x[0] + Math.PI, 360.Deg()) - Math.PI);
             LocalFunctions.Add("isanglebetween", IsAngleBetweenFunction);
             LocalFunctions.Add("isθbetween", IsAngleBetweenFunction);
             LocalFunctions.Add("RadToDir", RoundirFunction);
@@ -155,12 +155,12 @@ namespace Simulant.Utils.Maths
             // local variables such as pi can also be added into the parser.
             LocalVariables.Add("pi", Math.PI);
             LocalVariables.Add("π", Math.PI);
-            LocalVariables.Add("pi2", Deg(360));
-            LocalVariables.Add("pi05", Deg(90));
-            LocalVariables.Add("pi025", Deg(45));
-            LocalVariables.Add("pi0125", Deg(22.5));
-            LocalVariables.Add("pitorad", ToDegrees(1));
-            LocalVariables.Add("piofrad", Deg(1));
+            LocalVariables.Add("pi2", 360.Deg());
+            LocalVariables.Add("pi05", 90.Deg());
+            LocalVariables.Add("pi025", 45.Deg());
+            LocalVariables.Add("pi0125", 22.5.Deg());
+            LocalVariables.Add("pitorad", 1.0.ToDeg());
+            LocalVariables.Add("piofrad", 1.Deg());
             // to-do:
             // hex2dec(e) 按现在的逻辑会将 e 处理为常数而报错。
             // 鉴于 Math.E 在 FF14 触发器中几乎不会使用，且 hex2dec() 进制转换方法已有 "0x" 前缀替代，
@@ -195,10 +195,7 @@ namespace Simulant.Utils.Maths
                 return (long)(x - tolerance);
         }
 
-        public static double ModFunction(double a, double b, double min = 0)
-        {
-            return ((a - min) % b + b) % b + min;
-        }
+        public static double ModFunction(double a, double b, double min = 0) => Mod(a, b, min);
 
         public static double IfFunction(double a, double b, double c)
         {
@@ -442,7 +439,7 @@ namespace Simulant.Utils.Maths
                 direction += 0.5;
             }
 
-            return -Math.PI + Deg(360 * ModFunction(direction / segments, 1));
+            return -Math.PI + (360 * ModFunction(direction / segments, 1)).Deg();
         }
 
         /// <summary>
@@ -457,9 +454,9 @@ namespace Simulant.Utils.Maths
             switch (input.Length)
             {
                 case 3:
-                    var θ = ModFunction(input[0] + Math.PI, Deg(360)) /*- Math.PI*/;
-                    var θ1 = ModFunction(input[1] + Math.PI, Deg(360)) /*- Math.PI*/;
-                    var θ2 = ModFunction(input[2] + Math.PI, Deg(360)) /*- Math.PI*/;
+                    var θ = ModFunction(input[0] + Math.PI, 360.Deg()) /*- Math.PI*/;
+                    var θ1 = ModFunction(input[1] + Math.PI, 360.Deg()) /*- Math.PI*/;
+                    var θ2 = ModFunction(input[2] + Math.PI, 360.Deg()) /*- Math.PI*/;
                     bool inRange = θ1 <= θ2 ? θ1 <= θ && θ <= θ2 : θ1 <= θ || θ <= θ2;
                     return inRange ? 1 : 0;
                 default:
@@ -549,7 +546,7 @@ namespace Simulant.Utils.Maths
             double b = input[1];
             double t = input[2];
 
-            return NormalizeRad(a - ModFunction(a - b, Deg(360)) * t);
+            return NormalizeRad(a - ModFunction(a - b, 360.Deg()) * t);
         }
 
         public static double LerpAngleCCWFunction(double[] input)
@@ -558,12 +555,12 @@ namespace Simulant.Utils.Maths
             double b = input[1];
             double t = input[2];
 
-            return NormalizeRad(a + ModFunction(b - a, Deg(360)) * t);
+            return NormalizeRad(a + ModFunction(b - a, 360.Deg()) * t);
         }
 
         private static double NormalizeRad(double rad)
         {
-            return ModFunction(rad + Math.PI, Deg(360)) - Math.PI;
+            return ModFunction(rad + Math.PI, 360.Deg()) - Math.PI;
         }
 
         public static double LerpDirFunction(double[] input)
@@ -873,7 +870,7 @@ namespace Simulant.Utils.Maths
             expr = expr.Replace(" ", "").Replace("\r", "").Replace("\n", "").Replace("⏎", "");
 
             // degree → rad
-            expr = expr.Replace("°", "*" + Deg(1).ToString("R", CultureInfo.InvariantCulture));
+            expr = expr.Replace("°", "*" + 1.Deg().ToString("R", CultureInfo.InvariantCulture));
 
             // replace continuous +/- to a single +/- base on the count of "-"
             expr = MultiplePlusMinus.Replace(expr, match => match.Value.Count(c => c == '-') % 2 == 0 ? "+" : "-");

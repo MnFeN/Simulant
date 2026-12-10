@@ -1,6 +1,6 @@
 using System;
 using System.Numerics;
-using static Simulant.Utils.Maths.Angles;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Simulation.Geometry
 {
@@ -35,12 +35,12 @@ namespace Simulant.Simulation.Geometry
             Pos = pos;
             _extent = extent;
             _secondary = secondary;
-            Heading = Math.IEEERemainder(heading, Deg(360));
+            Heading = NormalizeRad(heading);
             _halfAngle = halfAngle;
         }
 
         /// <summary>椭圆；省略半短轴时为圆，半径为零时为精确点位。</summary>
-        public static SimPosition Ellipse(Vector2 pos, float semiMajor, float? semiMinor = null, double heading = Math.PI)
+        public static SimPosition Ellipse(Vector2 pos, float semiMajor, float? semiMinor = null, double heading = π)
         {
             var minor = semiMinor ?? semiMajor;
             RequireLength(semiMajor, nameof(semiMajor));
@@ -53,7 +53,7 @@ namespace Simulant.Simulation.Geometry
         }
 
         /// <summary>以 Pos 为中心的矩形，沿 heading 前后各 halfLength，垂直方向两侧各 halfWidth。</summary>
-        public static SimPosition Rectangle(Vector2 pos, float halfLength, float halfWidth, double heading = Math.PI)
+        public static SimPosition Rectangle(Vector2 pos, float halfLength, float halfWidth, double heading = π)
         {
             RequireLength(halfLength, nameof(halfLength));
             RequireLength(halfWidth, nameof(halfWidth));
@@ -68,21 +68,21 @@ namespace Simulant.Simulation.Geometry
         /// 以 Pos 为圆心的扇环，依次指定中间半径、相对朝向、径向半宽、角度半宽。
         /// 范围为 radius ± radialTolerance、heading ± angularTolerance；角度单位为弧度。
         /// </summary>
-        public static SimPosition AnnularSector(Vector2 pos, float radius, double heading, float radialTolerance, double angularTolerance)
+        public static SimPosition AnnularSector(Vector2 pos, float r0, double θ0, float Δr, double Δθ)
         {
-            RequireLength(radius, nameof(radius));
-            RequireLength(radialTolerance, nameof(radialTolerance));
-            RequireFinite(angularTolerance, nameof(angularTolerance));
+            RequireLength(r0, nameof(r0));
+            RequireLength(Δr, nameof(Δr));
+            RequireFinite(Δθ, nameof(Δθ));
 
-            if (radialTolerance > radius)
-                throw new ArgumentOutOfRangeException(nameof(radialTolerance), "径向半宽不能大于中间半径。");
+            if (Δr > r0)
+                throw new ArgumentOutOfRangeException(nameof(Δr), "径向半宽不能大于中间半径。");
 
-            if (angularTolerance < 0 || angularTolerance > Math.PI)
-                throw new ArgumentOutOfRangeException(nameof(angularTolerance), "扇环角度半宽必须在 0 至 π 弧度之间。");
+            if (Δθ < 0 || Δθ > π)
+                throw new ArgumentOutOfRangeException(nameof(Δθ), "扇环角度半宽必须在 0 至 π 弧度之间。");
 
-            var outer = radius + radialTolerance;
-            RequireLength(outer, nameof(radius));
-            return new SimPosition(Shape.AnnularSector, pos, outer, radius - radialTolerance, heading, angularTolerance);
+            var outer = r0 + Δr;
+            RequireLength(outer, nameof(r0));
+            return new SimPosition(Shape.AnnularSector, pos, outer, r0 - Δr, θ0, Δθ);
         }
 
         /// <summary>旧的精确坐标直接作为零容差点位使用，保留原有移动终点。</summary>
@@ -92,7 +92,7 @@ namespace Simulant.Simulation.Geometry
         public SimPosition WithPosition(Vector2 pos) => new SimPosition(_shape, pos, _extent, _secondary, Heading, _halfAngle);
 
         /// <summary>返回范围的代表落点；扇环取中间半径与中轴交点，不能把扇环圆心当作站位。</summary>
-        public Vector2 Midpoint(double northHeading = Math.PI)
+        public Vector2 Midpoint(double northHeading = π)
         {
             var heading = WorldHeading(northHeading);
 
@@ -100,7 +100,7 @@ namespace Simulant.Simulation.Geometry
                 return Pos;
 
             var radius = ((double)_extent + _secondary) * 0.5;
-            return Pos + new Vector2((float)(radius * Math.Sin(heading)), (float)(radius * Math.Cos(heading)));
+            return Pos + Polar(radius, heading);
         }
 
         /// <summary>范围内任一点到代表落点的距离上界，用于为独立随机落点保留判定余量。</summary>
@@ -120,27 +120,11 @@ namespace Simulant.Simulation.Geometry
             }
         }
 
-        /// <summary>按比例缩小容差，扇环保持中间半径；可同时调整相对中轴以保留指定角边界。</summary>
-        internal SimPosition ScaleTolerance(float scale, double? heading = null)
-        {
-            RequireLength(scale, nameof(scale));
-
-            if (scale > 1)
-                throw new ArgumentOutOfRangeException(nameof(scale), "缩小容差的比例不能大于一。");
-
-            if (_shape != Shape.AnnularSector)
-                return new SimPosition(_shape, Pos, _extent * scale, _secondary * scale, heading ?? Heading);
-
-            var radius = (float)(((double)_extent + _secondary) * 0.5);
-            var halfWidth = (float)(((double)_extent - _secondary) * 0.5 * scale);
-            return new SimPosition(_shape, Pos, radius + halfWidth, radius - halfWidth, heading ?? Heading, _halfAngle * scale);
-        }
-
         /// <summary>
         /// 随机取一个落点；不要求面积均匀。northHeading 为本机制相对北的场地朝向，默认场地正北。
         /// 应在接收移动指令时取一次点，而不是在移动更新时不断重抽。
         /// </summary>
-        public Vector2 Sample(Random random, double northHeading = Math.PI)
+        public Vector2 Sample(Random random, double northHeading = π)
         {
             if (random == null)
                 throw new ArgumentNullException(nameof(random));
@@ -159,69 +143,56 @@ namespace Simulant.Simulation.Geometry
             if (_extent == 0 && _secondary == 0)
                 return Pos;
 
-            double forward, lateral;
-
-            switch (_shape)
+            Vector2 offset;
+            if (_shape == Shape.AnnularSector)
             {
-                case Shape.Rectangle:
-                    forward = (first * 2 - 1) * _extent;
-                    lateral = (second * 2 - 1) * _secondary;
-                    break;
-                case Shape.AnnularSector:
-                    var radius = _secondary + first * ((double)_extent - _secondary);
-                    var offset = (second * 2 - 1) * _halfAngle;
-                    forward = radius * Math.Cos(offset);
-                    lateral = radius * Math.Sin(offset);
-                    break;
-                default:
-                    var scale = first;
-                    var angle = Deg(second * 360);
-                    forward = _extent * scale * Math.Cos(angle);
-                    lateral = _secondary * scale * Math.Sin(angle);
-                    break;
+                var radius = _secondary + first * ((double)_extent - _secondary);
+                var angle = heading + (second * 2 - 1) * _halfAngle;
+                offset = Polar(radius, angle);
+            }
+            else
+            {
+                var local = _shape == Shape.Rectangle
+                    ? new Vector2((float)(second * 2 - 1), (float)(first * 2 - 1))
+                    : Polar(first, second * π2);
+                offset = (local * new Vector2(_secondary, _extent)).Rotate(heading);
             }
 
-            var sin = Math.Sin(heading);
-            var cos = Math.Cos(heading);
-            var point = new Vector2((float)(Pos.X + forward * sin + lateral * cos),
-                (float)(Pos.Y + forward * cos - lateral * sin));
+            var point = Pos + offset;
             RequirePosition(point);
             return point;
         }
 
         /// <summary>判断场地点是否落在允许范围内，包含边界；相对北必须与取点时一致。</summary>
-        public bool Contains(Vector2 point, double northHeading = Math.PI)
+        public bool Contains(Vector2 point, double northHeading = π)
         {
             RequirePosition(point);
             var heading = WorldHeading(northHeading);
-            var dx = (double)point.X - Pos.X;
-            var dy = (double)point.Y - Pos.Y;
-            var forward = dx * Math.Sin(heading) + dy * Math.Cos(heading);
-            var lateral = dx * Math.Cos(heading) - dy * Math.Sin(heading);
+            var (front, right) = (point - Pos).Project(heading);
 
             if (_shape == Shape.Rectangle)
-                return Math.Abs(forward) <= _extent + Tolerance && Math.Abs(lateral) <= _secondary + Tolerance;
+                return Math.Abs(front) <= _extent + Tolerance && Math.Abs(right) <= _secondary + Tolerance;
 
             if (_shape == Shape.AnnularSector)
             {
-                var radius = Math.Sqrt(dx * dx + dy * dy);
+                var radius = Math.Sqrt(front * front + right * right);
                 return radius >= _secondary - Tolerance && radius <= _extent + Tolerance &&
-                    forward >= radius * Math.Cos(_halfAngle) - Tolerance;
+                    front >= radius * Math.Cos(_halfAngle) - Tolerance;
             }
 
             // 同时支持退化成线段或单点的椭圆，不对零轴长做除法。
             if (_secondary == 0)
-                return Math.Abs(forward) <= _extent + Tolerance && Math.Abs(lateral) <= Tolerance;
+                return Math.Abs(front) <= _extent + Tolerance && Math.Abs(right) <= Tolerance;
 
-            var x = forward / (_extent + Tolerance);
-            var y = lateral / (_secondary + Tolerance);
+            var x = front / (_extent + Tolerance);
+            var y = right / (_secondary + Tolerance);
             return x * x + y * y <= 1;
         }
 
         private double WorldHeading(double northHeading)
         {
             RequireFinite(northHeading, nameof(northHeading));
-            return Math.IEEERemainder(northHeading, Deg(360)) + Heading - Math.PI;
+            return Heading.ToWorldHeading(northHeading);
         }
 
         private static void RequirePosition(Vector2 pos)

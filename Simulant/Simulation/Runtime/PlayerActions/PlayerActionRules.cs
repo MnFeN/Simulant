@@ -14,6 +14,7 @@ using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandle
 using ActionEffectHandler = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandler;
 using ActionRow = Lumina.Excel.Sheets.Action;
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Simulation.Runtime.PlayerActions
 {
@@ -223,15 +224,16 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         /// <summary>按目标朝向判断攻击者的身位。正面和背面各为 90 度，左右两侧均返回侧面。</summary>
         internal static Positional GetPositional(Character player, Character target)
         {
-            var offset = player.Pos - target.Pos;
-            var heading = target.Heading;
-            var sin = Math.Sin(heading);
-            var cos = Math.Cos(heading);
-            var forward = offset.X * sin + offset.Y * cos;
-            var side = offset.X * cos - offset.Y * sin;
-            if (Math.Abs(side) > Math.Abs(forward))
-                return Positional.Side;
-            return forward >= 0 ? Positional.Front : Positional.Back;
+            var dir4 = target.Pos.HeadingTo(player.Pos).ToRelativeHeading(target.Heading).RadToDir4();
+            switch (dir4)
+            {
+                case 0:
+                    return Positional.Front;
+                case 2:
+                    return Positional.Back;
+                default:
+                    return Positional.Side;
+            }
         }
 
         /// <summary>按原生射程检查敌对目标。技能表中的 -1 表示随武器或职业变化的射程。</summary>
@@ -242,7 +244,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
             var range = GetAction(request).Range;
             var reach = range < 0 ? ActionManager.GetActionRange(request.ActionId) : range;
-            if (Vector2.Distance(player.Pos, target.Pos) <= reach + player.HitboxRadius + target.HitboxRadius)
+            if (Distance(player.Pos, target.Pos) <= reach + player.HitboxRadius + target.HitboxRadius)
                 return true;
 
             player.RejectActionResult(request, 566);
@@ -267,7 +269,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
         /// <summary>范围原点到目标中心的距离。敌人扣除目标圈半径并保留负值。</summary>
         internal static float GetAreaHitDistance(Vector2 origin, Character target)
-            => Vector2.Distance(origin, target.Pos) - (target.Native.IsHostile ? target.HitboxRadius : 0);
+            => Distance(origin, target.Pos) - (target.Native.IsHostile ? target.HitboxRadius : 0);
 
         /// <summary>按判定原点排本包目标。只有结算规定固定首槽的技能才传入首槽目标。</summary>
         internal static IEnumerable<Character> OrderActionTargets(IEnumerable<Character> targets, Vector2 origin,
@@ -355,7 +357,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             target = FindTarget(request);
             if (target != null && target.IsAlive && (target.HP == 0) == dead &&
                 (allowSelf || target.Identity != player.Identity) &&
-                Vector2.Distance(player.Pos, target.Pos) <= GetAction(request).Range)
+                Distance(player.Pos, target.Pos) <= GetAction(request).Range)
             {
                 var identity = target.Identity;
                 if (GetPartyCandidates(player, includeDead: dead).Any(member => member.Identity == identity))
@@ -468,7 +470,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 if (IsDirectionalArea(row.CastType))
                     origin = pet.Pos;
                 var delta = target.Pos - pet.Pos;
-                var facing = (float)Math.Atan2(delta.X, delta.Y);
+                var facing = (float)delta.Heading();
                 var area = ActionArea.FromAction(action, pet.Entity.HitboxRadius);
                 targets = targets.Concat(GetAreaEnemies(area, origin, facing).Where(enemy => enemy.Identity != target.Identity));
             }

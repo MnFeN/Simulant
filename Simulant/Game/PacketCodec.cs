@@ -1,7 +1,7 @@
 ﻿using System;
 
 using System.Text;
-using static Simulant.Utils.Maths.Angles;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Game
 {
@@ -37,7 +37,6 @@ namespace Simulant.Game
 
         private const double CoordScale = 3.0518043 * 0.0099999998;
         private const double HeadingScale = 0.009587526 * 0.0099999998;
-        private static readonly double TwoPi = Deg(360);
 
         /// <summary>
         /// Decodes a packet coordinate encoded as UInt16.
@@ -72,7 +71,7 @@ namespace Simulant.Game
         /// </summary>
         public static float DecodeUShortHeading(ushort heading)
         {
-            return (float)(heading * HeadingScale - Math.PI);
+            return (float)(heading * HeadingScale - π);
         }
 
         /// <summary>
@@ -84,11 +83,7 @@ namespace Simulant.Game
             if (float.IsNaN(heading) || float.IsInfinity(heading))
                 throw new ArgumentOutOfRangeException(nameof(heading), "朝向必须为有限数。");
 
-            var normalized = (heading + Math.PI) % TwoPi;
-
-            if (normalized < 0)
-                normalized += TwoPi;
-
+            var normalized = Mod(heading + π, π2);
             var raw = (int)Math.Round(normalized / HeadingScale);
             return (ushort)(raw & 0xFFFF);
         }

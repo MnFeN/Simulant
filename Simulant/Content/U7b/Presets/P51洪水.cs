@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U7b.Presets
 {
@@ -37,8 +38,8 @@ namespace Simulant.Content.U7b.Presets
             const float diagonal = 0.70710678f;
             var rotation = fight.Random.Next(4);
             var handedness = fight.Random.Next(2) == 0 ? 1 : -1;
-            var normalA = Rotate(new Vector2(diagonal, -diagonal) * handedness, rotation);
-            var normalB = Rotate(new Vector2(diagonal, diagonal) * handedness, rotation);
+            var normalA = (new Vector2(diagonal, -diagonal) * handedness).RotateDir(-rotation, 4);
+            var normalB = (new Vector2(diagonal, diagonal) * handedness).RotateDir(-rotation, 4);
             if (handedness < 0)
                 (normalA, normalB) = (normalB, normalA);
 
@@ -59,10 +60,10 @@ namespace Simulant.Content.U7b.Presets
                 var normal = wave % 2 == 0 ? normalA : normalB;
                 if (wave >= 2)
                     normal = -normal;
-                var forward = new Vector2(-normal.Y, normal.X);
+                var forward = normal.RotateDir(-1, 4);
                 if (forward.Y < 0)
                     forward = -forward;
-                var heading = Heading(forward);
+                var heading = (float)forward.Heading();
                 var positions = new[] { Center + 5 * normal, Center - 15 * normal };
                 // 施法者在中段，读条落点和判定矩形从后缘起算。
                 var startOffset = forward * 20;
@@ -99,13 +100,6 @@ namespace Simulant.Content.U7b.Presets
             timeline.At(6.23, () => fight.MoveParty(middle, offset + 7.91, offset + 9.25, 0.32f, urgent: true), "穿过第一组水波");
             timeline.At(7.25, () => fight.MoveParty(last, offset + 8.96, offset + 9.35, 0.32f, urgent: true), "穿过第二组水波");
             return timeline;
-        }
-
-        private static Vector2 Rotate(Vector2 offset, int quarters)
-        {
-            for (var i = 0; i < quarters; i++)
-                offset = new Vector2(-offset.Y, offset.X);
-            return offset;
         }
     }
 }

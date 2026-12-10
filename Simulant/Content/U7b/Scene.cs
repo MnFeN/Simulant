@@ -7,6 +7,7 @@ using Simulant.Simulation;
 using System.Linq;
 using System.Numerics;
 using System;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U7b
 {
@@ -91,7 +92,7 @@ namespace Simulant.Content.U7b
                 MaxHealthPoints = BossMaxHp,
                 Level = 100,
                 Pos = new Vector3(100, 100, 0),
-                Heading = (float)Math.PI
+                Heading = πf
             }, actor =>
             {
                 Kefka = actor;
@@ -128,7 +129,7 @@ namespace Simulant.Content.U7b
                     LayoutId = i == 0 ? 0xBC1728u : 0xBC172Fu,
                     Level = 100,
                     Pos = new Vector3(100, 100, 0),
-                    Heading = (float)Math.PI,
+                    Heading = πf,
                     Targetable = i == 0,
                 }, actor =>
                 {

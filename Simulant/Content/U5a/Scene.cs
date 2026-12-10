@@ -5,6 +5,7 @@ using Simulant.Simulation.Runtime;
 using Simulant.Simulation;
 using System.Numerics;
 using System;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U5a
 {
@@ -93,7 +94,7 @@ namespace Simulant.Content.U5a
                 BNpcNameId = 9042,
                 Level = 80,
                 Pos = new Vector3(100, 100, 0),
-                Heading = (float)Math.PI,
+                Heading = πf,
             }, ready);
     }
 }

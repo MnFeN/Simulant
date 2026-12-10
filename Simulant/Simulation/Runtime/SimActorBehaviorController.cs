@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using ActionRow = Lumina.Excel.Sheets.Action;
-using static Simulant.Utils.Maths.Angles;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Simulation.Runtime
 {
@@ -313,7 +313,7 @@ namespace Simulant.Simulation.Runtime
             if (actions == null || now < state.NextAction || actor.Entity.CastingActionId != 0 || actor.HasPendingAction)
                 return;
 
-            var distance = Vector2.Distance(actor.Pos, _targetPosition) - _targetRadius;
+            var distance = Distance(actor.Pos, _targetPosition) - _targetRadius;
             var moving = actor.IsMoving || MustRun(state, now);
             var step = actions.Loop[state.ActionIndex % actions.Loop.Length];
             var id = actions.Caster && moving ? actions.MovingAction :
@@ -365,14 +365,14 @@ namespace Simulant.Simulation.Runtime
                 return;
 
             state.NextIdle = now + 4 + _random.NextDouble() * 4;
-            var angle = Deg(_random.NextDouble() * 360);
-            var radius = (float)(state.Options.IdleRadius * (0.3 + _random.NextDouble() * 0.7));
-            var position = state.Anchor + new Vector2((float)Math.Cos(angle), (float)Math.Sin(angle)) * radius;
+            var heading = π / 2 - _random.NextDouble() * π2;
+            var radius = state.Options.IdleRadius * (0.3 + _random.NextDouble() * 0.7);
+            var position = state.Anchor + Polar(radius, heading);
 
             // 以原站位为锚，不累计漂移；已经在近战范围内时也不因闲逛丢失攻击距离。
             if (targetable && state.Options.AttackTarget && state.Actions?.Melee == true &&
-                Vector2.Distance(state.Anchor, _targetPosition) <= _targetRadius + 3 &&
-                Vector2.Distance(position, _targetPosition) > _targetRadius + 2.8)
+                Distance(state.Anchor, _targetPosition) <= _targetRadius + 3 &&
+                Distance(position, _targetPosition) > _targetRadius + 2.8)
                 return;
 
             var plan = new MovePlan
@@ -383,7 +383,7 @@ namespace Simulant.Simulation.Runtime
             plan.Points.AddRange(CreateRoute(state.Actor.Pos, position, state.Options.RouteAngleDegrees, _random));
 
             // 空闲路线也使用角度绕路，但整条折线必须留在原站位的圆形范围内。
-            if (plan.Points.Exists(point => Vector2.Distance(point, state.Anchor) > state.Options.IdleRadius))
+            if (plan.Points.Exists(point => Distance(point, state.Anchor) > state.Options.IdleRadius))
             {
                 plan.Points.Clear();
                 plan.Points.Add(position);
@@ -407,10 +407,8 @@ namespace Simulant.Simulation.Runtime
             if (direction.LengthSquared() < 0.01f)
                 return;
 
-            var heading = (float)Math.Atan2(direction.X, direction.Y);
-            var difference = Math.Atan2(Math.Sin(heading - actor.Heading), Math.Cos(heading - actor.Heading));
-
-            if (Math.Abs(difference) > 0.05)
+            var heading = (float)direction.Heading();
+            if (AngleBetween(actor.Heading, heading) > 0.05)
                 actor.ActorMove(actor.Pos3D, heading, speed);
         }
 

@@ -14,7 +14,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System;
-using static Simulant.Utils.Maths.Angles;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U7a.Presets
 {
@@ -175,7 +175,7 @@ namespace Simulant.Content.U7a.Presets
             for (var slot = 0; slot < 8; slot++)
             {
                 Eden.Party[slot].Pos = Circle(Center, 5).Sample(Random);
-                Eden.Party[slot].Heading = (float)Math.PI;
+                Eden.Party[slot].Heading = πf;
             }
 
             var actorReady = SimScene.WhenAllActorsReady(1 + _sand.Length + _helpers.Length, () =>
@@ -192,7 +192,7 @@ namespace Simulant.Content.U7a.Presets
                     BNpcNameId = 9823,
                     LayoutId = 0xA55C04,
                     Pos = new Vector3(Hourglass(i), 0),
-                    Heading = (float)Math.PI,
+                    Heading = πf,
                     Level = 100,
                     Targetable = false
                 }, actor =>
@@ -216,7 +216,7 @@ namespace Simulant.Content.U7a.Presets
             Eden.Shiva.Entity.SetNetworkTarget(Eden.Shiva.Entity);
             Eden.Oracle.Entity.SetNetworkTarget(Eden.Oracle.Entity);
             Eden.Shiva.FaceNetwork(0);
-            Eden.Oracle.FaceNetwork((float)Math.PI);
+            Eden.Oracle.FaceNetwork(πf);
             Map(0x2E, 2);
             _host.LogSim($"[时间结晶] 你的职能为 {Roles[Self]}，点名为 {Label(Debuffs[Self])}。");
             Scheduler.PlayAt(BuildMechanicTimeline(), _origin, notBefore: start);
@@ -239,7 +239,7 @@ namespace Simulant.Content.U7a.Presets
                     Targetable = false,
                     EnemyListVisibility = true,
                     Pos = new Vector3(i == 0 ? 98 : 102, 87, 0),
-                    Heading = (float)Deg(i == 0 ? -90 : 90)
+                    Heading = (i == 0 ? -90f : 90f).Deg()
                 }, actor => _heads[index] = actor, timeoutSeconds: 3);
             }
         }
@@ -265,7 +265,6 @@ namespace Simulant.Content.U7a.Presets
             return actor;
         }
 
-        private static float Heading(Vector2 direction) => (float)Math.Atan2(direction.X, direction.Y);
         private void Effect(int helper, ActionId action, int target, IEnumerable<SimActor> hitTargets = null)
             => Helper(helper, Eden.Party[target].Pos).ExecuteActionEffect(action, Eden.Party[target], hitTargets: hitTargets);
         private void Status(int slot, StatusId id, float seconds) => Eden.Party[slot].SetStatus(id, seconds, 0, Eden.Oracle);
@@ -412,7 +411,7 @@ namespace Simulant.Content.U7a.Presets
         }
 
         private void ResolveWave(int wave, int step) => Eden.EntityManager.RunMechanic(Avoid($"第 {wave + 1} 组光波第 {step + 1} 次",
-            ActionArea.FromAction(step == 0 ? ActionId.光之巨浪_首段 : ActionId.光之巨浪_后续), WavePosition(wave, step), Heading(WaveDirection(wave))));
+            ActionArea.FromAction(step == 0 ? ActionId.光之巨浪_首段 : ActionId.光之巨浪_后续), WavePosition(wave, step), WaveHeading(wave)));
         private void ResolveWater()
         {
             var slot = Slot(CrystalDebuff.BlueWater);
@@ -498,7 +497,7 @@ namespace Simulant.Content.U7a.Presets
 
                 var side = index == 0 ? -1 : 1;
                 var position = HeadPosition(side, time);
-                _heads[index].ActorMove(new Vector3(position, 0), Heading(HeadPosition(side, time + 0.1) - position), 30);
+                _heads[index].ActorMove(new Vector3(position, 0), (float)position.HeadingTo(HeadPosition(side, time + 0.1)), 30);
                 var radius = _headHits[index] == 0 ? 2f : 1f;
                 var touched = FindContact(position, radius, slot => !(_cleansed[slot] && IsRed(slot)));
 
@@ -523,7 +522,7 @@ namespace Simulant.Content.U7a.Presets
         private int? FindContact(Vector2 center, float radius, Func<int, bool> eligible)
             => Enumerable.Range(0, Eden.Party.Count).Where(eligible)
                 .Select(slot => (Slot: slot, Position: Eden.Party[slot].JudgementPosition))
-                .Where(member => Vector2.Distance(member.Position, center) <= radius)
+                .Where(member => Distance(member.Position, center) <= radius)
                 .OrderBy(member => Vector2.DistanceSquared(member.Position, center))
                 .Select(member => (int?)member.Slot).FirstOrDefault();
 
@@ -700,7 +699,7 @@ namespace Simulant.Content.U7a.Presets
             var front = order.Take(4).ToArray();
 
             // 回放：ActionEffect 为 53.241 / 57.697 秒，击退移动从 54.625 / 59.065 秒开始。
-            SimKnockback.Resolve(Scheduler, Eden.Party, KnockbackEffect.DirectionalFromRow(Heading(WaveDirection(wave)), 108),
+            SimKnockback.Resolve(Scheduler, Eden.Party, KnockbackEffect.DirectionalFromRow(WaveHeading(wave), 108),
                 movementAt: _origin + (wave == 0 ? 54.625 : 59.065),
                 beforeMovement: () =>
                 {
@@ -974,7 +973,7 @@ namespace Simulant.Content.U7a.Presets
 
             timeline.At(46.609, () =>
             {
-                Eden.Shiva.FaceNetwork(Heading(WaveStart(0) - Center));
+                Eden.Shiva.FaceNetwork((float)(WaveDir4(0) + 2).Dir4ToRad());
                 Eden.Shiva.Cast(ActionId.神圣之翼_首段, castTime: 4.4f, effectDelay: 0.283f);
             }, "第一次圣翼读条");
 
@@ -1075,7 +1074,7 @@ namespace Simulant.Content.U7a.Presets
             var heading = 0f;
             timeline.At(start, () =>
             {
-                heading = Heading(destination - actor.Pos);
+                heading = (float)actor.Pos.HeadingTo(destination);
                 actor.StopCasting();
                 actor.ExecuteActionEffectAt(action, new Vector3(destination, 0), heading, 1.1f);
             }, "Boss 跳跃技能演出");
@@ -1099,7 +1098,7 @@ namespace Simulant.Content.U7a.Presets
                     timeline.At(start, () =>
                     {
                         var pos = WavePosition(w, s);
-                        var heading = Heading(WaveDirection(w));
+                        var heading = WaveHeading(w);
 
                         if (s == 0)
                         {
@@ -1135,7 +1134,7 @@ namespace Simulant.Content.U7a.Presets
 
         private void WingCast(int wave)
         {
-            Eden.Shiva.ActorMove(new Vector3(WaveStart(wave), 0), Heading(WaveDirection(wave)), 0);
+            Eden.Shiva.ActorMove(new Vector3(WaveStart(wave), 0), WaveHeading(wave), 0);
             Eden.Shiva.Cast(ActionId.神圣之翼_击退);
         }
 
@@ -1290,16 +1289,14 @@ namespace Simulant.Content.U7a.Presets
             kind == CrystalDebuff.BlueDark ? StatusId.延迟咏唱暗炎喷发 : StatusId.延迟咏唱黑暗冰封;
         internal static string Label(CrystalDebuff kind) => kind == CrystalDebuff.RedWind ? "红风" : kind == CrystalDebuff.RedIce ? "红冰" :
             kind == CrystalDebuff.BlueWater ? "蓝水" : kind == CrystalDebuff.BlueEarth ? "蓝土" : kind == CrystalDebuff.BlueDark ? "蓝暗" : "蓝冰";
-        internal static Vector2 Polar(float radius, double degrees) => Center + Direction(degrees) * radius;
-        internal static Vector2 Direction(double degrees) => new Vector2((float)Math.Sin(Deg(degrees)), (float)Math.Cos(Deg(degrees)));
         internal static SimPosition Circle(Vector2 point, float tolerance = 1) => SimPosition.Ellipse(point, tolerance);
         internal static SimPosition Sector(float radius, double degrees, float dr = 0.3f, double dtheta = 0.6)
-            => SimPosition.AnnularSector(Center, radius, Deg(degrees), dr, Deg(dtheta));
+            => SimPosition.AnnularSector(Center, radius, degrees.Deg(), dr, dtheta.Deg());
 
         internal SimPosition Initial(int slot)
         {
             if (Debuffs[slot] == CrystalDebuff.RedIce)
-                return Circle(Polar(13, 90 * RedSide[slot]), 0.8f);
+                return Circle(Center + new Vector2(13 * RedSide[slot], 0), 0.8f);
 
             // 开场暗点名先避开第一轮沙漏；五人土分摊在沙漏结算后另行集合。
             if (Debuffs[slot] == CrystalDebuff.BlueDark)
@@ -1313,10 +1310,10 @@ namespace Simulant.Content.U7a.Presets
         private static SimPosition Corner(double sandHeading, int openingSide)
         {
             // 以南侧沙漏右方为模板，从场边与沙漏边界的交点朝原站位前移 0.3 米作圆心。
-            var origin = Center + 16.904352f * Direction(sandHeading)
-                + (openingSide * 10.502559f) * Direction(sandHeading + 90);
+            var origin = Center + Polar(16.904352f, sandHeading.Deg())
+                + Polar(openingSide * 10.502559f, (sandHeading + 90).Deg());
             // 取 0–2.7 米与 ±13°，离场边和沙漏最近约为 0.064 米和 0.048 米。
-            return SimPosition.AnnularSector(origin, 1.35f, Deg(sandHeading + openingSide * 138), 1.35f, Deg(13));
+            return SimPosition.AnnularSector(origin, 1.35f, (sandHeading + openingSide * 138).Deg(), 1.35f, 13.Deg());
         }
         internal SimPosition Stack => Sector(16, 135 * NorthSlowSide, 3, 7);
         // 点名者缩小随机区；距水晶的最小距离约 11.15 米，与参与者最远相距 4.97 米。
@@ -1327,13 +1324,13 @@ namespace Simulant.Content.U7a.Presets
         // 红风留在正南，先横向躲光波，不能从另一名红风的撞头位置穿回场中。
         internal SimPosition SouthRest => SimPosition.Ellipse(Canonical(-2, 18.5f), 0.4f, 0.25f);
 
-        internal SimPosition Wind(int side) => Circle(Polar(19, 30 * side), 0.9f);
-        internal SimPosition WindApproach => Circle(Polar(17.5f, -30 * NorthSlowSide), 0.9f);
+        internal SimPosition Wind(int side) => Circle(Center + PolarDir12(19, 6 + side), 0.9f);
+        internal SimPosition WindApproach => Circle(Center + PolarDir12(17.5, 6 - NorthSlowSide), 0.9f);
         internal SimPosition WindRider(Vector2 wind)
         {
             // 随实际红风位置平移，中轴固定朝场内，不随红风偏离预设中心而转向。
-            return SimPosition.AnnularSector(wind, 2, Math.PI - Deg(35 * NorthSlowSide),
-                0.9f, Deg(15));
+            return SimPosition.AnnularSector(wind, 2, π - (35 * NorthSlowSide).Deg(),
+                0.9f, 15.Deg());
         }
         internal SimPosition RedAfterIce(int side)
         {
@@ -1357,22 +1354,15 @@ namespace Simulant.Content.U7a.Presets
             // 保持撞头时的横坐标，竖直向南撤到半径 19 米处，再沿南侧靠近中线。
             var x = position.X - Center.X;
             var edge = new Vector2(position.X, Center.Y + (float)Math.Sqrt(Math.Max(0, 19 * 19 - x * x)));
-            var retreatEnd = contactTime + Vector2.Distance(position, edge) / 6 + 0.2;
+            var retreatEnd = contactTime + Distance(position, edge) / 6 + 0.2;
             yield return new RouteStep(contactTime, retreatEnd, SimPosition.Ellipse(edge, 0.25f, 0));
             yield return new RouteStep(retreatEnd, 32.1, SouthRest);
         }
 
-        internal SimPosition RedHead(int side) => Circle(Polar(13, 33 * side), 0.9f);
+        internal SimPosition RedHead(int side) => Circle(Center + Polar(13, (33 * side).Deg()), 0.9f);
 
-        internal Vector2 Hourglass(int index) => Polar(11, index * 60);
-        internal int HourglassWave(int index)
-        {
-            if (index == 0 || index == 3)
-                return 0;
-
-            var point = Hourglass(index) - Center;
-            return Math.Sign(point.X) == Math.Sign(-point.Y) * NorthSlowSide ? 2 : 1;
-        }
+        internal Vector2 Hourglass(int index) => Center + PolarDir6(11, 3 + index);
+        internal int HourglassWave(int index) => Mod(NorthSlowSide * index, 3);
 
         internal static readonly double[] SandCasts =
         {
@@ -1413,11 +1403,14 @@ namespace Simulant.Content.U7a.Presets
                 43.842
             }
         };
-        internal Vector2 WaveStart(int wave) => Center + (wave == 0 ? new Vector2(FirstSide * 20, 0) : new Vector2(0, SecondSide * 20));
-        internal Vector2 WaveDirection(int wave) => wave == 0 ? new Vector2(-FirstSide, 0) : new Vector2(0, -SecondSide);
-        internal Vector2 WavePosition(int wave, int step) => WaveStart(wave) + WaveDirection(wave) * (step * 10);
-        internal Vector2 HeadPosition(int side, double time) => Polar(13, side * (171 - Math.Max(0, time - 18.9) * 13));
-        internal Vector2 PuddleDefault(int number) => number == 1 ? Polar(13, 90) : number == 2 ? Polar(13, 33) : number == 3 ? Polar(13, -33) : Polar(13, -90);
+        // 第一波从东或西向场中推进，第二波从南或北向场中推进。
+        private int WaveDir4(int wave) => wave == 0 ? FirstSide : 1 - SecondSide;
+        private float WaveHeading(int wave) => (float)WaveDir4(wave).Dir4ToRad();
+        internal Vector2 WaveStart(int wave) => WavePosition(wave, 0);
+        internal Vector2 WavePosition(int wave, int step) => Center + PolarDir4(step * 10 - 20, WaveDir4(wave));
+        internal Vector2 HeadPosition(int side, double time)
+            => Center + Polar(13, (side * (171 - Math.Max(0, time - 18.9) * 13)).Deg());
+        internal Vector2 PuddleDefault(int number) => Center + Polar(13, (number == 1 ? 90 : number == 2 ? 33 : number == 3 ? -33 : -90).Deg());
         internal int PuddleNumber(int red) => Debuffs[red] == CrystalDebuff.RedIce ? (RedSide[red] > 0 ? 1 : 4) : (RedSide[red] > 0 ? 2 : 3);
         internal Vector2 Canonical(float x, float y) => Center + new Vector2(-FirstSide * x, y);
         // 南北向光波的起点为相对北；起点在南时整体旋转半圈，左右也随之交换。

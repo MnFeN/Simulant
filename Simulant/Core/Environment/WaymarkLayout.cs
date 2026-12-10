@@ -1,6 +1,6 @@
 using System;
 using System.Numerics;
-using static Simulant.Utils.Maths.Angles;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Core.Environment
 {
@@ -10,7 +10,7 @@ namespace Simulant.Core.Environment
         private const string Marks = "ABCD1234";
         private readonly Vector3 _origin;
         private readonly Vector3?[] _positions = new Vector3?[8];
-        private double _northHeading = Math.PI;
+        private double _northHeading = π;
 
         private WaymarkLayout(Vector3 origin)
         {
@@ -50,7 +50,8 @@ namespace Simulant.Core.Environment
         {
             ValidateRadius(radius);
             ValidateAngle(angle);
-            return At(mark, (float)(radius * Math.Sin(angle)), (float)(radius * Math.Cos(angle)), height);
+            var offset = Utils.Maths.Polar(radius, angle);
+            return At(mark, offset.X, offset.Y, height);
         }
 
         /// <summary>按指定顺序逆时针均分圆周，半径依次循环；startFromNorth 为 false 时，相对北位于首末两点之间的角平分线上。</summary>
@@ -77,9 +78,9 @@ namespace Simulant.Core.Environment
                 used |= 1 << index;
             }
 
+            var segments = startFromNorth ? order.Length : -order.Length;
             for (var i = 0; i < order.Length; i++)
-                Polar(order[i].ToString(), radii[i % radii.Length],
-                    Math.PI + Deg(360 * (i + (startFromNorth ? 0 : 0.5)) / order.Length));
+                Polar(order[i].ToString(), radii[i % radii.Length], i.DirToRad(segments));
 
             return this;
         }
@@ -89,11 +90,8 @@ namespace Simulant.Core.Environment
 
         private Vector3 ToWorld(Vector3 offset, double northHeading)
         {
-            var angle = northHeading - Math.PI;
-            var sin = Math.Sin(angle);
-            var cos = Math.Cos(angle);
-            var position = new Vector3((float)(_origin.X + offset.X * cos + offset.Y * sin),
-                (float)(_origin.Y + offset.Y * cos - offset.X * sin), _origin.Z + offset.Z);
+            var rotated = new Vector2(offset.X, offset.Y).Rotate(π.RelAngleTo(northHeading));
+            var position = _origin + new Vector3(rotated, offset.Z);
             ValidatePosition(position);
             return position;
         }

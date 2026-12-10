@@ -9,6 +9,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using static Simulant.Utils.Maths;
 using TargetSystem = Simulant.Game.FFCS.Client.Game.Control.TargetSystem;
 
 namespace Simulant.UI
@@ -400,7 +401,7 @@ namespace Simulant.UI
                     VfxManager.ShowOmen(row.Omen, pos, heading, scale, 10, this, cancellation: _lifetimeToken);
 
                     if (row.Shape == 11)
-                        VfxManager.ShowOmen(row.Omen, pos, heading + (float)(Math.PI / 2), scale, 10, this, cancellation: _lifetimeToken);
+                        VfxManager.ShowOmen(row.Omen, pos, heading + 90f.Deg(), scale, 10, this, cancellation: _lifetimeToken);
 
                     return string.Format(CultureInfo.InvariantCulture,
                         "Omen: {0}\nt: 10\nO: {1}, {2}, {3}\nθ: {4}\nScale: {5}, {6}, 1\nAngle: -π",

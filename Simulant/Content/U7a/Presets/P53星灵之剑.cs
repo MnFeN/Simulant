@@ -11,7 +11,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System;
-using static Simulant.Utils.Maths.Angles;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U7a.Presets
 {
@@ -68,7 +68,7 @@ namespace Simulant.Content.U7a.Presets
         }
 
         protected override void PrepareExercise()
-            => _round = new Round(this, 0, 1, Order, (float)(Math.PI + Deg((int)Facing * 45)));
+            => _round = new Round(this, 0, 1, Order, (float)Facing.DirToRad(8));
 
         protected override SimPosition InitialPartyPosition(int slot) => _round.InitialPartyPosition(slot);
 
@@ -194,7 +194,7 @@ namespace Simulant.Content.U7a.Presets
                     .FirstOrDefault();
                 _bait[side] = closest?.Slot;
                 return closest.HasValue && closest.Value.Position != Center
-                    ? Heading(closest.Value.Position - Center) : (float)LineHeading(side);
+                    ? (float)Center.HeadingTo(closest.Value.Position) : (float)LineHeading(side);
             }
 
             private void ResolveBeams(int round)
@@ -290,20 +290,20 @@ namespace Simulant.Content.U7a.Presets
                     (FirstBait(slot) == round || (_order == PolarizingOrder.TMRT && round == 3 && slot < 2)));
 
             internal int Side(Vector2 position)
-                => Vector2.Dot(position - Center, Direction(_facing + Deg(90))) > 0 ? 0 : 1;
+                => (position - Center).Project(_facing).Right < 0 ? 0 : 1;
 
-            internal double LineHeading(int side) => _facing + Deg(side == 0 ? 135 : -135);
+            internal double LineHeading(int side) => _facing + (side == 0 ? 135 : -135).Deg();
 
             internal SimPosition Stack(int round, int slot)
             {
                 var side = Side(round, slot);
                 var front = Front(round, side) == slot;
                 // 两个径向区间不相交。最外侧队员与挡枪者角度最多相差 14°，仍在宽 6 米的直线内。
-                return SimPosition.AnnularSector(Center, front ? 5.65f : 9.9f, LineHeading(side), front ? 0.65f : 1.1f, Deg(7));
+                return SimPosition.AnnularSector(Center, front ? 5.65f : 9.9f, LineHeading(side), front ? 0.65f : 1.1f, 7.Deg());
             }
 
             internal SimPosition Dodge(int slot)
-                => SimPosition.AnnularSector(Center, slot < 4 ? 8.3f : 10.5f, _facing + Math.PI, 1.1f, Deg(9));
+                => SimPosition.AnnularSector(Center, slot < 4 ? 8.3f : 10.5f, _facing + π, 1.1f, 9.Deg());
 
             private int FirstBait(int slot)
             {
@@ -315,7 +315,6 @@ namespace Simulant.Content.U7a.Presets
                 return role - 1;
             }
 
-            private static Vector2 Direction(double heading) => new Vector2((float)Math.Sin(heading), (float)Math.Cos(heading));
         }
     }
 }

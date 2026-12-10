@@ -1,7 +1,8 @@
 ﻿using System;
 using System.Numerics;
+using static Simulant.Utils.Maths;
 
-namespace Simulant.Utils.Maths
+namespace Simulant.Utils
 {
     /// <summary>
     /// Provides minimum-cost one-to-one matching helpers for small equal-sized sets.<br />
@@ -25,7 +26,7 @@ namespace Simulant.Utils.Maths
         /// </summary>
         public static (int[] SrcIndexes, double MinCost) MatchVector2(Vector2[] srcPos, Vector2[] tgtPos)
         {
-            return Match(srcPos, tgtPos, (s, t) => Vector2.Distance(s, t));
+            return Match(srcPos, tgtPos, (s, t) => Distance(s, t));
         }
 
         /// <summary>

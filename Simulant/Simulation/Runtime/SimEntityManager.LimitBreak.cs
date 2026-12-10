@@ -15,6 +15,7 @@ using ActionRow = Lumina.Excel.Sheets.Action;
 using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandler.Effect;
 using ClassJob = Lumina.Excel.Sheets.ClassJob;
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Simulation.Runtime
 {
@@ -322,7 +323,7 @@ namespace Simulant.Simulation.Runtime
                 }
 
                 var point = request?.GroundPosition ?? target.Pos3D;
-                var facing = request?.Facing ?? (hostile ? (float)Math.Atan2(point.X - source.Pos.X, point.Y - source.Pos.Y) : source.Heading);
+                var facing = request?.Facing ?? (hostile ? (float)(new Vector2(point.X, point.Y) - source.Pos).Heading() : source.Heading);
                 var duration = SimActor.CastDuration(action.Cast100ms);
                 if (request != null || duration <= 0)
                 {

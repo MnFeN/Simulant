@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U7a.Abilities
 {
@@ -20,7 +21,7 @@ namespace Simulant.Content.U7a.Abilities
             {
                 var target = targets[i];
                 var index = firstHelper + i;
-                var heading = U7aPreset.Heading(snapshot.Get(target).Position - source);
+                var heading = (float)source.HeadingTo(snapshot.Get(target).Position);
                 var cone = fight.HitArea("光之海啸扇形", area, source, heading, result =>
                 {
                     var helper = fight.Helper(index, source, heading);

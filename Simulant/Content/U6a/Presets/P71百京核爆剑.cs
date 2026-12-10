@@ -10,6 +10,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U6a.Presets
 {
@@ -53,13 +54,13 @@ namespace Simulant.Content.U6a.Presets
 
         private const float Clearance = 6.26f;
 
-        internal static (Vector2 Point, float Heading)[][] Blasts(Vector2 front, int[] directions)
+        internal static (Vector2 Point, float Heading)[][] Blasts(Vector2 front, int[] fireDir8)
         {
-            var right = new Vector2(-front.Y, front.X);
-            var centers = new[] { Center + 4 * front - 6.928203f * right, Center + 4 * front + 6.928203f * right, Center - 8 * front };
-            var angle = Math.Atan2(front.X, front.Y);
+            var centers = P7SwordDirections(front).Select(SwordCenter).ToArray();
+            var northHeading = (-front).Heading();
+            double Heading(int dir8) => dir8.Dir8ToRad().ToWorldHeading(northHeading);
             var results = new (Vector2 Point, float Heading)[6][];
-            results[0] = centers.Select((point, index) => (point, (float)(angle + Math.PI + directions[index] * Math.PI / 4))).ToArray();
+            results[0] = centers.Select((point, index) => (point, (float)Heading(fireDir8[index]))).ToArray();
             for (var step = 1; step < results.Length; step++)
             {
                 var blasts = new (Vector2 Point, float Heading)[9];
@@ -67,9 +68,9 @@ namespace Simulant.Content.U6a.Presets
                 {
                     for (var ray = 0; ray < 3; ray++)
                     {
-                        var heading = results[0][source].Heading + (ray - 1) * Math.PI / 2;
-                        var movement = new Vector2((float)Math.Sin(heading), (float)Math.Cos(heading)) * 7 * step;
-                        // 初始施法者沿右转 90° 的地火前进，另外两路由独立实体接手。
+                        var heading = Heading(fireDir8[source] + (ray - 1) * 2);
+                        var movement = Polar(7 * step, heading);
+                        // 初始施法者沿左转 90° 的地火前进，另外两路由独立实体接手。
                         var index = ray == 2 ? source : centers.Length + source * 2 + ray;
                         blasts[index] = (centers[source] + movement, (float)heading);
                     }
@@ -79,17 +80,17 @@ namespace Simulant.Content.U6a.Presets
             return results;
         }
 
-        internal static (Vector2 Start, Vector2 Cross, Vector2? Exit) Find(Vector2 front, int[] directions,
+        internal static (Vector2 Start, Vector2 Cross, Vector2? Exit) Find(Vector2 front, int[] fireDir8,
             bool ice, ExaflareStrategy strategy, (Vector2 Point, float Heading)[][] blasts)
         {
-            var right = new Vector2(-front.Y, front.X);
+            var right = front.RotateDir(-1, 4);
             var centers = blasts[0].Select(blast => blast.Point).ToArray();
             var near = strategy == ExaflareStrategy.OneThenMelee || strategy == ExaflareStrategy.MeleeTwo;
             var preferOne = strategy == ExaflareStrategy.OneThenMelee || strategy == ExaflareStrategy.OneThenRanged;
             var priority = near ? new[] { 0, 1, 2 } : new[] { 2, 0, 1 };
             var safeStarts = Grid(front, right, Center, 15, 0.5f).Where(point =>
             {
-                var radius = Vector2.Distance(point, Center);
+                var radius = Distance(point, Center);
                 return (ice ? radius < 7.7f : radius > 8.3f) && Safe(point, blasts[0]);
             }).ToArray();
             var later = blasts.Skip(2).SelectMany(row => row).ToArray();
@@ -107,7 +108,7 @@ namespace Simulant.Content.U6a.Presets
             foreach (var index in priority.Where(index => near ? index != 2 : index == 2))
             {
                 var point = centers[index];
-                var exit = index == 2 ? Center - 12.72f * front : directions[2] % 2 != 0 ? Center + 1.13f * front :
+                var exit = index == 2 ? Center - 12.72f * front : fireDir8[2] % 2 != 0 ? Center + 1.13f * front :
                     Center - 2.72f * front + (index == 1 ? 9.29f : -9.29f) * right;
                 foreach (var cross in Grid(front, right, point, 1, 0.5f).OrderBy(p => Vector2.DistanceSquared(point, p)))
                 {
@@ -182,9 +183,9 @@ namespace Simulant.Content.U6a.Presets
             {
                 var timeline = new SimTimeline();
                 var ice = _fight.Random.Next(2) == 0;
-                var directions = Enumerable.Range(0, 3).Select(_ => _fight.Random.Next(8)).ToArray();
-                var volleys = Blasts(_front, directions);
-                var route = Find(_front, directions, ice, _strategy, volleys);
+                var fireDir8 = Enumerable.Range(0, 3).Select(_ => _fight.Random.Next(8)).ToArray();
+                var volleys = Blasts(_front, fireDir8);
+                var route = Find(_front, fireDir8, ice, _strategy, volleys);
                 var name = $"第 {_occurrence} 轮百京核爆剑";
                 timeline.At(0, () =>
                 {

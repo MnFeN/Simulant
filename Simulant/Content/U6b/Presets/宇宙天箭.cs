@@ -1,4 +1,4 @@
-using static Simulant.Utils.Maths.Angles;
+using static Simulant.Utils.Maths;
 using Simulant.Core;
 using Simulant.Core.Entity;
 using Simulant.Core.Environment;
@@ -86,7 +86,7 @@ namespace Simulant.Content.U6b.Presets
             for (var slot = 0; slot < 8; slot++)
             {
                 Arena.Party[slot].Pos = SpawnArea.Sample(Random);
-                Arena.Party[slot].Heading = Heading(Center - Arena.Party[slot].Pos);
+                Arena.Party[slot].Heading = (float)Arena.Party[slot].Pos.HeadingTo(Center);
             }
 
             var actorReady = SimScene.WhenAllActorsReady(1 + _helpers.Length, () =>
@@ -222,7 +222,6 @@ namespace Simulant.Content.U6b.Presets
             }
         }
 
-        private static float Heading(Vector2 direction) => (float)Math.Atan2(direction.X, direction.Y);
 
         private void ResolveArrows(int wave, Shot[] shots)
         {
@@ -270,7 +269,7 @@ namespace Simulant.Content.U6b.Presets
                 Check = members => index < 2
                     ? (targets[index] < 2 && members.All(member => member.Slot < 2) ? null : "死刑必须由双 T 在近点单独引导。")
                     : (targets[index] >= 2 && members.All(member => member.Slot >= 2) ? null : "分摊必须由非坦克在远点引导，由六名非坦克共同承担。"), // 龙炎在被引导者身上播放，必须提供目标，单播施法者动作不会产生完整特效。
-                Visual = result => PlaceHelper(12 + index, Arena.Omega.Pos, Heading(Arena.Party[targets[index]].Pos - Arena.Omega.Pos))
+                Visual = result => PlaceHelper(12 + index, Arena.Omega.Pos, (float)Arena.Omega.Pos.HeadingTo(Arena.Party[targets[index]].Pos))
                         .ExecuteActionEffect(index < 2 ? ActionId.宇宙龙炎_死刑 : ActionId.宇宙龙炎_分摊, Arena.Party[targets[index]], hitTargets: result.HitActors),
             }))
             {
@@ -320,7 +319,7 @@ namespace Simulant.Content.U6b.Presets
                 RequiredPlayers = 1,
                 FailureSeverity = MechanicFailureSeverity.Warning,
                 Visual = result => PlaceHelper(12 + index, Center,
-                    Heading(Arena.Party[target].Pos - Center)).Execute(ActionId.波动炮_分散, result.HitActors),
+                    (float)Center.HeadingTo(Arena.Party[target].Pos)).Execute(ActionId.波动炮_分散, result.HitActors),
             }))
             {
                 Name = $"第 {wave + 1} 组波动炮",
@@ -366,7 +365,7 @@ namespace Simulant.Content.U6b.Presets
                 Check = members => front.All(slot => slot < 2) ? null : "双 T 必须站在分摊队列最前方挡枪。",
                 Visual = result =>
                 {
-                    Arena.Omega.FaceNetwork(Heading(Arena.Party[_chargeTarget].Pos - Center));
+                    Arena.Omega.FaceNetwork((float)Center.HeadingTo(Arena.Party[_chargeTarget].Pos));
                     Arena.Omega.ExecuteActionEffect(ActionId.波动炮_分摊, Arena.Party[_chargeTarget], hitTargets: result.HitActors);
                 },
                 Failed = result => Report(result.DescribeFailure("波动炮八人分摊", Enumerable.Range(0, 8), _chargeTarget)
@@ -456,7 +455,7 @@ namespace Simulant.Content.U6b.Presets
             };
             return offsets.SelectMany(offset => new[]
             {
-                new Shot(new Vector2(80, 100 + offset), (float)Deg(90), ActionId.宇宙天箭_首段),
+                new Shot(new Vector2(80, 100 + offset), 90f.Deg(), ActionId.宇宙天箭_首段),
                 new Shot(new Vector2(100 + offset, 80), 0, ActionId.宇宙天箭_首段),
             }).ToArray();
         }
@@ -489,7 +488,7 @@ namespace Simulant.Content.U6b.Presets
 
                 )
                 {
-                    shots.Add(new Shot(new Vector2(80, 100 + sign * offset), (float)Deg(90), ActionId.宇宙天箭_后续));
+                    shots.Add(new Shot(new Vector2(80, 100 + sign * offset), 90f.Deg(), ActionId.宇宙天箭_后续));
                     shots.Add(new Shot(new Vector2(100 + sign * offset, 80), 0, ActionId.宇宙天箭_后续));
                 }
             }
@@ -498,14 +497,11 @@ namespace Simulant.Content.U6b.Presets
         }
 
         internal static Vector2 InitialPosition(ArrowOccurrence occurrence, int slot)
-            => Rotate(new Vector2(-7.5f, -7.5f), Quadrant(occurrence, slot));
+            => Center + new Vector2(-7.5f, -7.5f).RotateDir(-Quadrant(occurrence, slot), 4);
 
         /// <summary>以格心的方向和半径定义扇环：径向 ±1.5 米，角度 ±1°，避免波动炮分散时横向靠近队友。</summary>
         internal static SimPosition SafeCell(Vector2 position)
-        {
-            var offset = position - Center;
-            return SimPosition.AnnularSector(Center, offset.Length(), Math.Atan2(offset.X, offset.Y), 1.5f, Deg(1));
-        }
+            => SimPosition.AnnularSector(Center, Distance(Center, position), Center.HeadingTo(position), 1.5f, 1.Deg());
 
         internal static Move[] Route(ArrowMode mode, ArrowOccurrence occurrence, int slot)
         {
@@ -519,7 +515,7 @@ namespace Simulant.Content.U6b.Presets
             {
                 // 判定前进入安全格即可，允许稍后走完格内剩余路程，给原生移动更新留出余量。
                 steps.Add(new Move(Hit(wave - 1) + 0.02, Hit(arriveWave ?? wave) + 0.3,
-                    SafeCell(Rotate(new Vector2(x, y), Quadrant(occurrence, slot)))));
+                    SafeCell(Center + new Vector2(x, y).RotateDir(-Quadrant(occurrence, slot), 4))));
             }
 
             if (mode == ArrowMode.InsideFirst)
@@ -557,8 +553,8 @@ namespace Simulant.Content.U6b.Presets
                     : new Vector2(-4 - slot, 4 + slot)), 1);
 
             // 人群在左下分散站进同一个扇环；第二次收窄角度，保证任意队员被点名时全员仍在线内。
-            return SimPosition.AnnularSector(Center, 12, Deg(-45), 1,
-                Deg(occurrence == ArrowOccurrence.First ? 8 : 5));
+            return SimPosition.AnnularSector(Center, 12, (-45).Deg(), 1,
+                (occurrence == ArrowOccurrence.First ? 8 : 5).Deg());
         }
 
         /// <summary>用于归责的参考站位；只判断这些站位对应的技能范围，不按距导航点的距离画叉。</summary>
@@ -605,11 +601,11 @@ namespace Simulant.Content.U6b.Presets
             => Enumerable.Range(0, 8).Where(slot => area.Contains(positions[slot], center, heading)).ToArray();
 
         internal static float TargetHeading(Vector2[] positions, int target)
-            => (float)Math.Atan2(positions[target].X - Center.X, positions[target].Y - Center.Y);
+            => (float)Center.HeadingTo(positions[target]);
 
         internal static int[] ChargeFront(Vector2[] positions, float heading)
         {
-            var direction = new Vector2((float)Math.Sin(heading), (float)Math.Cos(heading));
+            var direction = UnitVector(heading);
             return Enumerable.Range(0, 8).OrderBy(slot => Vector2.Dot(positions[slot] - Center, direction)).ThenBy(slot => slot).Take(2).ToArray();
         }
 
@@ -660,14 +656,6 @@ namespace Simulant.Content.U6b.Presets
 
         private static int Quadrant(ArrowOccurrence occurrence, int slot)
             => occurrence == ArrowOccurrence.First && slot >= 2 ? 3 : Quadrants[slot];
-
-        private static Vector2 Rotate(Vector2 offset, int turns)
-        {
-            for (var i = 0; i < turns; i++)
-                offset = new Vector2(-offset.Y, offset.X);
-
-            return Center + offset;
-        }
     }
 
     internal enum ArrowMode

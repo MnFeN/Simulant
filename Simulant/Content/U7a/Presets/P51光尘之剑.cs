@@ -12,7 +12,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System;
-using static Simulant.Utils.Maths.Angles;
+using static Simulant.Utils.Maths;
 using static System.Math;
 
 namespace Simulant.Content.U7a.Presets
@@ -162,7 +162,7 @@ namespace Simulant.Content.U7a.Presets
             private readonly int _occurrence;
             private readonly Vector2 _octagonCenter;
             private readonly SimPosition _approachArea;
-            private readonly double[] _simpleHeadings;
+            private readonly int[] _simpleDirsN8;
             private readonly (Vector2 Position, Vector2 Normal, float Heading)[] _lines;
             private readonly EventObject[] _lineObjects = new EventObject[2 * LineGroups];
             private readonly Vector2[] _stackPositions = new Vector2[2];
@@ -182,16 +182,17 @@ namespace Simulant.Content.U7a.Presets
                 _fight = fight;
                 _offset = offset;
                 _occurrence = occurrence;
-                var toward = Direction(Deg((int)center * 90 - 180));
-                var innerOffset = (float)Sqrt(50) * toward;
+                var centerDir4 = (int)center;
+                var firstDir8 = (int)firstLine * 2;
+                var innerOffset = PolarDir4(Sqrt(50), centerDir4);
                 var turn = rotation == RotateDirection.ClockWise ? -1 : 1;
                 _octagonCenter = Center + innerOffset;
-                _approachArea = Spot(Center + 6 * toward, 4);
-                _lines = CalculateLines(innerOffset, firstLine, turn);
+                _approachArea = Spot(Center + PolarDir4(6, centerDir4), 4);
+                _lines = CalculateLines(innerOffset, firstDir8, turn);
 
-                // 对应触发器的初始交点 dir-8，窄扇先取逆着地火顺序的一边。
-                var corner = Deg((int)firstLine * 90 - 180 + turn * 22.5);
-                _simpleHeadings = new[] { corner + PI, corner - turn * PI / 4, corner + turn * PI / 4, corner + PI };
+                // 交点落在首线偏转半格的位置，窄扇先取逆着地火顺序的一边。
+                var cornerDirN8 = turn > 0 ? firstDir8 : firstDir8 - 1;
+                _simpleDirsN8 = new[] { cornerDirN8 + 4, cornerDirN8 - turn, cornerDirN8 + turn, cornerDirN8 + 4 };
             }
 
             internal SimTimeline Build()
@@ -276,7 +277,7 @@ namespace Simulant.Content.U7a.Presets
                 {
                     for (var side = 0; side < FirstActions.Length; side++)
                     {
-                        var heading = line.Heading + side * (float)PI;
+                        var heading = line.Heading + side * πf;
                         var helper = _fight.Helper(LineHelper(index, side), line.Position, heading);
                         helper.Cast(FirstActions[side], target: helper, castTime: 6.7f, omenHeading: heading,
                             omenDelay: 0, executeOnFinish: false);
@@ -288,8 +289,8 @@ namespace Simulant.Content.U7a.Presets
                 for (var side = 0; side < FirstActions.Length; side++)
                 {
                     var helperIndex = LineHelper(index, side);
-                    var heading = line.Heading + side * (float)PI;
-                    var advance = StepDistance * Direction(heading);
+                    var heading = line.Heading + side * πf;
+                    var advance = Polar(StepDistance, heading);
                     var firstAction = FirstActions[side];
                     var stepAction = StepActions[side];
                     for (var step = 0; ; step++)
@@ -389,7 +390,7 @@ namespace Simulant.Content.U7a.Presets
                     }
 
                     // 按队员还要走的距离分配反应余量，实际取点和走位继续交给实体。
-                    var distance = Vector2.Distance(Eden.Party[member].Pos, destination.Midpoint()) + destination.DeviationRadius;
+                    var distance = Distance(Eden.Party[member].Pos, destination.Midpoint()) + destination.DeviationRadius;
                     var spare = deadline - _fight.Now - distance / 6 - 0.18;
                     var delay = Max(0, Min(0.58, spare)) * (0.15 + 0.85 * _fight.Random.NextDouble());
                     _fight.Scheduler.ScheduleAfter(delay, () => _fight.Move(member, destination, deadline, _offset + SplitFormationAt), "队员穿地火");
@@ -403,24 +404,24 @@ namespace Simulant.Content.U7a.Presets
 
             private SimPosition SimplePosition(int leg, bool mainTank)
             {
-                var heading = _simpleHeadings[leg];
-                var direction = Direction(heading);
+                var dirN8 = _simpleDirsN8[leg];
                 // 沿中轴避开回放线位偏差，扇形顶点也能完整留在安全侧。
-                var origin = _octagonCenter + SectorCenterOffset * direction;
+                var origin = _octagonCenter + PolarDirN8(SectorCenterOffset, dirN8);
                 if (mainTank)
-                    return origin + 3 * direction;
+                    return origin + PolarDirN8(3, dirN8);
 
-                return SimPosition.AnnularSector(origin, 2, heading, 2, Deg(leg == 0 || leg == 3 ? 65 : 20));
+                return SimPosition.AnnularSector(origin, 2, dirN8.DirN8ToRad(), 2, (leg == 0 || leg == 3 ? 65 : 20).Deg());
             }
 
             private void SetStackPositions()
             {
                 var pocket = SafePocket(2, 9);
                 // 偏向的一组用读条面向选点，另一组用最近的正方向。归属始终按本次读条中轴判断。
-                _leftOfBoss = Direction(_stackCastHeading - PI / 2);
-                var cardinal = Round(_stackCastHeading / (PI / 2)) * (PI / 2);
-                var leftReference = Min(_stackCastHeading, cardinal);
-                var rightReference = Max(_stackCastHeading, cardinal);
+                _leftOfBoss = UnitVector(_stackCastHeading - π / 2);
+                var cardinal = _stackCastHeading.RadToDir4().Dir4ToRad();
+                var castOffset = cardinal.RelAngleTo(_stackCastHeading);
+                var leftReference = cardinal + Min(0, castOffset);
+                var rightReference = cardinal + Max(0, castOffset);
                 var points = StackOffsets.Select(offset => pocket + offset)
                     .Where(point => Vector2.DistanceSquared(point, Center) <= 18 * 18);
                 var early = points.Where(point => Vector2.DistanceSquared(point, pocket) <= 8.5f * 8.5f &&
@@ -429,13 +430,13 @@ namespace Simulant.Content.U7a.Presets
                     !FindStackPair(points.Where(point => CanStackAt(point, StackTolerance, SplitAfterFlareAt)), pocket, leftReference, rightReference))
                     throw new InvalidOperationException("无法为死亡轮回找到两侧的分摊区域。");
 
-                var forward = Direction(_stackCastHeading);
+                var forward = UnitVector(_stackCastHeading);
                 for (var side = 0; side < _stackPositions.Length; side++)
                 {
                     var point = _stackPositions[side];
                     var depth = Vector2.Dot(point - _stackCastOrigin, forward);
                     var inward = -Sign(depth) * forward;
-                    var away = Direction(side == 0 ? leftReference - PI / 2 : rightReference + PI / 2);
+                    var away = UnitVector(side == 0 ? leftReference - π / 2 : rightReference + π / 2);
                     // 沿读条前后轴靠近 Boss，保留横向距离。遇到末段地火时缩短靠近的距离。
                     for (var move = Min(StackInwardDistance, Abs(depth)); move > 0; move -= 0.5f)
                     {
@@ -449,11 +450,9 @@ namespace Simulant.Content.U7a.Presets
                         break;
                     }
 
-                    var direction = point - _stackCastOrigin;
-                    var radius = direction.Length();
-                    const float radial = 0.85f;
-                    var angle = 2 * Asin(Sqrt((StackTolerance * StackTolerance - radial * radial) / (4 * radius * (radius + radial))));
-                    _stackAreas[side] = SimPosition.AnnularSector(_stackCastOrigin, radius, Heading(direction), radial, Min(Deg(20), angle));
+                    var radius = Distance(_stackCastOrigin, point);
+                    // 分摊点最远距场心 18 米，径向 ±0.85 米、角度 ±2.8° 时，最外角距分摊点不超过 1.24 米。
+                    _stackAreas[side] = SimPosition.AnnularSector(_stackCastOrigin, radius, _stackCastOrigin.HeadingTo(point), 0.85f, 2.8.Deg());
                     _stackApproach[side] = null;
                     if (!CanStackAt(point, StackTolerance, SplitFormationAt))
                     {
@@ -499,8 +498,8 @@ namespace Simulant.Content.U7a.Presets
 
                 IEnumerable<(Vector2 Point, float Lateral, float Cost)> SideChoices(double reference, int sign)
                 {
-                    var away = Direction(reference - sign * PI / 2);
-                    var preferred = _stackCastOrigin + StackPreferredRadius * Direction(reference - sign * PI / 6);
+                    var away = UnitVector(reference - sign * π / 2);
+                    var preferred = _stackCastOrigin + Polar(StackPreferredRadius, reference - sign * π / 6);
                     return candidates.Where(candidate => sign * candidate.Lateral >= StackSideMargin &&
                             Vector2.Dot(candidate.Point - _stackCastOrigin, away) >= StackSideMargin)
                         .Select(candidate => (candidate.Point, candidate.Lateral, Cost: Vector2.DistanceSquared(candidate.Point, preferred) +
@@ -543,7 +542,7 @@ namespace Simulant.Content.U7a.Presets
                 void AddStack(int side, PartyMemberSnapshot? target)
                 {
                     var location = target?.Position ?? _stackPositions[side];
-                    var heading = Heading(location - _stackCastOrigin);
+                    var heading = (float)_stackCastOrigin.HeadingTo(location);
                     var helper = _fight.Helper(side, Center, heading);
                     if (!target.HasValue)
                     {
@@ -572,19 +571,18 @@ namespace Simulant.Content.U7a.Presets
             }
 
             private static (Vector2 Position, Vector2 Normal, float Heading)[] CalculateLines(
-                Vector2 innerOffset, FirstLineDir4 firstLine, int turn)
+                Vector2 innerOffset, int firstDir8, int turn)
             {
                 var result = new (Vector2 Position, Vector2 Normal, float Heading)[6];
                 for (var index = 0; index < result.Length; index++)
                 {
-                    var dir8 = (int)firstLine * 2 + turn * index;
-                    var angle = Deg(dir8 * 45 - 180);
-                    var normal = Direction(angle);
+                    var dir8 = firstDir8 + turn * index;
+                    var normal = PolarDir8(1, dir8);
                     var cardinal = dir8 % 2 == 0;
                     // 回放的正线垂足是 3、10、17 米，斜线是 5.071、15.071 米。
                     var distance = 10 + Vector2.Dot(innerOffset, normal);
                     distance = cardinal ? (float)Round(distance) : distance + (float)Sqrt(50) - 7;
-                    result[index] = (Center + normal * distance, normal, (float)(angle + (cardinal ? PI : 0)));
+                    result[index] = (Center + normal * distance, normal, (float)(cardinal ? dir8 + 4 : dir8).Dir8ToRad());
                 }
 
                 return result;

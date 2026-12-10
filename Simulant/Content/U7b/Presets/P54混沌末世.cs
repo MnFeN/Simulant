@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U7b.Presets
 {
@@ -111,7 +112,7 @@ namespace Simulant.Content.U7b.Presets
             const int initialTick = 15;
             for (var point = 0; point < end; point++)
             {
-                cost[initialTick, point] = Vector2.Distance(positions[point], preference) * 0.4f;
+                cost[initialTick, point] = Distance(positions[point], preference) * 0.4f;
                 predecessor[initialTick, point] = (-1, -1);
             }
 
@@ -126,13 +127,13 @@ namespace Simulant.Content.U7b.Presets
                     for (var to = 0; to < positions.Length; to++)
                     {
                         var target = positions[to];
-                        var length = Vector2.Distance(source, target);
+                        var length = Distance(source, target);
                         var steps = from == to ? 1 : (int)Math.Ceiling((length / 6 + 0.22) / Interval);
                         if (steps > Span || tick + steps > LastTick)
                             continue;
 
                         var arrival = tick + steps;
-                        var distanceCost = arrival < 73 ? Vector2.Distance(target, preference) * 0.025f * steps : 0;
+                        var distanceCost = arrival < 73 ? Distance(target, preference) * 0.025f * steps : 0;
                         var nextCost = cost[tick, from] + distanceCost + (from == to ? 0 : 0.8f + length * 0.08f);
                         if (nextCost >= cost[arrival, to] || !SafeDuring(nearbyBlasts[tick], source, target, start, arrival * Interval))
                             continue;
@@ -195,9 +196,9 @@ namespace Simulant.Content.U7b.Presets
             for (var line = 1; line <= 6; line++)
             {
                 VfxManager.ShowOmen("m131om_setu0f", new Vector3(LineStart(line, true), 0),
-                    (float)(Math.PI / 4), scale, 22, fight, color);
+                    πf / 4, scale, 22, fight, color);
                 VfxManager.ShowOmen("m131om_setu0f", new Vector3(LineStart(line, false), 0),
-                    (float)(-Math.PI / 4), scale, 22, fight, color);
+                    -πf / 4, scale, 22, fight, color);
             }
         }
 
@@ -244,7 +245,7 @@ namespace Simulant.Content.U7b.Presets
                     var wave = i;
                     var isLeft = wave % 2 == 0;
                     var pair = (isLeft ? left : right)[wave / 2];
-                    var heading = (float)(isLeft ? Math.PI / 4 : -Math.PI / 4);
+                    var heading = isLeft ? πf / 4 : -πf / 4;
                     var offset = new Vector2(isLeft ? 5 : -5, 5);
                     var lineA = LineStart(pair.First, isLeft);
                     var lineB = LineStart(pair.Second, isLeft);

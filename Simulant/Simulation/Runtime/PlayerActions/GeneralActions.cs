@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Linq;
 using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandler.Effect;
 using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Simulation.Runtime.PlayerActions
 {
@@ -296,7 +297,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     distance -= player.HitboxRadius + target.HitboxRadius;
                 distance = Math.Min(distance, row.MaxDistance);
                 if (distance > 0)
-                    actor.ApplyKnockback((float)Math.Atan2(delta.X, delta.Y), null, distance, distance / row.Speed);
+                    actor.ApplyKnockback((float)delta.Heading(), null, distance, distance / row.Speed);
             }, "营救移动");
         }
 

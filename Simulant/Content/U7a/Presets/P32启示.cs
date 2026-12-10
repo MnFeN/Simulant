@@ -14,7 +14,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System;
-using static Simulant.Utils.Maths.Angles;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U7a.Presets
 {
@@ -182,8 +182,8 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(17.52, () => ResolveSpiritTaker(Eden.Oracle), "碎灵一击锁定与跳跃");
             timeline.At(20.34, () =>
             {
-                Eden.Oracle.ExecuteActionEffectAt(ActionId.跳跃_暗, new Vector3(Center, 0), (float)Math.PI);
-                Eden.Oracle.ActorMove(new Vector3(Center, 0), (float)Math.PI, 0);
+                Eden.Oracle.ExecuteActionEffectAt(ActionId.跳跃_暗, new Vector3(Center, 0), πf);
+                Eden.Oracle.ActorMove(new Vector3(Center, 0), πf, 0);
                 MoveAll(Spread, 25.1, 28.95, true);
             }, "回场并进入启示分散安全区");
             timeline.At(23.7, () =>
@@ -242,7 +242,7 @@ namespace Simulant.Content.U7a.Presets
             var target = snapshot.Members.OrderByDescending(p => Vector2.DistanceSquared(p.Position, Eden.Oracle.Pos)).First().Slot;
             var targetPosition = snapshot.Get(target).Position;
             _dance = JumpLanding(Eden.Oracle, targetPosition);
-            _danceHeading = Heading(targetPosition - Eden.Oracle.Pos);
+            _danceHeading = (float)Eden.Oracle.Pos.HeadingTo(targetPosition);
             var buster = Spread("至黑之舞死刑", target, ActionId.暗夜舞蹈_死刑, false);
             buster.LockedSnapshot = snapshot;
             buster.Check = _ => target != TankSlot ? $"应由 {Roles[TankSlot]} 引导，实际为 {Roles[target]}。" : null;
@@ -266,10 +266,10 @@ namespace Simulant.Content.U7a.Presets
 
         private void ReturnForKnockback(int slot)
         {
-            var angle = Heading(Center - _dance) + Deg(StackGroups[slot] == 0 ? -15 : 15);
+            var angle = (float)_dance.HeadingTo(Center) + (StackGroups[slot] == 0 ? -15 : 15).Deg();
             // 此公式大致可以使 30 度击退时，位于 r_max 的玩家被击退到贴场边。
-            var maxRadius = 0.8f * (Vector2.Distance(_dance, Center) - 2);
-            Move(slot, SimPosition.AnnularSector(_dance, maxRadius * 0.75f, angle, maxRadius * 0.25f, Deg(5)), 39.15, 40.4, true);
+            var maxRadius = 0.8f * (Distance(_dance, Center) - 2);
+            Move(slot, SimPosition.AnnularSector(_dance, maxRadius * 0.75f, angle, maxRadius * 0.25f, 5.Deg()), 39.15, 40.4, true);
         }
 
         private void Knockback()
@@ -285,8 +285,8 @@ namespace Simulant.Content.U7a.Presets
         {
             for (var i = 0; i < 10; i++)
             {
-                var direction = i < 8 ? i : FirstLightDirection + (i == 8 ? 0 : 4);
-                var point = i < 8 ? Center + 14 * Direction(Angle(direction)) : Center;
+                var dir8 = i < 8 ? i : FirstLightDir8 + (i == 8 ? 0 : 4);
+                var point = i < 8 ? Center + PolarDir8(14, dir8) : Center;
                 _lights.Add(Eden.EntityManager.SpawnEObj(new EventObjectSpawnSpec
                 {
                     Index = (byte)(20 + i),
@@ -294,7 +294,7 @@ namespace Simulant.Content.U7a.Presets
                     EventId = 0x800375BF,
                     Pos = new Vector3(point, 0),
                     // 场中光点直接朝起始方向；外围 EObj 按切线朝向播放圆弧动画。
-                    Heading = (float)(Angle(direction) - (i < 8 ? Deg(Turn * 90) : 0)),
+                    Heading = (float)(dir8 - (i < 8 ? Turn * 2 : 0)).Dir8ToRad(),
                     SharedTimelineState = 4,
                     SharedGroupState = (uint)((i < 8 ? 0x42 + Mod(-i, 8) : i == 8 ? 0x40 : 0x41) << 16) | 3,
                     TargetableFlags = 5
@@ -314,9 +314,9 @@ namespace Simulant.Content.U7a.Presets
                     var animation = (ushort)(Turn > 0 ? beat == 4 ? 0x20 : 0x10 : beat == 4 ? 0x80 : 0x40);
                     for (var trail = Math.Max(0, beat - 2); trail <= beat; trail++)
                     {
-                        var direction = Mod(FirstLightDirection - Turn * trail, 8);
-                        Eden.EntityManager.PlayEObjAnimation(_lights[direction], 4, animation);
-                        Eden.EntityManager.PlayEObjAnimation(_lights[(direction + 4) % 8], 4, animation);
+                        var dir8 = Mod(FirstLightDir8 - Turn * trail, 8);
+                        Eden.EntityManager.PlayEObjAnimation(_lights[dir8], 4, animation);
+                        Eden.EntityManager.PlayEObjAnimation(_lights[(dir8 + 4) % 8], 4, animation);
                     }
                 }, "启示光点步进演出");
             }
@@ -335,15 +335,15 @@ namespace Simulant.Content.U7a.Presets
         internal readonly MarkerType?[] GroupMarkers = new MarkerType?[8];
         /// <summary>点名后的站位编号：普通单分组继承换位对象，标点分组改用组内头标顺序。</summary>
         internal readonly int[] PositionOwners = Enumerable.Range(0, 8).ToArray();
-        internal int FirstLightDirection;
+        internal int FirstLightDir8;
         internal int Turn;
-        internal int ThreeDirection;
+        internal int ThreeDir8;
         internal int TankSlot;
-        internal int TankDirection;
+        internal int TankDir8;
         internal bool IsSingleGroup { get; private set; }
         private readonly Vector2[] _firstJump = new Vector2[8];
         private float _spiritTakerRadius;
-        internal int TwoDirection => Mod(ThreeDirection + Turn, 8);
+        internal int TwoDir8 => Mod(ThreeDir8 + Turn, 8);
 
         internal void AssignPositions(int self, ApocalypseDebuff debuff, ApocalypseSolution solution, ApocalypseReference reference, ApocalypseHalf half,
             ExerciseDirection start, ExerciseTurn turn, Random random, float spiritTakerRadius, BaitTank tank = BaitTank.MT,
@@ -417,19 +417,15 @@ namespace Simulant.Content.U7a.Presets
                 if (SpreadIndices[slot] < 2 ? swapMeleeSpreadPositions : swapRangedSpreadPositions)
                     SpreadIndices[slot] ^= 1;
 
-            FirstLightDirection = (int)start.ResolveRandom(random);
+            FirstLightDir8 = (int)start.ResolveRandom(random);
             Turn = turn.ResolveRandom(random) == ExerciseTurn.Clockwise ? 1 : -1;
-            var d = FirstLightDirection;
-            ThreeDirection = half == ApocalypseHalf.NorthToSouthwest
-                ? reference == ApocalypseReference.FirstFire
-                    ? Mod(d, 4) + Turn : reference == ApocalypseReference.GroupSafe
-                        ? Mod(d + Turn, 4) : Mod(d + 2, 4) - Turn
-                : reference == ApocalypseReference.FirstFire
-                    ? Mod(d + 1, 4) - 1 + Turn : reference == ApocalypseReference.GroupSafe
-                        ? Mod(d + 1 + Turn, 4) - 1 : Mod(d + 3, 4) - 1 - Turn;
-            ThreeDirection = Mod(ThreeDirection, 8);
+            var halfStart = half == ApocalypseHalf.NorthToSouthwest ? 0 : -1;
+            var dir8 = reference == ApocalypseReference.FirstFire ? Mod(FirstLightDir8, 4, halfStart) + Turn
+                : reference == ApocalypseReference.GroupSafe ? Mod(FirstLightDir8 + Turn, 4, halfStart)
+                : Mod(FirstLightDir8 + 2, 4, halfStart) - Turn;
+            ThreeDir8 = Mod(dir8, 8);
             TankSlot = (int)tank;
-            TankDirection = Mod(TwoDirection + StackGroups[TankSlot] * 4, 8);
+            TankDir8 = Mod(TwoDir8 + StackGroups[TankSlot] * 4, 8);
         }
 
         private static int[] DrawBalanced(int self, int initial, Random random)
@@ -506,8 +502,6 @@ namespace Simulant.Content.U7a.Presets
         }
 
         private static bool Near(int slot) => slot < 2 || slot == 4 || slot == 5;
-        internal static int Mod(int value, int divisor) => (value % divisor + divisor) % divisor;
-        internal static double Angle(int direction) => Math.PI + Deg(direction * 45);
         internal int Target(int round, int group) => Enumerable.Range(0, 8).Single(i => Orders[i] == round + 1 && StackGroups[i] == group);
         internal int[] Group(int group) => Enumerable.Range(0, 8).Where(i => StackGroups[i] == group).ToArray();
         internal SimPosition Preposition(int slot) => PrepositionFor(slot);
@@ -525,8 +519,7 @@ namespace Simulant.Content.U7a.Presets
             if (IsSingleGroup)
                 return PrepositionFor(PositionOwners[slot]);
             var center = Center + new Vector2(StackGroups[slot] == 0 ? -8 : 8, 0);
-            var towardSpread = Vector2.Normalize(FirstJump(slot).Midpoint() - center);
-            return SimPosition.Ellipse(center + 1.5f * towardSpread, 0.5f);
+            return SimPosition.Ellipse(center + Polar(1.5f, center.HeadingTo(FirstJump(slot).Midpoint())), 0.5f);
         }
 
         internal SimPosition FirstJump(int slot) => SimPosition.Ellipse(Center + _firstJump[slot], IsSingleGroup ? 1 : 0.1f);
@@ -549,38 +542,35 @@ namespace Simulant.Content.U7a.Presets
 
         internal SimPosition Spread(int slot)
         {
-            var angle = Angle(ThreeDirection + SpreadGroups[slot] * 4);
-            var n = Direction(angle);
-            var t = Direction(angle + Deg(90));
+            var dir8 = ThreeDir8 + SpreadGroups[slot] * 4;
             var index = SpreadIndices[slot];
-            var position = index == 0 ? Center + 10.25f * n : index == 1 ? Center + 10.25f * Direction(angle + Deg(Turn * 45))
-                : Center + 17.5f * n + (index == 2 ? -3.5f : 3.5f) * t;
-            return SimPosition.Ellipse(position, 0.25f);
+            var offset = index < 2 ? PolarDir8(10.25f, dir8 + index * Turn)
+                : PolarDir8(17.5f, dir8) + PolarDir8(index == 2 ? -3.5f : 3.5f, dir8 + 2);
+            return SimPosition.Ellipse(Center + offset, 0.25f);
         }
 
         internal SimPosition ReturnGate(int slot)
         {
-            var direction = (SpreadIndices[slot] == 1 ? TwoDirection : ThreeDirection) + SpreadGroups[slot] * 4;
-            return SimPosition.Ellipse(Center + (SpreadIndices[slot] < 2 ? 4.5f : 10.25f) * Direction(Angle(direction)), 0.1f);
+            var dir8 = (SpreadIndices[slot] == 1 ? TwoDir8 : ThreeDir8) + SpreadGroups[slot] * 4;
+            return SimPosition.Ellipse(Center + PolarDir8(SpreadIndices[slot] < 2 ? 4.5f : 10.25f, dir8), 0.1f);
         }
 
         internal SimPosition SecondStack(int slot)
         {
             // 从人群方向朝单人方向为正；人群 -5°～30°，引导 T 固定 30°，判定后再边出去边修正至 45°。
-            var angle = Angle(ThreeDirection + StackGroups[slot] * 4);
-            return SimPosition.AnnularSector(Center, 4.4f, angle + Deg(Turn * (slot == TankSlot ? 30 : 12.5)),
-                0.4f, Deg(slot == TankSlot ? 0 : 17.5));
+            var dir8 = ThreeDir8 + StackGroups[slot] * 4;
+            return SimPosition.AnnularSector(Center, 4.4f, dir8.Dir8ToRad() + (Turn * (slot == TankSlot ? 30 : 12.5)).Deg(),
+                0.4f, (slot == TankSlot ? 0 : 17.5).Deg());
         }
 
-        internal Vector2 TankPosition => Center + 18 * Direction(Angle(TankDirection));
-        private static double OutwardHeading(Vector2 landing) => Math.Atan2(landing.X - Center.X, landing.Y - Center.Y);
+        internal Vector2 TankPosition => Center + PolarDir8(18, TankDir8);
         internal SimPosition FinalStack(int slot, Vector2 landing)
             => SimPosition.AnnularSector(landing, Near(slot) ? 12 : 14,
-                OutwardHeading(landing) + Math.PI + Deg(StackGroups[slot] == 0 ? -25 : 25),
-                1, Deg(8));
+                landing.HeadingTo(Center) + (StackGroups[slot] == 0 ? -25 : 25).Deg(),
+                1, 8.Deg());
 
         internal SimPosition AfterFinalStack(Vector2 landing)
-            => SimPosition.Ellipse(landing + 7 * Direction(OutwardHeading(landing) + Math.PI), 3);
+            => SimPosition.Ellipse(landing + Polar(7, landing.HeadingTo(Center)), 3);
 
         internal Vector2[] Explosions(int volley)
         {
@@ -589,7 +579,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 if (step < -1)
                     continue;
-                var position = step == -1 ? Center : Center + 14 * Direction(Angle(FirstLightDirection - Turn * step));
+                var position = step == -1 ? Center : Center + PolarDir8(14, FirstLightDir8 - Turn * step);
                 result.Add(position);
                 result.Add(2 * Center - position);
             }

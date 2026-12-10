@@ -7,6 +7,7 @@ using Simulant.Game.FFCS.Client.Network;
 using Simulant.Simulation.Runtime;
 using System;
 using System.Numerics;
+using static Simulant.Utils.Maths;
 
 namespace Simulant
 {
@@ -25,8 +26,8 @@ namespace Simulant
 
             var origin = source.Pos3D;
             var heading = source.Heading;
-            var forward = new Vector2((float)Math.Sin(heading), (float)Math.Cos(heading));
-            var right = new Vector2(-forward.Y, forward.X);
+            var forward = UnitVector(heading);
+            var right = forward.RotateDir(-1, 4);
             var members = new SimActor[8];
             members[0] = run.Entities.Attach(source);
             var jobs = new[]

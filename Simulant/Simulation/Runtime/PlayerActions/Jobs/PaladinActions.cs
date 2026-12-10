@@ -10,6 +10,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
 using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
@@ -388,7 +389,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         private static void Refresh武装戍卫(Character player, ActionArea area)
         {
             var origin = player.Pos;
-            var rearHeading = player.Heading + (float)Math.PI;
+            var rearHeading = player.Heading + πf;
             foreach (var member in GetPartyCandidates(player))
                 if (member.Identity != player.Identity && area.Contains(member.Pos, origin, rearHeading))
                     ApplyStatus(member, StatusId.武装, 5, source: player);

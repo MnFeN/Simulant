@@ -60,11 +60,6 @@ namespace Simulant.Content.U6a.Presets
             return timeline;
         }
 
-        internal static Vector2[] TowerCenters(Vector2 front) => new[]
-        {
-            Relative(front, -6.928203f, 4), Relative(front, 6.928203f, 4), Relative(front, 0, -8)
-        };
-
         internal sealed class Round
         {
             private readonly U6aPreset _fight;
@@ -86,7 +81,8 @@ namespace Simulant.Content.U6a.Presets
             {
                 var timeline = new SimTimeline();
                 var ice = _fight.Random.Next(2) == 0;
-                var centers = TowerCenters(_front);
+                var directions = P7SwordDirections(_front);
+                var centers = directions.Select(SwordCenter).ToArray();
                 var shared = _groups == AkhMornGroups.ThreeThreeTwo ||
                     _groups == AkhMornGroups.FirstSharedThenSolo && _occurrence == 1;
                 var blueTank = _groups == AkhMornGroups.FirstSharedThenSolo
@@ -111,8 +107,7 @@ namespace Simulant.Content.U6a.Presets
                 {
                     for (var i = 0; i < centers.Length; i++)
                     {
-                        var direction = Vector2.Normalize(centers[i] - Center);
-                        var safe = centers[i] + (ice ? -1.35f : 1.35f) * direction;
+                        var safe = centers[i] + directions[i] * (ice ? -1.35f : 1.35f);
                         foreach (var slot in assignments[i])
                             _fight.Move(slot, safe, _offset + 6.47, _offset + 6.75 + count * 1.07, 0.45f);
                     }

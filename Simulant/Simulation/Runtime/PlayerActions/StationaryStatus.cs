@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandler.Effect;
 using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Simulation.Runtime.PlayerActions
 {
@@ -61,7 +62,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 Reset();
             else if (player.HP == 0 || player.Native.CastInfo.IsCasting ||
                 Vector2.DistanceSquared(pos, player.Pos) > 0.0001f ||
-                Math.Abs(Math.IEEERemainder(player.Heading - heading, 2 * Math.PI)) > 0.001)
+                AngleBetween(heading, player.Heading) > 0.001)
                 Stop(player);
         }
 

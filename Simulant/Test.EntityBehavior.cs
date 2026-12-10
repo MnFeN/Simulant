@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using System.Threading;
 using ActionRow = Lumina.Excel.Sheets.Action;
-using static Simulant.Utils.Maths.Angles;
+using static Simulant.Utils.Maths;
 
 namespace Simulant
 {
@@ -140,9 +140,9 @@ namespace Simulant
 
             var origin = player.Pos3D;
             var heading = player.Heading;
-            var forward = new Vector2((float)Math.Sin(heading), (float)Math.Cos(heading));
+            var forward = UnitVector(heading);
             // 水平坐标的第二轴指向南；面向南时，角色右侧应为西（负 X）。
-            var right = new Vector2(-forward.Y, forward.X);
+            var right = forward.RotateDir(-1, 4);
             var center = new Vector2(origin.X, origin.Y) + forward * 5;
 
             for (var i = 0; i < 3; i++)
@@ -162,7 +162,7 @@ namespace Simulant
             var c = run.Actors[2];
             var targetA = a.Pos + forward * 10;
             var targetB = b.Pos + forward * 10;
-            b.Heading = heading + (float)Deg(90);
+            b.Heading = heading + 90f.Deg();
             var preservedHeading = b.Heading;
             var movementStartedAt = run.Scheduler.ElapsedSeconds;
             var aArrived = false;
@@ -178,11 +178,9 @@ namespace Simulant
                     return;
 
                 arrivalTimeout.Cancel();
-                CheckEntityTest(run, Vector2.Distance(a.Pos, targetA) < 0.05f &&
-                    Vector2.Distance(b.Pos, targetB) < 0.05f, "改目标与正常移动均准确到达");
-                var angle = b.Heading - preservedHeading;
-                CheckEntityTest(run, Math.Abs(Math.Atan2(Math.Sin(angle), Math.Cos(angle))) < 0.01,
-                    "移动时保留指定朝向");
+                CheckEntityTest(run, Distance(a.Pos, targetA) < 0.05f &&
+                    Distance(b.Pos, targetB) < 0.05f, "改目标与正常移动均准确到达");
+                CheckEntityTest(run, AngleBetween(b.Heading, preservedHeading) < 0.01, "移动时保留指定朝向");
 
                 foreach (var actor in run.Actors)
                     CheckEntityTest(run, Math.Abs(actor.Pos3D.Z - origin.Z) < 0.05f, "移动保持高度");

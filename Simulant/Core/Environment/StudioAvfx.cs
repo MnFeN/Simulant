@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Numerics;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Core.Environment
 {
@@ -57,9 +58,9 @@ namespace Simulant.Core.Environment
                 ("DwLy", (int)settings.DrawLayer), ("DwOT", 0), ("DLST", 0f), ("PL1S", 0f), ("PL2S", 0f),
                 ("RvPx", 0f), ("RvPy", 0f), ("RvPz", 0f), ("RvRx", 0f), ("RvRy", 0f), ("RvRz", 0f),
                 ("RvSx", 1f), ("RvSy", 1f), ("RvSz", 1f), ("RvR", 1f), ("RvG", 1f), ("RvB", 1f),
-                ("AFXe", 0), ("AFXi", (float)Math.PI), ("AFXo", (float)Math.PI),
-                ("AFYe", 0), ("AFYi", (float)Math.PI), ("AFYo", (float)Math.PI),
-                ("AFZe", 0), ("AFZi", (float)Math.PI), ("AFZo", (float)Math.PI), ("bGFE", 0), ("GFIM", 1f),
+                ("AFXe", 0), ("AFXi", πf), ("AFXo", πf),
+                ("AFYe", 0), ("AFYi", πf), ("AFYo", πf),
+                ("AFZe", 0), ("AFZi", πf), ("AFZo", πf), ("bGFE", 0), ("GFIM", 1f),
                 ("ScCn", 1), ("TlCn", 1), ("EmCn", 1), ("PrCn", 1), ("EfCn", 0), ("BdCn", 0), ("TxCn", 0), ("MdCn", decal ? 0 : 1),
                 ("Schd", Scheduler()), ("TmLn", timeline), ("Emit", emitter), ("Ptcl", particle));
             if (!decal)

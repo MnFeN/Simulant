@@ -13,7 +13,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System;
-using static Simulant.Utils.Maths.Angles;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U7a.Presets
 {
@@ -88,9 +88,9 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(14.06, () => Eden.Oracle.Cast(ActionId.限速, target: Eden.Oracle), "限速读条");
             timeline.At(19.53, () =>
             {
-                for (var direction = 0; direction < 8; direction++)
-                    if (HourglassWave(direction) != 1)
-                        _hourglasses[direction].CancelTether();
+                for (var relativeDir8 = 0; relativeDir8 < 8; relativeDir8++)
+                    if (HourglassWave(relativeDir8) != 1)
+                        _hourglasses[relativeDir8].CancelTether();
             }, "取消沙漏加减速连线");
             timeline.At(19.63, () =>
             {
@@ -110,26 +110,26 @@ namespace Simulant.Content.U7a.Presets
                 timeline.At(20.798 + 5.005 * round, () => HourglassMaps(0x80, wave), "沙漏就绪场地效果");
                 timeline.At(casts[round] - 0.13, () =>
                 {
-                    for (var direction = 0; direction < 8; direction++)
-                        if (HourglassWave(direction) == wave)
+                    for (var relativeDir8 = 0; relativeDir8 < 8; relativeDir8++)
+                        if (HourglassWave(relativeDir8) == wave)
                         {
-                            var actor = _hourglasses[direction];
-                            Map(HourglassMapSlot(direction), 0x200);
-                            actor.SetStatus(StatusId.沙漏_旋转, 0, (ushort)(Spins[direction] < 0 ? 0x15C : 0x10D));
+                            var actor = _hourglasses[relativeDir8];
+                            Map(HourglassMapSlot(relativeDir8), 0x200);
+                            actor.SetStatus(StatusId.沙漏_旋转, 0, (ushort)(Spins[relativeDir8] < 0 ? 0x15C : 0x10D));
                         }
                 }, "沙漏旋转方向与读条");
                 timeline.At(casts[round], () =>
                 {
-                    for (var direction = 0; direction < 8; direction++)
-                        if (HourglassWave(direction) == wave)
-                            _hourglasses[direction].Cast(ActionId.罪熔毁_读条, target: _hourglasses[direction], castTime: 3.7f);
+                    for (var relativeDir8 = 0; relativeDir8 < 8; relativeDir8++)
+                        if (HourglassWave(relativeDir8) == wave)
+                            _hourglasses[relativeDir8].Cast(ActionId.罪熔毁_读条, target: _hourglasses[relativeDir8], castTime: 3.7f);
                 }, "沙漏罪熔毁读条");
                 timeline.At(new[] { 26.85, 36.81, 47.88 }[round], () =>
                 {
                     // 2970 是常驻旋转标记，按回放的移除包主动结束。
-                    for (var direction = 0; direction < 8; direction++)
-                        if (HourglassWave(direction) == wave)
-                            _hourglasses[direction].RemoveStatus(StatusId.沙漏_旋转);
+                    for (var relativeDir8 = 0; relativeDir8 < 8; relativeDir8++)
+                        if (HourglassWave(relativeDir8) == wave)
+                            _hourglasses[relativeDir8].RemoveStatus(StatusId.沙漏_旋转);
                 }, "移除沙漏旋转方向标记");
                 timeline.At(hits[round], () => LockLasers(wave), "锁定最近玩家并引导激光");
                 // 第一段之后固定等两秒，再让下一轮分散者穿出；不检测激光是否已经离开。
@@ -145,7 +145,7 @@ namespace Simulant.Content.U7a.Presets
                 {
                     Status(i, StatusId.眩晕, 4);
                     if (i != Self)
-                        Eden.Party[i].FaceNetwork(Heading(_returnPoints[i].GroundPosition - Center));
+                        Eden.Party[i].FaceNetwork((float)Center.HeadingTo(_returnPoints[i].GroundPosition));
                 }
             }, "回返眩晕并调整假队友朝向");
             timeline.At(51.73, () =>
@@ -209,7 +209,7 @@ namespace Simulant.Content.U7a.Presets
                     Level = 100,
                     MaxHealthPoints = 188300,
                     Pos = new Vector3(position, 0),
-                    Heading = Heading(Center - position),
+                    Heading = (float)(_northDir8 + i + 4).Dir8ToRad(),
                     Targetable = false,
                     EnemyListVisibility = true
                 }, actor =>
@@ -222,9 +222,9 @@ namespace Simulant.Content.U7a.Presets
 
         private void HourglassMaps(ushort state, int? wave = null)
         {
-            for (var direction = 0; direction < 8; direction++)
-                if (!wave.HasValue || HourglassWave(direction) == wave.Value)
-                    Map(HourglassMapSlot(direction), state);
+            for (var relativeDir8 = 0; relativeDir8 < 8; relativeDir8++)
+                if (!wave.HasValue || HourglassWave(relativeDir8) == wave.Value)
+                    Map(HourglassMapSlot(relativeDir8), state);
         }
 
         private void TetherHourglasses()
@@ -270,27 +270,26 @@ namespace Simulant.Content.U7a.Presets
             var directions = Enumerable.Range(0, 8).Where(i => HourglassWave(i) == wave).ToArray();
             var headings = new float[8];
             var firstLasers = new List<SimMechanic>();
-            foreach (var direction in directions)
+            foreach (var relativeDir8 in directions)
             {
-                var center = Hourglass(direction);
+                var center = Hourglass(relativeDir8);
                 var target = snapshot.Nearest(center).Value;
-                var heading = Heading(target.Position - center);
-                var outward = North + Deg(direction * 45);
-                var angle = ToDegrees(Math.Abs(Math.Atan2(Math.Sin(heading - outward), Math.Cos(heading - outward))));
+                var heading = (float)center.HeadingTo(target.Position);
+                var angle = AngleBetween((_northDir8 + relativeDir8).Dir8ToRad(), heading).ToDeg();
                 if (target.Slot == Self && angle < 70)
                     Report(MechanicError.Rule("激光引导", new[] { Self },
                         FormattableString.Invariant($"自身激光引导过于偏向场外（{angle:0}°），应控制在 80° 附近。"))
                         .WithAttribution(new[] { Self }));
-                var first = Avoid("沙漏初始激光", ActionId.罪熔毁_初始, center, direction, ActionArea.Rectangle(60, 5), heading);
+                var first = Avoid("沙漏初始激光", ActionId.罪熔毁_初始, center, relativeDir8, ActionArea.Rectangle(60, 5), heading);
                 first.LockedSnapshot = snapshot;
                 first.MaxPlayers = 1;
                 first.Failed = result => Report(result.DescribeFailure("沙漏初始激光", new[] { target.Slot }, target.Slot)
                     .WithAttribution(target.Slot == Self || result.Participants.Any(p => p.Slot == Self)
                         ? new[] { Self } : Array.Empty<int>(), "可能是自身站歪了"), result);
                 firstLasers.Add(first);
-                headings[direction] = heading;
+                headings[relativeDir8] = heading;
                 if (wave == 2)
-                    Move(target.Slot, LastLaserRetreat(direction), 49.0, 54.74, true);
+                    Move(target.Slot, LastLaserRetreat(relativeDir8), 49.0, 54.74, true);
                 else
                     Move(target.Slot, Spot(Center, 0.7f), Now + 1.75, Now + 4.7, true);
             }
@@ -302,8 +301,8 @@ namespace Simulant.Content.U7a.Presets
                 var rotationStep = step;
                 Scheduler.ScheduleAfter(2.1 + (step - 1) * 1.067, () =>
                 {
-                    var lasers = directions.Select(direction => Avoid("沙漏旋转激光", ActionId.罪熔毁_旋转, Hourglass(direction), direction,
-                        ActionArea.Rectangle(50, 5), headings[direction] + (float)Deg(Spins[direction] * rotationStep * 15)));
+                    var lasers = directions.Select(relativeDir8 => Avoid("沙漏旋转激光", ActionId.罪熔毁_旋转, Hourglass(relativeDir8), relativeDir8,
+                        ActionArea.Rectangle(50, 5), headings[relativeDir8] + (Spins[relativeDir8] * rotationStep * 15f).Deg()));
                     Run(lasers);
                 }, "旋转激光判定");
             }
@@ -357,7 +356,7 @@ namespace Simulant.Content.U7a.Presets
 
         internal int[] Codes;
         internal int[] Spins;
-        internal double North;
+        private int _northDir8;
         internal int[] StackTargets;
         private RelativitySolution _solution;
 
@@ -365,7 +364,7 @@ namespace Simulant.Content.U7a.Presets
         {
             _solution = solution;
             var initial = (int)debuff;
-            North = Math.PI + Deg((int)north.ResolveRandom(random) * 45);
+            _northDir8 = (int)north.ResolveRandom(random);
             var iceOnSupport = initial == 0 ? self < 4 : initial == 1 && self < 4 ? false :
                 initial == 3 && self >= 4 ? true : random.Next(2) == 0;
             Codes = iceOnSupport ? new[] { 1, 2, 3, 3, 5, 5, 7, 8 } : new[] { 0, 2, 3, 3, 5, 5, 7, 9 };
@@ -392,41 +391,37 @@ namespace Simulant.Content.U7a.Presets
         internal bool EarlyReturn(int slot) => Codes[slot] != 3 && Codes[slot] != 4 && Codes[slot] != 8 && Codes[slot] != 9;
         internal bool Water(int slot) => Codes[slot] == 7;
         internal bool Gaze(int slot) => !EarlyReturn(slot);
-        internal int DirectionIndex(int slot)
+        internal int RelativeDir8(int slot)
         {
             var directions = _solution == RelativitySolution.NA ? new[] { 4, 4, 6, 3, 5, 1, 7, 2, 0, 0 } : new[] { 4, 4, 2, 3, 5, 1, 7, 6, 0, 0 };
             return directions[Codes[slot]];
         }
 
-        internal double Angle(int slot) => North + Deg(DirectionIndex(slot) * 45);
-        internal Vector2 Hourglass(int direction) => Center + 9.5f * Direction(North + Deg(direction * 45));
-        internal SimPosition LastLaserRetreat(int direction)
-            => SimPosition.Ellipse(Center + 7 * Direction(North + Deg(direction * 45)), 0.5f);
-        internal static int HourglassWave(int direction) => direction == 0 || direction == 3 || direction == 5 ? 0 :
-            direction == 1 || direction == 4 || direction == 7 ? 1 : 2;
-        internal uint HourglassMapSlot(int direction)
-        {
-            var absolute = (int)Math.Round(ToDegrees(North - Math.PI) / 45) + direction;
-            return (uint)(0x1A + (8 - absolute % 8) % 8);
-        }
+        internal int MemberDir8(int slot) => _northDir8 + RelativeDir8(slot);
+        internal Vector2 Hourglass(int relativeDir8) => Center + PolarDir8(9.5f, _northDir8 + relativeDir8);
+        internal SimPosition LastLaserRetreat(int relativeDir8)
+            => SimPosition.Ellipse(Center + PolarDir8(7, _northDir8 + relativeDir8), 0.5f);
+        internal static int HourglassWave(int relativeDir8) => relativeDir8 == 0 || relativeDir8 == 3 || relativeDir8 == 5 ? 0 :
+            relativeDir8 == 1 || relativeDir8 == 4 || relativeDir8 == 7 ? 1 : 2;
+        internal uint HourglassMapSlot(int relativeDir8) => (uint)(0x1A + Mod(-(_northDir8 + relativeDir8), 8));
 
         internal int LaserWave(int slot) => new[] { 1, 1, 2, 0, 0, 1, 1, 2, 0, 0 }[Codes[slot]];
 
         internal Vector2 LaserPoint(int slot)
         {
-            var direction = DirectionIndex(slot);
-            return Hourglass(direction) + Direction(Angle(slot) - Deg(Spins[direction] * 60));
+            var relativeDir8 = RelativeDir8(slot);
+            return Hourglass(relativeDir8) + Polar(1, (_northDir8 + relativeDir8).Dir8ToRad() - StepToRad(Spins[relativeDir8], 6));
         }
 
         internal SimPosition FirePosition(int slot, int round) => SimPosition.Ellipse(
-            Center + (HasFire(slot, round) ? 13.5f : 0.7f) * Direction(Angle(slot)), HasFire(slot, round) ? 0.6f : 0.35f);
+            Center + PolarDir8(HasFire(slot, round) ? 13.5f : 0.7f, MemberDir8(slot)), HasFire(slot, round) ? 0.6f : 0.35f);
 
         internal SimPosition Between(int slot, int wave)
         {
             if (LaserWave(slot) == wave)
                 return SimPosition.Ellipse(LaserPoint(slot), 0);
             var radius = wave == 0 ? (EarlyReturn(slot) && !Water(slot) ? 8.5f : 1f) : wave == 1 ? 1f : -1f;
-            return SimPosition.Ellipse(Center + radius * Direction(Angle(slot)), radius > 2 ? 0.2f : 0.25f);
+            return SimPosition.Ellipse(Center + PolarDir8(radius, MemberDir8(slot)), radius > 2 ? 0.2f : 0.25f);
         }
     }
 }

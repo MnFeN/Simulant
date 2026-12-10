@@ -10,6 +10,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U7b.Presets
 {
@@ -86,10 +87,9 @@ namespace Simulant.Content.U7b.Presets
                 var colors = new[] { 0, 0, 0, 2, 2, 2, 1, 1, 1 };
                 var rotation = _fight.Random.Next(3) * 3;
                 var mirror = _fight.Random.Next(2) == 0;
-                int DirectionIndex(int index) => ((mirror ? 8 - index : index) + rotation) % 9;
+                int TowerDirN9(int index) => Mod((mirror ? index : 8 - index) - rotation, 9);
 
-                var positions = Enumerable.Range(0, 9).Select(index => Center +
-                    NorthVector((DirectionIndex(index) * 40 + 20) * Math.PI / 180) * 10).ToArray();
+                var positions = Enumerable.Range(0, 9).Select(index => Center + PolarDir(10, TowerDirN9(index), -9)).ToArray();
                 var initialPairs = AllSlots.OrderBy(_ => _fight.Random.Next()).ToArray();
                 var statusBySlot = AllSlots.Select(slot => Array.IndexOf(initialPairs, slot) / 2).ToArray();
                 var lightningClockwise = mirror;
@@ -116,7 +116,7 @@ namespace Simulant.Content.U7b.Presets
                             LayoutId = layout,
                             EventId = _fight.DirectorId,
                             Pos = new Vector3(positions[i], 0),
-                            Heading = Heading(Center - positions[i]),
+                            Heading = (float)positions[i].HeadingTo(Center),
                             SharedTimelineState = 2,
                             SharedGroupState = (uint)((layout - 12327365) << 16) | 3,
                         });
@@ -134,7 +134,7 @@ namespace Simulant.Content.U7b.Presets
                     foreach (var color in Enumerable.Range(0, 3))
                     {
                         var selected = active.Where(index => colors[index] == color)
-                            .OrderBy(index => DirectionIndex(index)).ToArray();
+                            .OrderByDescending(TowerDirN9).ToArray();
                         towerByColor[color] = selected[selected.Length == 1 || _idleClockwise ? 0 : 1];
                         if (color == duplicate)
                             towerByColor[3] = selected[_idleClockwise ? 1 : 0];
@@ -166,9 +166,8 @@ namespace Simulant.Content.U7b.Presets
                         for (var slot = 0; slot < 8; slot++)
                         {
                             var position = positions[AssignedTower(slot)];
-                            var radial = Vector2.Normalize(position - Center);
                             var radiusOffset = round == 1 ? 0 : inner ? -1.65f : 1.65f;
-                            _fight.Move(slot, position + radial * radiusOffset, _offset + hit - 0.24, _offset + hit + 0.35, 0.45f);
+                            _fight.Move(slot, position + Polar(radiusOffset, Center.HeadingTo(position)), _offset + hit - 0.24, _offset + hit + 0.35, 0.45f);
                         }
                     }, $"第 {round + 1} 轮走向分配塔");
                     timeline.At(hit, () =>
@@ -207,7 +206,7 @@ namespace Simulant.Content.U7b.Presets
                         var area = inner ? ActionArea.FromAction(catastrophe, innerRadius: 10) : ActionArea.FromAction(catastrophe);
                         timeline.At(hit + 0.18, () => _fight.Resolve(new[]
                         {
-                            _fight.Ground(inner ? "龙卷（月环）" : "地震（钢铁）", catastrophe, 5, Center, (float)Math.PI, area)
+                            _fight.Ground(inner ? "龙卷（月环）" : "地震（钢铁）", catastrophe, 5, Center, πf, area)
                         }), inner ? "龙卷结算" : "地震结算");
                     }
                 }

@@ -1,6 +1,6 @@
 using Lumina;
 using Lumina.Data;
-using Simulant.Utils.Maths;
+using Simulant.Utils;
 using System;
 using System.Collections.Generic;
 using System.Globalization;

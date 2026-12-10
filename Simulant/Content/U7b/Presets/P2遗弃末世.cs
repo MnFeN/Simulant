@@ -1,7 +1,7 @@
 using static Simulant.Content.U7b.Presets.ForsakenTiming;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Mechanics;
-using static Simulant.Utils.Maths.Angles;
+using static Simulant.Utils.Maths;
 using Simulant.Core;
 using Simulant.Core.Entity;
 using Simulant.Core.Environment;
@@ -141,7 +141,7 @@ namespace Simulant.Content.U7b.Presets
             for (var i = 0; i < 8; i++)
             {
                 Arena.Party[i].Pos = InitialPosition(i, SimJobActions.For(Arena.Party[i].Job)?.Melee == true).Sample(Random);
-                Arena.Party[i].Heading = Heading(Arena.Party[i].Pos, Center);
+                Arena.Party[i].Heading = (float)Arena.Party[i].Pos.HeadingTo(Center);
             }
 
             var actorReady = SimScene.WhenAllActorsReady(Casters.Length + _helpers.Length, () =>
@@ -243,10 +243,9 @@ namespace Simulant.Content.U7b.Presets
             {
                 expectedTarget = Enumerable.Range(0, positions.Length).Where(slot => slot != source)
                     .OrderBy(slot => Vector2.DistanceSquared(positions[source], positions[slot])).ThenBy(slot => slot).First();
-                expectedHeading = Heading(positions[source], positions[expectedTarget]);
+                expectedHeading = (float)positions[source].HeadingTo(positions[expectedTarget]);
                 // 比较同一轮世界坐标中的方向，取跨越正负 π 后的最小夹角。
-                var difference = (double)result.Heading - expectedHeading;
-                degrees = ToDegrees(Math.Abs(Math.Atan2(Math.Sin(difference), Math.Cos(difference))));
+                degrees = AngleBetween(expectedHeading, result.Heading).ToDeg();
 
                 if (result.Success && degrees <= 30)
                     return null;
@@ -373,7 +372,7 @@ namespace Simulant.Content.U7b.Presets
                         var bait = snapshot.Nearest(center, Arena.Party[source])
                             ?? throw new InvalidOperationException("扇形没有可引导的队员。");
                         baitSlot = bait.Slot;
-                        return Heading(center, bait.Position);
+                        return (float)center.HeadingTo(bait.Position);
                     },
                     Exclude = fan ? Arena.Party[source] : null,
                     RequiredPlayers = marker == ForsakenMarker.Stack ? 3 : 1,
@@ -381,7 +380,7 @@ namespace Simulant.Content.U7b.Presets
                     {
                         // 目标仍由历史判定选定，特效在该目标当前的位置和方向上播放。
                         var center = Arena.Party[source].Pos;
-                        var heading = baitSlot.HasValue ? Heading(center, Arena.Party[baitSlot.Value].Pos) : 0;
+                        var heading = baitSlot.HasValue ? (float)center.HeadingTo(Arena.Party[baitSlot.Value].Pos) : 0;
                         Effect(source, center, heading, action, result.HitActors);
 
                         if (fan)
@@ -448,11 +447,9 @@ namespace Simulant.Content.U7b.Presets
                     {
                         // 落点在动作触发时锁定，延迟发送移动包时不再次追踪玩家。
                         var targetPosition = Arena.Party[target].Pos;
-                        var direction = targetPosition - Center;
-                        var distance = direction.Length();
-                        var landing = Center + (distance > 4 ? direction * (1 - 4 / distance) : Vector2.Zero);
+                        Center.MoveTowards(targetPosition, 4, out var landing);
                         var position = new Vector3(landing, actor.Pos3D.Z);
-                        var heading = distance > 0.0001f ? Heading(Center, targetPosition) : (float)Math.PI;
+                        var heading = Distance(Center, targetPosition) > 0.0001f ? (float)Center.HeadingTo(targetPosition) : πf;
                         actor.StopCasting();
                         actor.Entity.ResetBaseTimeline();
                         actor.FaceNetwork(heading);
@@ -481,21 +478,15 @@ namespace Simulant.Content.U7b.Presets
             var snapshot = PartySnapshot.Capture(Arena.Party);
             var origin = actor.Pos;
             var target = snapshot.Nearest(origin) ?? throw new InvalidOperationException("前后刀没有可引导的队员。");
-            var direction = target.Position - origin;
-
-            if (direction.LengthSquared() < 0.0001f)
-                direction = new Vector2(0, -1);
-
-            var heading = Heading(origin, origin + direction);
-            var visualDirection = Arena.Party[target.Slot].Pos - origin;
-            if (visualDirection.LengthSquared() < 0.0001f)
-                visualDirection = new Vector2(0, -1);
+            var heading = Vector2.DistanceSquared(origin, target.Position) < 0.0001f ? πf : (float)origin.HeadingTo(target.Position);
+            var visualTarget = Arena.Party[target.Slot].Pos;
+            var visualHeading = Vector2.DistanceSquared(origin, visualTarget) < 0.0001f ? π : origin.HeadingTo(visualTarget);
 
             // 判定和演出各自在原锁定时刻保存方向，读条期间均不继续追踪。
-            actor.FaceNetwork(Heading(origin, origin + visualDirection));
+            actor.FaceNetwork((float)visualHeading);
             _cleaveOrigins[source] = origin;
             // 判定保存锁定的目标角度，不读取客户端尚在插值的当前朝向。
-            _cleaveHeadings[source] = heading + (round.FutureEnd ? 0 : (float)Math.PI);
+            _cleaveHeadings[source] = heading + (round.FutureEnd ? 0 : πf);
             actor.Cast(round.FutureEnd ? ActionId.消灭之脚_前方 : ActionId.消灭之脚_后方, executeOnFinish: false);
         }
 
@@ -612,12 +603,12 @@ namespace Simulant.Content.U7b.Presets
         {
             var round = Rounds[pair * 2 + 1];
             // 集合按下一轮塔的相对北布置；最后一轮集合与穿背使用场地正北。
-            var northHeading = pair < 3 ? Rounds[pair * 2 + 2].NorthHeading : Math.PI;
+            var northHeading = pair < 3 ? Rounds[pair * 2 + 2].NorthHeading : π;
 
             timeline.At(EndCast(pair), () =>
             {
                 // 上轮跳跃已改变实际落点；新一轮通过收包恢复中心与朝北面向。
-                Casters[0].ActorMove(new Vector3(Center, Casters[0].Pos3D.Z), (float)Math.PI);
+                Casters[0].ActorMove(new Vector3(Center, Casters[0].Pos3D.Z), πf);
                 Casters[0].Cast(round.FutureEnd ? ActionId.未来终结_读条 : ActionId.过去终结_读条);
             }, $"第 {pair + 1} 次{(round.FutureEnd ? "未来" : "过去")}终结读条");
 
@@ -681,21 +672,18 @@ namespace Simulant.Content.U7b.Presets
             }
         }
 
-        private static float Heading(Vector2 origin, Vector2 target) => (float)Math.Atan2(target.X - origin.X, target.Y - origin.Y);
-
         internal static readonly Vector2 Center = new Vector2(100, 100);
         internal const float TowerRadius = 4;
         internal const float SpellRadius = 5;
         internal const int MemberCount = 8;
-        private const float TowerEdgeMargin = 0.05f;
         private static readonly Vector2[] LocalTowerCenters =
         {
-            new Vector2(-(float)Math.Sqrt(32), (float)Math.Sqrt(32)),
-            new Vector2((float)Math.Sqrt(32), (float)Math.Sqrt(32)),
+            PolarDir8(8, 3), // 左下
+            PolarDir8(8, 5), // 右下
         };
 
         // 参考点 (94.16974, 105.0749)、(95.60394, 103.6675) 的平均方向取最近的三度倍数。
-        private static readonly double InitialDirection = Deg(-51);
+        private static readonly double InitialDirection = (-51).Deg();
 
         internal static SimPosition InitialPosition(int slot, bool melee)
         {
@@ -713,286 +701,62 @@ namespace Simulant.Content.U7b.Presets
         // 全部数组均使用 MT、ST、H1、H2、D1、D2、D3、D4 的零起始下标。
         private static readonly int[] Partners =
         {
-            2,
-            3,
-            0,
-            1,
-            6,
-            7,
-            4,
-            5
+            2, 3, 0, 1, 6, 7, 4, 5
         };
-        private static readonly bool[] GroupAByRound =
+        private static readonly bool[] IsGroupAByRound =
         {
-            true,
-            true,
-            true,
-            false,
-            false,
-            false,
-            false,
-            true
+            true, true, true, false, false, false, false, true
         };
+
+        // 三套布局都用相对坐标，数值最多保留两位小数。
+        // 普通站位从半径 1 m 的圆向内收，沿塔边的站位用以塔心为圆心的扇环，最外缘的切向半宽最多 0.5 m。
+        // 八人各自在范围内任意取点，踩塔者仍须在自己的塔内，闲人仍须在两塔外，离塔边至少 0.05 m。
+        // 指定的扇形引导者须始终最近，且只有他吃扇形。分摊只打指定三人，钢铁只打自己。
+        // 偶数轮离场心最近的四人须是四个闲人，各自的近点圆只打自己。
         private static readonly SimPosition[] OddSoakers =
         {
-            TowerCircle(new Vector2(-5.66f, 9.16f), 0),
-            TowerCircle(new Vector2(2.20f, 6.50f), 1),
-            TowerCircle(new Vector2(-6.30f, 4.70f), 0),
-            TowerCircle(new Vector2(8.19f, 3.66f), 1),
+            SimPosition.Ellipse(new Vector2(-5.66f, 9.16f), 0.13f),
+            SimPosition.Ellipse(new Vector2(2.2f, 6.5f), 0.39f),
+            SimPosition.Ellipse(new Vector2(-6.3f, 4.7f), 0.3f),
+            SimPosition.Ellipse(new Vector2(8.19f, 3.66f), 0.72f),
         };
         private static readonly SimPosition[] OddHelpers =
         {
-            // 沿用用户修正后的左侧分摊闲人点位，避开半场刀覆盖。
-            TowerCircle(new Vector2(-10.14f, 5.11f)),
-            TowerCircle(new Vector2(-5.66f, 11.66f)),
-            // 右侧近战使用左侧坦克的镜像点；远程沿右塔同一圆周向后移动两米。
-            TowerCircle(new Vector2(10.14f, 5.11f)),
-            TowerCircle(AlongTower(new Vector2(10.14f, 5.11f), 1, 2)),
+            // 左侧闲人避开半场刀。右侧近战与左侧坦克点位镜像，远程从近战点沿右塔圆周退两米。
+            SimPosition.Ellipse(new Vector2(-10.14f, 5.11f), 0.46f),
+            SimPosition.Ellipse(new Vector2(-5.66f, 11.66f), 1),
+            SimPosition.Ellipse(new Vector2(10.14f, 5.11f), 0.46f),
+            SimPosition.Ellipse(new Vector2(9.94f, 7.08f), 0.37f),
         };
         private static readonly SimPosition[] OddMeleeSoakers =
         {
-            TowerCircle(new Vector2(-8, 8), 0),
-            TowerCircle(new Vector2(8.13f, 8.13f), 1),
-            TowerCircle(new Vector2(-4.95f, 4.95f), 0),
-            TowerCircle(new Vector2(5.66f, 2.16f) + Vector2.Normalize(new Vector2(-1, 1)), 1),
+            SimPosition.Ellipse(new Vector2(-8, 8), 0.24f),
+            SimPosition.Ellipse(new Vector2(8.13f, 8.13f), 0.45f),
+            SimPosition.Ellipse(new Vector2(-4.95f, 4.95f), 0.38f),
+            SimPosition.Ellipse(new Vector2(4.95f, 2.87f), 0.64f),
         };
         private static readonly SimPosition[] OddMeleeHelpers =
         {
-            TowerCircle(new Vector2(-2.45f, 2.45f)),
-            TowerCircle(new Vector2(-9, 9)),
-            TowerCircle(new Vector2(2.25f, 2.65f)),
-            TowerCircle(new Vector2(2.65f, 2.25f)),
-        };
-        private static readonly Vector2[] EvenLeftOffsets =
-        {
-            new Vector2(-9.51f, 6.27f),
-            new Vector2(-8.30f, 8.52f)
+            SimPosition.Ellipse(new Vector2(-2.45f, 2.45f), 0.48f),
+            SimPosition.Ellipse(new Vector2(-9, 9), 0.28f),
+            SimPosition.Ellipse(new Vector2(2.25f, 2.65f), 0.49f),
+            SimPosition.Ellipse(new Vector2(2.65f, 2.25f), 0.49f),
         };
         private static readonly SimPosition[] EvenSoakers =
         {
-            // 两个扇环分别向彼此收进半个展角，外侧角边界仍经过各自原点位。
-            TowerArc(EvenLeftOffsets[0], 0, TowerRadius - 0.35f, 0.25f, EvenLeftOffsets[1]),
-            TowerArc(EvenLeftOffsets[1], 0, TowerRadius - 0.35f, 0.25f, EvenLeftOffsets[0]),
-            TowerCircle(new Vector2(4.71f, 7.72f), 1),
-            TowerArc(new Vector2(8.69f, 3.22f), 1, TowerRadius - 0.5f, 0.4f),
+            // 左塔两扇环相向偏转，外侧角边界分别经过原点位 (-9.51, 6.27)、(-8.30, 8.52)。
+            SimPosition.AnnularSector(LocalTowerCenters[0], 3.65f, (-78.62).Deg(), 0.07f, 2.34.Deg()),
+            SimPosition.AnnularSector(LocalTowerCenters[0], 3.65f, (-45.05).Deg(), 0.07f, 2.34.Deg()),
+            SimPosition.Ellipse(new Vector2(4.71f, 7.72f), 0.31f),
+            SimPosition.AnnularSector(LocalTowerCenters[1], 3.5f, 128.78.Deg(), 0.16f, 3.09.Deg()),
         };
         private static readonly SimPosition[] EvenHelpers =
         {
-            TowerCircle(new Vector2(-1.90f, -3.50f)),
-            TowerArc(new Vector2(-3.20f, 2.40f), 0, TowerRadius + 0.5f, 0.4f),
-            TowerCircle(new Vector2(3.97f, -3.55f)),
-            TowerArc(new Vector2(3.20f, 2.40f), 1, TowerRadius + 0.5f, 0.4f),
+            SimPosition.Ellipse(new Vector2(-1.9f, -3.5f), 0.34f),
+            SimPosition.AnnularSector(LocalTowerCenters[0], 4.5f, 142.97.Deg(), 0.17f, 2.56.Deg()),
+            SimPosition.Ellipse(new Vector2(3.97f, -3.55f), 0.46f),
+            SimPosition.AnnularSector(LocalTowerCenters[1], 4.5f, (-142.97).Deg(), 0.12f, 1.86.Deg()),
         };
-
-        static P2遗弃末世()
-        {
-            ConstrainSpellTolerances(OddSoakers, OddHelpers, true);
-            ConstrainSpellTolerances(OddMeleeSoakers, OddMeleeHelpers, true);
-            ConstrainSpellTolerances(EvenSoakers, EvenHelpers, false);
-        }
-
-        /// <summary>从一米圆形容差开始收缩，整个范围与两座塔的边界都至少相隔五厘米。</summary>
-        private static SimPosition TowerCircle(Vector2 position, int insideTower = -1)
-        {
-            var radius = 1f;
-
-            for (var tower = 0; tower < LocalTowerCenters.Length; tower++)
-            {
-                var distance = Vector2.Distance(position, LocalTowerCenters[tower]);
-                radius = Math.Min(radius, tower == insideTower
-                    ? TowerRadius - TowerEdgeMargin - distance
-                    : distance - TowerRadius - TowerEdgeMargin);
-            }
-
-            if (radius < 0)
-                throw new InvalidOperationException("遗弃末世点位未留足塔边界余量，无法定义圆形容差。");
-
-            return SimPosition.Ellipse(position, radius);
-        }
-
-        /// <summary>按原点位确定角度；最外半径处的切向半宽为半米，可向另一点收进半个展角。</summary>
-        private static SimPosition TowerArc(Vector2 position, int tower, float radius, float radialTolerance, Vector2? towards = null)
-        {
-            var center = LocalTowerCenters[tower];
-            var heading = Math.Atan2(position.X - center.X, position.Y - center.Y);
-            var halfAngle = Math.Asin(0.5 / (radius + radialTolerance));
-
-            if (towards.HasValue)
-            {
-                var other = towards.Value - center;
-                var difference = Math.IEEERemainder(Math.Atan2(other.X, other.Y) - heading, Deg(360));
-                heading += Math.Sign(difference) * halfAngle;
-            }
-
-            return SimPosition.AnnularSector(center, radius, heading, radialTolerance, halfAngle);
-        }
-
-        private static Vector2 AlongTower(Vector2 position, int tower, float arcLength)
-        {
-            var offset = position - LocalTowerCenters[tower];
-            var angle = arcLength / offset.Length();
-            return LocalTowerCenters[tower] + new Vector2(
-                (float)(offset.X * Math.Cos(angle) - offset.Y * Math.Sin(angle)),
-                (float)(offset.X * Math.Sin(angle) + offset.Y * Math.Cos(angle)));
-        }
-
-        /// <summary>只在初始化时收缩三套固定布局；运行时各人独立取点，不重抽队伍或改变判定。</summary>
-        private static void ConstrainSpellTolerances(SimPosition[] soakers, SimPosition[] helpers, bool odd)
-        {
-            var original = soakers.Concat(helpers).ToArray();
-            var reference = original.Select(position => position.Midpoint()).ToArray();
-            var fanCount = odd ? 1 : 2;
-            var baits = Enumerable.Range(0, fanCount).Select(source => Enumerable.Range(0, MemberCount)
-                .Where(slot => slot != source).OrderBy(slot => Vector2.DistanceSquared(reference[source], reference[slot])).First()).ToArray();
-            var expected = new bool[4, MemberCount];
-
-            for (var source = fanCount; source < 4; source++)
-                for (var slot = 0; slot < MemberCount; slot++)
-                    expected[source, slot] = Vector2.Distance(reference[source], reference[slot]) <= SpellRadius;
-
-            var scales = new float[MemberCount];
-            Func<SimPosition[]> build = () => original.Select((position, slot) =>
-            {
-                double? heading = null;
-
-                if (!odd && slot < 2)
-                {
-                    // 缩角时仍固定踩一、踩二外侧的角边界，不能悄悄离开原点位对应的射线。
-                    var edge = EvenLeftOffsets[slot] - LocalTowerCenters[0];
-                    var angle = Math.Atan2(edge.X, edge.Y);
-                    heading = angle + Math.IEEERemainder(position.Heading - angle, Deg(360)) * scales[slot];
-                }
-
-                return position.ScaleTolerance(scales[slot], heading);
-            }).ToArray();
-            Func<bool> safe = () => IndependentSpellsAreSafe(build(), odd, baits, expected);
-
-            if (!safe())
-                throw new InvalidOperationException("遗弃末世布局在零容差下仍存在重复受击，需先修正点位。");
-
-            // 先保留共同可用比例，再分别放宽各点，避免一个紧张的点位压缩所有人的容差。
-            var lower = 0f;
-            var upper = 1f;
-
-            for (var iteration = 0; iteration < 18; iteration++)
-            {
-                var scale = (lower + upper) * 0.5f;
-
-                for (var slot = 0; slot < MemberCount; slot++)
-                    scales[slot] = scale;
-
-                if (safe())
-                    lower = scale;
-                else
-                    upper = scale;
-            }
-
-            for (var slot = 0; slot < MemberCount; slot++)
-                scales[slot] = lower;
-
-            for (var slot = 0; slot < MemberCount; slot++)
-            {
-                var min = scales[slot];
-                var max = 1f;
-
-                for (var iteration = 0; iteration < 18; iteration++)
-                {
-                    scales[slot] = (min + max) * 0.5f;
-
-                    if (safe())
-                        min = scales[slot];
-                    else
-                        max = scales[slot];
-                }
-
-                scales[slot] = min;
-            }
-
-            var constrained = build();
-
-            if (!IndependentSpellsAreSafe(constrained, odd, baits, expected))
-                throw new InvalidOperationException("遗弃末世容差收缩后仍无法保证独立取点安全。");
-
-            Array.Copy(constrained, 0, soakers, 0, soakers.Length);
-            Array.Copy(constrained, soakers.Length, helpers, 0, helpers.Length);
-        }
-
-        /// <summary>使用代表点周围的包围圆证明完整范围安全，而不是依赖少量随机样本碰巧通过。</summary>
-        private static bool IndependentSpellsAreSafe(SimPosition[] positions, bool odd, int[] baits, bool[,] expected)
-        {
-            const double margin = 0.05;
-            var points = positions.Select(position => position.Midpoint()).ToArray();
-            var deviation = positions.Select(position => position.DeviationRadius).ToArray();
-
-            for (var source = 0; source < 4; source++)
-            {
-                if (source >= baits.Length)
-                {
-                    for (var slot = 0; slot < MemberCount; slot++)
-                    {
-                        if (slot == source)
-                            continue;
-
-                        var distance = Vector2.Distance(points[source], points[slot]);
-                        var uncertainty = deviation[source] + deviation[slot];
-
-                        // 分摊必须始终带上指定队员，也必须始终排除后方引导扇形的闲人。
-                        if (expected[source, slot] ? distance + uncertainty > SpellRadius - margin
-                            : distance - uncertainty < SpellRadius + margin)
-                            return false;
-                    }
-
-                    continue;
-                }
-
-                var bait = baits[source];
-                var direction = points[bait] - points[source];
-                var distanceToBait = direction.Length();
-                var baitUncertainty = deviation[source] + deviation[bait];
-
-                // 独立偏移后的引导角度不超过既有三十度限制。
-                if (baitUncertainty > distanceToBait * 0.5 - margin)
-                    return false;
-
-                var baitAngle = Math.Asin(baitUncertainty / distanceToBait);
-
-                for (var slot = 0; slot < MemberCount; slot++)
-                {
-                    if (slot == source || slot == bait)
-                        continue;
-
-                    var other = points[slot] - points[source];
-                    var distance = other.Length();
-                    var uncertainty = deviation[source] + deviation[slot];
-
-                    if (distanceToBait + baitUncertainty + margin >= distance - uncertainty)
-                        return false;
-
-                    var angle = Math.Abs(Math.Atan2(direction.X * other.Y - direction.Y * other.X, Vector2.Dot(direction, other)));
-
-                    if (uncertainty >= distance || angle <= Deg(45) + baitAngle + Math.Asin(uncertainty / distance) + 0.001)
-                        return false;
-                }
-            }
-
-            if (odd)
-                return true;
-
-            for (var helper = 4; helper < MemberCount; helper++)
-                for (var slot = 0; slot < MemberCount; slot++)
-                {
-                    if (slot == helper)
-                        continue;
-
-                    if (Vector2.Distance(points[helper], points[slot]) - deviation[helper] - deviation[slot] < SpellRadius + margin)
-                        return false;
-
-                    if (slot < 4 && points[helper].Length() + deviation[helper] + margin >= points[slot].Length() - deviation[slot])
-                        return false;
-                }
-
-            return true;
-        }
 
         internal ForsakenMarker[] InitialMarkers { get; private set; }
         internal bool[] GroupA { get; private set; }
@@ -1054,8 +818,8 @@ namespace Simulant.Content.U7b.Presets
             for (var index = 0; index < Rounds.Length; index++)
             {
                 var odd = index % 2 == 0;
-                var active = GroupAByRound[index] ? activeA : activeB;
-                var north = NormalizeDirection(initialNorth + rotation * index);
+                var active = IsGroupAByRound[index] ? activeA : activeB;
+                var north = Mod(initialNorth + rotation * index, 8);
                 var localPositions = new SimPosition[MemberCount];
                 var towerBySlot = Enumerable.Repeat(-1, MemberCount).ToArray();
 
@@ -1110,23 +874,21 @@ namespace Simulant.Content.U7b.Presets
                 var nextActive = active.OrderBy(slot => MarkerOrder(markers[slot]))
                     .ThenBy(slot => localPositions[slot].Midpoint().X).ThenBy(slot => slot).ToArray();
 
-                if (GroupAByRound[index])
+                if (IsGroupAByRound[index])
                     activeA = nextActive;
                 else
                     activeB = nextActive;
 
                 var future = !odd && random.Next(2) == 0;
-                var nextNorth = NormalizeDirection(initialNorth + rotation * (index + 1));
-                var bait = index == 7
-                    ? Center + new Vector2(0, -8)
-                    : Transform(new Vector2(0, future ? -8 : 8), nextNorth);
+                var baitDir8 = index == 7 ? 0 : -(north + rotation) + (future ? 0 : 4);
+                var bait = Center + PolarDir8(8, baitDir8);
                 Rounds[index] = new ForsakenRound(
                     index + 1, north, (int[])active.Clone(), towerBySlot,
                     localPositions.Select(position => position.WithPosition(Transform(position.Pos, north))).ToArray(),
                     LocalTowerCenters.Select(position => Transform(position, north)).ToArray(),
                     new[]
                 {
-                    (byte)(NormalizeDirection(5 + north) + 1), (byte)(NormalizeDirection(3 + north) + 1)
+                    (byte)(Mod(5 + north, 8) + 1), (byte)(Mod(3 + north, 8) + 1)
                 },
                     beforeMarkers, (ForsakenMarker[])markers.Clone(), beforeStacks, (int[])stacks.Clone(),
                     future, bait, index == 7 && future ? Center + new Vector2(0, 5) : bait);
@@ -1167,14 +929,8 @@ namespace Simulant.Content.U7b.Presets
 
         /// <summary>局部坐标的上方为 Boss，左右塔位于下方；返回游戏水平 XY 坐标。</summary>
         internal static Vector2 Transform(Vector2 position, int northDirection)
-        {
-            var angle = Deg(NormalizeDirection(northDirection) * 45);
-            var cosine = (float)Math.Cos(angle);
-            var sine = (float)Math.Sin(angle);
-            return Center + new Vector2(position.X * cosine - position.Y * sine, position.X * sine + position.Y * cosine);
-        }
+            => Center + position.RotateDir(-northDirection, 8);
 
-        private static int NormalizeDirection(int direction) => (direction % 8 + 8) % 8;
         private static int MarkerOrder(ForsakenMarker marker) => marker == ForsakenMarker.Fan ? 0 : marker == ForsakenMarker.Circle ? 1 : 2;
 
         private static void Shuffle(ForsakenMarker[] values, Random random)
@@ -1182,9 +938,7 @@ namespace Simulant.Content.U7b.Presets
             for (var i = values.Length - 1; i > 0; i--)
             {
                 var target = random.Next(i + 1);
-                var swap = values[target];
-                values[target] = values[i];
-                values[i] = swap;
+                (values[i], values[target]) = (values[target], values[i]);
             }
         }
     }
@@ -1322,7 +1076,7 @@ namespace Simulant.Content.U7b.Presets
         internal int Number { get; }
         internal int NorthDirection { get; }
         /// <summary>本轮相对北在场地中的 ACT 朝向；点位范围使用它解释相对角度。</summary>
-        internal double NorthHeading => Math.PI - Deg(NorthDirection * 45);
+        internal double NorthHeading => (-NorthDirection).Dir8ToRad();
         internal int[] Soakers { get; }
         internal int[] TowerBySlot { get; }
         /// <summary>实际移动使用的容差范围；角度相对于 NorthHeading，不随中心坐标重复旋转。</summary>
@@ -1345,8 +1099,8 @@ namespace Simulant.Content.U7b.Presets
             if (Number == 8 && FutureEnd && finalDodge)
                 return SimPosition.Ellipse(FinalDodgePosition, 3);
 
-            var heading = Number == 8 || FutureEnd ? Math.PI : 0;
-            return SimPosition.AnnularSector(P2遗弃末世.Center, melee ? 8 : 9.5f, heading, melee ? 1 : 1.5f, Deg(8));
+            var heading = Number == 8 || FutureEnd ? π : 0;
+            return SimPosition.AnnularSector(P2遗弃末世.Center, melee ? 8 : 9.5f, heading, melee ? 1 : 1.5f, 8.Deg());
         }
 
         internal ForsakenRound(int number, int northDirection, int[] soakers, int[] towerBySlot,

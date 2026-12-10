@@ -6,6 +6,7 @@ using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
 using System;
 using System.Numerics;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U7a.Entities
 {
@@ -44,7 +45,7 @@ namespace Simulant.Content.U7a.Entities
                 if (hit)
                 {
                     mechanic.FailureSeverity = MechanicFailureSeverity.Fatal;
-                    _logHit?.Invoke(FormattableString.Invariant($"{mechanic.Name} 水晶命中判定：技能中心 ({center.X:0.000}, {center.Y:0.000})，水晶 ({crystalPosition.X:0.000}, {crystalPosition.Y:0.000})，水晶半径 {radius:0.000} 米，中心距离 {Vector2.Distance(center, crystalPosition):0.000} 米。"));
+                    _logHit?.Invoke(FormattableString.Invariant($"{mechanic.Name} 水晶命中判定：技能中心 ({center.X:0.000}, {center.Y:0.000})，水晶 ({crystalPosition.X:0.000}, {crystalPosition.Y:0.000})，水晶半径 {radius:0.000} 米，中心距离 {Distance(center, crystalPosition):0.000} 米。"));
                 }
                 return center;
             };

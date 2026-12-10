@@ -10,6 +10,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U6a.Presets
 {
@@ -58,8 +59,8 @@ namespace Simulant.Content.U6a.Presets
                 var timeline = new SimTimeline();
                 var ice = _fight.Random.Next(2) == 0;
                 var turn = _fight.Random.Next(2) == 0 ? -1 : 1;
-                var centers = P72死亡轮回剑.TowerCenters(_front);
-                var first = _fight.Random.Next(centers.Length);
+                var directions = P7SwordDirections(_front);
+                var first = _fight.Random.Next(directions.Length);
                 var name = $"第 {_occurrence} 轮十亿核爆剑";
                 var actions = new[] { ActionId.十亿核爆剑_第一击, ActionId.十亿核爆剑_第二击, ActionId.十亿核爆剑_第三击 };
                 timeline.At(0, () => _fight.CastBoss(ActionId.十亿核爆剑_读条, 7.7f, _front), name + "本体读条");
@@ -68,8 +69,8 @@ namespace Simulant.Content.U6a.Presets
                 for (var i = 0; i < 3; i++)
                 {
                     var round = i;
-                    var helper = (first + round * turn + centers.Length) % centers.Length;
-                    var direction = Vector2.Normalize(centers[helper] - Center);
+                    var helper = Mod(first + round * turn, directions.Length);
+                    var direction = directions[helper];
                     var impact = Center + direction * 14;
                     var cast = actions[round];
                     var hit = 8.99 + round * 4;

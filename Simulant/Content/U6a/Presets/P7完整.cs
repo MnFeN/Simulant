@@ -115,7 +115,7 @@ namespace Simulant.Content.U6a.Presets
         {
             var timeline = new SimTimeline();
             var front = MainTankDirection;
-            var centers = P72死亡轮回剑.TowerCenters(front);
+            var centers = P7SwordDirections(front).Select(SwordCenter).ToArray();
             var actions = new[] { ActionId.无尽顿悟剑_左塔, ActionId.无尽顿悟剑_右塔, ActionId.无尽顿悟剑_后塔 };
             timeline.At(0, () =>
             {

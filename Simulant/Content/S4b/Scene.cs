@@ -6,6 +6,7 @@ using Simulant.Simulation;
 using System.Linq;
 using System.Numerics;
 using System;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.S4b
 {
@@ -44,7 +45,7 @@ namespace Simulant.Content.S4b
                 BNpcNameId = 7131,
                 Level = 80,
                 Pos = position,
-                Heading = (float)Math.PI,
+                Heading = πf,
             }, ready);
     }
 }

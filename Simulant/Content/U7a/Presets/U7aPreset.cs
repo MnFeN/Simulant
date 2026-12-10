@@ -15,6 +15,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U7a.Presets
 {
@@ -94,7 +95,7 @@ namespace Simulant.Content.U7a.Presets
             for (var slot = 0; !Solo && slot < Eden.Party.Count; slot++)
             {
                 Eden.Party[slot].Pos = InitialPartyPosition(slot).Sample(Random);
-                Eden.Party[slot].Heading = (float)Math.PI;
+                Eden.Party[slot].Heading = πf;
             }
 
             var actorReady = SimScene.WhenAllActorsReady(Helpers.Length + 1, () =>
@@ -123,8 +124,6 @@ namespace Simulant.Content.U7a.Presets
             Scheduler.PlayAt(BuildExercise(), Origin, notBefore: start);
         }
 
-        internal static Vector2 Direction(double angle) => new Vector2((float)Math.Sin(angle), (float)Math.Cos(angle));
-        internal static float Heading(Vector2 direction) => (float)Math.Atan2(direction.X, direction.Y);
         protected static SimPosition Spot(Vector2 position, float radius = 0.8f) => SimPosition.Ellipse(position, radius);
 
         internal void Move(int slot, SimPosition position, double arrive, double hold, bool urgent = false, bool gapClose = false)
@@ -285,9 +284,8 @@ namespace Simulant.Content.U7a.Presets
 
         protected static Vector2 JumpLanding(SimActor actor, Vector2 target)
         {
-            var offset = actor.Pos - target;
-            return offset.LengthSquared() < 0.0001f ? target :
-                target + Vector2.Normalize(offset) * Math.Min(actor.Entity.HitboxRadius, offset.Length());
+            actor.Pos.MoveTowards(target, actor.Entity.HitboxRadius, out var landing);
+            return landing;
         }
 
         protected void ResolveSpiritTaker(SimActor source)
@@ -295,7 +293,7 @@ namespace Simulant.Content.U7a.Presets
             var hit = new 碎灵一击(Eden.EntityManager, Self, Crystal, Random);
             var target = hit.Target;
             var landing = JumpLanding(source, target.Position);
-            var heading = Heading(target.Position - source.Pos);
+            var heading = (float)source.Pos.HeadingTo(target.Position);
             var mechanic = Spread(碎灵一击.Name, target.Slot, ActionId.碎灵一击_结算, protectCrystal: false, area: hit.Area);
             mechanic.Started = _ =>
             {

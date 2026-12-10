@@ -2,6 +2,7 @@ using Simulant.Content.U6a.Presets;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Timeline;
 using System.Numerics;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U6a.Abilities
 {
@@ -10,7 +11,7 @@ namespace Simulant.Content.U6a.Abilities
         internal static void Add(SimTimeline timeline, U6aPreset fight, double at, double hit, bool ice, Vector2 front, string name)
         {
             var action = ice ? ActionId.阿斯卡隆之冰 : ActionId.阿斯卡隆之焰;
-            var heading = U6aPreset.Heading(front);
+            var heading = (float)front.Heading();
             timeline.At(at, () => fight.Boss.SetStatus(StatusId.冰火武器特效, 0, ice ? (ushort)0x12B : (ushort)0x12A, fight.Boss),
                 "龙威骑神武器亮起冰火特效");
             timeline.At(hit - 0.04, () => fight.Boss.RemoveStatus(StatusId.冰火武器特效), "移除武器冰火特效");

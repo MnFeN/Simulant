@@ -12,6 +12,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U7b.Presets
 {
@@ -121,7 +122,7 @@ namespace Simulant.Content.U7b.Presets
                 foreach (var slot in AllSlots)
                 {
                     Arena.Party[slot].Pos = Spot(InitialPartyPosition(slot), 0.22f).Sample(Random);
-                    Arena.Party[slot].Heading = Heading(Center - Arena.Party[slot].Pos);
+                    Arena.Party[slot].Heading = (float)Arena.Party[slot].Pos.HeadingTo(Center);
                 }
             }
 
@@ -156,8 +157,6 @@ namespace Simulant.Content.U7b.Presets
         }
 
         private static SimPosition Spot(Vector2 center, float radius) => SimPosition.Ellipse(center, radius);
-        internal static Vector2 NorthVector(double clockwise) => new Vector2((float)Math.Sin(clockwise), -(float)Math.Cos(clockwise));
-        protected static float Heading(Vector2 direction) => (float)Math.Atan2(direction.X, direction.Y);
 
         internal SimActor Helper(int index, Vector2 position, float heading = 0)
         {

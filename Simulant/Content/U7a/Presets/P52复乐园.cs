@@ -12,7 +12,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System;
-using static Simulant.Utils.Maths.Angles;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U7a.Presets
 {
@@ -166,7 +166,7 @@ namespace Simulant.Content.U7a.Presets
                 _fight = fight;
                 _offset = offset;
                 _occurrence = occurrence;
-                _first = firstTower;
+                _firstDirN3 = (int)firstTower + 1; // 三塔枚举从南起算，南对应 dirN3 的 1。
                 _step = rotation == ExerciseTurn.Clockwise ? -1 : 1;
                 _darkFirst = wings == ParadiseWings.DarkFirst;
                 _towerPairStarts = PairStarts(groups);
@@ -290,7 +290,7 @@ namespace Simulant.Content.U7a.Presets
                 timeline.At(hide, () =>
                 {
                     _towerCounts[wave] = -1;
-                    _fight.Helper(1, tower, Heading(Center - tower));
+                    _fight.Helper(1, tower, (float)tower.HeadingTo(Center));
                     _fight.Map(TowerMapSlot(wave), 8, 4);
                 }, $"第 {wave + 1} 塔结束预兆");
                 timeline.At(hit, () => ResolveTower(wave, tower), $"第 {wave + 1} 塔结算");
@@ -311,7 +311,7 @@ namespace Simulant.Content.U7a.Presets
                     {
                         var helper = _fight.Helpers[1];
                         var filled = result.Participants.Count >= 2;
-                        helper.ExecuteActionEffect(filled ? ActionId.爆炸_塔 : ActionId.大爆炸, helper, Heading(Center - point),
+                        helper.ExecuteActionEffect(filled ? ActionId.爆炸_塔 : ActionId.大爆炸, helper, (float)point.HeadingTo(Center),
                             filled ? result.HitActors : snapshot.Members.Select(member => member.Actor), 8, 2.1f);
                         if (filled)
                             ApplyMagicVulnerability(result, 7, helper, TowerStatusDelay);
@@ -371,7 +371,7 @@ namespace Simulant.Content.U7a.Presets
                 var dark = Dark(wave);
                 var action = dark ? ActionId.光与暗的孤翼_暗扇形 : ActionId.光与暗的孤翼_光扇形;
                 var name = $"第 {wave + 1} 翼{(dark ? "暗" : "光")}扇形死刑";
-                Eden.FacePandora(Heading(snapshot.Get(target).Position - Center));
+                Eden.FacePandora((float)Center.HeadingTo(snapshot.Get(target).Position));
                 var facing = Eden.PandoraHeading;
                 var area = ActionArea.FromAction(action, coneAngleDegrees: 225);
                 var mechanic = new AreaMechanic(name, area, Center)
@@ -463,32 +463,23 @@ namespace Simulant.Content.U7a.Presets
                     Eden.EntityManager.UsePartyEnmityAction(Eden.Party[slot], provoke, provoke ? Eden.Pandora : Eden.Party[1 - slot]);
             }
 
-            private readonly ParadiseTower _first;
+            private readonly int _firstDirN3;
             private readonly int _step;
             private readonly bool _darkFirst;
             private readonly int[] _towerPairStarts;
             private int SafeSide => _darkFirst ? -1 : 1;
             private int SafeTowerWave => _step == SafeSide ? 1 : 2;
-            private double South => TowerHeading(_first);
 
             internal bool Dark(int wave) => wave == 0 ? _darkFirst : !_darkFirst;
 
-            internal ParadiseTower Tower(int wave) => OffsetTower(wave * _step);
+            private int TowerDirN3(int wave) => _firstDirN3 + wave * _step;
 
-            internal uint TowerMapSlot(int wave)
-            {
-                switch (Tower(wave))
-                {
-                    case ParadiseTower.Northwest:
-                        return 0x33;
-                    case ParadiseTower.Northeast:
-                        return 0x34;
-                    default:
-                        return 0x35;
-                }
-            }
+            internal ParadiseTower Tower(int wave) => (ParadiseTower)Mod(TowerDirN3(wave) - 1, 3);
 
-            internal Vector2 TowerCenter(int wave) => Center + Offset(TowerHeading(Tower(wave)), 7);
+            // MapEffect 槽按南、东北、西北从 0x35 递减。
+            internal uint TowerMapSlot(int wave) => 0x35u - (uint)Tower(wave);
+
+            internal Vector2 TowerCenter(int wave) => Center + PolarDirN3(7, TowerDirN3(wave));
 
             internal int[] TowerPair(int wave)
             {
@@ -537,7 +528,7 @@ namespace Simulant.Content.U7a.Presets
 
             // 技能包的朝向指向一仇；225° 扇形在亮翼的一侧，越过正面 45°。
             internal static float CleaveHeading(float facing, bool dark)
-                => facing + (float)Deg(dark ? -67.5 : 67.5);
+                => facing + (dark ? -67.5f : 67.5f).Deg();
 
             private static int[] PairStarts(ParadiseTowerGroups groups)
             {
@@ -572,15 +563,8 @@ namespace Simulant.Content.U7a.Presets
                 return (pair == _towerPairStarts[SafeTowerWave] ? 6 : 4) + member;
             }
 
-            private ParadiseTower OffsetTower(int step) => (ParadiseTower)(((int)_first + step + 3) % 3);
-
-            private static double TowerHeading(ParadiseTower tower) => (int)tower * Deg(120);
-
             private SimPosition At(double degrees, float radius, float tolerance)
-                => SimPosition.Ellipse(Center + Offset(South + Deg(degrees), radius), tolerance);
-
-            private static Vector2 Offset(double heading, float radius)
-                => new Vector2((float)Math.Sin(heading), (float)Math.Cos(heading)) * radius;
+                => SimPosition.Ellipse(Center + PolarDirN3(radius, _firstDirN3 + degrees / 120), tolerance);
         }
     }
 }

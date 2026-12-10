@@ -1,5 +1,5 @@
 using Simulant.Core.Environment;
-using Simulant.Utils.Maths;
+using static Simulant.Utils.Maths;
 using System;
 using System.Drawing;
 using System.Globalization;
@@ -526,7 +526,7 @@ namespace Simulant.UI
             {
                 if (_host.TryGetStudioPlayerTransform(out var position, out var heading))
                 {
-                    var reference = new[] { position.X, position.Y, position.Z, (float)Angles.ToDegrees(heading) };
+                    var reference = new[] { position.X, position.Y, position.Z, heading.ToDeg() };
                     if (capture)
                         button.Checked = false;
 
@@ -535,7 +535,7 @@ namespace Simulant.UI
                         var current = (float)_studioPosition[index].Value;
                         var value = capture ? reference[index] : current + (button.Checked ? -reference[index] : reference[index]);
                         if (index == 3)
-                            value = (float)Math.IEEERemainder(value, 360);
+                            value = (float)Mod(value, 360, -180);
 
                         SetStudioValue(_studioPosition[index], value);
                     }

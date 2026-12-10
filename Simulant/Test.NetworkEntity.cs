@@ -5,7 +5,7 @@ using Simulant.Game.FFCS.Client.Game.Object;
 using Simulant.Simulation.Runtime;
 using System;
 using System.Numerics;
-using static Simulant.Utils.Maths.Angles;
+using static Simulant.Utils.Maths;
 
 namespace Simulant
 {
@@ -21,10 +21,10 @@ namespace Simulant
 
             var origin = player.Pos3D;
             var heading = player.Heading;
-            var forward = new Vector2((float)Math.Sin(heading), (float)Math.Cos(heading));
+            var forward = UnitVector(heading);
             var start = new Vector3(new Vector2(origin.X, origin.Y) + forward * 5, origin.Z);
             var target = new Vector3(new Vector2(start.X, start.Y) + forward * 8, origin.Z);
-            var moveHeading = heading + (float)Deg(45);
+            var moveHeading = heading + 45f.Deg();
             var spec = new NetworkNpcSpawnSpec
             {
                 BNpcBaseId = 4909,
@@ -73,9 +73,7 @@ namespace Simulant
             WaitForNetworkMove(run, actor, target, moveStartedAt + 6, () =>
             {
                 CheckEntityTest(run, actor.Entity.IsTargetable, "移动结束后仍可选中");
-                var delta = actor.Heading - moveHeading;
-                CheckEntityTest(run, Math.Abs(Math.Atan2(Math.Sin(delta), Math.Cos(delta))) < 0.02,
-                    "ActorMove 的朝向生效");
+                CheckEntityTest(run, AngleBetween(actor.Heading, moveHeading) < 0.02, "ActorMove 的朝向生效");
                 LogEntityTest(run, FormattableString.Invariant($"ActorMove 在 {run.Scheduler.ElapsedSeconds - moveStartedAt:0.000} 秒后到达；接下来读条，预兆延迟 0.5 秒。"));
                 actor.Cast(EntityTestActionId, omenDelay: 0.5f);
                 CheckEntityTest(run, actor.Entity.CastingActionId == EntityTestActionId, "原生 ActorCast 写入读条状态");

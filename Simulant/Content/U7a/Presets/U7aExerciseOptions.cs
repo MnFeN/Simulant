@@ -31,13 +31,13 @@ namespace Simulant.Content.U7a.Presets
     internal static class U7aPartyPositions
     {
         // MT、ST、H1、H2、D1、D2、D3、D4 的正八方站位。
-        private static readonly ExerciseDirection[] EightWayDirections =
+        private static readonly ExerciseDirection[] PartyDir8s =
         {
             ExerciseDirection.N, ExerciseDirection.E, ExerciseDirection.W, ExerciseDirection.S,
             ExerciseDirection.SW, ExerciseDirection.SE, ExerciseDirection.NW, ExerciseDirection.NE
         };
 
-        internal static ExerciseDirection EightWayDirection(int slot) => EightWayDirections[slot];
+        internal static int PartyDir8(int slot) => (int)PartyDir8s[slot];
     }
 
     internal static class U7aExerciseOptions

@@ -12,6 +12,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U7a.Presets
 {
@@ -77,7 +78,7 @@ namespace Simulant.Content.U7a.Presets
         [SimOption] public LightRampantAssignment Assignment { get; set; }
         protected override double OpeningLeadIn => 1.19;
 
-        private float InitialBossHeading => Heading(Center - _initialBossPosition);
+        private float InitialBossHeading => (float)_initialBossPosition.HeadingTo(Center);
 
         public P23光之失控() : base(8, 9707)
         {
@@ -133,9 +134,9 @@ namespace Simulant.Content.U7a.Presets
         private const float ArenaLimit = 19.95f;
         // 半径六米时离线核算的容差，最近的非邻边仍比最长的邻边多约 0.15 米。
         private const float OpeningRadialTolerance = 1.05f;
-        private const double OpeningAngularTolerance = 6.2 * Math.PI / 180;
+        private static readonly double OpeningAngularTolerance = 6.2.Deg();
         internal static readonly int[] PartySlots = Enumerable.Range(0, 8).ToArray();
-        private static readonly int[] GreyNineInitDir16 = PartySlots.Select(slot => 2 * (int)U7aPartyPositions.EightWayDirection(slot)).ToArray();
+        private static readonly int[] GreyNineInitDir16 = PartySlots.Select(slot => 2 * U7aPartyPositions.PartyDir8(slot)).ToArray();
         private static readonly int[] MmwInitDir16 = { 3, 1, 15, 13, 5, 7, 9, 11 };
         private static readonly int[] GreyNineChainPrio = { 0, 7, 1, 5, 3, 4, 2, 6 };
         private static readonly int[] MmwChainPrio = { 0, 1, 2, 3, 7, 6, 5, 4 };
@@ -148,13 +149,12 @@ namespace Simulant.Content.U7a.Presets
             new Vector2(-8, 0), new Vector2(-5, -6), new Vector2(1.33f, -8),
             new Vector2(7.66f, -10), new Vector2(14, -12)
         };
-        private int[] _initialDirections;
+        private int[] _initialDir16;
         private int[] _chainPriority;
         private int[] _hammerPriority;
         private int[] _towerOrder;
         private readonly int[] _sides = new int[8];
         private int _rotationSteps;
-        private Matrix3x2 _rotation;
 
         internal int[] Baits { get; private set; }
         internal int[] Chain { get; private set; }
@@ -167,9 +167,8 @@ namespace Simulant.Content.U7a.Presets
         internal void AssignPositions(Random random, LightRampantStrategy strategy = LightRampantStrategy.GreyNine)
         {
             var mmw = strategy == LightRampantStrategy.Mmw;
-            _initialDirections = mmw ? MmwInitDir16 : GreyNineInitDir16;
+            _initialDir16 = mmw ? MmwInitDir16 : GreyNineInitDir16;
             _rotationSteps = mmw ? 1 : 0;
-            _rotation = Matrix3x2.CreateRotation(-_rotationSteps * (float)Math.PI / 3);
             _chainPriority = mmw ? MmwChainPrio : GreyNineChainPrio;
             _hammerPriority = mmw ? MmwHammerPriority : GreyNineHammerPrio;
             _towerOrder = mmw ? MmwTowerOrder : GreyNineTowerOrder;
@@ -181,12 +180,8 @@ namespace Simulant.Content.U7a.Presets
         {
             var positions = PartySlots.Select(slot => snapshot.Get(slot).Position).ToArray();
             // 从攻略首位的扇区边界开始按实际角度顺时针排八人，首尾也是相邻的一对。
-            var startHeading = Math.PI + (_initialDirections[_chainPriority[0]] + 1) * Math.PI / 8;
-            var order = PartySlots.OrderBy(slot =>
-            {
-                var offset = positions[slot] - center;
-                return (startHeading - Math.Atan2(offset.X, offset.Y) + 2 * Math.PI) % (2 * Math.PI);
-            }).ToArray();
+            var startHeading = (_initialDir16[_chainPriority[0]] + 1).Dir16ToRad();
+            var order = PartySlots.OrderBy(slot => Mod(startHeading - center.HeadingTo(positions[slot]), π2)).ToArray();
 
             var error = FindOpeningError(order, positions);
             if (error.HasValue)
@@ -244,21 +239,18 @@ namespace Simulant.Content.U7a.Presets
 
         private static int ChainSide(int index) => (index & 1) ^ 1;
 
-        private double OpeningHeading(int slot) => Math.PI + _initialDirections[slot] * Math.PI / 8;
-
-        internal Vector2 InitialOffset(int slot) => Direction(OpeningHeading(slot)) * DefaultOpeningRadius;
+        internal Vector2 InitialOffset(int slot) => PolarDir16(DefaultOpeningRadius, _initialDir16[slot]);
 
         internal SimPosition OpeningArea(Vector2 center, int slot, float radius)
         {
             var radial = OpeningRadialTolerance * Math.Min(1, radius / DefaultOpeningRadius);
-            return SimPosition.AnnularSector(center, radius, OpeningHeading(slot), radial, OpeningAngularTolerance);
+            return SimPosition.AnnularSector(center, radius, _initialDir16[slot].Dir16ToRad(), radial, OpeningAngularTolerance);
         }
 
         internal (double Degrees, float Metres)? CheckSelfOpening(Vector2 center, Vector2 position, int slot, float radius)
         {
-            var offset = position - center;
-            var degrees = Math.Abs(Math.IEEERemainder(Math.Atan2(offset.X, offset.Y) - OpeningHeading(slot), 2 * Math.PI)) * 180 / Math.PI;
-            var metres = offset.Length() - radius;
+            var degrees = AngleBetween(_initialDir16[slot].Dir16ToRad(), center.HeadingTo(position)).ToDeg();
+            var metres = Distance(center, position) - radius;
             if (degrees > 22.5 || Math.Abs(metres) > PositionTolerance)
                 return (degrees, metres);
             return null;
@@ -293,9 +285,7 @@ namespace Simulant.Content.U7a.Presets
             return null;
         }
 
-        private static double TowerHeading(int index) => Math.PI + index * Math.PI / 3;
-
-        internal static Vector2 TowerOffset(int index) => Direction(TowerHeading(index)) * OuterTowerRadius;
+        internal static Vector2 TowerOffset(int dir6) => PolarDir6(OuterTowerRadius, dir6);
 
         private int TowerSide(int tower) => ChainSide(_towerOrder[tower]);
 
@@ -311,15 +301,15 @@ namespace Simulant.Content.U7a.Presets
 
         internal SimPosition OuterTowerArea(Vector2 center, int tower)
         {
-            var heading = TowerHeading(tower);
+            var heading = tower.Dir6ToRad();
             var stack = StackOffset(TowerSide(tower));
-            var turn = Math.Sign(Math.IEEERemainder(Math.Atan2(stack.X, stack.Y) - heading, 2 * Math.PI));
+            var turn = Math.Sign(heading.RelAngleTo(stack.Heading()));
             // 沿场心半径 15.5 至 16 米的圆弧，朝分摊方向偏 12°，留 ±1.5° 容差。
-            return SimPosition.AnnularSector(center, OuterTowerRadius - 0.25f, heading + turn * 12 * Math.PI / 180,
-                0.25f, 1.5 * Math.PI / 180);
+            return SimPosition.AnnularSector(center, OuterTowerRadius - 0.25f, heading + turn * 12.Deg(),
+                0.25f, 1.5.Deg());
         }
 
-        internal Vector2 Rotate(Vector2 offset) => Vector2.Transform(offset, _rotation);
+        internal Vector2 Rotate(Vector2 offset) => offset.RotateDir(_rotationSteps, 6);
 
         internal Vector2 HammerOffset(int side, int wave) => Rotate(Trail[wave] * (side == 0 ? 1 : -1));
         private Vector2 StackOffset(int side) => Rotate(new Vector2(side == 0 ? -18 : 18,
@@ -336,16 +326,15 @@ namespace Simulant.Content.U7a.Presets
             // 以东南侧为模板，在场边与光球的夹角略往内取圆心，向场内开 0–2 米的扇形。
             // 扇形离场心最多约 19.85 米，离第二波光球至少约 11.12 米。
             var origin = center + Rotate(new Vector2(lateral * 19.8f, depth * 1.4f));
-            var heading = (south ? 0 : Math.PI) - lateral * depth * Math.PI / 6 + _rotationSteps * Math.PI / 3;
-            return SimPosition.AnnularSector(origin, 1, heading, 1, Math.PI / 12);
+            var dir12 = (south ? 6 : 0) - lateral * depth + 2 * _rotationSteps;
+            return SimPosition.AnnularSector(origin, 1, dir12.Dir12ToRad(), 1, π / 12);
         }
 
         internal static SimPosition ArenaArea(Vector2 center, Vector2 position, float tolerance = PositionTolerance)
         {
-            var offset = position - center;
             var limit = ArenaLimit - tolerance;
-            if (offset.LengthSquared() > limit * limit)
-                position = center + Vector2.Normalize(offset) * limit;
+            if (Vector2.DistanceSquared(center, position) > limit * limit)
+                position = center + Polar(limit, center.HeadingTo(position));
             return SimPosition.Ellipse(position, tolerance);
         }
 
@@ -358,11 +347,10 @@ namespace Simulant.Content.U7a.Presets
             var waypoint = start;
             var bestDistance = float.PositiveInfinity;
             foreach (var circle in circles)
-                for (var direction = 0; direction < 16; direction++)
+                for (var dir16 = 8; dir16 < 8 + 16; dir16++)
                 {
-                    var heading = Direction(direction * Math.PI / 8);
-                    Consider(circle.Center + heading * (circle.Radius + 1));
-                    Consider(circle.Center + heading * (circle.Radius + 3));
+                    Consider(circle.Center + PolarDir16(circle.Radius + 1, dir16));
+                    Consider(circle.Center + PolarDir16(circle.Radius + 3, dir16));
                 }
             if (bestDistance < float.PositiveInfinity)
                 return waypoint;
@@ -389,7 +377,7 @@ namespace Simulant.Content.U7a.Presets
 
             void Consider(Vector2 point)
             {
-                var distance = Vector2.Distance(start, point) + Vector2.Distance(point, destination);
+                var distance = Distance(start, point) + Distance(point, destination);
                 if (distance >= bestDistance || point.LengthSquared() > ArenaLimit * ArenaLimit ||
                     !Clear(start, point, allowExit: true) || !Clear(point, destination, allowExit: false))
                     return;
@@ -460,8 +448,8 @@ namespace Simulant.Content.U7a.Presets
                 timeline.At(time, () => AttackTopEnmity(ActionId.攻撃_冰巫女), "冰巫女普攻");
             timeline.At(0, () =>
             {
-                Shiva.ActorMove(Shiva.Pos3D, (float)Math.PI, 90);
-                CastFrom(Shiva, ActionId.光之失控, 4.7f, (float)Math.PI);
+                Shiva.ActorMove(Shiva.Pos3D, πf, 90);
+                CastFrom(Shiva, ActionId.光之失控, 4.7f, πf);
                 Voice(Shiva, 8205524);
                 var radius = Shiva.Entity.HitboxRadius;
                 _openingRadius = radius >= 1.5f && !float.IsInfinity(radius) ? radius : DefaultOpeningRadius;
@@ -858,10 +846,7 @@ namespace Simulant.Content.U7a.Presets
         }
 
         private static Vector2 BanishOffset(int slot, bool spread)
-        {
-            var direction = (int)U7aPartyPositions.EightWayDirection(slot);
-            return Direction(Math.PI + direction * Math.PI / 4) * (spread ? 9.5f : 8);
-        }
+            => PolarDir8(spread ? 9.5f : 8, U7aPartyPositions.PartyDir8(slot));
 
         private void MoveForBanish(double arrive, double hold)
         {

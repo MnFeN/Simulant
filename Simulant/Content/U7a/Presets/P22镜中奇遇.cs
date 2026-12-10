@@ -12,7 +12,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System;
-using static Simulant.Utils.Maths.Angles;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U7a.Presets
 {
@@ -32,7 +32,7 @@ namespace Simulant.Content.U7a.Presets
 
         public override PhaseData Phase => Scene.P2;
         protected override void PrepareBosses(Action<SimActor> ready)
-            => Eden.PrepareIceMaiden(Center, _layout.OpeningHeading, lightForm: true, ready: ready);
+            => Eden.PrepareIceMaiden(Center, (float)_layout.OpeningDir8.Dir8ToRad(), lightForm: true, ready: ready);
 
         public override string Name => "P2-2 镜中奇遇";
         public override string Author => "阿洛";
@@ -84,7 +84,7 @@ namespace Simulant.Content.U7a.Presets
 
         private MirrorLayout _layout;
 
-        private static uint MapSlot(int direction) => (uint)((8 - direction) % 8 + 1);
+        private static uint MapEffectSlot(int dir8) => (uint)(Mod(-dir8, 8) + 1);
 
         protected override void PrepareAdditionalActors(Action ready)
         {
@@ -93,8 +93,9 @@ namespace Simulant.Content.U7a.Presets
             for (var i = 0; i < directions.Length; i++)
             {
                 var index = i;
-                var position = MirrorLayout.MirrorPosition(directions[i]);
-                SpawnMechanicActor(17825, 9317, 476, 0xA5743C, position, Heading(Center - position), actor =>
+                var dir8 = directions[i];
+                var position = MirrorLayout.MirrorPosition(dir8);
+                SpawnMechanicActor(17825, 9317, 476, 0xA5743C, position, (float)(dir8 + 4).Dir8ToRad(), actor =>
                 {
                     _mirrors[index] = actor;
                     actorReady();
@@ -132,8 +133,8 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(17.107, () =>
             {
                 IceMaidenActions.Kick(this, Shiva, ActionId.镰形回旋踢, IceMaidenActions.KickDonut);
-                Map(MapSlot(_layout.NearRed), 0x800, 1);
-                Map(MapSlot(_layout.FarRed), 0x800, 1);
+                Map(MapEffectSlot(_layout.NearRed), 0x800, 1);
+                Map(MapEffectSlot(_layout.FarRed), 0x800, 1);
             }, "首领月环及红镜蓄力");
             timeline.At(17.237, () =>
             {
@@ -146,7 +147,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(18.476, () => Shiva.ActorControl(ActorControlCategory.SetModelAttributes, 252), "恢复首领模型属性");
             timeline.At(19.180, () =>
             {
-                Map(MapSlot(_layout.White), 8, 4);
+                Map(MapEffectSlot(_layout.White), 8, 4);
                 Eden.EntityManager.SetEnemyListVisibility(_mirrors[0], false);
             }, "白镜退场");
             timeline.At(19.21, MoveToRedMirrors, "远程转镜，MT 第二次拉怪");
@@ -160,8 +161,8 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(RedHold, () => Shiva.FollowTopEnmity = EnmityFollowMode.Disabled, "红镜站位结束，首领停止追仇");
             timeline.At(29.224, () =>
             {
-                Map(MapSlot(_layout.NearRed), 8, 4);
-                Map(MapSlot(_layout.FarRed), 8, 4);
+                Map(MapEffectSlot(_layout.NearRed), 8, 4);
+                Map(MapEffectSlot(_layout.FarRed), 8, 4);
                 Eden.EntityManager.SetEnemyListVisibility(_mirrors[1], false);
                 Eden.EntityManager.SetEnemyListVisibility(_mirrors[2], false);
             }, "红镜退场");
@@ -176,9 +177,9 @@ namespace Simulant.Content.U7a.Presets
 
         private void ShowMirrors()
         {
-            Map(MapSlot(_layout.NearRed), 0x200, 0x100);
-            Map(MapSlot(_layout.FarRed), 0x200, 0x100);
-            Map(MapSlot(_layout.White), 2, 1);
+            Map(MapEffectSlot(_layout.NearRed), 0x200, 0x100);
+            Map(MapEffectSlot(_layout.FarRed), 0x200, 0x100);
+            Map(MapEffectSlot(_layout.White), 2, 1);
             foreach (var mirror in _mirrors)
                 Eden.EntityManager.SetEnemyListVisibility(mirror, true);
 
@@ -280,7 +281,7 @@ namespace Simulant.Content.U7a.Presets
         private const float FarSpreadRadius = 18.9f;
         private static Vector2 Center => Scene.Center;
         private static readonly Vector2 FarHealerAwayOffset = new Vector2(-7.5f, 6);
-        private static readonly Vector2 FarDpsSpreadOffset = Direction(Deg(11.5)) * FarSpreadRadius;
+        private static readonly Vector2 FarDpsSpreadOffset = Polar(FarSpreadRadius, 11.5.Deg());
         private static readonly Vector2[] FarSpreadOffsets =
         {
             FarHealerAwayOffset,
@@ -307,11 +308,11 @@ namespace Simulant.Content.U7a.Presets
         internal int NearRed { get; }
         internal int FarRed { get; }
         internal bool Spread { get; }
-        internal float OpeningHeading { get; }
+        internal int OpeningDir8 { get; }
         internal SimPosition OpeningParty(int slot) => slot == 0
             ? SimPosition.Ellipse(Center, 1)
-            : SimPosition.Ellipse(Center + Direction(OpeningHeading) * 5, 3);
-        internal SimPosition FirstPull => SimPosition.Ellipse(Center - Direction(MirrorHeading(White)) * 16.3f, 0.12f);
+            : SimPosition.Ellipse(Center + PolarDir8(5, OpeningDir8), 3);
+        internal SimPosition FirstPull => SimPosition.Ellipse(Center - PolarDir8(16.3f, White), 0.12f);
 
         internal MirrorLayout(Random random, ExerciseDirection white, RedMirrorAssignment assignment)
             : this((int)white.ResolveRandom(random), RedMidpointOffset(random.Next(6)), assignment,
@@ -323,56 +324,46 @@ namespace Simulant.Content.U7a.Presets
         {
             White = white;
             Spread = spread;
-            OpeningHeading = (float)MirrorHeading(opening);
+            OpeningDir8 = opening;
             var midpoint = (White + redMidpointOffset) % 8;
-            var left = (midpoint + 1) % 8;
-            var right = (midpoint + 7) % 8;
-            var leftDistance = ArcDistance(White, left);
-            var rightDistance = ArcDistance(White, right);
+            var left = Mod(midpoint + 1, 8);
+            var right = Mod(midpoint - 1, 8);
+            var symmetric = redMidpointOffset == 0 || redMidpointOffset == 4;
 
             // 正反两种对称镜型对应相反的原地顺逆方向。
             var rangedLeft = assignment == RedMirrorAssignment.RangedLeft ||
-                (assignment == RedMirrorAssignment.Clockwise && midpoint != White) ||
-                (assignment == RedMirrorAssignment.Counterclockwise && midpoint == White);
-            var farGoesLeft = leftDistance == rightDistance ? rangedLeft : leftDistance < rightDistance;
+                (assignment == RedMirrorAssignment.Clockwise && redMidpointOffset == 4) ||
+                (assignment == RedMirrorAssignment.Counterclockwise && redMidpointOffset == 0);
+            var farGoesLeft = symmetric ? rangedLeft : redMidpointOffset > 4;
             FarRed = farGoesLeft ? left : right;
             NearRed = farGoesLeft ? right : left;
-            _redOffsets = (NearRed - FarRed + 8) % 8 == 6 ? RedOffsetsNearClockwise : RedOffsetsNearCounterclockwise;
+            _redOffsets = farGoesLeft ? RedOffsetsNearClockwise : RedOffsetsNearCounterclockwise;
         }
 
-        internal static Vector2 MirrorPosition(int direction) => Center + Direction(MirrorHeading(direction)) * 20;
+        internal static Vector2 MirrorPosition(int dir8) => Center + PolarDir8(20, dir8);
 
         internal SimPosition BossBait(int slot, Vector2 boss)
-        {
-            var outward = boss - MirrorPosition(White);
-            return Bait(boss, Math.Atan2(outward.X, outward.Y), WhiteOffsets[slot].Angle, 2);
-        }
+            => Bait(boss, boss.HeadingTo(MirrorPosition(White)), WhiteOffsets[slot].Angle, 2);
 
         internal SimPosition WhiteBait(int slot)
         {
             var (angle, tolerance) = WhiteOffsets[slot];
-            return Bait(MirrorPosition(White), MirrorHeading(White) + Math.PI, angle, tolerance);
+            return Bait(MirrorPosition(White), White.Dir8ToRad(), angle, tolerance);
         }
 
         internal SimPosition RedBait(int slot)
         {
             var mirror = IsNear(slot) ? NearRed : FarRed;
             var (angle, tolerance) = _redOffsets[slot];
-            return Bait(MirrorPosition(mirror), MirrorHeading(mirror) + Math.PI, angle, tolerance);
+            return Bait(MirrorPosition(mirror), mirror.Dir8ToRad(), angle, tolerance);
         }
 
         internal SimPosition SecondPull
-        {
-            get
-            {
-                var heading = MirrorHeading(NearRed);
-                return SimPosition.Ellipse(Center + Direction(heading) * 16 + Direction(heading - Math.PI / 2) * 6, 1);
-            }
-        }
+            => SimPosition.Ellipse(Center + PolarDir8(16, NearRed) + PolarDir8(6, NearRed - 2), 1);
 
         internal SimPosition SecondPullTurnPoint(Vector2 boss, SimPosition tankBait)
         {
-            var right = Direction(MirrorHeading(NearRed) - Math.PI / 2);
+            var right = PolarDir8(1, NearRed - 2);
             var bossSide = Vector2.Dot(boss - Center, right);
             var tankSide = Vector2.Dot(tankBait.Midpoint() - Center, right);
             return Math.Abs(bossSide) > SimMovementController.NetworkArrivalTolerance && bossSide * tankSide < 0
@@ -398,31 +389,28 @@ namespace Simulant.Content.U7a.Presets
 
         private Func<int, SimPosition> NearBanishStack(Vector2 boss)
         {
-            var offset = boss - Center;
-            var distance = offset.Length();
-            var heading = distance > 0.01f ? Math.Atan2(offset.X, offset.Y) : MirrorHeading(NearRed);
-            var midpoint = Center + Direction(heading) * (Math.Min(distance, 16.5f) - 2.9f);
-            var lateral = Direction(heading + Math.PI / 2) * 3;
+            var distance = Distance(boss, Center);
+            var heading = distance > 0.01f ? Center.HeadingTo(boss) : NearRed.Dir8ToRad();
+            var midpoint = Center + Polar(Math.Min(distance, 16.5f) - 2.9f, heading);
+            var lateral = Polar(3, heading + π / 2);
             return slot => SimPosition.Ellipse(midpoint + ((slot & 1) == 0 ? lateral : -lateral), 0.2f);
         }
 
         private Vector2 FarBanishSpreadCenter(int slot)
         {
             // H2 沿远红镜方向留在场内，H1 偏离近红镜。D3、D4 站远红镜两侧。
-            var mirrorHeading = MirrorHeading(FarRed);
             var spreadOffset = FarSpreadOffsets[slot < 4 ? slot - 2 : slot - 4];
-            var sideHeading = slot < 4 ? MirrorHeading(NearRed) : mirrorHeading + Math.PI / 2;
-            return Center + Direction(mirrorHeading) * spreadOffset.Y + Direction(sideHeading) * spreadOffset.X;
+            var sideDir8 = slot < 4 ? NearRed : FarRed + 2;
+            return Center + PolarDir8(spreadOffset.Y, FarRed) + PolarDir8(spreadOffset.X, sideDir8);
         }
 
         private Func<int, SimPosition> NearBanishSpread(Vector2 boss, float hitboxRadius)
         {
             const float safeRadius = 20 - NearSpreadTolerance - 0.05f;
             const float farGap = 5 + NearSpreadTolerance + FarSpreadTolerance + 0.05f;
-            var heading = MirrorHeading(NearRed);
-            var forward = Direction(heading);
-            var left = Direction(heading + Math.PI / 2);
-            var towardFar = Direction(MirrorHeading(FarRed));
+            var forward = PolarDir8(1, NearRed);
+            var left = PolarDir8(1, NearRed + 2);
+            var towardFar = PolarDir8(1, FarRed);
             var offset = boss - Center;
 
             // 四个对角点以目标圈为基准，间距不足时扩大方形，给两边各两米容差。
@@ -474,13 +462,10 @@ namespace Simulant.Content.U7a.Presets
             return Math.Min(limit, farOffset.Y - horizontalGap - halfSpacing);
         }
 
-        private static SimPosition Bait(Vector2 source, double axis, int angle, int tolerance)
-            => SimPosition.AnnularSector(source, 3.3f, axis + Deg(angle), 0.2f, Deg(tolerance));
+        private static SimPosition Bait(Vector2 source, double northHeading, int angle, int tolerance)
+            => SimPosition.AnnularSector(source, 3.3f, angle.Deg().ToWorldHeading(northHeading), 0.2f, tolerance.Deg());
 
         private static bool IsNear(int slot) => slot < 2 || (slot >= 4 && slot < 6);
         private static int RedMidpointOffset(int index) => index == 0 ? 0 : index + 1;
-        private static int ArcDistance(int a, int b) => Math.Min((a - b + 8) % 8, (b - a + 8) % 8);
-        private static double MirrorHeading(int direction) => Math.PI + direction * Math.PI / 4;
-        private static Vector2 Direction(double heading) => new Vector2((float)Math.Sin(heading), (float)Math.Cos(heading));
     }
 }

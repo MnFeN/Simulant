@@ -11,6 +11,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U7a.Presets
 {
@@ -112,9 +113,10 @@ namespace Simulant.Content.U7a.Presets
         {
             const double appearAt = 0.1;
             const double tetherAt = appearAt + 1.035;
-            var point = Center + Direction(Math.PI + (2 - wave) * Math.PI / 4) * 20;
+            var dir8 = 2 - wave;
+            var point = Center + PolarDir8(20, dir8);
             return new SimTimeline()
-                .At(0, () => clone.ActorSetPos(new Vector3(point, 0), Heading(Center - point)), "分身移至入场位置")
+                .At(0, () => clone.ActorSetPos(new Vector3(point, 0), (float)(dir8 + 4).Dir8ToRad()), "分身移至入场位置")
                 .At(appearAt, () =>
                 {
                     Play(clone, 7747);
@@ -207,7 +209,7 @@ namespace Simulant.Content.U7a.Presets
             var slot = _targets[wave];
             var player = Eden.Party[slot];
             _lockedPositions[wave] = player.JudgementPosition;
-            _chargeHeadings[wave] = Heading(_lockedPositions[wave] - actor.Pos);
+            _chargeHeadings[wave] = (float)actor.Pos.HeadingTo(_lockedPositions[wave]);
             actor.CancelTether();
             actor.ActorMove(actor.Pos3D, _chargeHeadings[wave], 0);
             actor.ExecuteActionEffect(ActionId.浮游拘束, player, _chargeHeadings[wave], null, 1, 2.1f);
@@ -233,7 +235,7 @@ namespace Simulant.Content.U7a.Presets
 
             var snapshot = PartySnapshot.Capture(Eden.Party);
             var nearest = Nearest(snapshot, position, 1, slot => slot != target)[0];
-            var heading = Heading(snapshot.Get(nearest).Position - position);
+            var heading = (float)position.HeadingTo(snapshot.Get(nearest).Position);
             var mechanic = HitArea("火线四人分摊", ActionArea.Cone(60, 90), position, heading, result =>
             {
                 var helper = Helper(0, position, heading);
@@ -252,7 +254,7 @@ namespace Simulant.Content.U7a.Presets
             var group = Group(wave);
             Run(Nearest(snapshot, position, 3, slot => slot != target).Select((slot, i) =>
             {
-                var heading = Heading(snapshot.Get(slot).Position - position);
+                var heading = (float)position.HeadingTo(snapshot.Get(slot).Position);
                 var cone = HitArea("雷线扇形", ActionArea.Cone(60, 120), position, heading, result =>
                 {
                     var helper = Helper(i + 1, position, heading);

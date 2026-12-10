@@ -12,6 +12,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U7b.Presets
 {
@@ -55,8 +56,8 @@ namespace Simulant.Content.U7b.Presets
 
         internal sealed class Round
         {
-            private static readonly int[] EdenDirections = { 0, 14, 4, 8, 6, 10, 2, 12 };
-            private static readonly int[] OmegaDirections = { 1, 15, 5, 11, 7, 9, 3, 13 };
+            private static readonly int[] EdenDirs16 = { 0, 14, 4, 8, 6, 10, 2, 12 };
+            private static readonly int[] OmegaDirs16 = { 1, 15, 5, 11, 7, 9, 3, 13 };
 
             private readonly U7bPreset _fight;
             private readonly double _offset;
@@ -78,7 +79,7 @@ namespace Simulant.Content.U7b.Presets
                 var secondHoly = AllSlots.Skip(2).Except(firstHoly).ToArray();
                 var flare = _opener;
                 var holy = 1 - _opener;
-                var tankSide = Vector2.Normalize(Direction(_spread, 0) + Direction(_spread, 1));
+                var tankSide = Vector2.Normalize(SpreadOffset(_spread, 0, 1) + SpreadOffset(_spread, 1, 1));
                 var tankStack = Center + tankSide * 11.5f;
                 var edge = Center + tankSide * 18.7f;
                 var crowd = Center - tankSide * 12.0f;
@@ -109,7 +110,7 @@ namespace Simulant.Content.U7b.Presets
                     for (var slot = 0; slot < 8; slot++)
                     {
                         // 相邻引导者相差 45 度，两人的取样区都必须避开对方半径 5 米的神圣。
-                        var point = slot < 2 ? tankStack : Center + Direction(_spread, slot) * (firstHoly.Contains(slot) ? 14.5f : 7.5f);
+                        var point = slot < 2 ? tankStack : Center + SpreadOffset(_spread, slot, firstHoly.Contains(slot) ? 14.5 : 7.5);
                         _fight.Move(slot, point, _offset + 8.88, _offset + 9.12, urgent: true);
                     }
                 }, "双坦集合，首轮神圣后退，另一组三人引导");
@@ -182,11 +183,11 @@ namespace Simulant.Content.U7b.Presets
                 return timeline;
             }
 
-            private static Vector2 Direction(OrchestraSpread spread, int slot)
-                => NorthVector(-(spread == OrchestraSpread.Eden ? EdenDirections : OmegaDirections)[slot] * Math.PI / 8);
+            private static Vector2 SpreadOffset(OrchestraSpread spread, int slot, double radius)
+                => PolarDir16(radius, (spread == OrchestraSpread.Eden ? EdenDirs16 : OmegaDirs16)[slot]);
 
             internal static Vector2 Position(OrchestraSpread spread, int slot)
-                => Center + Direction(spread, slot) * (slot < 2 ? 9 : 8.5f);
+                => Center + SpreadOffset(spread, slot, slot < 2 ? 9 : 8.5);
 
             private void ApplyMagicVulnerability(MechanicResult result, int source, float duration)
             {

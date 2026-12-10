@@ -1,6 +1,7 @@
 using Simulant.Game.FFCS.Client.Game.Character;
 using System;
 using System.Numerics;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Simulation.Runtime
 {
@@ -21,13 +22,15 @@ namespace Simulant.Simulation.Runtime
                 return false;
 
             var actor = state.Actor;
-            var offset = actor.Pos - _target.Pos;
+            var position = actor.Pos;
+            var targetPosition = _target.Pos;
             var radius = _target.Entity.HitboxRadius + 0.5f;
-            if (offset.Length() <= radius + SimMovementController.NetworkArrivalTolerance)
+            if (Distance(position, targetPosition) <= radius + SimMovementController.NetworkArrivalTolerance)
                 return false;
 
-            var destination = _target.Pos + Vector2.Normalize(offset) * radius;
-            var heading = (float)Math.Atan2(-offset.X, -offset.Y);
+            var angle = position.HeadingTo(targetPosition);
+            var destination = targetPosition - Polar(radius, angle);
+            var heading = (float)angle;
             CancelOwnCast(state);
             _movement.Stop(actor);
             SetSprintEffect(state, false);

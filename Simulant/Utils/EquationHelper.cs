@@ -2,7 +2,7 @@
 using System.Numerics;
 using static System.Math;
 
-namespace Simulant.Utils.Maths
+namespace Simulant.Utils
 {
     public static class EquationHelper
     {

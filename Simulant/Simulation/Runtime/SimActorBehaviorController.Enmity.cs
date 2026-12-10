@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Simulation.Runtime
 {
@@ -129,7 +130,7 @@ namespace Simulant.Simulation.Runtime
             {
                 var destination = position + direction * ((distance - stopDistance) / distance);
                 // 网络位置回修可能向后，首领面向仍由一仇的实际位置决定。
-                _movement.PursueEnmity(boss, destination, BossRunSpeed, (float)Math.Atan2(direction.X, direction.Y));
+                _movement.PursueEnmity(boss, destination, BossRunSpeed, (float)direction.Heading());
                 return;
             }
 
