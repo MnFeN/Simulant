@@ -34,12 +34,7 @@ namespace Simulant.Content.U7b.Presets
             "半场刀引导偏离超过 30° 时判定为错误，半场刀偏离及命中队员不中断机制，其他错误中断机制。";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            new ComboBoxOption<int>(nameof(PlayerSlot), "自己的职能", 1,
-                new Map<int>
-            {
-                [1] = "MT", [2] = "ST", [3] = "H1", [4] = "H2",
-                    [5] = "D1", [6] = "D2", [7] = "D3", [8] = "D4"
-            }),
+            RoleOption<Role8>(nameof(PlayerSlot)),
             new ComboBoxOption<ForsakenAssignment>(nameof(Assignment), "自己的点名", ForsakenAssignment.Random,
                 new Map<ForsakenAssignment>
             {
@@ -67,17 +62,6 @@ namespace Simulant.Content.U7b.Presets
         };
 
         private const StatusId TroubleStatus = StatusId.咏唱危机;
-        private static readonly string[] Roles =
-        {
-            "MT",
-            "ST",
-            "H1",
-            "H2",
-            "D1",
-            "D2",
-            "D3",
-            "D4"
-        };
         private Scene Arena => (Scene)CurrentScene;
         private SimActor[] Casters => Arena.ForsakenCasters;
         private readonly SimActor[] _helpers = new SimActor[10];
@@ -87,14 +71,14 @@ namespace Simulant.Content.U7b.Presets
         private readonly Vector2[] _cleaveOrigins = new Vector2[4];
         private readonly float[] _cleaveHeadings = new float[4];
         private readonly HashSet<int> _failedPlayers = new HashSet<int>();
-        private int _selfSlot;
+        private int SelfSlot => (int)PlayerSlot - 1;
         private int _mistakes;
         private int[] _jumpTargets;
         private double _origin;
         private bool _weatherChanged;
 
         [SimOption]
-        internal int PlayerSlot { get; set; }
+        internal Role8 PlayerSlot { get; set; }
 
         [SimOption]
         internal ForsakenAssignment Assignment { get; set; }
@@ -115,12 +99,10 @@ namespace Simulant.Content.U7b.Presets
             if (me == null || !me.IsAlive)
                 throw new InvalidOperationException("未找到自身玩家，无法准备遗弃末世。");
 
-            _selfSlot = PlayerSlot - 1;
-
-            if (_selfSlot < 0 || _selfSlot >= 8)
+            if (SelfSlot < 0 || SelfSlot >= 8)
                 throw new InvalidOperationException("遗弃末世的职能必须在 MT 至 D4 范围内。");
 
-            AssignPositions(Random, _selfSlot, Assignment, OptimizeMelee, HelpersByRole);
+            AssignPositions(Random, SelfSlot, Assignment, OptimizeMelee, HelpersByRole);
 
             for (var i = 0; i < 8; i++)
             {
@@ -130,9 +112,9 @@ namespace Simulant.Content.U7b.Presets
                 _triggered[i] = new List<int>();
             }
 
-            _host.LogSim($"[遗弃末世] 你的职能为 {Roles[_selfSlot]}，{(GroupA[_selfSlot] ? "A 组（1238）" : "B 组（4567）")}，初始{MarkerName(InitialMarkers[_selfSlot])}；假队员自行安排走位，在目标时间前到达。");
+            _host.LogSim($"[遗弃末世] 你的职能为 {Roles[SelfSlot]}，{(GroupA[SelfSlot] ? "A 组（1238）" : "B 组（4567）")}，初始{MarkerName(InitialMarkers[SelfSlot])}；假队员自行安排走位，在目标时间前到达。");
 
-            timeline.At(0, () => Arena.GeneratePartyMembers(_selfSlot + 1, PrepareEnemies), "准备遗弃末世小队");
+            timeline.At(0, () => Arena.GeneratePartyMembers((int)PlayerSlot, PrepareEnemies), "准备遗弃末世小队");
         }
 
         private void PrepareEnemies()
@@ -192,7 +174,7 @@ namespace Simulant.Content.U7b.Presets
         private void CompleteMechanic()
         {
             if (_mistakes == 0)
-                ShowResultMarker("m0489trg_a0c", _selfSlot);
+                ShowResultMarker("m0489trg_a0c", SelfSlot);
 
             _host.LogSim($"[遗弃末世] 八轮塔与四轮前后刀结束，记录 {_mistakes} 项失误，已标记 {_failedPlayers.Count} 名队员的个人失误；3 秒后回收。");
         }
@@ -228,7 +210,7 @@ namespace Simulant.Content.U7b.Presets
                 error.WithDetail("无层数踩塔：" + string.Join(" ", noStacks.Select(slot => Roles[slot])));
 
             Fail(error.WithAttribution(missing.Concat(error.Extra).Concat(noStacks),
-                noStacks.Contains(_selfSlot) ? "自身无层数时踩塔" : null));
+                noStacks.Contains(SelfSlot) ? "自身无层数时踩塔" : null));
         }
 
         private MechanicError DescribeMarkerFailure(int index, int source, ForsakenMarker marker, ActionArea area,
@@ -311,7 +293,7 @@ namespace Simulant.Content.U7b.Presets
                 ShowResultMarker("m0489trg_b0c", slot);
             }
 
-            return FormattableString.Invariant($"[遗弃末世] {Scheduler.ElapsedSeconds - _origin:0.000} 秒：") + error.Format(_selfSlot, slot => Roles[slot]);
+            return FormattableString.Invariant($"[遗弃末世] {Scheduler.ElapsedSeconds - _origin:0.000} 秒：") + error.Format(SelfSlot, slot => Roles[slot]);
         }
 
         private readonly double[] _lastMagicHit = Enumerable.Repeat(double.NegativeInfinity, 8).ToArray();
@@ -664,7 +646,7 @@ namespace Simulant.Content.U7b.Presets
         {
             for (var slot = 0; slot < 8; slot++)
             {
-                if (slot == _selfSlot)
+                if (slot == SelfSlot)
                     continue;
 
                 // 解法只提供安全目的地和时间约束，出发、绕路、滑步与近战贪刀均由角色决定。

@@ -19,7 +19,7 @@ namespace Simulant.Content.U7a.Presets
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            U7aExerciseOptions.Player(),
+            RoleOption<Role8>(nameof(PlayerSlot)),
             new CheckBoxOption(nameof(UseNativeClearEvent), "播放原生过场（测试）", false,
                 "开启防火墙后，按回放执行副本过本 Event。")
         };

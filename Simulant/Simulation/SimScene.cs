@@ -150,9 +150,6 @@ namespace Simulant.Simulation
             AutoRole.Asc(JobRole.MagicalRanged),
         };
 
-        /// <summary>取得默认小队配置使用的职业职能。</summary>
-        internal static JobRole RoleOf(Job job) => JobsByRole.FirstOrDefault(group => group.Value.Contains(job)).Key;
-
         private bool _preparingParty;
 
         /// <summary>按职能顺序准备网络玩家，全部就绪后在调度线程继续；自己只借用，不重复生成。</summary>
@@ -218,7 +215,7 @@ namespace Simulant.Simulation
             }
 
             var partyJobs = jobs.Select(job => job ?? myJob).ToArray();
-            var partyNames = partyJobs.Select((job, slot) => SimPartyNames.Get(slot + 1, job)).ToArray();
+            var partyNames = partyJobs.Select((job, slot) => SimPartyNames.Get(slot + 1, job, partyJobs.Length)).ToArray();
             var position = myself.Pos3D;
             var heading = myself.Heading;
             var members = new SimActor[jobs.Count];

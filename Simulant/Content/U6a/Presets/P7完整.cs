@@ -21,7 +21,7 @@ namespace Simulant.Content.U6a.Presets
         public override string Description => "从异史终结开始，连续练习百京核爆剑、死亡轮回剑、十亿核爆剑及八组三剑一体。";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            PlayerOption(),
+            RoleOption<Role8>(nameof(PlayerSlot)),
             P71百京核爆剑.FireStrategyOption(),
             P72死亡轮回剑.TowerGroupsOption(),
             BaitOrderOption(),

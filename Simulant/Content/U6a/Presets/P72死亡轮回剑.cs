@@ -20,7 +20,7 @@ namespace Simulant.Content.U6a.Presets
         public override string Description => "练习钢铁或月环中进入三塔，保持站位分摊连击，之后接两次三剑一体。";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            PlayerOption(),
+            RoleOption<Role8>(nameof(PlayerSlot)),
             TowerGroupsOption(),
             new ComboBoxOption<int>(nameof(TowerOccurrence), "死亡轮回剑轮次", 1,
                 new Map<int>

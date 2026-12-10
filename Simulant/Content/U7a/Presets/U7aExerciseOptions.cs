@@ -1,13 +1,7 @@
-using Simulant.Simulation;
 using Simulant.Simulation.Options;
 
 namespace Simulant.Content.U7a.Presets
 {
-    internal enum ExerciseRole
-    {
-        MT = 1, ST, H1, H2, D1, D2, D3, D4
-    }
-
     internal enum ExerciseDirection
     {
         [RandomEnum(N, NW, W, SW, S, SE, E, NE)]
@@ -21,11 +15,6 @@ namespace Simulant.Content.U7a.Presets
         Random,
         Clockwise,
         Counterclockwise
-    }
-
-    internal enum BaitTank
-    {
-        MT, ST
     }
 
     internal static class U7aPartyPositions
@@ -42,13 +31,6 @@ namespace Simulant.Content.U7a.Presets
 
     internal static class U7aExerciseOptions
     {
-        internal static ComboBoxOption<ExerciseRole> Player() => new ComboBoxOption<ExerciseRole>(
-            "PlayerSlot", "自身职能", ExerciseRole.MT, new Map<ExerciseRole>
-            {
-                [ExerciseRole.MT] = "MT", [ExerciseRole.ST] = "ST", [ExerciseRole.H1] = "H1", [ExerciseRole.H2] = "H2",
-                [ExerciseRole.D1] = "D1", [ExerciseRole.D2] = "D2", [ExerciseRole.D3] = "D3", [ExerciseRole.D4] = "D4"
-            });
-
         internal static ComboBoxOption<ExerciseDirection> Direction(string property, string label)
             => new ComboBoxOption<ExerciseDirection>(property, label, ExerciseDirection.Random, new Map<ExerciseDirection>
             {

@@ -17,7 +17,7 @@ namespace Simulant.Content.U7b.Presets
         public override string Name => "P5 完整阶段";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            PlayerOption(),
+            RoleOption<Role8>(nameof(PlayerSlot)),
             P52癫狂交响曲.SpreadOption(),
             P53三星.TowerOrderOption(),
             P53三星.IdleClockwiseOption(),

@@ -35,20 +35,6 @@ namespace Simulant.Content.U6a.Presets
         public override PhaseData Phase => Scene.P7;
         public override int Level => 90;
 
-        protected static ComboBoxOption<int> PlayerOption()
-            => new ComboBoxOption<int>(nameof(PlayerSlot), "自身职能", 0, new Map<int>
-            {
-                [0] = "按当前职业",
-                [1] = "MT",
-                [2] = "ST",
-                [3] = "H1",
-                [4] = "H2",
-                [5] = "D1",
-                [6] = "D2",
-                [7] = "D3",
-                [8] = "D4"
-            });
-
         protected static ComboBoxOption<TrinityOrder> BaitOrderOption()
             => new ComboBoxOption<TrinityOrder>(nameof(BaitOrder), "三剑一体接刀顺序",
                 TrinityOrder.MeleeRangedHealers, new Map<TrinityOrder>
@@ -60,12 +46,11 @@ namespace Simulant.Content.U6a.Presets
 
         internal static readonly Vector2 Center = new Vector2(100, 100);
         private static readonly Vector2 North = new Vector2(0, -1);
-        private static readonly string[] Roles = { "MT", "ST", "H1", "H2", "D1", "D2", "D3", "D4" };
         internal static readonly int[] Slots = Enumerable.Range(0, 8).ToArray();
         protected readonly 三剑一体 Trinity;
-        internal int PlayerIndex { get; private set; }
+        internal int PlayerIndex => (int)PlayerSlot - 1;
 
-        [SimOption] public int PlayerSlot { get; set; }
+        [SimOption] public Role8 PlayerSlot { get; set; }
         [SimOption] public TrinityOrder BaitOrder { get; set; }
 
         internal SimActor Boss => Arena.Thordan;
@@ -82,30 +67,7 @@ namespace Simulant.Content.U6a.Presets
 
         protected sealed override void BuildTimeline(SimTimeline timeline)
         {
-            var me = _host.EntityProvider.GetMyself();
-            if (me == null || !me.IsAlive)
-                throw new InvalidOperationException("未找到可参与绝龙诗 P7 练习的本机角色。");
-
-            var jobRole = SimScene.RoleOf(me.Job);
-            PlayerIndex = PlayerSlot != 0 ? PlayerSlot - 1 : DefaultSlot(jobRole);
-            timeline.At(0, () => Arena.GeneratePartyMembers(PlayerIndex + 1, PrepareEnemies), "准备绝龙诗 P7 小队");
-        }
-
-        private static int DefaultSlot(JobRole role)
-        {
-            switch (role)
-            {
-                case JobRole.Tank:
-                    return 0;
-                case JobRole.Healer:
-                    return 2;
-                case JobRole.PhysicalRanged:
-                    return 6;
-                case JobRole.MagicalRanged:
-                    return 7;
-                default:
-                    return 4;
-            }
+            timeline.At(0, () => Arena.GeneratePartyMembers((int)PlayerSlot, PrepareEnemies), "准备绝龙诗 P7 小队");
         }
 
         private void PrepareEnemies()

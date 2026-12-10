@@ -20,7 +20,7 @@ namespace Simulant.Content.U7b.Presets
         public override string Name => "P5-3 三星（三色塔）";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            PlayerOption(),
+            RoleOption<Role8>(nameof(PlayerSlot)),
             TowerOrderOption(),
             IdleClockwiseOption()
         };

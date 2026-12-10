@@ -19,7 +19,7 @@ namespace Simulant.Content.U7b.Presets
         public override string Name => "P5-5 遗弃末世（软狂暴）";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            PlayerOption()
+            RoleOption<Role8>(nameof(PlayerSlot))
         };
 
         protected override Vector2 InitialPartyPosition(int slot) => Center + new Vector2(0, -12);

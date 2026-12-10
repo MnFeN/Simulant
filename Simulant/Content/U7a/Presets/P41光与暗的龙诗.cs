@@ -67,7 +67,7 @@ namespace Simulant.Content.U7a.Presets
         public override string Description => "处理光之锁、双塔、近点扇形、碎灵一击、半场刀与分摊，再引导先远后近的真夜舞蹈。坦克可用 /e sim ac 无敌，或使用本职业无敌的快捷栏按键。";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            U7aExerciseOptions.Player(),
+            RoleOption<Role8>(nameof(PlayerSlot)),
             new ComboBoxOption<DarklitSolution>(nameof(Solution), "攻略解法", DarklitSolution.RopeTHMR, new Map<DarklitSolution>
             {
                 [DarklitSolution.RopeTHMR] = "国服翻绳（MT ST H1 H2 | D1-4）",

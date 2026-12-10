@@ -62,7 +62,7 @@ namespace Simulant.Content.U7a.Presets
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             new CheckBoxOption(nameof(GenerateSimulatedParty), "生成模拟队友", false),
-            U7aExerciseOptions.Player(),
+            RoleOption<Role8>(nameof(PlayerSlot)),
             new ComboBoxOption<CenterDir4>(
                 nameof(CenterDir4),
                 "地火安全点相对于中心的方向",
@@ -400,7 +400,7 @@ namespace Simulant.Content.U7a.Presets
             }
 
             private static bool UsesComplexRoute(int slot, int mainTank)
-                => slot != mainTank && slot + 1 >= (int)ExerciseRole.D1 && slot + 1 <= (int)ExerciseRole.D3;
+                => slot != mainTank && slot + 1 >= (int)Role8.D1 && slot + 1 <= (int)Role8.D3;
 
             private SimPosition SimplePosition(int leg, bool mainTank)
             {

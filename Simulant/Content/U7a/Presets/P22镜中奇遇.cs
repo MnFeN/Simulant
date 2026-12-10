@@ -41,7 +41,7 @@ namespace Simulant.Content.U7a.Presets
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            U7aExerciseOptions.Player(),
+            RoleOption<Role8>(nameof(PlayerSlot)),
             U7aExerciseOptions.Direction(nameof(BlueDirection), "白镜方位"),
             new ComboBoxOption<RedMirrorAssignment>(nameof(RedAssignment), "镜子对称时，第二次红镜子分配方式",
                 RedMirrorAssignment.RangedLeft, new Map<RedMirrorAssignment>

@@ -26,7 +26,7 @@ namespace Simulant.Content.U7a.Presets
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            U7aExerciseOptions.Player(),
+            RoleOption<Role8>(nameof(PlayerSlot)),
             new CheckBoxOption(nameof(EastWest), "东西分组", false,
                 "勾选时南北两侧各排一行，奇数线去 D（西），偶数线去 B（东）。默认东西两侧各排一列，奇数线去 A（北），偶数线去 C（南）。")
         };

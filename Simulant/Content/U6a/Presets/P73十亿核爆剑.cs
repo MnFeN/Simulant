@@ -21,7 +21,7 @@ namespace Simulant.Content.U6a.Presets
         public override string Description => "练习钢铁或月环与三轮距离衰减，之后接两次三剑一体。";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            PlayerOption(),
+            RoleOption<Role8>(nameof(PlayerSlot)),
             BaitOrderOption()
         };
 

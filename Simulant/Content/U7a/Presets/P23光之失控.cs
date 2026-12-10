@@ -49,7 +49,7 @@ namespace Simulant.Content.U7a.Presets
             "无连线两人分开放圈，连线六人踩塔。四人分摊并躲两轮光球，2 层光踩中央塔，再处理放逐和光之波动。";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            U7aExerciseOptions.Player(),
+            RoleOption<Role8>(nameof(PlayerSlot)),
             new ComboBoxOption<LightRampantStrategy>(nameof(Strategy), "光之暴走解法",
                 LightRampantStrategy.GreyNine, new Map<LightRampantStrategy>
                 {

@@ -69,7 +69,7 @@ namespace Simulant.Content.U7a.Presets
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            U7aExerciseOptions.Player(),
+            RoleOption<Role8>(nameof(PlayerSlot)),
             new ComboBoxOption<ParadiseTowerRule>(nameof(TowerRule), "踩塔分配方式", DefaultTowerRule, new Map<ParadiseTowerRule>
             {
                 [ParadiseTowerRule.FirstWing] = "按首翼（后、危险侧、安全侧）",
@@ -532,9 +532,9 @@ namespace Simulant.Content.U7a.Presets
 
             private static int[] PairStarts(ParadiseTowerGroups groups)
             {
-                const int healers = (int)ExerciseRole.H1 - 1;
-                const int melee = (int)ExerciseRole.D1 - 1;
-                const int ranged = (int)ExerciseRole.D3 - 1;
+                const int healers = (int)Role8.H1 - 1;
+                const int melee = (int)Role8.D1 - 1;
+                const int ranged = (int)Role8.D3 - 1;
                 switch (groups)
                 {
                     case ParadiseTowerGroups.H12D34D12:

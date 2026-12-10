@@ -38,7 +38,7 @@ namespace Simulant.Content.U7a.Presets
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            U7aExerciseOptions.Player(),
+            RoleOption<Role8>(nameof(PlayerSlot)),
             U7aExerciseOptions.Direction(nameof(Facing), "潘多拉朝向"),
             OrderOption()
         };

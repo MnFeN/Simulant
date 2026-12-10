@@ -21,7 +21,7 @@ namespace Simulant.Content.U6a.Presets
         public override string Description => "练习三向地火、钢铁月环、两次接刀。";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            PlayerOption(),
+            RoleOption<Role8>(nameof(PlayerSlot)),
             FireStrategyOption(),
             BaitOrderOption()
         };

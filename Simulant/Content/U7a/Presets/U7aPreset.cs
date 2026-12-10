@@ -30,7 +30,6 @@ namespace Simulant.Content.U7a.Presets
         protected const StatusId DamageDown = StatusId.伤害降低;
         protected const ushort SpiritTakerKnockbackRow = 173;
         protected static Vector2 Center => Scene.Center;
-        protected static readonly string[] Roles = { "MT", "ST", "H1", "H2", "D1", "D2", "D3", "D4" };
         internal readonly SimActor[] Helpers;
         internal override SimScene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
         internal Scene Eden => (Scene)CurrentScene;
@@ -53,7 +52,7 @@ namespace Simulant.Content.U7a.Presets
         private bool _complete;
 
         [SimOption(Optional = true)]
-        public ExerciseRole PlayerSlot { get; set; } = ExerciseRole.MT;
+        public Role8 PlayerSlot { get; set; } = Role8.MT;
 
         protected U7aPreset(int helperCount = 11, uint helperNameId = 0)
         {

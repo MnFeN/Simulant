@@ -18,7 +18,7 @@ namespace Simulant.Content.U7b.Presets
         public override string Name => "P5-4 混沌末世（地火）";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            PlayerOption(),
+            RoleOption<Role8>(nameof(PlayerSlot)),
             AuxiliaryLinesOption(),
             ExaflareOrderOption(nameof(LeftExaFlareOrder), "左上"),
             ExaflareOrderOption(nameof(RightExaFlareOrder), "右上"),

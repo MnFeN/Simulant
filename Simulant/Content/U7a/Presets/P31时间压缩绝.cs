@@ -41,7 +41,7 @@ namespace Simulant.Content.U7a.Presets
         public override string Description => "";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            U7aExerciseOptions.Player(),
+            RoleOption<Role8>(nameof(PlayerSlot)),
             new ComboBoxOption<RelativitySolution>(nameof(Solution), "攻略解法", RelativitySolution.CN, new Map<RelativitySolution>
             {
                 [RelativitySolution.CN] = "国服",

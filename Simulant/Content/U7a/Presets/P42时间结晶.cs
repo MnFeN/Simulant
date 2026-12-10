@@ -73,11 +73,7 @@ namespace Simulant.Content.U7a.Presets
             "蓝色固定土水冰暗分别标记 1、2、3、4，面朝南侧从左至右吃白圈。";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            new ComboBoxOption<int>(nameof(PlayerSlot), "自身职能", 1,
-                new Map<int>
-            {
-                [1] = "MT", [2] = "ST", [3] = "H1", [4] = "H2", [5] = "D1", [6] = "D2", [7] = "D3", [8] = "D4"
-            }),
+            RoleOption<Role8>(nameof(PlayerSlot)),
             new ComboBoxOption<CrystalSolution>(nameof(Solution), "解法", CrystalSolution.YAntiKnockback,
                 new Map<CrystalSolution>
             {
@@ -125,7 +121,7 @@ namespace Simulant.Content.U7a.Presets
         };
 
         [SimOption]
-        internal int PlayerSlot { get; set; }
+        internal Role8 PlayerSlot { get; set; }
 
         [SimOption]
         internal CrystalSolution Solution { get; set; }
@@ -145,7 +141,7 @@ namespace Simulant.Content.U7a.Presets
         [SimOption]
         internal bool FastOpening { get; set; }
 
-        private int Self => PlayerSlot - 1;
+        private int Self => (int)PlayerSlot - 1;
 
         internal override SimScene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
         private Scene Eden => (Scene)CurrentScene;
@@ -167,7 +163,7 @@ namespace Simulant.Content.U7a.Presets
             // 双读条参考回放里，希瓦和盖娅已用到 V、W，后续沙漏和龙头接着分配。
             Eden.EntityManager.StartEnemyListLettersAt('V');
             AssignPositions(Self, InitialDebuff, Wave, Purple, Random, RedPriority);
-            timeline.At(0, () => Eden.GeneratePartyMembers(PlayerSlot, PrepareActors), "准备时间结晶小队");
+            timeline.At(0, () => Eden.GeneratePartyMembers((int)PlayerSlot, PrepareActors), "准备时间结晶小队");
         }
 
         private void PrepareActors()
@@ -1174,17 +1170,6 @@ namespace Simulant.Content.U7a.Presets
         }
 
         private static Vector2 Center => Scene.Center;
-        internal static readonly string[] Roles =
-        {
-            "MT",
-            "ST",
-            "H1",
-            "H2",
-            "D1",
-            "D2",
-            "D3",
-            "D4"
-        };
         internal static readonly int[] LeftParty =
         {
             0,

@@ -22,7 +22,7 @@ namespace Simulant.Content.U7b.Presets
         public override string Name => "P5-2 癫狂交响曲";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            PlayerOption(),
+            RoleOption<Role8>(nameof(PlayerSlot)),
             SpreadOption(),
             new CheckBoxOption(nameof(SecondOrchestra), "练习第二次癫狂（MT 开无敌）", false)
         };

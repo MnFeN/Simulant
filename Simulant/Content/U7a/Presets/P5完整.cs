@@ -29,7 +29,7 @@ namespace Simulant.Content.U7a.Presets
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             new LabelOption("沿用各阶段模拟中的可用选项。"),
-            U7aExerciseOptions.Player(),
+            RoleOption<Role8>(nameof(PlayerSlot)),
             new CheckBoxOption(nameof(ClearEnding), "播放过本收尾", true,
                 "在失乐园演出中击败潘多拉。取消勾选时播放完整狂暴结算。")
         };

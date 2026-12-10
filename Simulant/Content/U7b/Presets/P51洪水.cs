@@ -18,7 +18,7 @@ namespace Simulant.Content.U7b.Presets
         public override string Name => "P5-1 洪水（四连水波）";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            PlayerOption()
+            RoleOption<Role8>(nameof(PlayerSlot))
         };
 
         public P51洪水() : base(7)

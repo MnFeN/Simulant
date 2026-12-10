@@ -1,3 +1,4 @@
+using Simulant.Simulation.Runtime;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -12,7 +13,6 @@ namespace Simulant.ACT
     {
         private const string VariableNamespace = "Triggernometry.Core.Variables.";
         private const string Changer = "Simulant";
-        private static readonly string[] Role8 = { "MT", "ST", "H1", "H2", "D1", "D2", "D3", "D4" };
 
         /// <summary>按 PartyListPanel 的字段和类型写入临时变量。</summary>
         // to-do: Triggernometry 增加自动设置所有变量的方法，直接指定小队顺序即可调用，不需手动构造
@@ -41,7 +41,7 @@ namespace Simulant.ACT
                 var jobRole = GetProperty(jobType, "Role");
                 var jobRows = jobs.Select(job => getJob.Invoke(null, new object[] { (int)job })).ToArray();
                 var jobNames = jobRows.Select(row => (string)jobName.GetValue(row)).ToArray();
-                var hasRoleSlots = ids.Length == 4 || ids.Length == Role8.Length;
+                var hasRoleSlots = ids.Length == 4 || ids.Length == 8;
                 var rolesPerGroup = ids.Length / 4;
                 var expectedRoles = Enumerable.Repeat("Tank", rolesPerGroup)
                     .Concat(Enumerable.Repeat("Healer", rolesPerGroup))
@@ -68,7 +68,7 @@ namespace Simulant.ACT
                     return result;
                 }
 
-                object MakeDictionary(string[] values)
+                object MakeDictionary(IReadOnlyList<string> values)
                 {
                     var result = newDict.Invoke(null);
                     for (var slot = 0; slot < hexIds.Length; slot++)
@@ -82,7 +82,7 @@ namespace Simulant.ACT
                 var scalars = new Dictionary<string, object>
                 {
                     ["myIdx"] = newScalar.Invoke(new object[] { myIndex.ToString(CultureInfo.InvariantCulture) }),
-                    ["myIdx_isG1"] = ids.Length == Role8.Length ? MakeFlag(myIndex % 2 == 1) : null,
+                    ["myIdx_isG1"] = ids.Length == 8 ? MakeFlag(myIndex % 2 == 1) : null,
                     ["myIdx_isTH"] = hasRoleSlots ? MakeFlag(isTankOrHealer) : null,
                     ["myIdx_isTM"] = hasRoleSlots ? MakeFlag(isTankOrMelee) : null,
                     ["partyIsStandard"] = MakeFlag(isStandard)
@@ -97,8 +97,8 @@ namespace Simulant.ACT
                 {
                     ["partyIdToName"] = MakeDictionary(names),
                     ["partyIdToJob"] = MakeDictionary(jobNames),
-                    ["partyIdToRole8"] = ids.Length == 8 ? MakeDictionary(Role8) : null,
-                    ["partyIdToRole８"] = ids.Length == 8 ? MakeDictionary(Role8.Select(ToFullWidth).ToArray()) : null
+                    ["partyIdToRole8"] = ids.Length == 8 ? MakeDictionary(SimPartyNames.Names8) : null,
+                    ["partyIdToRole８"] = ids.Length == 8 ? MakeDictionary(SimPartyNames.Names8.Select(ToFullWidth).ToArray()) : null
                 };
 
                 SetVariables(scalar, scalars);

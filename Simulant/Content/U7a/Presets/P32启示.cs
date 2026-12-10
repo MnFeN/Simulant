@@ -53,7 +53,7 @@ namespace Simulant.Content.U7a.Presets
         public override string Description => "从黑暗狂水点名开始，处理三轮四人分摊、碎灵一击、启示地火、八人分散及死刑击退。";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            U7aExerciseOptions.Player(),
+            RoleOption<Role8>(nameof(PlayerSlot)),
             new ComboBoxOption<ApocalypseSolution>(nameof(Solution), "分散与分摊的分组及优先级", ApocalypseSolution.SingleReverseD, new Map<ApocalypseSolution>
             {
                 [ApocalypseSolution.DoubleCN] = "双分组：H12 > T12 > D1-4（MMW）",
@@ -83,8 +83,7 @@ namespace Simulant.Content.U7a.Presets
                 [ApocalypseHalf.NorthToSouthwest] = "正北至西南为 MT 组（国/美服）",
                 [ApocalypseHalf.NortheastToWest] = "东北至正西为 MT 组（日服）"
             }),
-            new ComboBoxOption<BaitTank>(nameof(BaitTank), "死刑跳跃引导", BaitTank.MT,
-                new Map<BaitTank> { [BaitTank.MT] = "MT", [BaitTank.ST] = "ST" }),
+            RoleOption(nameof(BaitTank), "死刑跳跃引导", Role8.MT, Role8.ST),
             new ComboBoxOption<ApocalypseDebuff>(nameof(Initial), "初始点名", ApocalypseDebuff.Random, new Map<ApocalypseDebuff>
             {
                 [ApocalypseDebuff.Random] = "随机",
@@ -106,7 +105,7 @@ namespace Simulant.Content.U7a.Presets
         [SimOption] public bool SwapRangedSpread { get; set; }
         [SimOption] public ApocalypseReference HalfReference { get; set; }
         [SimOption] public ApocalypseHalf Half { get; set; }
-        [SimOption] public BaitTank BaitTank { get; set; }
+        [SimOption] public Role8 BaitTank { get; set; } = Role8.MT;
         [SimOption] public ApocalypseDebuff Initial { get; set; }
         [SimOption] public bool EqualGroups { get; set; }
         [SimOption] public ExerciseDirection StartDirection { get; set; }
@@ -346,7 +345,7 @@ namespace Simulant.Content.U7a.Presets
         internal int TwoDir8 => Mod(ThreeDir8 + Turn, 8);
 
         internal void AssignPositions(int self, ApocalypseDebuff debuff, ApocalypseSolution solution, ApocalypseReference reference, ApocalypseHalf half,
-            ExerciseDirection start, ExerciseTurn turn, Random random, float spiritTakerRadius, BaitTank tank = BaitTank.MT,
+            ExerciseDirection start, ExerciseTurn turn, Random random, float spiritTakerRadius, Role8 tank = Role8.MT,
             bool swapMeleeSpreadPositions = false, bool swapRangedSpreadPositions = false, bool equalGroups = true)
         {
             _spiritTakerRadius = spiritTakerRadius;
@@ -424,7 +423,7 @@ namespace Simulant.Content.U7a.Presets
                 : reference == ApocalypseReference.GroupSafe ? Mod(FirstLightDir8 + Turn, 4, halfStart)
                 : Mod(FirstLightDir8 + 2, 4, halfStart) - Turn;
             ThreeDir8 = Mod(dir8, 8);
-            TankSlot = (int)tank;
+            TankSlot = (int)tank - 1;
             TankDir8 = Mod(TwoDir8 + StackGroups[TankSlot] * 4, 8);
         }
 

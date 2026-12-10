@@ -30,7 +30,10 @@ namespace Simulant.Content.U7a.Presets
         public override string Author => "阿洛";
         public override DateTime LastUpdated => new DateTime(2026, 11, 26);
         public override string Description => "钢铁月环 + 扇形/冰花，击退后分摊放圈，处理背对、滑冰、双剑技。";
-        public override List<SimOptionBase> Options { get; } = new List<SimOptionBase> { U7aExerciseOptions.Player() };
+        public override List<SimOptionBase> Options { get; } = new List<SimOptionBase> 
+        { 
+            RoleOption<Role8>(nameof(PlayerSlot)) 
+        };
 
         private const double SouthernJumpAt = -1.367;
 

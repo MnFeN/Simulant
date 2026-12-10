@@ -33,12 +33,7 @@ namespace Simulant.Content.U6b.Presets
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            new ComboBoxOption<int>(nameof(PlayerSlot), "自己的职能", 1,
-                new Map<int>
-            {
-                [1] = "MT", [2] = "ST", [3] = "H1", [4] = "H2",
-                    [5] = "D1", [6] = "D2", [7] = "D3", [8] = "D4"
-            }),
+            RoleOption<Role8>(nameof(PlayerSlot)),
             new ComboBoxOption<ArrowOccurrence>(nameof(Occurrence), "第几次天箭", ArrowOccurrence.First,
                 new Map<ArrowOccurrence>
             {
@@ -55,7 +50,7 @@ namespace Simulant.Content.U6b.Presets
         };
 
         [SimOption]
-        internal int PlayerSlot { get; set; }
+        internal Role8 PlayerSlot { get; set; }
 
         [SimOption]
         internal ArrowMode ArrowMode { get; set; }
@@ -69,7 +64,7 @@ namespace Simulant.Content.U6b.Presets
         private int[] _beamOrder;
         private int _chargeTarget, _mistakes;
         private double _origin;
-        private int SelfSlot => PlayerSlot - 1;
+        private int SelfSlot => (int)PlayerSlot - 1;
 
         protected override void BuildTimeline(SimTimeline timeline)
         {
@@ -78,7 +73,7 @@ namespace Simulant.Content.U6b.Presets
 
             _mistakes = 0;
             _marked.Clear();
-            timeline.At(0, () => Arena.GeneratePartyMembers(PlayerSlot, PrepareActors), "生成天箭模拟小队");
+            timeline.At(0, () => Arena.GeneratePartyMembers((int)PlayerSlot, PrepareActors), "生成天箭模拟小队");
         }
 
         private void PrepareActors()
@@ -383,17 +378,6 @@ namespace Simulant.Content.U6b.Presets
             => Enumerable.Range(0, 8).Select(slot => snapshot.Get(slot).Position).ToArray();
 
         internal static readonly Vector2 Center = new Vector2(100, 100);
-        internal static readonly string[] Roles =
-        {
-            "MT",
-            "ST",
-            "H1",
-            "H2",
-            "D1",
-            "D2",
-            "D3",
-            "D4"
-        };
         // 从左上起，顺时针旋转；TH 最终到正点，DPS 最终留在斜点。
         private static readonly int[] Quadrants =
         {

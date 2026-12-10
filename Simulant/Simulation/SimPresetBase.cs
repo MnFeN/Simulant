@@ -1,6 +1,7 @@
 ﻿using Simulant.Core;
 using Simulant.Core.Environment;
 using Simulant.Simulation.Mechanics;
+using Simulant.Simulation.Options;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
 using System;
@@ -10,6 +11,18 @@ using System.Reflection;
 
 namespace Simulant.Simulation
 {
+    /// <summary>八人队的位置，数值对应从 1 开始的小队序号。</summary>
+    public enum Role8
+    {
+        MT = 1, ST, H1, H2, D1, D2, D3, D4
+    }
+
+    /// <summary>四人队的位置，数值对应从 1 开始的小队序号。</summary>
+    public enum Role4
+    {
+        T = 1, H, D1, D2
+    }
+
     /// <summary>练习的场地、选项和时间轴入口。每轮使用独立实例执行，界面实例保留选项。</summary>
     public abstract class SimPresetBase
     {
@@ -31,6 +44,22 @@ namespace Simulant.Simulation
 
         /// <summary> 全部 Option，包括纯 Label 这种仅用于显示 UI 的假 Option。</summary>
         public abstract List<SimOptionBase> Options { get; }
+
+        /// <summary>按零基小队下标取得八人队的职能简称。</summary>
+        internal static IReadOnlyList<string> Roles => SimPartyNames.Names8;
+
+        /// <summary>按职能顺序生成下拉选项，默认选中第一项。可指定本机制允许的位置，例如仅 MT、ST。</summary>
+        protected static ComboBoxOption<T> RoleOption<T>(string propertyName, string label = "自身职能", params T[] roles)
+            where T : struct, Enum
+        {
+            if (roles.Length == 0)
+                roles = (T[])Enum.GetValues(typeof(T));
+            var options = new Map<T>();
+            foreach (var role in roles)
+                options[role] = role.ToString();
+            return new ComboBoxOption<T>(propertyName, label, roles[0], options);
+        }
+
         /// <summary>开始模拟时应用到本机角色的等级。</summary>
         public abstract int Level { get; }
 
