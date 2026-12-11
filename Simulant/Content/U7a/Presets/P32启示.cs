@@ -168,6 +168,7 @@ namespace Simulant.Content.U7a.Presets
             }, _ => "延迟水分摊标记");
             timeline.At(8.05, () => scene.Oracle.Cast(ActionId.启示_读条, target: scene.Oracle), "启示读条");
             timeline.At(8.42, SpawnLights, "生成启示地火光点");
+            timeline.AtEach(Enumerable.Range(0, LightAnimationCount), LightAnimationAt, AnimateLights, _ => "启示光点步进演出");
             timeline.At(12.77, () => scene.PlayMapEffect(0x29, 0x20), "启示场地魔法阵");
             timeline.At(37.96, () => scene.PlayMapEffect(0x29, 8), "启示地火场地效果结束");
             timeline.At(14.17, () => scene.Oracle.Cast(ActionId.碎灵一击_读条, executeOnFinish: false), "碎灵一击读条");
@@ -286,7 +287,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 var dir8 = i < 8 ? i : FirstLightDir8 + (i == 8 ? 0 : 4);
                 var point = i < 8 ? Center + PolarDir8(14, dir8) : Center;
-                _lights.Add(scene.EntityManager.SpawnEObj(new EventObjectSpawnSpec
+                _lights.Add(scene.SpawnEObj(new EventObjectSpawnSpec
                 {
                     Index = (byte)(20 + i),
                     BaseId = 0x1EB0FF,
@@ -299,25 +300,22 @@ namespace Simulant.Content.U7a.Presets
                     TargetableFlags = 5
                 }));
             }
-            for (var step = 0; step < LightAnimationCount; step++)
+        }
+
+        private void AnimateLights(int beat)
+        {
+            if (beat <= 1)
             {
-                var beat = step;
-                Scheduler.Schedule(Origin + LightAnimationAt(step), () =>
-                {
-                    if (beat <= 1)
-                    {
-                        scene.EntityManager.PlayEObjAnimation(_lights[8], 4, 1);
-                        scene.EntityManager.PlayEObjAnimation(_lights[9], 4, 1);
-                    }
-                    // 顺逆时针分别使用 0x10/0x20、0x40/0x80 播放及收尾；每拍最多续播三组圆弧。
-                    var animation = (ushort)(Turn > 0 ? beat == 4 ? 0x20 : 0x10 : beat == 4 ? 0x80 : 0x40);
-                    for (var trail = Math.Max(0, beat - 2); trail <= beat; trail++)
-                    {
-                        var dir8 = Mod(FirstLightDir8 - Turn * trail, 8);
-                        scene.EntityManager.PlayEObjAnimation(_lights[dir8], 4, animation);
-                        scene.EntityManager.PlayEObjAnimation(_lights[(dir8 + 4) % 8], 4, animation);
-                    }
-                }, "启示光点步进演出");
+                scene.PlayEObjAnimation(_lights[8], 4, 1);
+                scene.PlayEObjAnimation(_lights[9], 4, 1);
+            }
+            // 顺逆时针分别使用 0x10/0x20、0x40/0x80 播放及收尾；每拍最多续播三组圆弧。
+            var animation = (ushort)(Turn > 0 ? beat == 4 ? 0x20 : 0x10 : beat == 4 ? 0x80 : 0x40);
+            for (var trail = Math.Max(0, beat - 2); trail <= beat; trail++)
+            {
+                var dir8 = Mod(FirstLightDir8 - Turn * trail, 8);
+                scene.PlayEObjAnimation(_lights[dir8], 4, animation);
+                scene.PlayEObjAnimation(_lights[(dir8 + 4) % 8], 4, animation);
             }
         }
 

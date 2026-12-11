@@ -49,7 +49,7 @@ namespace Simulant.Content.U6a.Abilities
                 front = scene.MainTankDirection;
                 var order = scene.Thordan.GetPartyEnmityOrder();
                 if (expectedTank != _preset.PlayerIndex && order.FirstOrDefault() != scene.Party[expectedTank])
-                    scene.EntityManager.UsePartyEnmityAction(scene.Party[expectedTank], provoke: true, target: scene.Thordan);
+                    scene.Party[expectedTank].Provoke(scene.Thordan);
                 foreach (var slot in U6aPreset.Slots)
                 {
                     var hold = slot == firstBait || slot == firstBait + 1 ? firstHit + 0.12 : firstHit + 4.18;
@@ -117,7 +117,7 @@ namespace Simulant.Content.U6a.Abilities
         private void ApplyTrinityStatus(int slot, int element, SimActor source)
         {
             const float duration = 37;
-            var now = _preset.Scheduler.ElapsedSeconds;
+            var now = _preset.Now;
             var previous = _trinityVulnerability[element, slot];
             var stacks = previous.Until > now ? previous.Stacks + 1 : 1;
             _trinityVulnerability[element, slot] = (stacks, now + duration);

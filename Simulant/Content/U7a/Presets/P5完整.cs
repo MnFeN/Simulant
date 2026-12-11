@@ -1,5 +1,4 @@
 using Simulant.Content.U7a.Abilities;
-using Simulant.Core.Entity;
 using Simulant.Core.Environment;
 using Simulant.Core;
 using Simulant.Game;
@@ -34,10 +33,7 @@ namespace Simulant.Content.U7a.Presets
                 "在失乐园演出中击败潘多拉。取消勾选时播放完整狂暴结算。")
         };
 
-        private const float OpeningStunSeconds = 2;
         private const double TargetableAfterStun = 0.223;
-        private const StatusId OpeningStun = StatusId.击倒;
-        private const ushort OpeningStunParam = 3783;
         private const double PullLeadIn = 5.315;
         private const uint Memories = 0x2F;
         private const uint PandoraMaxHp = 48_541_857;
@@ -63,7 +59,7 @@ namespace Simulant.Content.U7a.Presets
         private bool _clearTransitionActive;
 
         [SimOption(Optional = true)] public bool ClearEnding { get; set; } = true;
-        protected override double OpeningLeadIn => OpeningStunSeconds + TargetableAfterStun;
+        protected override double OpeningLeadIn => Scene.PandoraOpeningStunSeconds + TargetableAfterStun;
 
         public P5完整() : this(P51光尘之剑.HelperCount)
         {
@@ -88,16 +84,7 @@ namespace Simulant.Content.U7a.Presets
                 ready(actor);
             }, heading: 0, maxHp: PandoraMaxHp, targetable: false);
 
-        protected override void SchedulePrelude()
-        {
-            // 开场由辅助施法者给全队施加击倒，解除后潘多拉才可选中。
-            foreach (var actor in scene.Party)
-                actor.SetStatus(OpeningStun, OpeningStunSeconds, OpeningStunParam, scene.Helpers[0]);
-            scene.EntityManager.ShowLimitBreakGauge(scene.Party[Self], 3, 30_000);
-
-            Scheduler.ScheduleAfter(OpeningStunSeconds,
-                () => scene.EntityManager.CombatLog?.Director(_host.ZoneService.ContentDirectorId, 0x8000001B, 1, 0, 0, 0), "全队击倒解除");
-        }
+        protected override void SchedulePrelude() => scene.PreparePandoraParty(Self, openingStun: true);
 
         protected override SimTimeline BuildExercise()
         {
@@ -106,7 +93,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 scene.Pandora.SetTargetable(true);
                 scene.Pandora.FollowTopEnmity = EnmityFollowMode.FacingOnly;
-                HealthTrack.Play(scene.Pandora, Scheduler, Origin);
+                HealthTrack.Play(scene.Pandora, Origin);
             }, "潘多拉可选中并开始血量回放");
             timeline.AtEach(LimitBreakBonuses, bonus => bonus.At,
                 bonus => scene.EntityManager.GainLimitBreak(bonus.Units, bonus.Presentation), _ => "极限技槽额外充能");
@@ -208,7 +195,7 @@ namespace Simulant.Content.U7a.Presets
                     _host.EnvironmentService.SetWeather(Scene.Complete.Weather, 0);
                     _host.EnvironmentService.SetBgm(Scene.Complete.BGM);
                 }, "隐藏潘多拉并切换过本天气和音乐");
-                timeline.At(defeatAt + 1.473, SpawnClearActors, "北侧出现琳和盖娅");
+                timeline.At(defeatAt + 1.473, scene.SpawnClearActors, "北侧出现琳和盖娅");
                 timeline.At(completeAt, () =>
                 {
                     FinishClearTransition(30);
@@ -217,7 +204,7 @@ namespace Simulant.Content.U7a.Presets
                 }, "过本黑屏结束");
                 timeline.At(completeAt + 1, () => scene.Party[Self].ShowItemGain(TotemItemId, 1), "获得巫女图腾");
                 timeline.At(defeatAt + 8.079, () => scene.Pandora.ActorControl(ActorControlCategory.DeadFadeOut), "潘多拉死亡淡出");
-                timeline.At(defeatAt + 9.917, () => scene.EntityManager.Delete(scene.Pandora), "回收潘多拉");
+                timeline.At(defeatAt + 9.917, () => scene.Pandora.Despawn(), "回收潘多拉");
             }
             else
             {
@@ -239,7 +226,7 @@ namespace Simulant.Content.U7a.Presets
             scene.Pandora.ActorControl(ActorControlCategory.DeathAnimation, 0xFFFF);
             scene.Pandora.ActorControl(ActorControlCategory.SetStatus, 2);
             scene.Pandora.SetTargetable(false);
-            scene.EntityManager.SetCombatTarget(null);
+            scene.SetCombatTarget(null);
             for (uint slot = 0x30; slot <= 0x35; slot++)
                 scene.PlayMapEffect(slot, 4, 4);
             scene.PlayMapEffect(Memories, 8, 4);
@@ -251,40 +238,13 @@ namespace Simulant.Content.U7a.Presets
             _clearTransitionActive = true;
             StartClearTransition();
 
-            var director = _host.ZoneService.ContentDirectorId;
-            scene.EntityManager.CombatLog?.Director(director, 0x40000003, 0, 0, 0, 0);
-            scene.EntityManager.CombatLog?.Director(director, 0x40000007, 0, 0, 0, 0);
-            scene.EntityManager.CombatLog?.Director(director, 0x40000007, 1, 0, 0, 0);
+            scene.LogDirector(0x40000003);
+            scene.LogDirector(0x40000007);
+            scene.LogDirector(0x40000007, 1);
         }
 
         protected virtual void StartClearTransition() => _host.EnvironmentService.FadeScreen(true, 30);
         protected virtual void FinishClearTransition(uint frames) => _host.EnvironmentService.FadeScreen(false, frames);
-
-        /// <summary> 生成过本场地中的琳和盖娅。</summary>
-        private void SpawnClearActors()
-        {
-            Spawn(17830, Scene.GaiaNameId, 99, 0.83f,
-                new uint[] { 0x10001, 0x10001, 0x10001, 0x10001, 0x10001, 0, 0, 0, 0, 0 });
-            Spawn(10069, Scene.RyneNameId, 101, 0.84f,
-                new uint[] { 0, 0x123C8, 0x126AF, 0x123C8, 0x123C8, 0, 0, 0, 0, 0 });
-
-            void Spawn(uint baseId, uint nameId, float x, float scale, uint[] equipment)
-            {
-                var spec = new NetworkNpcSpawnSpec
-                {
-                    BNpcBaseId = baseId,
-                    BNpcNameId = nameId,
-                    Pos = new Vector3(x, 92.5f, 0),
-                    Equipment = equipment,
-                    DisplayFlags = 0x40008,
-                    CharacterDataFlags = 0,
-                    Targetable = false,
-                    EnemyListVisibility = false
-                };
-
-                scene.EntityManager.SpawnNetworkBNpc(spec, actor => actor.Entity.Scale = scale);
-            }
-        }
 
         protected override void OnStop()
         {

@@ -1,7 +1,5 @@
 using Simulant.Core.Entity;
-using Simulant.Core.Environment;
 using Simulant.Game;
-using Simulant.Game.FFCS.Client.Game.UI;
 using Simulant.Core.Party;
 using Simulant.Simulation.Timeline;
 using System;
@@ -49,31 +47,9 @@ namespace Simulant.Simulation.Runtime
             internal bool? Visible;
         }
 
-        private readonly Dictionary<MarkerType, uint> _simMarkers = new Dictionary<MarkerType, uint>();
-
-        internal void Mark(MarkerType marker, uint entityId)
-        {
-            lock (_gate)
-            {
-                var source = _spawner.Provider.GetMyself();
-                GameMarkers.Mark(marker, entityId, source?.Id ?? MarkingController.NoTarget);
-
-                if (_simMarkers.TryGetValue(marker, out var previous) && previous != entityId)
-                    CombatLog?.Mark(false, (int)marker, source, previous, FindLogActor(previous));
-
-                if (entityId == SimCombatLog.NoTarget)
-                    _simMarkers.Remove(marker);
-                else if (previous != entityId)
-                {
-                    _simMarkers[marker] = entityId;
-                    CombatLog?.Mark(true, (int)marker, source, entityId, FindLogActor(entityId));
-                }
-            }
-        }
-
         internal SimCombatLog CombatLog { get; set; }
 
-        private Character FindLogActor(uint id)
+        internal Character FindLogActor(uint id)
         {
             lock (_gate)
                 return _actors.Values.FirstOrDefault(actor => actor.Id == id && actor.IsActive)?.Entity;
@@ -140,7 +116,6 @@ namespace Simulant.Simulation.Runtime
                     _behaviors?.Dispose();
                     _scheduler = value;
                     _networkGeneration++;
-                    _simMarkers.Clear();
                     _movement = new SimMovementController(value);
                     _behaviors = new SimActorBehaviorController(value, _movement, SetSprintEffect, BehaviorRandom);
                     _castsEnabled = true;
@@ -327,8 +302,6 @@ namespace Simulant.Simulation.Runtime
             }, "检查模拟目标的仇恨显示");
         }
 
-        internal void StartEnemyListLettersAt(char letter) => EnemyList?.StartLettersAt(letter);
-
         /// <summary>设置本会话生成的敌人是否入列。目标可选中状态仍由原生实体控制。</summary>
         public void SetEnemyListVisibility(SimActor actor, bool visible)
         {
@@ -455,13 +428,6 @@ namespace Simulant.Simulation.Runtime
                 _owned.Add(entity);
                 return entity;
             }
-        }
-
-        internal void PlayEObjAnimation(EventObject entity, ushort sharedTimelineState, ushort bitMask)
-        {
-            const ActorControlCategory category = ActorControlCategory.EObjAnimation;
-            entity.ActorControl(category, sharedTimelineState, bitMask);
-            CombatLog?.ActorControl(entity.Id, category, sharedTimelineState, bitMask, 0, 0);
         }
 
         internal SimActor FindActor(Character entity)

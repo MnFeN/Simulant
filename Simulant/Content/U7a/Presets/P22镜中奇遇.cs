@@ -69,8 +69,8 @@ namespace Simulant.Content.U7a.Presets
         protected override void SchedulePrelude()
         {
             HoldOpeningTank();
-            BeforeOpening(-0.82, () => scene.SetTankTarget(scene.Shiva), "冰巫女仇恨及初始形态");
-            BeforeOpening(-0.789, () => AttackTopEnmity(ActionId.AA_P2), "冰巫女普攻");
+            ScheduleAtOrNow(-0.82, () => scene.SetTankTarget(scene.Shiva), "冰巫女仇恨及初始形态");
+            ScheduleAtOrNow(-0.789, () => AttackTopEnmity(ActionId.AA_P2), "冰巫女普攻");
         }
 
         private const double MirrorsAppear = 5.082;
@@ -95,7 +95,7 @@ namespace Simulant.Content.U7a.Presets
                 var index = i;
                 var dir8 = directions[i];
                 var position = MirrorLayout.MirrorPosition(dir8);
-                SpawnMechanicActor(17825, 9317, 476, 0xA5743C, position, (float)(dir8 + 4).Dir8ToRad(), actor =>
+                scene.SpawnMechanicActor(17825, 9317, 476, 0xA5743C, position, (float)(dir8 + 4).Dir8ToRad(), actor =>
                 {
                     _mirrors[index] = actor;
                     actorReady();
@@ -148,7 +148,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(19.180, () =>
             {
                 scene.PlayMapEffect(MapEffectSlot(_layout.White), 8, 4);
-                scene.EntityManager.SetEnemyListVisibility(_mirrors[0], false);
+                _mirrors[0].SetEnemyListVisibility(false);
             }, "白镜退场");
             timeline.At(19.21, MoveToRedMirrors, "远程转镜，MT 第二次拉怪");
             timeline.At(RedBaitMoveBy, MoveOtherMeleeToRedBaits, "近战组最迟开始红镜分散");
@@ -163,8 +163,8 @@ namespace Simulant.Content.U7a.Presets
             {
                 scene.PlayMapEffect(MapEffectSlot(_layout.NearRed), 8, 4);
                 scene.PlayMapEffect(MapEffectSlot(_layout.FarRed), 8, 4);
-                scene.EntityManager.SetEnemyListVisibility(_mirrors[1], false);
-                scene.EntityManager.SetEnemyListVisibility(_mirrors[2], false);
+                _mirrors[1].SetEnemyListVisibility(false);
+                _mirrors[2].SetEnemyListVisibility(false);
             }, "红镜退场");
             强放逐.Add(timeline, this, _layout.Spread, castAt: 28.259, effectAt: 33.265, circlesAt: 33.330, move: MoveForBanish);
             timeline.At(35.2, () =>
@@ -181,7 +181,7 @@ namespace Simulant.Content.U7a.Presets
             scene.PlayMapEffect(MapEffectSlot(_layout.FarRed), 0x200, 0x100);
             scene.PlayMapEffect(MapEffectSlot(_layout.White), 2, 1);
             foreach (var mirror in _mirrors)
-                scene.EntityManager.SetEnemyListVisibility(mirror, true);
+                mirror.SetEnemyListVisibility(true);
 
             scene.Shiva.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
             FollowOtherMelee(FirstCast);
@@ -230,7 +230,7 @@ namespace Simulant.Content.U7a.Presets
             var tank = scene.Party[0];
             if (Self == 0)
             {
-                CheckPlayerArrival();
+                Poll(0.1, CheckPlayerArrival, "检查本机 MT 是否到达折返点");
                 return;
             }
 
@@ -250,15 +250,14 @@ namespace Simulant.Content.U7a.Presets
                 Move(0, standingPosition, arrive, hold, urgent: true);
             });
 
-            void CheckPlayerArrival()
+            bool CheckPlayerArrival()
             {
                 if (Now >= hold)
-                    return;
-
-                if (turnPoint.Contains(tank.Pos))
-                    onTurn?.Invoke();
-                else
-                    Scheduler.ScheduleAfter(0.1, CheckPlayerArrival, "检查本机 MT 是否到达折返点");
+                    return false;
+                if (!turnPoint.Contains(tank.Pos))
+                    return true;
+                onTurn?.Invoke();
+                return false;
             }
         }
 

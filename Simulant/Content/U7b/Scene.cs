@@ -88,20 +88,12 @@ namespace Simulant.Content.U7b
 
         internal void PrepareKefka(Action ready)
         {
-            EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec
-            {
-                BNpcBaseId = 19511,
-                BNpcNameId = BossNameId,
-                MaxHealthPoints = BossMaxHp,
-                Level = 100,
-                Pos = new Vector3(100, 100, 0),
-                Heading = πf
-            }, actor =>
+            SpawnEnemy(19511, BossNameId, 100, new Vector3(100, 100, 0), πf, actor =>
             {
                 Kefka = actor;
                 actor.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
                 ready();
-            });
+            }, maxHp: BossMaxHp);
         }
 
         internal void StartKefkaCombat(int mainTank)
@@ -109,14 +101,13 @@ namespace Simulant.Content.U7b
             var enmity = new[] { 100, 90, 12, 12, 15, 15, 15, 15 };
             enmity[mainTank] = 100;
             enmity[1 - mainTank] = 90;
-            EntityManager.SetPartyEnmity(Kefka, Party.Count == 1 ? new[] { 100 } : enmity);
-            EntityManager.SetCombatTarget(Kefka);
+            Kefka.SetPartyEnmity(Party.Count == 1 ? new[] { 100 } : enmity);
         }
 
         internal SimActor[] ForsakenCasters { get; } = new SimActor[4];
 
         internal void StartForsakenCombat()
-            => EntityManager.SetPartyEnmity(ForsakenCasters[0], 100, 90, 30, 30, 50, 50, 50, 50);
+            => ForsakenCasters[0].SetPartyEnmity(100, 90, 30, 30, 50, 50, 50, 50);
 
         internal void PrepareForsakenCasters(Action ready)
         {

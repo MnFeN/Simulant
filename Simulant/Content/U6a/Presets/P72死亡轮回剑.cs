@@ -102,7 +102,7 @@ namespace Simulant.Content.U6a.Presets
                 timeline.At(6.2, () =>
                 {
                     if (blueTank != preset.PlayerIndex)
-                        scene.EntityManager.UseInvulnerability(scene.Party[blueTank]);
+                        scene.Party[blueTank].UseInvulnerability();
                 }, "假队员蓝塔坦使用无敌");
             }
             timeline.At(6.67, () => ResolveTowers(preset, name, centers, assignments, casts), name + "三塔首次结算");

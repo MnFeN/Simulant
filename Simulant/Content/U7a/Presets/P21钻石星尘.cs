@@ -51,14 +51,14 @@ namespace Simulant.Content.U7a.Presets
 
         protected override void SchedulePrelude()
         {
-            BeforeOpening(SouthernJumpAt, () =>
+            ScheduleAtOrNow(SouthernJumpAt, () =>
             {
                 scene.Shiva.ActorControl(ActorControlCategory.SetModelState, 4);
                 scene.SetTankTarget(scene.Shiva);
             }, "冰巫女仇恨及初始形态");
-            BeforeOpening(SouthernJumpAt, () => ShivaActions.StartJump(scene.Shiva, SouthernLanding, 0), "冰巫女跳向南侧");
-            BeforeOpening(-0.567, () => ShivaActions.FinishJump(scene.Shiva, SouthernLanding, 0), "冰巫女在南侧落地");
-            BeforeOpening(-0.455, () => AttackTopEnmity(ActionId.AA_P2), "冰巫女普攻");
+            ScheduleAtOrNow(SouthernJumpAt, () => ShivaActions.StartJump(scene.Shiva, SouthernLanding, 0), "冰巫女跳向南侧");
+            ScheduleAtOrNow(-0.567, () => ShivaActions.FinishJump(scene.Shiva, SouthernLanding, 0), "冰巫女在南侧落地");
+            ScheduleAtOrNow(-0.455, () => AttackTopEnmity(ActionId.AA_P2), "冰巫女普攻");
         }
 
         private const float MaxTolerance = 2;
@@ -235,7 +235,7 @@ namespace Simulant.Content.U7a.Presets
         private static Vector2 SouthernLanding => Center + new Vector2(0, 5);
 
         protected override void PrepareAdditionalActors(Action ready)
-            => scene.EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec
+            => scene.SpawnMechanicActor(new NetworkNpcSpawnSpec
             {
                 BNpcBaseId = 17824,
                 BNpcNameId = 13554,
@@ -244,10 +244,8 @@ namespace Simulant.Content.U7a.Presets
                 EventId = _host.ZoneService.ContentDirectorId,
                 Pos = new Vector3(Center, 0),
                 Heading = 0,
-                Level = 100,
                 // 镜像提前在场中生成，显现时留在原位。
                 DisplayFlags = 0x6000B,
-                Targetable = false,
                 EnemyListVisibility = false
             }, actor =>
             {
@@ -288,7 +286,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(6.061, () =>
             {
                 Play(_reflection, 4566);
-                scene.EntityManager.SetEnemyListVisibility(_reflection, true);
+                _reflection.SetEnemyListVisibility(true);
             }, "巫女的镜像显现");
             timeline.At(9.111, () => scene.PlayMapEffect(0, 8, 4), "镜中显影场效结束");
             timeline.At(10.079, () => scene.Shiva.ExecuteActionEffect(ActionId.钻石星尘, scene.Shiva, null, scene.Party, 8, 2.6f), "钻石星尘全屏伤害");
@@ -570,7 +568,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(49.712, () =>
             {
                 Play(_reflection, 4580);
-                scene.EntityManager.SetEnemyListVisibility(_reflection, false);
+                _reflection.SetEnemyListVisibility(false);
             }, "镜像退场");
             timeline.At(50.139, () =>
             {
@@ -590,7 +588,7 @@ namespace Simulant.Content.U7a.Presets
                     if (!_sliding[slot])
                         MoveToRay(slot);
             }, "本体显现及同侧神圣射线站位");
-            timeline.At(51.0, () => scene.EntityManager.Delete(_reflection), "回收巫女的镜像");
+            timeline.At(51.0, () => _reflection.Despawn(), "回收巫女的镜像");
         }
 
         private float SwordHeading(bool front) => front ? ReflectionHeading : (float)Reflection.Dir8ToRad();

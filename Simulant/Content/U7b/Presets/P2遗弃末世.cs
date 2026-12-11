@@ -72,7 +72,6 @@ namespace Simulant.Content.U7b.Presets
         private int SelfSlot => (int)PlayerSlot - 1;
         private int _mistakes;
         private int[] _jumpTargets;
-        private double _origin;
         private bool _weatherChanged;
 
         [SimOption]
@@ -120,11 +119,8 @@ namespace Simulant.Content.U7b.Presets
                 scene.Party[i].Heading = (float)scene.Party[i].Pos.HeadingTo(Center);
             }
 
-            var actorReady = SimScene.WhenAllActorsReady(scene.ForsakenCasters.Length + HelperCount, () =>
-            {
-                scene.StartForsakenCombat();
-                Scheduler.ScheduleAfter(3, StartMechanic, "演出实体就绪后开始遗弃末世");
-            });
+            var actorReady = WhenActorsReady(scene.ForsakenCasters.Length + HelperCount, 3, StartMechanic,
+                "演出实体就绪后开始遗弃末世", scene.StartForsakenCombat);
 
             scene.PrepareForsakenCasters(actorReady);
             scene.SpawnHelpers(HelperCount, new Vector3(100, 100, 0), actorReady);
@@ -287,7 +283,7 @@ namespace Simulant.Content.U7b.Presets
                 ShowResultMarker("m0489trg_b0c", slot);
             }
 
-            return FormattableString.Invariant($"[遗弃末世] {Scheduler.ElapsedSeconds - _origin:0.000} 秒：") + error.Format(SelfSlot, slot => Roles[slot]);
+            return FormattableString.Invariant($"[遗弃末世] {Now:0.000} 秒：") + error.Format(SelfSlot, slot => Roles[slot]);
         }
 
         private readonly double[] _lastMagicHit = Enumerable.Repeat(double.NegativeInfinity, 8).ToArray();
@@ -485,7 +481,7 @@ namespace Simulant.Content.U7b.Presets
 
         private void ApplyMagicHits(MechanicResult result, string description)
         {
-            var now = Scheduler.ElapsedSeconds;
+            var now = Now;
             // 组名单已按槽位去重，从各子技能的名单保留重复受击。
             var hitsBySlot = result.Children.SelectMany(child => child.Participants)
                 .GroupBy(member => member.Slot).OrderBy(group => group.Key);
@@ -508,7 +504,7 @@ namespace Simulant.Content.U7b.Presets
 
         private void StartMechanic()
         {
-            _origin = Scheduler.ElapsedSeconds;
+            BeginTimeline();
             var timeline = new SimTimeline();
 
             timeline.At(0, () =>
@@ -558,7 +554,7 @@ namespace Simulant.Content.U7b.Presets
             timeline.At(116.043, FinishTimeline, "回收遗弃末世实体与状态");
 
             // 使用显式原点，使移动的绝对截止时刻与整条机制轴一致。
-            Scheduler.Schedule(_origin, () => Play(timeline), "播放遗弃末世时间轴");
+            QueueFromOrigin(timeline, "播放遗弃末世时间轴");
         }
 
         private void AddTowerRound(SimTimeline timeline, int index)
@@ -644,7 +640,7 @@ namespace Simulant.Content.U7b.Presets
                     continue;
 
                 // 解法只提供安全目的地和时间约束，出发、绕路、滑步与近战贪刀均由角色决定。
-                scene.Party[slot].MoveForMechanic(destinations[slot], _origin + arriveAt, _origin + holdUntil, urgent, northHeading);
+                scene.Party[slot].MoveForMechanic(destinations[slot], Origin + arriveAt, Origin + holdUntil, urgent, northHeading);
             }
         }
 

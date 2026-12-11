@@ -103,9 +103,8 @@ namespace Simulant.Content.U5a.Presets
 
         private void BeginJudgment(SimActor boss, Dictionary<char, List<SimActor>> groups)
         {
-            scene.PrepareSoloParty();
-            var myself = scene.Party[0];
-            scene.EntityManager.SetPartyEnmity(boss, 100);
+            var myself = scene.PrepareSoloParty();
+            boss.SetPartyEnmity(100);
             var order = Orders[(int)FlareOrder];
             var mechanic = new SimTimeline();
             mechanic.At(0, () => boss.Cast(ActionId.神圣大审判_读条), "神圣大审判读条");
@@ -138,8 +137,8 @@ namespace Simulant.Content.U5a.Presets
             }, "神圣大审判结果");
 
             // 保留最后的技能动画，手动取消仍由会话统一回收实体、预兆和标点。
-            mechanic.At(24, () => scene.EntityManager.Clear(), "回收神圣大审判实体");
-            Scheduler.ScheduleAfter(3, () => Play(mechanic), "实体就绪后开始神圣大审判");
+            mechanic.At(24, FinishTimeline, "回收神圣大审判实体");
+            PlayAfterReady(mechanic, 3, "实体就绪后开始神圣大审判");
         }
 
         private void ResolveFlares(string name, List<SimActor> casters, SimActor myself)

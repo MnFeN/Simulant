@@ -44,6 +44,10 @@ namespace Simulant.Simulation.Runtime
             return _samples[_samples.Length - 1].Hp;
         }
 
+        /// <summary>在角色所属会话的时间轴上，从指定时刻开始回放血量。</summary>
+        public void Play(SimActor actor, double startSeconds)
+            => Play(actor, actor?.Manager.Scheduler, startSeconds);
+
         /// <summary>实体就绪后从指定的会话时间开始播放，采样点结束后保留最后值。</summary>
         public void Play(SimActor actor, SimScheduler scheduler, double startSeconds)
         {

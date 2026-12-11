@@ -223,11 +223,17 @@ namespace Simulant.Content.U7a.Presets
                 timeline.At(7.117, () => CastFrom(_scene.Pandora, opening, 6.6f, _scene.PandoraHeading), "光与暗的孤翼读条");
                 timeline.At(8.300, () => ShowTower(1), "第二塔出现");
                 timeline.At(11.751, () => ShowTower(2), "第三塔出现");
-                timeline.At(11.4, () => UseTankAction(TankForWing(1), provoke: true), "另一名坦克挑衅");
+                timeline.At(11.4, () =>
+                {
+                    var tank = TankForWing(1);
+                    if (tank != _preset.Self)
+                        _scene.Party[tank].Provoke(_scene.Pandora);
+                }, "另一名坦克挑衅");
                 timeline.At(12.5, () =>
                 {
-                    if (_scene.PandoraMainTank == TankForWing(1))
-                        UseTankAction(_initialTank, provoke: false);
+                    var tank = TankForWing(1);
+                    if (_scene.PandoraMainTank == tank && _initialTank != _preset.Self)
+                        _scene.Party[_initialTank].Shirk(_scene.Party[tank]);
                 }, "原一仇退避");
                 timeline.At(14.001, () => _scene.Pandora.ExecuteActionEffect(opening, _scene.Pandora, _scene.PandoraHeading, null, 1, 0.2f), "光与暗的孤翼读条结算");
                 AddTowerResolution(timeline, 0, 14.249, firstTowerHit);
@@ -262,14 +268,14 @@ namespace Simulant.Content.U7a.Presets
                 _scene.PlayMapEffect(slot, 2, 1);
                 _scene.PlayMapEffect(slot - 3, 1, 4);
                 _towerCounts[wave] = 0;
-                RefreshTower(wave);
+                _preset.Poll(0.12, () => RefreshTower(wave), "刷新双人塔人数演出");
             }
 
-            private void RefreshTower(int wave)
+            private bool RefreshTower(int wave)
             {
                 var previous = _towerCounts[wave];
                 if (previous < 0)
-                    return;
+                    return false;
                 var count = Math.Min(2, PartySnapshot.Capture(_scene.Party).InArea(_towerArea, TowerCenter(wave)).Count);
                 if (count != previous)
                 {
@@ -282,7 +288,7 @@ namespace Simulant.Content.U7a.Presets
                         _scene.PlayMapEffect(slot, 0x80, 0x40);
                     _towerCounts[wave] = count;
                 }
-                _preset.Scheduler.ScheduleAfter(0.12, () => RefreshTower(wave), "刷新双人塔人数演出");
+                return true;
             }
 
             private void AddTowerResolution(SimTimeline timeline, int wave, double hide, double hit)
@@ -333,16 +339,16 @@ namespace Simulant.Content.U7a.Presets
                     _scene.Pandora.CancelTether();
                 _shownTether = -1;
                 _trackingWing = wave;
-                RefreshTether(wave);
+                _preset.Poll(0.12, () => RefreshTether(wave), "按距离更新孤翼连线");
             }
 
-            private void RefreshTether(int wave)
+            private bool RefreshTether(int wave)
             {
                 if (_trackingWing != wave)
-                    return;
+                    return false;
                 var snapshot = PartySnapshot.Capture(_scene.Party);
                 ShowTether(wave, FindTetherTarget(snapshot, wave, wave == 0 ? _firstCleaveTarget : _scene.PandoraMainTank));
-                _preset.Scheduler.ScheduleAfter(0.12, () => RefreshTether(wave), "按距离更新孤翼连线");
+                return true;
             }
 
             private int FindTetherTarget(PartySnapshot snapshot, int wave, int cleaveTarget)
@@ -457,12 +463,6 @@ namespace Simulant.Content.U7a.Presets
 
             private void MoveAll(Func<int, SimPosition> positions, double arrive, double hold, bool urgent = false)
                 => _preset.MoveAll(positions, _offset + arrive, _offset + hold, urgent);
-
-            private void UseTankAction(int slot, bool provoke)
-            {
-                if (slot != _preset.Self)
-                    _scene.EntityManager.UsePartyEnmityAction(_scene.Party[slot], provoke, provoke ? _scene.Pandora : _scene.Party[1 - slot]);
-            }
 
             private readonly int _firstDirN3;
             private readonly int _step;

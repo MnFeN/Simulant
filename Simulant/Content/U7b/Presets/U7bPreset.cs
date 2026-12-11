@@ -37,7 +37,6 @@ namespace Simulant.Content.U7b.Presets
 
         [SimOption] public Role8 PlayerSlot { get; set; }
 
-        protected double Origin { get; private set; }
         internal virtual bool Solo => false;
         protected virtual int InitialMainTank => 0;
         protected virtual Vector2 InitialPartyPosition(int slot) => 魔击.Position(slot);
@@ -65,8 +64,7 @@ namespace Simulant.Content.U7b.Presets
 
         private void PrepareActors()
         {
-            var ready = SimScene.WhenAllActorsReady(_helperCount + 1, () =>
-                Scheduler.ScheduleAfter(2, BeginExercise, "凯夫卡与演出实体就绪"));
+            var ready = WhenActorsReady(_helperCount + 1, 2, BeginExercise, "凯夫卡与演出实体就绪");
             scene.PrepareKefka(ready);
             scene.SpawnHelpers(_helperCount, new Vector3(Center, 0), ready, Scene.BossNameId);
         }
@@ -85,8 +83,8 @@ namespace Simulant.Content.U7b.Presets
             }
 
             var timeline = BuildExercise();
-            Origin = Scheduler.ElapsedSeconds;
-            Scheduler.PlayAt(timeline, Origin, Origin);
+            BeginTimeline();
+            PlayFromOrigin(timeline);
         }
 
         protected abstract SimTimeline BuildExercise();

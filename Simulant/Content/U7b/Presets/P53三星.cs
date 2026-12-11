@@ -95,7 +95,7 @@ namespace Simulant.Content.U7b.Presets
                     var elementIndex = color == 0 ? 0 : 3 - color;
                     var baseId = 2015294u + (uint)elementIndex;
                     var layout = 12327430u + (uint)(elementIndex * 3 + i % 3);
-                    towers[i] = scene.EntityManager.SpawnEObj(new EventObjectSpawnSpec
+                    towers[i] = scene.SpawnEObj(new EventObjectSpawnSpec
                     {
                         Index = (byte)i,
                         BaseId = baseId,
@@ -144,7 +144,7 @@ namespace Simulant.Content.U7b.Presets
                 timeline.At(hit - 6.04, () =>
                 {
                     foreach (var index in active)
-                        scene.EntityManager.PlayEObjAnimation(towers[index], 0x20, 0x10);
+                        scene.PlayEObjAnimation(towers[index], 0x20, 0x10);
                 }, $"第 {round + 1} 轮三色塔发光");
                 if (round != 1)
                 {
@@ -180,7 +180,7 @@ namespace Simulant.Content.U7b.Presets
                                 var action = result.Participants.Count == 0 ? EmptyTowerAction[color] : TowerAction[color];
                                 actor.ExecuteActionEffect(action, actor, hitTargets: result.Participants.Count == 0 ? scene.Party : result.HitActors,
                                     packetTargetCapacity: 8);
-                                scene.EntityManager.PlayEObjAnimation(towers[tower], 0x40, 1);
+                                scene.PlayEObjAnimation(towers[tower], 0x40, 1);
                                 foreach (var member in result.Participants)
                                 {
                                     member.Actor.SetStatus(TowerStatus[color], 20, 0, actor);
@@ -203,7 +203,7 @@ namespace Simulant.Content.U7b.Presets
             timeline.At(27.1, () =>
             {
                 foreach (var tower in towers)
-                    scene.EntityManager.Delete(tower);
+                    scene.RemoveEObj(tower);
                 foreach (var actor in scene.Party)
                     foreach (var status in TowerStatus)
                         actor.RemoveStatus(status);

@@ -48,7 +48,7 @@ namespace Simulant.Content.U7b.Presets
         protected override SimTimeline BuildExercise()
         {
             var timeline = new SimTimeline();
-            timeline.At(0, () => HealthTrack.Play(scene.Kefka, Scheduler, Origin), "开始回放本体血量");
+            timeline.At(0, () => HealthTrack.Play(scene.Kefka, Origin), "开始回放本体血量");
 
             // 时间轴以本体可选中为零点。
             BuildUltima(timeline, 3.13);
@@ -76,7 +76,7 @@ namespace Simulant.Content.U7b.Presets
                 scene.Kefka.ActorControl(ActorControlCategory.DeathAnimation);
                 scene.Kefka.ActorControl(ActorControlCategory.SetStatus, 2);
                 scene.Kefka.SetTargetable(false);
-                scene.EntityManager.SetCombatTarget(null);
+                scene.SetCombatTarget(null);
             }, "完成阶段，凯夫卡倒下");
             Finish(timeline, 214.3);
             return timeline;

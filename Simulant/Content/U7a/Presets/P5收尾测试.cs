@@ -39,7 +39,7 @@ namespace Simulant.Content.U7a.Presets
         {
             scene.Pandora.Entity.SetNetworkVitals(4_419_532);
             scene.Pandora.SetTargetable(true);
-            scene.EntityManager.ShowLimitBreakGauge(scene.Party[Self], 3, 30_000);
+            scene.PreparePandoraParty(Self, openingStun: false);
         }
 
         protected override SimTimeline BuildExercise() => ParadiseLost();

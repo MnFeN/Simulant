@@ -74,7 +74,7 @@ namespace Simulant.Content.U7a.Presets
             for (var i = 0; i < _clones.Length; i++)
             {
                 var index = i;
-                SpawnMechanicActor(17820, 9708, 3021, 0xA55BF5, Center + new Vector2(0, -30), 0, actor =>
+                scene.SpawnMechanicActor(17820, 9708, 3021, 0xA55BF5, Center + new Vector2(0, -30), 0, actor =>
                 {
                     _clones[index] = actor;
                     actorReady();
@@ -84,11 +84,11 @@ namespace Simulant.Content.U7a.Presets
 
         protected override void SchedulePrelude()
         {
-            BeforeOpening(-3.7, () => scene.SetTankTarget(Boss), "绝命战士仇恨");
-            BeforeOpening(-3.7, () => MoveAll(InitialPartyPosition, FirstLinkAt, 9, urgent: true), "罪壤断全队先排两列");
+            ScheduleAtOrNow(-3.7, () => scene.SetTankTarget(Boss), "绝命战士仇恨");
+            ScheduleAtOrNow(-3.7, () => MoveAll(InitialPartyPosition, FirstLinkAt, 9, urgent: true), "罪壤断全队先排两列");
             foreach (var time in new[] { -3.615, -0.573 })
-                BeforeOpening(time, AutoAttack, "绝命战士普攻");
-            BeforeOpening(FirstLinkAt, () => Link(0, Boss, FirstLinkAt), "罪壤断第一道连线");
+                ScheduleAtOrNow(time, AutoAttack, "绝命战士普攻");
+            ScheduleAtOrNow(FirstLinkAt, () => Link(0, Boss, FirstLinkAt), "罪壤断第一道连线");
         }
 
         private void AutoAttack() => AttackTopEnmity(ActionId.AA_P1);
@@ -120,7 +120,7 @@ namespace Simulant.Content.U7a.Presets
                 .At(appearAt, () =>
                 {
                     Play(clone, 7747);
-                    scene.EntityManager.SetEnemyListVisibility(clone, true);
+                    clone.SetEnemyListVisibility(true);
                 }, "绝命战士分身现身")
                 .At(tetherAt, () => Link(wave, clone, entrance + tetherAt), "罪壤断连线")
                 .At(tetherAt + 0.055, BuildFallOfFaith(clone, wave, entrance + tetherAt + 0.055));
@@ -156,8 +156,8 @@ namespace Simulant.Content.U7a.Presets
             if (wave != 0)
             {
                 timeline.At(hitAt + 1.72, () => Play(caster, 7737), "绝命战士分身退场")
-                    .After(1.1, () => scene.EntityManager.SetEnemyListVisibility(caster, false), "分身退出敌对列表")
-                    .After(0.4, () => scene.EntityManager.Delete(caster), "回收分身");
+                    .After(1.1, () => caster.SetEnemyListVisibility(false), "分身退出敌对列表")
+                    .After(0.4, () => caster.Despawn(), "回收分身");
             }
             return timeline;
         }

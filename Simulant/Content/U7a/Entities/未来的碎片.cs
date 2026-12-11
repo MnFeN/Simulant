@@ -1,16 +1,13 @@
-using Simulant.Core.Entity;
 using Simulant.Game;
-using Simulant.Game.FFCS.Client.Game.Network;
 using Simulant.Simulation.Mechanics;
 using Simulant.Simulation.Runtime;
-using Simulant.Simulation.Timeline;
 using System;
 using System.Numerics;
 using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U7a.Entities
 {
-    /// <summary>两个 P4 练习共用的水晶与浮空幻影场景。</summary>
+    /// <summary>两个 P4 练习中水晶的受击判定和破坏演出。</summary>
     internal sealed class 未来的碎片
     {
         internal static readonly Vector2 Position = new Vector2(100, 84);
@@ -81,69 +78,6 @@ namespace Simulant.Content.U7a.Entities
             Actor.ActorControl(ActorControlCategory.DeathAnimation);
             Actor.ActorControl(ActorControlCategory.SetStatus, 2);
             _map(0x2E, 0x10);
-        }
-
-        internal static void Spawn(SimEntityManager entities, SimScheduler scheduler, Action<SimActor> crystalReady,
-            Action ready, uint health = 169245)
-        {
-            // 水晶、琳和盖娅是独立实体。幻影先播放动作，再冻结在指定姿势。
-            var specs = new[]
-            {
-                new NetworkNpcSpawnSpec
-                {
-                    BNpcBaseId = 17841, BNpcNameId = 13559, LayoutId = 0xA55C07,
-                    Pos = new Vector3(Position, 0), Heading = 0,
-                    MaxHealthPoints = 201481, HealthPoints = health, DisplayFlags = 0x40003,
-                    EnemyListVisibility = false
-                },
-                new NetworkNpcSpawnSpec
-                {
-                    BNpcBaseId = 17844, BNpcNameId = 9829, LayoutId = 0xA5AF23,
-                    Pos = new Vector3(Position + new Vector2(0.7124f, 0), 0), Heading = -0.837806f,
-                    MaxHealthPoints = 188300, ModelState = 7, Targetable = false
-                },
-                new NetworkNpcSpawnSpec
-                {
-                    BNpcBaseId = 17845, BNpcNameId = 9830, LayoutId = 0xA5AF24,
-                    Pos = new Vector3(Position - new Vector2(0.7124f, 0), 0), Heading = 1.221691f,
-                    MaxHealthPoints = 188300, ModelState = 121, Targetable = false
-                }
-            };
-
-            foreach (var spec in specs)
-            {
-                spec.Level = 100;
-                spec.CharacterDataFlags = 1;
-
-                // 幻影的视觉高度由永久「浮空」状态控制。
-                if (spec.BNpcBaseId != 17841)
-                    spec.InitialStatuses = new[]
-                    {
-                        new CommonSpawnData.StatusEffect
-                        {
-                            StatusId = 1390, Param = 200, SourceObjectId = 0xE0000000
-                        }
-                    };
-
-                entities.SpawnNetworkBNpc(spec, actor =>
-                {
-                    if (spec.BNpcBaseId == 17841)
-                    {
-                        crystalReady(actor);
-                        ready();
-                        return;
-                    }
-
-                    // 不继承前一阶段的显示标志；保留不可选中，但让人物正常绘制。
-                    var ryne = spec.BNpcBaseId == 17844;
-                    actor.ActorControl(ActorControlCategory.PlayActionTimeline, ryne ? 11415u : 3207u);
-                    scheduler.ScheduleAfter(1.084, () =>
-                    {
-                        actor.ActorControl(ActorControlCategory.SetModelState, ryne ? 5u : 31u);
-                        ready();
-                    }, "冻结水晶内的幻影");
-                });
-            }
         }
     }
 }

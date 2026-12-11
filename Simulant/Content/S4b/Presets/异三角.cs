@@ -40,9 +40,20 @@ namespace Simulant.Content.S4b.Presets
 
         protected override void BuildTimeline(SimTimeline timeline)
         {
-            _remainingTriangles = _candidateTriangles
+            var remainingTriangles = _candidateTriangles
                 .Select((triangle, i) => (new Triangle(triangle.X, triangle.Y, triangle.Direction, Random), (byte)(10 + i)))
                 .ToList();
+
+            void StartTriangles(int count)
+            {
+                for (var i = 0; i < count; i++)
+                {
+                    var pick = Random.Next(remainingTriangles.Count);
+                    var (triangle, index) = remainingTriangles[pick];
+                    remainingTriangles.RemoveAt(pick);
+                    Play(SingleTriangleTimeline(triangle, index));
+                }
+            }
 
             timeline.At(0, () => scene.PrepareKefka(VerifyEntranceMovement ? new Vector3(0, 12, 0) : Vector3.Zero, boss =>
             {
@@ -52,34 +63,23 @@ namespace Simulant.Content.S4b.Presets
                 mechanic.At(3.2, () => StartTriangles(2), "第一组异三角");
                 mechanic.At(5.2, () => StartTriangles(2), "第二组异三角");
                 mechanic.At(7.2, () => StartTriangles(3), "第三组异三角");
-                mechanic.At(20, () => scene.EntityManager.Delete(boss), "回收本体");
+                mechanic.At(20, boss.Despawn, "回收本体");
 
                 if (VerifyEntranceMovement)
                     boss.MoveNetworkTo(Vector2.Zero, speedParam: 30,
-                        onArrived: () => Scheduler.ScheduleAfter(1, () => Play(mechanic), "入场后开始异三角"));
+                        onArrived: () => PlayAfterReady(mechanic, 1, "入场后开始异三角"));
                 else
-                    Scheduler.ScheduleAfter(3, () => Play(mechanic), "本体就绪后开始异三角");
+                    PlayAfterReady(mechanic, 3, "本体就绪后开始异三角");
             }), "生成异三角本体");
         }
 
-        private void StartTriangles(int count)
+        private SimTimeline SingleTriangleTimeline(Triangle triangle, byte index)
         {
-            for (int i = 0; i < count; i++)
-            {
-                Play(SingleTriangleTimeline());
-            }
-        }
-
-        private SimTimeline SingleTriangleTimeline()
-        {
-            var pick = Random.Next(_remainingTriangles.Count);
-            var (triangle, index) = _remainingTriangles[pick];
-            _remainingTriangles.RemoveAt(pick);
-            var eobj = scene.EntityManager.SpawnEObj(triangle.CreateSpawnSpec(index));
+            var eobj = scene.SpawnEObj(triangle.CreateSpawnSpec(index));
             var timeline = new SimTimeline();
-            timeline.At(1.1, () => scene.EntityManager.PlayEObjAnimation(eobj, 0, 0x20), "异三角出现");
-            timeline.At(2.6, () => scene.EntityManager.PlayEObjAnimation(eobj, 0, 0x80), "异三角旋转");
-            timeline.At(9.6, () => scene.EntityManager.PlayEObjAnimation(eobj, 0, 0x8), "异三角消失");
+            timeline.At(1.1, () => scene.PlayEObjAnimation(eobj, 0, 0x20), "异三角出现");
+            timeline.At(2.6, () => scene.PlayEObjAnimation(eobj, 0, 0x80), "异三角旋转");
+            timeline.At(9.6, () => scene.PlayEObjAnimation(eobj, 0, 0x8), "异三角消失");
 
             timeline.At(9.7, () =>
             {
@@ -87,7 +87,7 @@ namespace Simulant.Content.S4b.Presets
                     scene.Dummy(pos, 0, actor =>
                     {
                         actor.Execute(ActionId.异三角_爆炸);
-                        Scheduler.ScheduleAfter(3, () => scene.EntityManager.Delete(actor), "回收技能假人");
+                        actor.Despawn(3, "回收技能假人");
                     });
             }, "异三角爆炸");
 
@@ -104,8 +104,6 @@ namespace Simulant.Content.S4b.Presets
             (0.0000f, 0.0000f, TriangleDirection.Both),
             (-2.8868f, 15.0000f, TriangleDirection.Left),
         };
-
-        private List<(Triangle Triangle, byte ObjectIndex)> _remainingTriangles;
 
         public enum TriangleDirection
         {

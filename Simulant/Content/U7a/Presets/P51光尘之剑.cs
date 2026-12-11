@@ -61,7 +61,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(42, () =>
             {
                 Complete();
-                scene.EntityManager.Delete(scene.Pandora);
+                scene.Pandora.Despawn();
             }, "光尘之剑练习结束");
             return timeline;
         }
@@ -148,7 +148,7 @@ namespace Simulant.Content.U7a.Presets
                 timeline.At(FineLinesAt, () =>
                 {
                     foreach (var line in _lineObjects)
-                        _scene.EntityManager.PlayEObjAnimation(line, 1, 2);
+                        _scene.PlayEObjAnimation(line, 1, 2);
                 }, "六条地火细线出现");
                 timeline.At(9.10, () => _scene.Pandora.FollowTopEnmity = EnmityFollowMode.FacingOnly, "地火后跟随一仇转向");
 
@@ -203,7 +203,7 @@ namespace Simulant.Content.U7a.Presets
                 for (var index = _lines.Length - 1; index >= 0; index--)
                 {
                     var line = _lines[index];
-                    _lineObjects[index] = _scene.EntityManager.SpawnEObj((ushort)index, 2014199,
+                    _lineObjects[index] = _scene.SpawnEObj((ushort)index, 2014199,
                         new Vector3(line.Position, 0), line.Heading);
                 }
             }
@@ -212,7 +212,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 var line = _lines[index];
                 var firstHit = FirstHitAt(index / 2);
-                timeline.At(firstHit - GlowLead, () => _scene.EntityManager.PlayEObjAnimation(_lineObjects[index], 0x20, 0x10), "地火线发光");
+                timeline.At(firstHit - GlowLead, () => _scene.PlayEObjAnimation(_lineObjects[index], 0x20, 0x10), "地火线发光");
                 timeline.At(firstHit - 6.94, () =>
                 {
                     for (var side = 0; side < FirstActions.Length; side++)
@@ -223,8 +223,8 @@ namespace Simulant.Content.U7a.Presets
                             omenDelay: 0, executeOnFinish: false);
                     }
                 }, "地火光暗预兆");
-                timeline.At(firstHit - 0.06, () => _scene.EntityManager.PlayEObjAnimation(_lineObjects[index], 4, 8), "地火双向箭头");
-                timeline.At(firstHit + 2.12, () => _scene.EntityManager.Delete(_lineObjects[index]), "地火线消失");
+                timeline.At(firstHit - 0.06, () => _scene.PlayEObjAnimation(_lineObjects[index], 4, 8), "地火双向箭头");
+                timeline.At(firstHit + 2.12, () => _scene.RemoveEObj(_lineObjects[index]), "地火线消失");
 
                 for (var side = 0; side < FirstActions.Length; side++)
                 {
@@ -309,6 +309,7 @@ namespace Simulant.Content.U7a.Presets
             private void MoveToSafeAreas(int leg, Vector2 pocket, double arrive, bool moveBoth)
             {
                 var mainTank = _scene.PandoraMainTank;
+                var departures = new SimTimeline();
                 for (var slot = 0; slot < _scene.Party.Count; slot++)
                 {
                     if (slot == _preset.Self)
@@ -323,7 +324,7 @@ namespace Simulant.Content.U7a.Presets
                         : SimplePosition(leg, slot == mainTank);
                     var member = slot;
                     var deadline = _offset + arrive;
-                    if (leg == 0 || !_scene.EntityManager.PlayerBehavior.DelayArrival)
+                    if (leg == 0 || !_scene.Party[slot].BehaviorOptions.DelayArrival)
                     {
                         _preset.Move(member, destination, deadline, _offset + SplitFormationAt);
                         continue;
@@ -333,9 +334,10 @@ namespace Simulant.Content.U7a.Presets
                     var distance = Distance(_scene.Party[member].Pos, destination.Midpoint()) + destination.DeviationRadius;
                     var spare = deadline - _preset.Now - distance / 6 - 0.18;
                     var delay = Max(0, Min(0.58, spare)) * (0.15 + 0.85 * _preset.Random.NextDouble());
-                    _preset.Scheduler.ScheduleAfter(delay, () => _preset.Move(member, destination, deadline, _offset + SplitFormationAt), "队员穿地火");
+                    departures.At(_preset.Now + delay, () => _preset.Move(member, destination, deadline, _offset + SplitFormationAt), "队员穿地火");
                 }
 
+                _preset.PlayFromOrigin(departures);
                 _previousMainTank = mainTank;
             }
 

@@ -2,6 +2,7 @@ using Simulant.Content.U7a.Presets;
 using Simulant.Core.Entity;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Mechanics;
+using Simulant.Simulation.Timeline;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -21,10 +22,11 @@ namespace Simulant.Content.U7a.Abilities
         internal void Add(U7aPreset preset, int index, Vector2 position, float radius, double spawnAt, double fadeAt, double removeAt)
         {
             var scene = preset.scene;
+            var timeline = new SimTimeline();
             EventObject puddle = null;
-            preset.Scheduler.Schedule(preset.Origin + spawnAt, () =>
+            timeline.At(spawnAt, () =>
             {
-                puddle = scene.EntityManager.SpawnEObj(new EventObjectSpawnSpec
+                puddle = scene.SpawnEObj(new EventObjectSpawnSpec
                 {
                     // 原生地景道具使用低位槽，冰圈从后段空闲区生成。
                     Index = (byte)(24 + index),
@@ -38,27 +40,28 @@ namespace Simulant.Content.U7a.Abilities
                 if (!_watchingIcePuddles)
                 {
                     _watchingIcePuddles = true;
-                    preset.Scheduler.ScheduleAfter(IcePuddleActivationDelay, () => WatchIcePuddles(preset), "检查冰圈残留");
+                    preset.Poll(0.12, () => WatchIcePuddles(preset), "检查冰圈残留", firstDelay: IcePuddleActivationDelay);
                 }
             }, "生成冰圈残留");
-            preset.Scheduler.Schedule(preset.Origin + fadeAt, () =>
+            timeline.At(fadeAt, () =>
             {
                 _icePuddles.Remove(index);
                 puddle?.SetEventState(7);
             }, "冰圈残留消退");
-            preset.Scheduler.Schedule(preset.Origin + removeAt, () =>
+            timeline.At(removeAt, () =>
             {
                 if (puddle != null)
-                    scene.EntityManager.Delete(puddle);
+                    scene.RemoveEObj(puddle);
             }, "回收冰圈残留");
+            preset.PlayFromOrigin(timeline);
         }
 
-        private void WatchIcePuddles(U7aPreset preset)
+        private bool WatchIcePuddles(U7aPreset preset)
         {
             if (_icePuddles.Count == 0)
             {
                 _watchingIcePuddles = false;
-                return;
+                return false;
             }
             var snapshot = PartySnapshot.Capture(preset.scene.Party);
             foreach (var puddle in _icePuddles.Values)
@@ -70,7 +73,7 @@ namespace Simulant.Content.U7a.Abilities
                 if (hit.Length != 0)
                     preset.Report(MechanicError.Rule("冰圈残留", hit, "进入了仍然生效的残留范围。"));
             }
-            preset.Scheduler.ScheduleAfter(0.12, () => WatchIcePuddles(preset), "检查冰圈残留");
+            return true;
         }
     }
 }

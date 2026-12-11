@@ -62,7 +62,6 @@ namespace Simulant.Content.U6b.Presets
         private readonly HashSet<int> _marked = new HashSet<int>();
         private int[] _beamOrder;
         private int _chargeTarget, _mistakes;
-        private double _origin;
         private int SelfSlot => (int)PlayerSlot - 1;
 
         protected override void BuildTimeline(SimTimeline timeline)
@@ -81,8 +80,7 @@ namespace Simulant.Content.U6b.Presets
                 scene.Party[slot].Heading = (float)scene.Party[slot].Pos.HeadingTo(Center);
             }
 
-            var actorReady = SimScene.WhenAllActorsReady(1 + HelperCount, () =>
-                Scheduler.ScheduleAfter(3, StartMechanic, "实体就绪后开始宇宙天箭"));
+            var actorReady = WhenActorsReady(1 + HelperCount, 3, StartMechanic, "实体就绪后开始宇宙天箭");
 
             scene.PrepareOmega(actorReady);
 
@@ -91,7 +89,7 @@ namespace Simulant.Content.U6b.Presets
 
         private void StartMechanic()
         {
-            _origin = Scheduler.ElapsedSeconds;
+            BeginTimeline();
             _beamOrder = Enumerable.Range(0, 8).ToArray();
             AssignmentRandom.Shuffle(_beamOrder, Random);
             _chargeTarget = Random.Next(8);
@@ -135,7 +133,7 @@ namespace Simulant.Content.U6b.Presets
                 var actor = scene.Party[slot];
 
                 timeline.AtEach(Route(ArrowMode, Occurrence, slot), move => move.Start,
-                    move => actor.MoveForMechanic(move.Area, _origin + move.Arrival, _origin + finish + 1, urgent: move.Start > 0),
+                    move => actor.MoveForMechanic(move.Area, Origin + move.Arrival, Origin + finish + 1, urgent: move.Start > 0),
                     _ => $"{Roles[slot]} 天箭走位");
             }
 
@@ -162,7 +160,7 @@ namespace Simulant.Content.U6b.Presets
 
             timeline.At(finish + 4, FinishTimeline, "回收天箭模拟小队");
 
-            Scheduler.Schedule(_origin, () => Play(timeline), "开始天箭时间轴");
+            QueueFromOrigin(timeline, "开始天箭时间轴");
         }
 
         private SimActor PlaceHelper(int index, Vector2 position, float heading)
@@ -181,7 +179,7 @@ namespace Simulant.Content.U6b.Presets
                 if (_marked.Add(slot))
                     ShowMarker(slot, "m0489trg_b0c");
 
-            var message = FormattableString.Invariant($"[宇宙天箭] {Scheduler.ElapsedSeconds - _origin:0.000} 秒：") + error.Format(SelfSlot, slot => Roles[slot]);
+            var message = FormattableString.Invariant($"[宇宙天箭] {Now:0.000} 秒：") + error.Format(SelfSlot, slot => Roles[slot]);
             _host.LogWarning(message);
 
             try

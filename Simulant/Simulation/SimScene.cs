@@ -1,6 +1,9 @@
 ﻿using Simulant.ACT;
 using Simulant.Core;
 using Simulant.Core.Entity;
+using Simulant.Core.Environment;
+using Simulant.Game;
+using Simulant.Game.FFCS.Client.Game.UI;
 using Simulant.Simulation.Mechanics;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
@@ -41,7 +44,60 @@ namespace Simulant.Simulation
         }
 
         /// <summary>单人练习借用本机角色作为唯一队员。</summary>
-        internal void PrepareSoloParty() => Party.Add(EntityManager.Attach(_host.EntityProvider.GetMyself()));
+        internal SimActor PrepareSoloParty(bool enterCombatOnHostileAction = false)
+        {
+            var player = EntityManager.Attach(_host.EntityProvider.GetMyself());
+            Party.Add(player);
+            EntityManager.EnterCombatOnHostileAction = enterCombatOnHostileAction;
+            return player;
+        }
+
+        internal void SetCombatTarget(SimActor target) => EntityManager.SetCombatTarget(target);
+        internal void StartEnemyListLettersAt(char letter) => EntityManager.EnemyList?.StartLettersAt(letter);
+
+        internal EventObject SpawnEObj(EventObjectSpawnSpec spec) => EntityManager.SpawnEObj(spec);
+        internal EventObject SpawnEObj(ushort index, uint baseId, Vector3 pos, float heading = 0)
+            => EntityManager.SpawnEObj(index, baseId, pos, heading);
+
+        internal void RemoveEObj(EventObject entity) => EntityManager.Delete(entity);
+
+        /// <summary>先播放场地物件的退场状态，按实际显示时间回收。</summary>
+        internal void RemoveEObj(EventObject entity, byte exitState, double duration, string name)
+        {
+            entity.SetEventState(exitState);
+            EntityManager.Scheduler.ScheduleAfter(duration, () => RemoveEObj(entity), name);
+        }
+
+        internal void PlayEObjAnimation(EventObject entity, ushort sharedTimelineState, ushort bitMask)
+        {
+            const ActorControlCategory category = ActorControlCategory.EObjAnimation;
+            entity.ActorControl(category, sharedTimelineState, bitMask);
+            EntityManager.CombatLog?.ActorControl(entity.Id, category, sharedTimelineState, bitMask, 0, 0);
+        }
+
+        private readonly Dictionary<MarkerType, uint> _markers = new Dictionary<MarkerType, uint>();
+
+        internal void Mark(MarkerType marker, SimActor target) => SetMarker(marker, target.Id);
+        internal void ClearMark(MarkerType marker) => SetMarker(marker, SimCombatLog.NoTarget);
+
+        private void SetMarker(MarkerType marker, uint entityId)
+        {
+            var source = _host.EntityProvider.GetMyself();
+            GameMarkers.Mark(marker, entityId, source?.Id ?? MarkingController.NoTarget);
+            if (_markers.TryGetValue(marker, out var previous) && previous != entityId)
+                EntityManager.CombatLog?.Mark(false, (int)marker, source, previous, EntityManager.FindLogActor(previous));
+
+            if (entityId == SimCombatLog.NoTarget)
+                _markers.Remove(marker);
+            else if (previous != entityId)
+            {
+                _markers[marker] = entityId;
+                EntityManager.CombatLog?.Mark(true, (int)marker, source, entityId, EntityManager.FindLogActor(entityId));
+            }
+        }
+
+        internal void LogDirector(uint command, uint arg0 = 0)
+            => EntityManager.CombatLog?.Director(_host.ZoneService.ContentDirectorId, command, arg0, 0, 0, 0);
 
         /// <summary>提交当前模拟的场地动画。保存掩码未指定时取播放掩码右移一位，最小为 1。</summary>
         internal void PlayMapEffect(uint slot, ushort playTimelineMask, ushort? saveTimelineMask = null)
@@ -61,6 +117,24 @@ namespace Simulant.Simulation
         internal void LogBattleTalk(uint actor, ushort npcName, ushort text, uint milliseconds,
             uint a1 = 0, uint a2 = 0, uint a3 = 0, uint a4 = 0)
             => EntityManager.CombatLog?.BattleTalk(actor, _host.ZoneService.ContentDirectorId, npcName, text, milliseconds, a1, a2, a3, a4);
+
+        /// <summary>按副本提供的基础数据布置敌人，就绪后可直接在角色上设置开场行为。</summary>
+        internal void SpawnEnemy(uint baseId, uint nameId, byte level, Vector3 position, float heading,
+            Action<SimActor> onReady, uint? maxHp = null, bool targetable = true)
+        {
+            var spec = new NetworkNpcSpawnSpec
+            {
+                BNpcBaseId = baseId,
+                BNpcNameId = nameId,
+                Level = level,
+                Pos = position,
+                Heading = heading,
+                Targetable = targetable
+            };
+            if (maxHp.HasValue)
+                spec.MaxHealthPoints = maxHp.Value;
+            EntityManager.SpawnNetworkBNpc(spec, onReady);
+        }
 
         /// <summary>生成承载技能演出的不可选中假人，就绪后交给调用者。</summary>
         internal void Dummy(Vector3 pos, float heading, Action<SimActor> onReady, uint nameId = 0)

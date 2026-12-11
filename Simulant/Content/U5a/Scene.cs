@@ -1,5 +1,4 @@
-﻿using Simulant.Core.Entity;
-using Simulant.Core.Environment;
+﻿using Simulant.Core.Environment;
 using Simulant.Core;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation;
@@ -88,13 +87,6 @@ namespace Simulant.Content.U5a
         }
 
         internal void PrepareAlexander(Action<SimActor> ready)
-            => EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec
-            {
-                BNpcBaseId = 11349,
-                BNpcNameId = 9042,
-                Level = 80,
-                Pos = new Vector3(100, 100, 0),
-                Heading = πf,
-            }, ready);
+            => SpawnEnemy(11349, 9042, 80, new Vector3(100, 100, 0), πf, ready);
     }
 }

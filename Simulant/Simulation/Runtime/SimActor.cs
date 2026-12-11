@@ -21,6 +21,7 @@ namespace Simulant.Simulation.Runtime
         internal SimEntityManager Manager { get; }
         internal EntityIdentity? PetOwner { get; set; }
         internal SimActorBehaviorController BehaviorController { get; set; }
+        internal SimActorBehaviorOptions BehaviorOptions { get; set; }
         internal SimActorBehaviorController BossBehaviorController { get; set; }
         internal bool MovementLocked { get; set; }
 
@@ -129,8 +130,33 @@ namespace Simulant.Simulation.Runtime
                 playerActions?.NotifyDamage(Entity, lostHp);
         }
 
+        /// <summary>设置此敌人是否显示在敌对列表。</summary>
+        public void SetEnemyListVisibility(bool visible) => Manager.SetEnemyListVisibility(this, visible);
+
+        /// <summary>回收本会话生成的角色；借用的实体保留。</summary>
+        public void Despawn() => Manager.Delete(this);
+
+        /// <summary>从当前实际时刻起延迟回收。</summary>
+        public void Despawn(double delaySeconds, string name = null)
+            => Manager.Scheduler.ScheduleAfter(delaySeconds, Despawn, name);
+
+        /// <summary>设置全队对此角色的仇恨值，并将该角色设为战斗目标。</summary>
+        internal void SetPartyEnmity(params int[] enmity) => Manager.SetPartyEnmity(this, enmity);
+
+        internal void SetPartyEnmity(bool alsoSetCombatTarget, params int[] enmity)
+            => Manager.SetPartyEnmity(this, alsoSetCombatTarget, enmity);
+
         /// <summary>按此角色的仇恨顺序取得存活队员。</summary>
         internal SimActor[] GetPartyEnmityOrder() => Manager.GetPartyEnmityOrder(this);
+
+        internal void Provoke(SimActor target) => Manager.UsePartyEnmityAction(this, provoke: true, target: target);
+        internal void Shirk(SimActor target) => Manager.UsePartyEnmityAction(this, provoke: false, target: target);
+
+        /// <inheritdoc cref="SimEntityManager.UseInvulnerability(SimActor)"/>
+        public bool UseInvulnerability() => Manager.UseInvulnerability(this);
+
+        /// <inheritdoc cref="SimEntityManager.UseKnockbackImmunity(SimActor, bool?)"/>
+        public void UseKnockbackImmunity(bool? surecast = null) => Manager.UseKnockbackImmunity(this, surecast);
 
         /// <summary>网络 Boss 对当前一仇的行为，默认为关闭。转向和追击均通过 ActorMove 同步。</summary>
         public EnmityFollowMode FollowTopEnmity
@@ -149,18 +175,18 @@ namespace Simulant.Simulation.Runtime
         private PositionHistory _judgementHistory;
         private SimScheduledAction _judgementSample;
         private SimScheduler _judgementClock;
-        private double _judgementAdvance;
+        internal double JudgementAdvance { get; private set; }
 
         /// <summary>判定专用坐标；仅自身使用历史位置，移动和演出仍读取 Pos。</summary>
-        public Vector2 JudgementPosition => _judgementHistory?.At(_judgementClock.ElapsedSeconds - _judgementAdvance) ?? Pos;
-        public Vector3 JudgementPosition3D => _judgementHistory?.PositionAt(_judgementClock.ElapsedSeconds - _judgementAdvance) ?? Pos3D;
-        public bool JudgementInvulnerable => _judgementHistory?.InvulnerabilityAt(_judgementClock.ElapsedSeconds - _judgementAdvance) ?? IsInvulnerable;
-        public float JudgementHeading => _judgementHistory?.HeadingAt(_judgementClock.ElapsedSeconds - _judgementAdvance) ?? Heading;
+        public Vector2 JudgementPosition => _judgementHistory?.At(_judgementClock.ElapsedSeconds - JudgementAdvance) ?? Pos;
+        public Vector3 JudgementPosition3D => _judgementHistory?.PositionAt(_judgementClock.ElapsedSeconds - JudgementAdvance) ?? Pos3D;
+        public bool JudgementInvulnerable => _judgementHistory?.InvulnerabilityAt(_judgementClock.ElapsedSeconds - JudgementAdvance) ?? IsInvulnerable;
+        public float JudgementHeading => _judgementHistory?.HeadingAt(_judgementClock.ElapsedSeconds - JudgementAdvance) ?? Heading;
 
         internal void StartJudgementSampling(SimScheduler scheduler, double advance)
         {
             _judgementClock = scheduler;
-            _judgementAdvance = advance;
+            JudgementAdvance = advance;
             _judgementHistory = new PositionHistory();
             SampleJudgementPosition();
         }

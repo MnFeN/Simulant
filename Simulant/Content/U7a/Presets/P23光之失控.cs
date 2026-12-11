@@ -99,7 +99,7 @@ namespace Simulant.Content.U7a.Presets
 
         protected override void SchedulePrelude()
         {
-            BeforeOpening(-1.19, () =>
+            ScheduleAtOrNow(-1.19, () =>
             {
                 scene.SetTankTarget(scene.Shiva);
                 var hold = Math.Max(0, -Now);
@@ -108,9 +108,9 @@ namespace Simulant.Content.U7a.Presets
                         scene.Party[slot].SuspendBehavior(hold);
             }, "冰巫女仇恨及放逐站位");
             // 先播放冰巫女的回场动作，再于读条前 0.542 秒同步落点。
-            BeforeOpening(-1.182, () => ShivaActions.StartJump(scene.Shiva, Center, InitialBossHeading), "冰巫女跳回场中");
-            BeforeOpening(-0.542, () => ShivaActions.FinishJump(scene.Shiva, Center, InitialBossHeading), "冰巫女回场落地");
-            BeforeOpening(-0.238, () => AttackTopEnmity(ActionId.AA_P2), "冰巫女普攻");
+            ScheduleAtOrNow(-1.182, () => ShivaActions.StartJump(scene.Shiva, Center, InitialBossHeading), "冰巫女跳回场中");
+            ScheduleAtOrNow(-0.542, () => ShivaActions.FinishJump(scene.Shiva, Center, InitialBossHeading), "冰巫女回场落地");
+            ScheduleAtOrNow(-0.238, () => AttackTopEnmity(ActionId.AA_P2), "冰巫女普攻");
         }
 
         protected override void OnStop()
@@ -567,7 +567,7 @@ namespace Simulant.Content.U7a.Presets
             }
             for (var side = 0; side < 2; side++)
                 Move(Baits[side], HammerArea(side, 0), 12.2, HammerAt(0), urgent: true);
-            WatchChains();
+            Poll(0.15, WatchChains, "检查永恒光连线距离");
         }
 
         private void SendOpeningMessage(string message)
@@ -602,16 +602,19 @@ namespace Simulant.Content.U7a.Presets
 
         private void WatchTower(uint map, Vector2 position, double until)
         {
-            if (Now >= until)
-                return;
-            var count = Math.Min(4, PartySnapshot.Capture(scene.Party).InArea(TowerArea, position).Count);
-            if (_towerCounts.TryGetValue(map, out var previous) ? count != previous : count > 0)
+            Poll(0.12, () =>
             {
-                var low = count == 0 ? 1 : 1 << (count * 2 + 2);
-                scene.PlayMapEffect(map, (ushort)(low * 2), (ushort)low);
-            }
-            _towerCounts[map] = count;
-            Scheduler.ScheduleAfter(0.12, () => WatchTower(map, position, until), "刷新塔内人数");
+                if (Now >= until)
+                    return false;
+                var count = Math.Min(4, PartySnapshot.Capture(scene.Party).InArea(TowerArea, position).Count);
+                if (_towerCounts.TryGetValue(map, out var previous) ? count != previous : count > 0)
+                {
+                    var low = count == 0 ? 1 : 1 << (count * 2 + 2);
+                    scene.PlayMapEffect(map, (ushort)(low * 2), (ushort)low);
+                }
+                _towerCounts[map] = count;
+                return true;
+            }, "刷新塔内人数");
         }
 
         private void ResolveHammer(int wave)
@@ -662,10 +665,10 @@ namespace Simulant.Content.U7a.Presets
             }
         }
 
-        private void WatchChains()
+        private bool WatchChains()
         {
             if (Now >= LinksEnd || !_chainsVisible)
-                return;
+                return false;
             var snapshot = PartySnapshot.Capture(scene.Party);
             for (var i = 0; i < Chain.Length; i++)
             {
@@ -680,9 +683,9 @@ namespace Simulant.Content.U7a.Presets
                 CancelChains();
                 Report(MechanicError.Rule("无尽光连线", new[] { first, second },
                     dead ? "连线玩家倒下，触发光之束缚。" : "两名相连玩家距离过近，触发光之束缚。"));
-                return;
+                return false;
             }
-            Scheduler.ScheduleAfter(0.15, WatchChains, "检查永恒光连线距离");
+            return true;
         }
 
         internal void CancelChains()
@@ -751,7 +754,7 @@ namespace Simulant.Content.U7a.Presets
             scene.Dummy(new Vector3(player.Position, 0), 0, actor =>
             {
                 actor.ExecuteActionEffect(ActionId.过量光, player.Actor, 0, hits.Select(hit => hit.Actor), 8, 2.1f);
-                Scheduler.ScheduleAfter(2.1, () => scene.EntityManager.Delete(actor), "回收过量光辅助施法者");
+                actor.Despawn(2.1, "回收过量光辅助施法者");
             }, HelperNameId);
             ApplyDamageDown(hits.Select(hit => hit.Slot), source);
             Report(MechanicError.Rule("过量光", new[] { player.Slot }, "过量光叠到五层，以该玩家为中心爆炸。"));
@@ -789,7 +792,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 var index = tower;
                 var point = TowerPosition(index);
-                SpawnMechanicActor(17826, 9318, 4355, 0xA55BFA, point, 0, actor => _orbs[index] = actor, visibleInEnemyList: true);
+                scene.SpawnMechanicActor(17826, 9318, 4355, 0xA55BFA, point, 0, actor => _orbs[index] = actor, visibleInEnemyList: true);
             }
         }
 
@@ -812,7 +815,7 @@ namespace Simulant.Content.U7a.Presets
         private void DeleteOrbs(int parity)
         {
             for (var tower = parity; tower < 6; tower += 2)
-                scene.EntityManager.Delete(_orbs[tower]);
+                _orbs[tower].Despawn();
         }
 
         private void MoveToCenterTower()
@@ -829,8 +832,7 @@ namespace Simulant.Content.U7a.Presets
 
         private void MoveAvoidingPuddles(int slot, SimPosition area, double until)
         {
-            var endsAt = Origin + until;
-            if (slot == Self || !scene.Party[slot].IsActive || endsAt <= Scheduler.ElapsedSeconds)
+            if (slot == Self || !scene.Party[slot].IsActive || until <= Now)
                 return;
 
             var actor = scene.Party[slot];
@@ -842,7 +844,7 @@ namespace Simulant.Content.U7a.Presets
                     .Select(puddle => (puddle.Center - Center, puddle.Radius + 0.15f)).ToArray();
 
                 return Center + PuddleWaypoint(actor.Pos - Center, destination, circles);
-            }, endsAt);
+            }, Origin + until);
         }
 
         private static Vector2 BanishOffset(int slot, bool spread)

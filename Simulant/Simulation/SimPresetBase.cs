@@ -125,6 +125,55 @@ namespace Simulant.Simulation
         protected void Play(SimTimeline timeline, double delaySeconds = 0)
             => Scheduler.Play(timeline, delaySeconds);
 
+        /// <summary>默认立即初检。指定激活延迟时从实际时刻起等待，此后每次从检查结束时计时。</summary>
+        internal void Poll(double interval, Func<bool> update, string name, double firstDelay = 0)
+        {
+            void Check()
+            {
+                if (update())
+                    Scheduler.ScheduleAfter(interval, Check, name);
+            }
+            if (firstDelay == 0)
+                Check();
+            else
+                Scheduler.ScheduleAfter(firstDelay, Check, name);
+        }
+
+        private double _timelineStartedAt;
+        internal double Origin { get; private set; }
+        internal double Now => Scheduler.ElapsedSeconds - Origin;
+
+        /// <summary>记录实体就绪后的实际起点；快进和开场准备通过偏移量共用这个零点。</summary>
+        protected void BeginTimeline(double offset = 0)
+        {
+            _timelineStartedAt = Scheduler.ElapsedSeconds;
+            Origin = _timelineStartedAt + offset;
+        }
+
+        /// <summary>按本轮零点排入节点；快进跳过的时段在实际开场时按原顺序处理。</summary>
+        internal void PlayFromOrigin(SimTimeline timeline)
+            => Scheduler.PlayAt(timeline, Origin, _timelineStartedAt);
+
+        /// <summary>按机制零点安排一个步骤。开场前可用负偏移，已到期的步骤从当前实际时刻入队。</summary>
+        protected void ScheduleAtOrNow(double relativeTime, Action action, string name)
+            => Scheduler.Schedule(Math.Max(Scheduler.ElapsedSeconds, Origin + relativeTime), action, name);
+
+        /// <summary>在开场节点中展开子轴，保留它与已经入队的同刻节点的顺序。</summary>
+        protected void QueueFromOrigin(SimTimeline timeline, string name)
+            => Scheduler.Schedule(Origin, () => Play(timeline), name);
+
+        /// <summary>从实体实际就绪或到达时刻起等待，再开始播放机制。</summary>
+        protected void PlayAfterReady(SimTimeline timeline, double delaySeconds, string name)
+            => Scheduler.ScheduleAfter(delaySeconds, () => Play(timeline), name);
+
+        /// <summary>全部实体就绪后先应用开场状态，再从该时刻等待入场演出。</summary>
+        protected Action WhenActorsReady(int count, double delaySeconds, Action begin, string name, Action onAllReady = null)
+            => SimScene.WhenAllActorsReady(count, () =>
+            {
+                onAllReady?.Invoke();
+                Scheduler.ScheduleAfter(delaySeconds, begin, name);
+            });
+
         internal void LoadOptionsFrom(IEnumerable<SimOptionBase> options)
         {
             // 传入的所有 UI 选项构建为字典，过滤掉非 SimOption<T> 子类（没有 PropertyName）

@@ -53,7 +53,6 @@ namespace Simulant.Content.U6a.Presets
         [SimOption] public TrinityOrder BaitOrder { get; set; }
 
         private readonly int _helperCount;
-        protected double Origin { get; private set; }
         protected virtual Vector2 InitialBossPosition => Center;
         protected virtual bool InitialBossTargetable => true;
 
@@ -70,8 +69,7 @@ namespace Simulant.Content.U6a.Presets
 
         private void PrepareEnemies()
         {
-            var ready = SimScene.WhenAllActorsReady(_helperCount + 1, () =>
-                Scheduler.ScheduleAfter(2, Begin, "龙威骑神与演出实体就绪"));
+            var ready = WhenActorsReady(_helperCount + 1, 2, Begin, "龙威骑神与演出实体就绪");
             var heading = InitialBossPosition == Center ? π : InitialBossPosition.HeadingTo(Center);
             scene.PrepareThordan(InitialBossPosition, (float)heading, InitialBossTargetable, ready);
             scene.SpawnHelpers(_helperCount, new Vector3(Center, 0), ready, Scene.BossName);
@@ -87,8 +85,8 @@ namespace Simulant.Content.U6a.Presets
             }
 
             var timeline = BuildExercise();
-            Origin = Scheduler.ElapsedSeconds;
-            Scheduler.PlayAt(timeline, Origin, Origin);
+            BeginTimeline();
+            PlayFromOrigin(timeline);
         }
 
         protected abstract SimTimeline BuildExercise();

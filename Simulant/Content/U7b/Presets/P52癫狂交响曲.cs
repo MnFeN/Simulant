@@ -130,7 +130,7 @@ namespace Simulant.Content.U7b.Presets
             {
                 // 神圣坦接一仇并开无敌单吃神圣，核爆坦独自去场边。
                 if (holy != preset.LocalSlot)
-                    scene.EntityManager.UsePartyEnmityAction(scene.Party[holy], provoke: true, target: scene.Kefka);
+                    scene.Party[holy].Provoke(scene.Kefka);
                 preset.Move(flare, edge, offset + 12.20, offset + 12.7, urgent: true);
                 preset.Move(holy, tankStack - tankSide * 3.5f, offset + 12.20, offset + 12.7, urgent: true);
                 for (var slot = 2; slot < 8; slot++)
@@ -139,7 +139,7 @@ namespace Simulant.Content.U7b.Presets
             timeline.At(11.25, () =>
             {
                 if (holy != preset.LocalSlot)
-                    scene.EntityManager.UseInvulnerability(scene.Party[holy]);
+                    scene.Party[holy].UseInvulnerability();
             }, "模拟神圣坦开无敌");
             timeline.At(12.56, () =>
             {

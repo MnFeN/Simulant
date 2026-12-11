@@ -1,5 +1,4 @@
-﻿using Simulant.Core.Entity;
-using Simulant.Core.Environment;
+﻿using Simulant.Core.Environment;
 using Simulant.Core;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation;
@@ -39,13 +38,6 @@ namespace Simulant.Content.S4b
         }
 
         internal void PrepareKefka(Vector3 position, Action<SimActor> ready)
-            => EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec
-            {
-                BNpcBaseId = 8528,
-                BNpcNameId = 7131,
-                Level = 80,
-                Pos = position,
-                Heading = πf,
-            }, ready);
+            => SpawnEnemy(8528, 7131, 80, position, πf, ready);
     }
 }

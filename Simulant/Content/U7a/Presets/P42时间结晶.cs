@@ -154,13 +154,11 @@ namespace Simulant.Content.U7a.Presets
         private int[] _firstFront;
         private bool _markersOwned;
         private int _mistakes;
-        private double _origin;
-        private double Now => Scheduler.ElapsedSeconds - _origin;
 
         protected override void BuildTimeline(SimTimeline timeline)
         {
             // 希瓦和盖娅的敌对列表编号为 V、W，沙漏和龙头顺延。
-            scene.EntityManager.StartEnemyListLettersAt('V');
+            scene.StartEnemyListLettersAt('V');
             AssignPositions(Self, InitialDebuff, Wave, Purple, Random, RedPriority);
             timeline.At(0, () => scene.GeneratePartyMembers((int)PlayerSlot, PrepareActors), "准备时间结晶小队");
         }
@@ -173,23 +171,20 @@ namespace Simulant.Content.U7a.Presets
                 scene.Party[slot].Heading = πf;
             }
 
-            var actorReady = SimScene.WhenAllActorsReady(1 + _sand.Length + HelperCount, () =>
-                Scheduler.ScheduleAfter(3, BeginEncounter, "开始时间结晶双读条"));
+            var actorReady = WhenActorsReady(1 + _sand.Length + HelperCount, 3, BeginEncounter, "开始时间结晶双读条");
 
             scene.PrepareCrystallizeTime(actorReady);
 
             for (var i = _sand.Length - 1; i >= 0; i--)
             {
                 var index = i;
-                scene.EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec
+                scene.SpawnMechanicActor(new NetworkNpcSpawnSpec
                 {
                     BNpcBaseId = 17837,
                     BNpcNameId = 9823,
                     LayoutId = 0xA55C04,
                     Pos = new Vector3(Hourglass(i), 0),
-                    Heading = πf,
-                    Level = 100,
-                    Targetable = false
+                    Heading = πf
                 }, actor =>
                 {
                     _sand[index] = actor;
@@ -203,10 +198,9 @@ namespace Simulant.Content.U7a.Presets
 
         private void BeginEncounter()
         {
-            var start = Scheduler.ElapsedSeconds;
             // 快速开场缩短等待，时间轴节点、走位期限与龙头轨迹仍共用同一零点。
-            _origin = start - (FastOpening ? 9 : 0);
-            scene.EntityManager.SetCombatTarget(scene.Shiva);
+            BeginTimeline(FastOpening ? -9 : 0);
+            scene.SetCombatTarget(scene.Shiva);
             // 双读条时南侧希瓦面朝南，中央暗之巫女面朝北。两者以自身为目标，保持各自朝向。
             scene.Shiva.Entity.SetNetworkTarget(scene.Shiva.Entity);
             scene.Oracle.Entity.SetNetworkTarget(scene.Oracle.Entity);
@@ -214,9 +208,9 @@ namespace Simulant.Content.U7a.Presets
             scene.Oracle.FaceNetwork(πf);
             scene.PlayMapEffect(0x2E, 2);
             _host.LogSim($"[时间结晶] 你的职能为 {Roles[Self]}，点名为 {Label(Debuffs[Self])}。");
-            Scheduler.PlayAt(BuildMechanicTimeline(), _origin, notBefore: start);
+            PlayFromOrigin(BuildMechanicTimeline());
 
-            CheckArena();
+            Poll(0.1, CheckArena, "电网即死检查");
         }
 
         private void SpawnHeads()
@@ -225,13 +219,11 @@ namespace Simulant.Content.U7a.Presets
             for (var i = _heads.Length - 1; i >= 0; i--)
             {
                 var index = i;
-                scene.EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec
+                scene.SpawnMechanicActor(new NetworkNpcSpawnSpec
                 {
                     BNpcBaseId = 17836,
                     BNpcNameId = 9323,
                     LayoutId = 0xA55C03,
-                    Level = 100,
-                    Targetable = false,
                     EnemyListVisibility = true,
                     Pos = new Vector3(i == 0 ? 98 : 102, 87, 0),
                     Heading = (i == 0 ? -90f : 90f).Deg()
@@ -244,7 +236,7 @@ namespace Simulant.Content.U7a.Presets
             if (slot == Self)
                 return;
 
-            scene.Party[slot].MoveForMechanic(area, _origin + arrival, _origin + hold, urgent);
+            scene.Party[slot].MoveForMechanic(area, Origin + arrival, Origin + hold, urgent);
         }
 
         private void MoveAll(Func<int, SimPosition> area, double arrival, double hold = 120, bool urgent = false)
@@ -283,13 +275,10 @@ namespace Simulant.Content.U7a.Presets
             _markersOwned = true;
 
             for (var i = 0; i < 4; i++)
-                Mark(i + 1, scene.Party[BlueOrder[i]].Id);
+                scene.Mark((MarkerType)i, scene.Party[BlueOrder[i]]);
 
             MoveAll(Initial, SandHits[0] - 1.2);
         }
-
-        private void Mark(int number, uint id)
-            => scene.EntityManager.Mark((MarkerType)(number - 1), id);
 
         protected override void OnStop()
         {
@@ -300,7 +289,7 @@ namespace Simulant.Content.U7a.Presets
             for (var i = 1; i <= 4; i++)
                 try
                 {
-                    scene.EntityManager.Mark((MarkerType)(i - 1), SimCombatLog.NoTarget);
+                    scene.ClearMark((MarkerType)(i - 1));
                 }
                 catch (Exception ex)
                 {
@@ -475,12 +464,12 @@ namespace Simulant.Content.U7a.Presets
             });
         }
 
-        private void WatchHeads()
+        private bool WatchHeads()
         {
             var time = Now;
 
             if (time > 50.8)
-                return;
+                return false;
 
             for (var index = 0; index < 2; index++)
             {
@@ -508,7 +497,7 @@ namespace Simulant.Content.U7a.Presets
                     TakePuddle(index, touched.Value);
             }
 
-            Scheduler.ScheduleAfter(0.1, WatchHeads, "龙头与白圈接触检查");
+            return true;
         }
 
         private int? FindContact(Vector2 center, float radius, Func<int, bool> eligible)
@@ -565,16 +554,14 @@ namespace Simulant.Content.U7a.Presets
                         Scheduler.ScheduleAfter(0.7, () =>
                         {
                             _heads[head].Entity.DisableDraw();
-                            scene.EntityManager.SetEnemyListVisibility(_heads[head], false);
+                            _heads[head].SetEnemyListVisibility(false);
                         }, "龙头消失", finishOnMechanicFailure: true);
-                        foreach (var move in RedWindRoute(scene.Party[slot].Pos, Now))
-                            Scheduler.Schedule(_origin + move.Start, () => Move(slot, move.Area, move.Arrival, urgent: true), "红风撞头后沿南侧撤离");
+                        PlayRoute(slot, RedWindRoute(scene.Party[slot].Pos, Now), "红风撞头后沿南侧撤离");
                     }
                     else
                     {
                         _heads[head].ActorControl(Simulant.Game.ActorControlCategory.SetModelScale, 4);
-                        foreach (var move in RedIceRoute(side, Now))
-                            Scheduler.Schedule(_origin + move.Start, () => Move(slot, move.Area, move.Arrival, urgent: true), "红冰撞头后撤离");
+                        PlayRoute(slot, RedIceRoute(side, Now), "红冰撞头后撤离");
                     }
 
                     var number = PuddleNumber(slot);
@@ -587,7 +574,7 @@ namespace Simulant.Content.U7a.Presets
         {
             var index = number - 1;
             _puddlePositions[index] = center;
-            _puddles[index] = scene.EntityManager.SpawnEObj(new EventObjectSpawnSpec
+            _puddles[index] = scene.SpawnEObj(new EventObjectSpawnSpec
             {
                 Index = (byte)index,
                 BaseId = 0x1EBD41,
@@ -604,10 +591,7 @@ namespace Simulant.Content.U7a.Presets
         {
             _taken[index] = true;
             CleanseDragonCurse(slot);
-            var puddle = _puddles[index];
-            puddle.SetEventState(7);
-            // 先让已吃掉的白圈消退；停止模拟时也由实体管理器回收，不遗留 EObj 槽位。
-            Scheduler.ScheduleAfter(2, () => scene.EntityManager.Delete(puddle), "回收已消退的白圈");
+            scene.RemoveEObj(_puddles[index], exitState: 7, duration: 2, name: "回收已消退的白圈");
 
             if (slot != BlueOrder[index])
             {
@@ -629,7 +613,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 // 光波还未离开右侧时先等候，之后跨进已爆炸的条带；南侧圈要在纵向第一道前撤出。
                 var leave = LeavePuddle(scene.Party[slot].Pos, Now);
-                Scheduler.Schedule(_origin + leave.Start, () => Move(slot, leave.Area, leave.Arrival, urgent: true), "吃白圈后撤出下一道光波");
+                PlayRoute(slot, new[] { leave }, "吃白圈后撤出下一道光波");
             }
         }
 
@@ -653,7 +637,7 @@ namespace Simulant.Content.U7a.Presets
             throw new SimMechanicFailedException(name, "龙咒尚未解除。");
         }
 
-        private void CheckArena()
+        private bool CheckArena()
         {
             var outside = Enumerable.Range(0, 8).Where(i => Vector2.DistanceSquared(scene.Party[i].JudgementPosition, Center) > 400).ToArray();
             if (outside.Length != 0)
@@ -664,7 +648,7 @@ namespace Simulant.Content.U7a.Presets
                 throw new SimMechanicFailedException("电网即死", "有人触碰场外电网。", alreadyReported: true);
             }
 
-            Scheduler.ScheduleAfter(0.1, CheckArena, "电网即死检查");
+            return true;
         }
 
         private void PlayStackHit(ActionId action, int target, PartySnapshot snapshot)
@@ -691,7 +675,7 @@ namespace Simulant.Content.U7a.Presets
 
             // 圣翼演出时锁定前排，命中时再施加易伤和击退。
             SimKnockback.Resolve(Scheduler, scene.Party, KnockbackEffect.DirectionalFromRow(WaveHeading(wave), 108),
-                movementAt: _origin + (wave == 0 ? 54.625 : 59.065),
+                movementAt: Origin + (wave == 0 ? 54.625 : 59.065),
                 beforeMovement: () =>
                 {
                     if (wave == 0)
@@ -728,7 +712,7 @@ namespace Simulant.Content.U7a.Presets
 
             if (wave == 1)
                 // 等击退落地及延迟的电网检查完成，避免尚未判定出界就先显示成功。
-                Scheduler.ScheduleAfter(0.9 + scene.EntityManager.SelfJudgementAdvance, () =>
+                Scheduler.ScheduleAfter(0.9 + scene.Party[Self].JudgementAdvance, () =>
                 {
                     if (_mistakes != 0 || !scene.Party[Self].IsActive)
                         return;
@@ -763,7 +747,7 @@ namespace Simulant.Content.U7a.Presets
                 foreach (var actor in _sand)
                 {
                     actor.EnableDraw();
-                    scene.EntityManager.SetEnemyListVisibility(actor, true);
+                    actor.SetEnemyListVisibility(true);
                 }
 
                 for (uint i = 0x22; i <= 0x27; i++)
@@ -804,7 +788,7 @@ namespace Simulant.Content.U7a.Presets
                     scene.PlayMapEffect(i, 0x20);
             }, "时间结晶地板连线");
 
-            timeline.At(18.9, WatchHeads, "检查龙头与白圈接触");
+            timeline.At(18.9, () => Poll(0.1, WatchHeads, "龙头与白圈接触检查"), "检查龙头与白圈接触");
 
             timeline.At(19.739, () =>
             {
@@ -892,7 +876,7 @@ namespace Simulant.Content.U7a.Presets
                     {
                         var wind = scene.Party[Red(CrystalDebuff.RedWind, groupSide)];
                         foreach (var slot in WaterGroup.Where(i => !IsRed(i) && i != Self))
-                            scene.Party[slot].FollowForMechanic(() => WindRider(wind.Pos), _origin + 24.837);
+                            scene.Party[slot].FollowForMechanic(() => WindRider(wind.Pos), Origin + 24.837);
                     }, "穿入一秒后蓝组持续对准红风");
             }
 
@@ -983,7 +967,7 @@ namespace Simulant.Content.U7a.Presets
 
                     var member = slot;
                     timeline.At(ReturnDebuffEnd - 1 - Random.NextDouble() * 2,
-                        () => scene.EntityManager.UseKnockbackImmunity(scene.Party[member]), "假队员使用防击退");
+                        () => scene.Party[member].UseKnockbackImmunity(), "假队员使用防击退");
                 }
             }
 
@@ -1009,7 +993,7 @@ namespace Simulant.Content.U7a.Presets
                     scene.PlayMapEffect(i, 8);
 
                 foreach (var actor in _sand)
-                    scene.EntityManager.SetEnemyListVisibility(actor, false);
+                    actor.SetEnemyListVisibility(false);
 
                 scene.PlayMapEffect(0x28, 0x40);
             }, "回场前场地效果");
@@ -1107,6 +1091,10 @@ namespace Simulant.Content.U7a.Presets
                 }
         }
 
+        private void PlayRoute(int slot, IEnumerable<RouteStep> steps, string name)
+            => PlayFromOrigin(new SimTimeline().AtEach(steps, move => move.Start,
+                move => Move(slot, move.Area, move.Arrival, urgent: true), _ => name));
+
         private void AddPuddleRoutes(SimTimeline timeline)
         {
             timeline.At(32.46, () =>
@@ -1114,12 +1102,7 @@ namespace Simulant.Content.U7a.Presets
                 var puddles = Enumerable.Range(0, 4).Select(i => _puddles[i] == null ? PuddleDefault(i + 1) : _puddlePositions[i]).ToArray();
 
                 for (var slot = 0; slot < 8; slot++)
-                {
-                    var member = slot;
-
-                    foreach (var move in RewindRoute(slot, scene.Party[slot].Pos, puddles))
-                        Scheduler.Schedule(_origin + move.Start, () => Move(member, move.Area, move.Arrival, urgent: true), "光波、白圈与回返走位");
-                }
+                    PlayRoute(slot, RewindRoute(slot, scene.Party[slot].Pos, puddles), "光波、白圈与回返走位");
             }, "按白圈实际位置安排光波走位");
         }
 
@@ -1153,7 +1136,7 @@ namespace Simulant.Content.U7a.Presets
             }
 
             for (var number = 1; number <= 4; number++)
-                Mark(number, 0xE0000000);
+                scene.ClearMark((MarkerType)(number - 1));
             _markersOwned = false;
         }
 

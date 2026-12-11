@@ -53,7 +53,7 @@ namespace Simulant.Content.U6a.Presets
         {
             var timeline = new SimTimeline();
             if (!PlayEnrage)
-                timeline.At(0, () => Health.Play(scene.Thordan, Scheduler, Origin), "开始回放本体血量");
+                timeline.At(0, () => Health.Play(scene.Thordan, Origin), "开始回放本体血量");
 
             // 时间轴从异史终结结算开始。
             timeline.At(0, () =>
@@ -105,7 +105,7 @@ namespace Simulant.Content.U6a.Presets
                 scene.Thordan.ActorControl(ActorControlCategory.DeathAnimation);
                 scene.Thordan.ActorControl(ActorControlCategory.SetStatus, 2);
                 scene.Thordan.SetTargetable(false);
-                scene.EntityManager.SetCombatTarget(null);
+                scene.SetCombatTarget(null);
             }, "击败龙威骑神托尔丹");
             Finish(timeline, 224);
             return timeline;

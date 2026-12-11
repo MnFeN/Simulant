@@ -1,5 +1,4 @@
-﻿using Simulant.Core.Entity;
-using Simulant.Core.Environment;
+﻿using Simulant.Core.Environment;
 using Simulant.Core;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation;
@@ -64,17 +63,10 @@ namespace Simulant.Content.U6b
         internal SimActor Omega { get; private set; }
 
         internal void StartOmegaCombat()
-            => EntityManager.SetPartyEnmity(Omega, 100, 90, 30, 30, 50, 50, 50, 50);
+            => Omega.SetPartyEnmity(100, 90, 30, 30, 50, 50, 50, 50);
 
         internal void PrepareOmega(Action ready)
-            => EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec
-            {
-                BNpcBaseId = 15725,
-                BNpcNameId = 12256,
-                Level = 90,
-                Pos = new Vector3(100, 100, 0),
-                Heading = πf,
-            }, actor =>
+            => SpawnEnemy(15725, 12256, 90, new Vector3(100, 100, 0), πf, actor =>
             {
                 Omega = actor;
                 ready();

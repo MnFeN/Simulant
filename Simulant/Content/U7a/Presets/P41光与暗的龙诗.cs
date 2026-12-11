@@ -122,11 +122,7 @@ namespace Simulant.Content.U7a.Presets
             var timeline = new SimTimeline();
             timeline.At(0, () =>
             {
-                scene.EntityManager.SetSecondaryBossEnmity(scene.Oracle);
-                scene.Oracle.FaceNetwork(0);
-                scene.Shiva.FaceNetwork(πf);
-                scene.Oracle.Entity.SetNetworkTarget(scene.Oracle.Entity);
-                scene.Shiva.Entity.SetNetworkTarget(scene.Shiva.Entity);
+                scene.PrepareDarklitTargets();
                 scene.Oracle.Cast(ActionId.光与暗的龙诗_暗, target: scene.Oracle, castTime: FastOpening ? 1 : 4.7f);
                 scene.Shiva.Cast(ActionId.光与暗的龙诗_光, target: scene.Shiva, castTime: FastOpening ? 1 : 4.7f);
                 foreach (var slot in Waters)
@@ -151,7 +147,7 @@ namespace Simulant.Content.U7a.Presets
                 scene.PlayMapEffect(0x2B, 2);
                 scene.PlayMapEffect(0x2C, 1);
                 scene.PlayMapEffect(0x2D, 1);
-                RefreshTowerPreview();
+                Poll(0.1, RefreshTowerPreview, "更新双人塔人数提示");
             }, "双塔与光之波动场地预兆");
             timeline.At(16.1, () =>
             {
@@ -198,7 +194,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(26.3, () =>
             {
                 if (NeedsInvulnerability && FirstTank != Self)
-                    scene.EntityManager.UseInvulnerability(scene.Party[FirstTank]);
+                    scene.Party[FirstTank].UseInvulnerability();
             }, "假坦克开启本职业无敌");
             timeline.At(27.3, () =>
             {
@@ -217,10 +213,10 @@ namespace Simulant.Content.U7a.Presets
             return timeline;
         }
 
-        private void RefreshTowerPreview()
+        private bool RefreshTowerPreview()
         {
             if (Now >= 16.1)
-                return;
+                return false;
             var snapshot = PartySnapshot.Capture(scene.Party);
             for (var tower = 0; tower < 2; tower++)
             {
@@ -231,7 +227,7 @@ namespace Simulant.Content.U7a.Presets
                     _towerStates[tower] = state;
                 }
             }
-            Scheduler.ScheduleAfter(0.1, RefreshTowerPreview, "更新双人塔人数提示");
+            return true;
         }
 
         private void Tethers(uint id)

@@ -1,5 +1,4 @@
 using Simulant.Content.U7a.Abilities;
-using Simulant.Core.Entity;
 using Simulant.Core.Environment;
 using Simulant.Core;
 using Simulant.Game.Data;
@@ -33,8 +32,6 @@ namespace Simulant.Content.U7a.Presets
         private readonly int _helperCount;
         protected override Scene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
         protected SimActor Boss { get; private set; }
-        internal double Origin;
-        internal double Now => Scheduler.ElapsedSeconds - Origin;
         internal int Self => Solo ? 0 : (int)PlayerSlot - 1;
         internal virtual bool Solo => false;
         protected virtual bool IsP4 => false;
@@ -105,15 +102,14 @@ namespace Simulant.Content.U7a.Presets
 
         private void BeginExercise()
         {
-            var start = Scheduler.ElapsedSeconds;
-            Origin = start + OpeningLeadIn - OpeningAdvance;
-            scene.EntityManager.SetCombatTarget(IsP4 ? scene.Shiva : Boss);
+            BeginTimeline(OpeningLeadIn - OpeningAdvance);
+            scene.SetCombatTarget(IsP4 ? scene.Shiva : Boss);
             if (IsP4)
                 scene.PlayMapEffect(0x2E, 2);
             if (!Solo)
-                CheckArena();
+                Poll(0.1, CheckArena, "电网检查");
             SchedulePrelude();
-            Scheduler.PlayAt(BuildExercise(), Origin, notBefore: start);
+            PlayFromOrigin(BuildExercise());
         }
 
         protected static SimPosition Spot(Vector2 position, float radius = 0.8f) => SimPosition.Ellipse(position, radius);
@@ -156,7 +152,7 @@ namespace Simulant.Content.U7a.Presets
             if (_partyMarks.Count == 0)
                 _partyMarksWorld = _host.WorldGeneration;
             _partyMarks.Add(markType);
-            scene.EntityManager.Mark(markType, scene.Party[slot].Id);
+            scene.Mark(markType, scene.Party[slot]);
         }
 
         protected void ClearPartyMarks()
@@ -171,7 +167,7 @@ namespace Simulant.Content.U7a.Presets
             foreach (var markType in _partyMarks.ToArray())
                 try
                 {
-                    scene.EntityManager.Mark(markType, SimCombatLog.NoTarget);
+                    scene.ClearMark(markType);
                     _partyMarks.Remove(markType);
                 }
                 catch (Exception ex)
@@ -274,16 +270,16 @@ namespace Simulant.Content.U7a.Presets
             hit.Resolve(ProtectCrystal(mechanic, target.Slot));
         }
 
-        private void CheckArena()
+        private bool CheckArena()
         {
             if (_complete)
-                return;
+                return false;
             var outside = Enumerable.Range(0, scene.Party.Count).Where(i => Vector2.DistanceSquared(scene.Party[i].JudgementPosition, Center) > 400).ToArray();
             foreach (var slot in outside)
                 Report(MechanicError.Boundary("电网", slot));
             if (outside.Length != 0)
                 throw new SimMechanicFailedException("电网", "有人触碰了场外电网。", alreadyReported: true);
-            Scheduler.ScheduleAfter(0.1, CheckArena, "电网检查");
+            return true;
         }
 
         protected override void OnStop() => ClearPartyMarks();
@@ -314,29 +310,12 @@ namespace Simulant.Content.U7a.Presets
             _host.LogSim("本轮机制已结束，可停止或重新开始模拟。");
         }
 
-        protected void SpawnMechanicActor(uint id, uint name, ushort model, uint layout, Vector2 position, float heading,
-            Action<SimActor> ready, bool visibleInEnemyList = false)
-            => scene.EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec
-            {
-                BNpcBaseId = id,
-                BNpcNameId = name,
-                ModelCharaId = model,
-                LayoutId = layout,
-                Pos = new Vector3(position, 0),
-                Heading = heading,
-                Level = 100,
-                Targetable = false,
-                EnemyListVisibility = visibleInEnemyList
-            }, ready);
-
         internal static void CastFrom(SimActor actor, ActionId action, float duration, float? heading = null, Vector2? ground = null)
             => actor.Cast(action, target: ground.HasValue ? null : actor, castTime: duration, omenHeading: heading,
                 omenPosition: ground.HasValue ? new Vector3(ground.Value, 0) : (Vector3?)null, executeOnFinish: false);
 
         protected static void Play(SimActor actor, uint timeline) => actor.ActorControl(ActorControlCategory.PlayActionTimeline, timeline);
         internal static void Voice(SimActor actor, uint voice) => actor.ActorControl(ActorControlCategory.PlayVoiceLine, voice);
-        protected void BeforeOpening(double relativeTime, Action action, string name)
-            => Scheduler.Schedule(Math.Max(Scheduler.ElapsedSeconds, Origin + relativeTime), action, name);
 
         internal void RefreshStatus(MechanicResult result, StatusId id, float duration, SimActor source, double delay = 0)
         {

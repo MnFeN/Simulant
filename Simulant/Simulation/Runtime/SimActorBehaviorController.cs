@@ -16,7 +16,6 @@ namespace Simulant.Simulation.Runtime
         private sealed class State
         {
             public SimActor Actor;
-            public SimActorBehaviorOptions Options;
             public SimJobActions Actions;
             public Vector2 Anchor;
             public bool Initialized, ManualMovement, InCombat;
@@ -62,13 +61,14 @@ namespace Simulant.Simulation.Runtime
                 if (_disposed)
                     return;
 
+                var copy = options.Copy();
                 _states.Add(actor, new State
                 {
                     Actor = actor,
-                    Options = options.Copy(),
                     Actions = SimJobActions.For(actor.Job),
                     NextAction = _scheduler.ElapsedSeconds + _random.NextDouble() * 2.5
                 });
+                actor.BehaviorOptions = copy;
                 actor.BehaviorController = this;
                 QueueTick();
             }
@@ -82,7 +82,7 @@ namespace Simulant.Simulation.Runtime
             {
                 if (_states.TryGetValue(actor, out var state))
                 {
-                    state.Options = copy;
+                    actor.BehaviorOptions = copy;
                     state.NextRefresh = 0;
 
                     if (!copy.AttackTarget)
@@ -240,7 +240,7 @@ namespace Simulant.Simulation.Runtime
                         continue;
                     }
 
-                    if (!targetable || !state.Options.AttackTarget)
+                    if (!targetable || !state.Actor.BehaviorOptions.AttackTarget)
                         CancelMeleeApproach(state, now);
 
                     UpdateMovement(state, now);
@@ -252,7 +252,7 @@ namespace Simulant.Simulation.Runtime
                         continue;
                     }
 
-                    if (targetable && state.Options.AttackTarget)
+                    if (targetable && state.Actor.BehaviorOptions.AttackTarget)
                     {
                         UpdateMeleeReturn(state, now);
 
@@ -281,7 +281,7 @@ namespace Simulant.Simulation.Runtime
         private void RefreshCombat(State state, double now, bool inCombat, bool targetable)
         {
             // 原生调用只在入战、目标或拔刀状态需要改变时发送，不重复刷相同的收包操作。
-            var selected = inCombat && targetable && state.Options.AttackTarget ? _target.Id : 0xE0000000u;
+            var selected = inCombat && targetable && state.Actor.BehaviorOptions.AttackTarget ? _target.Id : 0xE0000000u;
 
             if (state.SelectedTarget != selected)
             {
@@ -358,7 +358,7 @@ namespace Simulant.Simulation.Runtime
 
         private void UpdateIdle(State state, double now, bool targetable)
         {
-            if (state.Move != null || state.ManualMovement || state.Actor.IsMoving || now < state.NextIdle || state.Options.IdleRadius <= 0)
+            if (state.Move != null || state.ManualMovement || state.Actor.IsMoving || now < state.NextIdle || state.Actor.BehaviorOptions.IdleRadius <= 0)
                 return;
 
             if (state.Actor.RemainingCastTime > 0 || state.Actor.Entity.CastingActionId != 0)
@@ -366,11 +366,11 @@ namespace Simulant.Simulation.Runtime
 
             state.NextIdle = now + 4 + _random.NextDouble() * 4;
             var heading = π / 2 - _random.NextDouble() * π2;
-            var radius = state.Options.IdleRadius * (0.3 + _random.NextDouble() * 0.7);
+            var radius = state.Actor.BehaviorOptions.IdleRadius * (0.3 + _random.NextDouble() * 0.7);
             var position = state.Anchor + Polar(radius, heading);
 
             // 以原站位为锚，不累计漂移；已经在近战范围内时也不因闲逛丢失攻击距离。
-            if (targetable && state.Options.AttackTarget && state.Actions?.Melee == true &&
+            if (targetable && state.Actor.BehaviorOptions.AttackTarget && state.Actions?.Melee == true &&
                 Distance(state.Anchor, _targetPosition) <= _targetRadius + 3 &&
                 Distance(position, _targetPosition) > _targetRadius + 2.8)
                 return;
@@ -380,10 +380,10 @@ namespace Simulant.Simulation.Runtime
                 Destination = position,
                 HoldUntil = now
             };
-            plan.Points.AddRange(CreateRoute(state.Actor.Pos, position, state.Options.RouteAngleDegrees, _random));
+            plan.Points.AddRange(CreateRoute(state.Actor.Pos, position, state.Actor.BehaviorOptions.RouteAngleDegrees, _random));
 
             // 空闲路线也使用角度绕路，但整条折线必须留在原站位的圆形范围内。
-            if (plan.Points.Exists(point => Distance(point, state.Anchor) > state.Options.IdleRadius))
+            if (plan.Points.Exists(point => Distance(point, state.Anchor) > state.Actor.BehaviorOptions.IdleRadius))
             {
                 plan.Points.Clear();
                 plan.Points.Add(position);

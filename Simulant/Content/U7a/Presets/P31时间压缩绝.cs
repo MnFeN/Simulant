@@ -174,7 +174,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 HourglassMaps(8);
                 foreach (var hourglass in _hourglasses)
-                    scene.EntityManager.SetEnemyListVisibility(hourglass, false);
+                    hourglass.SetEnemyListVisibility(false);
             }, "沙漏退场");
             return timeline;
         }
@@ -196,21 +196,19 @@ namespace Simulant.Content.U7a.Presets
         private void SpawnHourglasses()
         {
             var actorReady = SimScene.WhenAllActorsReady(_hourglasses.Length, () =>
-                Scheduler.Schedule(Math.Max(Origin + 13.98, Scheduler.ElapsedSeconds), TetherHourglasses, "沙漏加减速连线"));
+                ScheduleAtOrNow(13.98, TetherHourglasses, "沙漏加减速连线"));
             for (var i = 0; i < _hourglasses.Length; i++)
             {
                 var slot = i;
                 var position = Hourglass(i);
-                scene.EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec
+                scene.SpawnMechanicActor(new NetworkNpcSpawnSpec
                 {
                     BNpcBaseId = 17832,
                     BNpcNameId = 9825,
                     LayoutId = 0xA55C00,
-                    Level = 100,
                     MaxHealthPoints = 188300,
                     Pos = new Vector3(position, 0),
                     Heading = (float)(_northDir8 + i + 4).Dir8ToRad(),
-                    Targetable = false,
                     EnemyListVisibility = true
                 }, actor =>
                 {

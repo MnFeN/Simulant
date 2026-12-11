@@ -1,4 +1,5 @@
 ﻿using Simulant.Game;
+using Simulant.Game.FFCS.Client.Game.Network;
 using Simulant.Content.U7a.Entities;
 using Simulant.Core;
 using Simulant.Core.Entity;
@@ -99,6 +100,26 @@ namespace Simulant.Content.U7a
         {
         }
 
+        internal void SpawnMechanicActor(uint id, uint name, ushort model, uint layout, Vector2 position, float heading,
+            Action<SimActor> ready, bool visibleInEnemyList = false)
+            => SpawnMechanicActor(new NetworkNpcSpawnSpec
+            {
+                BNpcBaseId = id,
+                BNpcNameId = name,
+                ModelCharaId = model,
+                LayoutId = layout,
+                Pos = new Vector3(position, 0),
+                Heading = heading,
+                EnemyListVisibility = visibleInEnemyList
+            }, ready);
+
+        internal void SpawnMechanicActor(NetworkNpcSpawnSpec spec, Action<SimActor> ready, double timeoutSeconds = 5)
+        {
+            spec.Level = 100;
+            spec.Targetable = false;
+            EntityManager.SpawnNetworkBNpc(spec, ready, timeoutSeconds);
+        }
+
         internal void PrepareFatebreaker(Action<SimActor> ready)
         {
             EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec
@@ -153,6 +174,15 @@ namespace Simulant.Content.U7a
             SpawnCrystal(201481, actorReady);
         }
 
+        internal void PrepareDarklitTargets()
+        {
+            EntityManager.SetSecondaryBossEnmity(Oracle);
+            Oracle.FaceNetwork(0);
+            Shiva.FaceNetwork(πf);
+            Oracle.Entity.SetNetworkTarget(Oracle.Entity);
+            Shiva.Entity.SetNetworkTarget(Shiva.Entity);
+        }
+
         /// <summary>按时间结晶双读条的生成顺序、朝向、血量和仇恨布置同一组阶段实体。</summary>
         internal void PrepareCrystallizeTime(Action ready)
         {
@@ -160,12 +190,12 @@ namespace Simulant.Content.U7a
             var south = Center + new Vector2(0, 5);
             SpawnShiva(south, 0, () =>
             {
-                EntityManager.SetPartyEnmity(Shiva, alsoSetCombatTarget: false, 100, 40, 6, 6, 7, 7, 7, 7);
+                Shiva.SetPartyEnmity(alsoSetCombatTarget: false, 100, 40, 6, 6, 7, 7, 7, 7);
                 actorReady();
             });
             SpawnOracle(Center, () =>
             {
-                EntityManager.SetPartyEnmity(Oracle, alsoSetCombatTarget: false, 63, 100, 5, 5, 10, 10, 10, 10);
+                Oracle.SetPartyEnmity(alsoSetCombatTarget: false, 63, 100, 5, 5, 10, 10, 10, 10);
                 actorReady();
             });
             SpawnCrystal(169245, actorReady, message => _host.LogVerbose("[时间结晶] " + message));
@@ -191,16 +221,30 @@ namespace Simulant.Content.U7a
                 Pandora = actor;
                 if (!targetable)
                     actor.SetTargetable(false);
-                EntityManager.SetPartyEnmity(actor, Party.Count == 1 ? new[] { 100 } : new[] { 100, 32, 2, 2, 4, 4, 3, 3 });
+                actor.SetPartyEnmity(Party.Count == 1 ? new[] { 100 } : new[] { 100, 32, 2, 2, 4, 4, 3, 3 });
                 actor.FollowTopEnmity = EnmityFollowMode.FacingOnly;
                 ready(actor);
             });
         }
 
+        internal const float PandoraOpeningStunSeconds = 2;
+
+        /// <summary>以满槽极限技开始 P5 练习，完整阶段先由辅助施法者击倒全队。</summary>
+        internal void PreparePandoraParty(int playerSlot, bool openingStun)
+        {
+            if (openingStun)
+                foreach (var actor in Party)
+                    actor.SetStatus(StatusId.击倒, PandoraOpeningStunSeconds, 3783, Helpers[0]);
+            EntityManager.ShowLimitBreakGauge(Party[playerSlot], 3, 30_000);
+            if (openingStun)
+                EntityManager.Scheduler.ScheduleAfter(PandoraOpeningStunSeconds,
+                    () => LogDirector(0x8000001B, 1), "全队击倒解除");
+        }
+
         /// <summary>初始化八人小队的开场仇恨，并让首领选中主坦。</summary>
         internal void SetTankTarget(SimActor boss)
         {
-            EntityManager.SetPartyEnmity(boss, 100, 85, 20, 20, 25, 25, 25, 25);
+            boss.SetPartyEnmity(100, 85, 20, 20, 25, 25, 25, 25);
             boss.Entity.SetNetworkTarget(Party[0].Entity);
         }
 
@@ -296,10 +340,92 @@ namespace Simulant.Content.U7a
             });
         }
 
+        /// <summary>在通关场景北侧生成琳和盖娅。</summary>
+        internal void SpawnClearActors()
+        {
+            Spawn(17830, GaiaNameId, 99, 0.83f,
+                new uint[] { 0x10001, 0x10001, 0x10001, 0x10001, 0x10001, 0, 0, 0, 0, 0 });
+            Spawn(10069, RyneNameId, 101, 0.84f,
+                new uint[] { 0, 0x123C8, 0x126AF, 0x123C8, 0x123C8, 0, 0, 0, 0, 0 });
+
+            void Spawn(uint baseId, uint nameId, float x, float scale, uint[] equipment)
+            {
+                var spec = new NetworkNpcSpawnSpec
+                {
+                    BNpcBaseId = baseId,
+                    BNpcNameId = nameId,
+                    Pos = new Vector3(x, 92.5f, 0),
+                    Equipment = equipment,
+                    DisplayFlags = 0x40008,
+                    CharacterDataFlags = 0,
+                    Targetable = false,
+                    EnemyListVisibility = false
+                };
+
+                EntityManager.SpawnNetworkBNpc(spec, actor => actor.Entity.Scale = scale);
+            }
+        }
+
         private void SpawnCrystal(uint health, Action ready, Action<string> logHit = null)
         {
-            未来的碎片.Spawn(EntityManager, EntityManager.Scheduler,
-                actor => Crystal = new 未来的碎片(actor, (slot, mask) => PlayMapEffect(slot, mask), logHit), ready, health);
+            // 水晶、琳和盖娅是独立实体。幻影先播放动作，再冻结在指定姿势。
+            var specs = new[]
+            {
+                new NetworkNpcSpawnSpec
+                {
+                    BNpcBaseId = 17841, BNpcNameId = 13559, LayoutId = 0xA55C07,
+                    Pos = new Vector3(未来的碎片.Position, 0), Heading = 0,
+                    MaxHealthPoints = 201481, HealthPoints = health, DisplayFlags = 0x40003,
+                    EnemyListVisibility = false
+                },
+                new NetworkNpcSpawnSpec
+                {
+                    BNpcBaseId = 17844, BNpcNameId = 9829, LayoutId = 0xA5AF23,
+                    Pos = new Vector3(未来的碎片.Position + new Vector2(0.7124f, 0), 0), Heading = -0.837806f,
+                    MaxHealthPoints = 188300, ModelState = 7, Targetable = false
+                },
+                new NetworkNpcSpawnSpec
+                {
+                    BNpcBaseId = 17845, BNpcNameId = 9830, LayoutId = 0xA5AF24,
+                    Pos = new Vector3(未来的碎片.Position - new Vector2(0.7124f, 0), 0), Heading = 1.221691f,
+                    MaxHealthPoints = 188300, ModelState = 121, Targetable = false
+                }
+            };
+
+            foreach (var spec in specs)
+            {
+                spec.Level = 100;
+                spec.CharacterDataFlags = 1;
+
+                // 幻影的视觉高度由永久「浮空」状态控制。
+                if (spec.BNpcBaseId != 17841)
+                    spec.InitialStatuses = new[]
+                    {
+                        new CommonSpawnData.StatusEffect
+                        {
+                            StatusId = 1390, Param = 200, SourceObjectId = 0xE0000000
+                        }
+                    };
+
+                EntityManager.SpawnNetworkBNpc(spec, actor =>
+                {
+                    if (spec.BNpcBaseId == 17841)
+                    {
+                        Crystal = new 未来的碎片(actor, (slot, mask) => PlayMapEffect(slot, mask), logHit);
+                        ready();
+                        return;
+                    }
+
+                    // 不继承前一阶段的显示标志；保留不可选中，但让人物正常绘制。
+                    var ryne = spec.BNpcBaseId == 17844;
+                    actor.ActorControl(ActorControlCategory.PlayActionTimeline, ryne ? 11415u : 3207u);
+                    EntityManager.Scheduler.ScheduleAfter(1.084, () =>
+                    {
+                        actor.ActorControl(ActorControlCategory.SetModelState, ryne ? 5u : 31u);
+                        ready();
+                    }, "冻结水晶内的幻影");
+                });
+            }
         }
     }
 }
