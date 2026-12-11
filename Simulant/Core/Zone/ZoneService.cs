@@ -4,8 +4,11 @@ using Lumina.Excel.Sheets;
 using Simulant.Game.FFCS.Client.Game;
 using Simulant.Game.FFCS.Client.Game.Character;
 using Simulant.Game.FFCS.Client.Game.Event;
+using Simulant.Game.FFCS.Client.Game.Network;
 using Simulant.Game.FFCS.Client.Game.Object;
 using Simulant.Game.FFCS.Client.LayoutEngine;
+using Simulant.Game.FFCS.Client.System.Framework;
+using Simulant.Game.FFCS.Client.UI;
 using System;
 using System.Diagnostics;
 using System.Numerics;
@@ -474,6 +477,12 @@ namespace Simulant.Core.Zone
             _host.LogVerbose($"SetTerritoryTypeId: {territoryId}");
             EnsureWorld(worldVersion);
             EventFramework.Instance.ThrowIfNull().SetTerritoryTypeId((ushort)territoryId);
+
+            // 原生 ZoneInit 也会通知 UIModule，卫月在此更新当前区域。
+            _host.LogVerbose($"UIModule ZoneInit: {territoryId}");
+            EnsureWorld(worldVersion);
+            Framework.Instance.UIModule.Ptr.As<UIModuleInterface>().HandlePacket(UIModulePacketType.ZoneInit, 0,
+                RemoteInput.Struct(new ZoneInitPacket { TerritoryTypeId = (ushort)territoryId }));
         }
 
         private static void ClearOtherCharacters(IntPtr player)
