@@ -224,6 +224,15 @@ namespace Simulant.Core.Environment
             var layoutId = !effects.IsNull() && slot < effects.ItemCount.Get() ? (uint)effects.GetItem((int)slot).LayoutId : 0u;
             var success = layoutId != 0 && director.PlayMapEffectTimeline(slot, playTimelineMask);
 
+            // 与原生补播成功后一致：清除待补播并置已应用。
+            // 否则挂起的旧 State 会在场地更新时覆盖本次播放，该槽位在机制中首次收包也会被延后。
+            if (success)
+            {
+                var item = effects.GetItem((int)slot);
+                item.IsTimelinePending.Disable();
+                item.IsTimelineApplied.Enable();
+            }
+
             if (!success && logFailure)
             {
                 var missing = layoutId != 0 && ReadCurrentSharedGroups()?.HasInstance(layoutId) == false;
