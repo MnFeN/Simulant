@@ -164,42 +164,44 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             ++_summonSequence;
         }
 
-        internal override bool TryHandleAction(Character player, ActionRequest request)
+        protected override bool? BuildAction(ActionEffects main, ActionEffectPackets packets)
         {
-            var action = (ActionId)request.ActionId;
+            var player = main.Caster;
+            var request = main.Request;
+            var action = (ActionId)main.ActionId;
             var target = player;
-            var effects = new List<ActionEffect>();
-            (Character Target, List<ActionEffect> Effects)[] hits = null;
+            (Character Target, List<ActionEffect> Effects)[] hits;
             var mpCost = 0;
 
             switch (action)
             {
                 case ActionId.宝石兽召唤:
                     if (!TryGetMpCost(player, request, out mpCost))
-                        return true;
-                    AddGaugeEffect(effects, 157, 0);
-                    AddWeaponCombo(effects, action);
+                        return false;
+                    main.AddGauge(player, 157, 0);
+                    main.AddCombo(player);
                     Summon宝石兽(player);
                     break;
                 case ActionId.守护之光:
                     if (!Require宝石兽(player, request, out var carbuncle))
-                        return true;
-                    effects.Add(new ActionEffect { Type = 0x3D });
-                    var 守护之光判定 = ResolvePlayerAction(player, request, player, effects);
+                        return false;
+                    main.EffectsFor(player).Add(new ActionEffect { Type = 0x3D });
                     // 召唤师结算守护之光后，由宝石兽延迟施加护盾。
-                    Entities.Scheduler.Schedule(守护之光判定 + 0.1405, () => Resolve守护之光(player, carbuncle), "宝石兽发动守护之光");
+                    main.AfterResolution = resolvedAt =>
+                        Entities.Scheduler.Schedule(resolvedAt + 0.1405, () => Resolve守护之光(player, carbuncle), "宝石兽发动守护之光");
                     return true;
                 case ActionId.灼热之光:
                     hits = CreateHits(GetPartyInRange(player, request));
+                    main.AddHits(hits);
                     foreach (var hit in hits)
-                        AddTargetStatus(player, hit.Target, hit.Effects, StatusId.灼热之光, 20);
-                    AddSourceStatus(player, hits[0].Effects, StatusId.灼热之闪预备, 30);
+                        main.AddStatus(hit.Target, StatusId.灼热之光, 20);
+                    main.AddStatus(hits[0].Target, StatusId.灼热之闪预备, 30, atSource: true);
                     break;
                 case ActionId.灼热之闪:
                     if (!RequireStatus(player, request, StatusId.灼热之闪预备) ||
                         !TryGetEnemy(player, request, out target))
-                        return true;
-                    hits = AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target);
+                        return false;
+                    main.AddHits(AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target));
                     RemoveStatus(player, StatusId.灼热之闪预备);
                     break;
                 case ActionId.毁荡:
@@ -207,125 +209,132 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.灵泉之炎:
                 case ActionId.灵极脉冲:
                     if (!TryGetEnemySpell(player, request, out target, out mpCost))
-                        return true;
-                    AddDamage(effects, request, WeaponAttackType);
-                    AddWeaponCombo(effects, action);
+                        return false;
+                    main.AddDamage(target, WeaponAttackType);
+                    main.AddCombo(target);
                     break;
                 case ActionId.三重灾祸:
                 case ActionId.星极核爆:
                 case ActionId.炼狱之炎:
                 case ActionId.灵极核爆:
                     if (!TryGetEnemySpell(player, request, out target, out mpCost))
-                        return true;
+                        return false;
                     hits = AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target);
+                    main.AddHits(hits);
                     foreach (var hit in hits)
-                        AddWeaponCombo(hit.Effects, action);
+                        main.AddCombo(hit.Target);
                     break;
                 case ActionId.毁绝:
                     if (!RequireStatus(player, request, StatusId.毁绝预备) ||
                         !TryGetEnemySpell(player, request, out target, out mpCost))
-                        return true;
+                        return false;
                     hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 60, selectedTarget: target);
-                    AddWeaponCombo(hits[0].Effects, action);
+                    main.AddHits(hits);
+                    main.AddCombo(hits[0].Target);
                     RemoveStatus(player, StatusId.毁绝预备);
                     break;
                 case ActionId.能量吸收:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
-                    AddDamage(effects, request, WeaponAttackType);
+                        return false;
+                    main.AddDamage(target, WeaponAttackType);
                     Set以太超流(2);
-                    AddSourceStatus(player, effects, StatusId.毁绝预备, 60);
+                    main.AddStatus(target, StatusId.毁绝预备, 60, atSource: true);
                     break;
                 case ActionId.能量抽取:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
+                        return false;
                     hits = AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target);
+                    main.AddHits(hits);
                     Set以太超流(2);
-                    AddSourceStatus(player, hits[0].Effects, StatusId.毁绝预备, 60);
+                    main.AddStatus(hits[0].Target, StatusId.毁绝预备, 60, atSource: true);
                     break;
                 case ActionId.坏死爆发:
                     if (!TryGetEnemy(player, request, out target) || !Spend以太超流(player, request))
-                        return true;
-                    AddDamage(effects, request, WeaponAttackType);
+                        return false;
+                    main.AddDamage(target, WeaponAttackType);
                     break;
                 case ActionId.痛苦核爆:
                     if (!TryGetEnemy(player, request, out target) || !Spend以太超流(player, request))
-                        return true;
-                    hits = AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target);
+                        return false;
+                    main.AddHits(AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target));
                     break;
                 case ActionId.龙神召唤:
                 case ActionId.不死鸟召唤:
                 case ActionId.烈日龙神召唤:
                     if (!Require宝石兽(player, request, out _) || !TryGetEnemy(player, request, out target))
-                        return true;
+                        return false;
                     ClearAttunement(player);
                     if (action == ActionId.龙神召唤)
-                        AddGaugeEffect(effects, 202, 0);
-                    AddGaugeEffect(effects, 157, 0);
-                    AddGaugeEffect(effects, 265, 0);
+                        main.AddGauge(target, 202, 0);
+                    main.AddGauge(target, 157, 0);
+                    main.AddGauge(target, 265, 0);
                     if (action == ActionId.烈日龙神召唤)
-                        AddSourceStatus(player, effects, StatusId.日光普照预备, 30);
+                        main.AddStatus(target, StatusId.日光普照预备, 30, atSource: true);
                     _lastEnemy = target;
-                    var 亚灵神判定 = ResolvePlayerAction(player, request, target, effects);
-                    Summon亚灵神(player, target, action, 亚灵神判定);
+                    main.AnimationTarget = target;
+                    main.AfterResolution = resolvedAt => Summon亚灵神(player, target, action, resolvedAt);
                     return true;
                 case ActionId.死星核爆:
                 case ActionId.烈日核爆:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
+                        return false;
                     hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 50, selectedTarget: target);
-                    AddWeaponCombo(hits[0].Effects, action);
+                    main.AddHits(hits);
+                    main.AddCombo(hits[0].Target);
                     break;
                 case ActionId.龙神迸发:
                 case ActionId.不死鸟迸发:
                 case ActionId.烈日龙神迸发:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
+                        return false;
                     var 迸发Attack = action == ActionId.龙神迸发 ? ActionId.死亡轮回 :
                         action == ActionId.不死鸟迸发 ? ActionId.天启 : ActionId.众生离绝;
-                    effects.Add(new ActionEffect { Type = 0x3D });
-                    AddWeaponCombo(effects, action);
-                    var 迸发判定 = ResolvePlayerAction(player, request, target, effects);
-                    // 宠物在召唤师结算迸发后按当前迸发技能延迟执行。
-                    var 迸发延迟 = action == ActionId.龙神迸发 ? 0.7675 : action == ActionId.不死鸟迸发 ? 0.101 : 0.783;
-                    var 迸发时刻 = 迸发判定 + 迸发延迟;
-                    if (_亚灵神Action.HasValue)
+                    main.EffectsFor(target).Add(new ActionEffect { Type = 0x3D });
+                    main.AddCombo(target);
+                    main.AnimationTarget = target;
+                    main.AfterResolution = resolvedAt =>
                     {
-                        var summon = Entities.GetPlayerPet(player).Actor;
-                        if (summon != null)
-                            Queue迸发(summon, target, 迸发Attack, 迸发时刻);
-                        else
-                            _pending迸发 = (迸发Attack, target, 迸发时刻);
-                    }
+                        // 宠物在召唤师结算迸发后按当前迸发技能延迟执行。
+                        var 迸发延迟 = action == ActionId.龙神迸发 ? 0.7675 : action == ActionId.不死鸟迸发 ? 0.101 : 0.783;
+                        var 迸发时刻 = resolvedAt + 迸发延迟;
+                        if (_亚灵神Action.HasValue)
+                        {
+                            var summon = Entities.GetPlayerPet(player).Actor;
+                            if (summon != null)
+                                Queue迸发(summon, target, 迸发Attack, 迸发时刻);
+                            else
+                                _pending迸发 = (迸发Attack, target, 迸发时刻);
+                        }
+                    };
                     return true;
                 case ActionId.火神召唤II:
                 case ActionId.土神召唤II:
                 case ActionId.风神召唤II:
                     if (!Require宝石兽(player, request, out _) || !TryGetEnemy(player, request, out target))
-                        return true;
+                        return false;
                     var element = (Attunement)(request.ActionId - (uint)ActionId.火神召唤II + 1);
                     var arcanum = GetArcanum(element);
                     var gauge = GetGauge();
                     if ((gauge.AetherFlags.Get() & arcanum) == 0)
                     {
                         player.RejectActionResult(request, 572);
-                        return true;
+                        return false;
                     }
 
                     ClearAttunement(player);
                     gauge.AetherFlags.Set(gauge.AetherFlags.Get() & ~arcanum);
                     gauge.SetAttunement((byte)element, element == Attunement.火 ? (byte)2 : (byte)4);
                     gauge.AttunementTimer.Set(30000);
-                    AddGaugeEffect(effects, 157, 0);
-                    AddGaugeEffect(effects, 266, (byte)element);
+                    main.AddGauge(target, 157, 0);
+                    main.AddGauge(target, 266, (byte)element);
                     if (element == Attunement.火)
-                        AddSourceStatus(player, effects, StatusId.深红旋风预备, 0);
+                        main.AddStatus(target, StatusId.深红旋风预备, 0, atSource: true);
                     else if (element == Attunement.风)
-                        AddSourceStatus(player, effects, StatusId.螺旋气流预备, 0);
-                    AddWeaponCombo(effects, action);
+                        main.AddStatus(target, StatusId.螺旋气流预备, 0, atSource: true);
+                    main.AddCombo(target);
                     _lastEnemy = target;
-                    var 宝石召唤判定 = ResolvePlayerAction(player, request, target, effects);
-                    Summon宝石神(player, target, element, 宝石召唤判定);
+                    main.AnimationTarget = target;
+                    main.AfterResolution = resolvedAt => Summon宝石神(player, target, element, resolvedAt);
                     return true;
                 case ActionId.红宝石之仪:
                 case ActionId.黄宝石之仪:
@@ -334,29 +343,34 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.黄宝石灾变:
                 case ActionId.绿宝石灾变:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
+                        return false;
                     var areaGem = action >= ActionId.红宝石灾变;
                     var attunement = (Attunement)(request.ActionId -
                         (uint)(areaGem ? ActionId.红宝石灾变 : ActionId.红宝石之仪) + 1);
                     if (!SpendAttunement(player, request, attunement))
-                        return true;
+                        return false;
+                    var gemSlot = target;
                     if (areaGem)
+                    {
                         hits = AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target);
+                        main.AddHits(hits);
+                        gemSlot = hits[0].Target;
+                    }
                     else
-                        AddDamage(effects, request, WeaponAttackType);
-                    var gemEffects = areaGem ? hits[0].Effects : effects;
+                        main.AddDamage(target, WeaponAttackType);
                     if (attunement == Attunement.土)
-                        AddSourceStatus(player, gemEffects, StatusId.山崩预备, 0);
-                    AddWeaponCombo(gemEffects, action);
+                        main.AddStatus(gemSlot, StatusId.山崩预备, 0, atSource: true);
+                    main.AddCombo(gemSlot);
                     break;
                 case ActionId.深红旋风:
                     if (!RequireStatus(player, request, StatusId.深红旋风预备) ||
                         !TryGetEnemy(player, request, out target))
-                        return true;
+                        return false;
                     hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 60, selectedTarget: target);
+                    main.AddHits(hits);
                     RemoveStatus(player, StatusId.深红旋风预备);
-                    AddSourceStatus(player, hits[0].Effects, StatusId.深红强袭预备, 0);
-                    AddWeaponCombo(hits[0].Effects, action);
+                    main.AddStatus(hits[0].Target, StatusId.深红强袭预备, 0, atSource: true);
+                    main.AddCombo(hits[0].Target);
                     break;
                 case ActionId.深红强袭:
                 case ActionId.山崩:
@@ -364,12 +378,13 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     var ready = action == ActionId.深红强袭 ? StatusId.深红强袭预备 :
                         action == ActionId.山崩 ? StatusId.山崩预备 : StatusId.螺旋气流预备;
                     if (!RequireStatus(player, request, ready) || !TryGetEnemy(player, request, out target))
-                        return true;
+                        return false;
                     hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 60, selectedTarget: target);
+                    main.AddHits(hits);
                     RemoveStatus(player, ready);
                     if (action == ActionId.螺旋气流)
                     {
-                        AddSourceStatus(player, hits[0].Effects, StatusId.螺旋气流, 15);
+                        main.AddStatus(hits[0].Target, StatusId.螺旋气流, 15, atSource: true);
                         Entities.PlaceGroundAreaEffect(player, request, 15, 691, 5, onTick: area =>
                         {
                             var origin = new Vector2(area.Position.X, area.Position.Y);
@@ -378,55 +393,64 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         }, position: target.Pos3D);
                     }
                     if (action != ActionId.山崩)
-                        AddWeaponCombo(hits[0].Effects, action);
+                        main.AddCombo(hits[0].Target);
                     break;
                 case ActionId.日光普照:
                     if (!RequireStatus(player, request, StatusId.日光普照预备))
-                        return true;
+                        return false;
                     hits = CreateHits(GetPartyInRange(player, request));
+                    main.AddHits(hits);
                     foreach (var hit in hits)
-                        AddHealing(hit.Effects, 12500);
+                        main.AddHeal(hit.Target, 12500);
                     RemoveStatus(player, StatusId.日光普照预备);
                     break;
                 case ActionId.苏生之炎:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))
-                        return true;
-                    AddHealing(effects, 10000);
-                    AddTargetStatus(player, target, effects, StatusId.苏生之炎, 30, effectParam: 75);
-                    AddWeaponCombo(effects, action);
-                    ObserveStatus(target, StatusId.苏生之炎, player,
-                        onExpire: member => Start苏生之炎Regen(player, member), onTick: member =>
-                        {
-                            if (member.HP * 4L >= member.MaxHP * 3L)
-                                return;
-
-                            RemoveStatus(member, StatusId.苏生之炎, player);
-                            Start苏生之炎Regen(player, member);
-                        });
+                        return false;
+                    main.AddHeal(target, 10000);
+                    main.AddStatus(target, StatusId.苏生之炎, 30, effectParam: 75);
+                    main.AddCombo(target);
                     break;
                 case ActionId.医术:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true) ||
                         !TryGetMpCost(player, request, out mpCost))
-                        return true;
-                    AddHealing(effects, 10000);
-                    AddWeaponCombo(effects, action);
+                        return false;
+                    main.AddHeal(target, 10000);
+                    main.AddCombo(target);
                     break;
                 case ActionId.复生:
                     if (!TryGetPartyTarget(player, request, out target, dead: true) ||
                         !TryGetMpCost(player, request, out mpCost))
-                        return true;
-                    OfferRaise(player, target, effects, action);
+                        return false;
+                    OfferRaise(player, target, main.EffectsFor(target), action);
                     break;
                 default:
-                    return false;
+                    return null;
             }
 
             if (IsEnemy(target))
                 _lastEnemy = target;
             ChangeMp(player, -mpCost);
-            ResolvePlayerAction(player, request, target, effects, hits);
+            main.AnimationTarget = target;
             return true;
         }
+
+        protected override void OnStatusTick(Character player, Character holder, StatusId status)
+        {
+            // 苏生之炎持有者血量低于 75% 时提前转为持续治疗。
+            if (status != StatusId.苏生之炎 || holder.HP * 4L >= holder.MaxHP * 3L)
+                return;
+
+            RemoveStatus(holder, StatusId.苏生之炎, player);
+            Start苏生之炎Regen(player, holder);
+        }
+
+        protected override void OnStatusExpired(Character player, Character holder, StatusId status, uint value)
+        {
+            if (status == StatusId.苏生之炎)
+                Start苏生之炎Regen(player, holder);
+        }
+
 
         private void ResetGauge(byte level)
         {
@@ -461,6 +485,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             ReplacePet(player, 13498, 10261, 宝石兽PetSheetId);
         }
 
+        /// <summary>召唤师结算召唤技能后替换为亚灵神。</summary>
         private void Summon亚灵神(Character player, Character target, ActionId action, double resolvedAt)
         {
             var gauge = GetGauge();
@@ -524,6 +549,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         private static void Queue迸发(SimActor pet, Character target, ActionId action, double time)
             => Entities.Scheduler.Schedule(time, () => ResolvePetAttack(pet, target, action, WeaponAttackType, 50), "结算亚灵神迸发");
 
+        /// <summary>召唤师结算召唤技能后替换为宝石神。</summary>
         private void Summon宝石神(Character player, Character target, Attunement element, double resolvedAt)
         {
             var baseId = element == Attunement.火 ? 13505u : element == Attunement.土 ? 13507u : 13506u;
@@ -580,13 +606,10 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             if (!carbuncle.IsActive || !player.IsAlive || player.HP == 0)
                 return;
 
-            Entities.CollectActionStatuses(null, this, () =>
-            {
-                var shield = Entities.SetActionStatus(carbuncle, Entities.Attach(player),
-                    StatusId.守护之光, 30, 0, 0, breaksOnDamage: true);
-                Entities.ResolvePetAction(carbuncle, ActionId.宝石兽守护之光, player,
-                    new[] { (player, new List<ActionEffect> { shield }) });
-            });
+            var packet = ActionEffects.FromPet(carbuncle, ActionId.宝石兽守护之光, carbuncle.Entity);
+            packet.AnimationTarget = player;
+            packet.AddStatus(player, StatusId.守护之光, 30, breaksOnDamage: true);
+            Entities.ResolvePetAction(carbuncle, packet, this);
         }
 
         private void Apply不死鸟之翼(Character player, SimActor pet)
@@ -595,16 +618,12 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 return;
 
             var area = ActionArea.Circle(15);
-            var hits = CreateHits(GetPartyInRange(player, area, pet.Pos));
-            Entities.CollectActionStatuses(null, this, () =>
-            {
-                foreach (var hit in hits)
-                {
-                    // 亚灵神在治疗持续时间结束前退场，持续效果由召唤者维持。
-                    AddHoTDoT(player, hit.Target, hit.Effects, StatusId.不死鸟之翼, 21, 2500, isHealing: true);
-                }
-                Entities.ResolvePetAction(pet, ActionId.不死鸟之翼, player, hits);
-            });
+            // 亚灵神在治疗持续时间结束前退场，持续效果由召唤者维持。
+            var packet = ActionEffects.FromPet(pet, ActionId.不死鸟之翼, player);
+            packet.AnimationTarget = player;
+            foreach (var (target, _) in CreateHits(GetPartyInRange(player, area, pet.Pos)))
+                packet.AddHoTDoT(target, StatusId.不死鸟之翼, 21, 2500, isHealing: true);
+            Entities.ResolvePetAction(pet, packet, this);
         }
 
         private static void Start苏生之炎Regen(Character player, Character target)

@@ -13,7 +13,6 @@ namespace Simulant.Simulation.Runtime
         /// <summary>提交同一次技能的结算包。后续包在自己的节点确定命中目标。</summary>
         internal void ResolveActionEffects(ActionEffectPackets packets, JobActionsBase job)
         {
-            var preparedStatuses = CollectingActionStatuses?.Statuses;
             var startedAt = _scheduler.ElapsedSeconds;
             for (var index = 0; index < packets.Packets.Count; index++)
             {
@@ -22,37 +21,26 @@ namespace Simulant.Simulation.Runtime
                 var resolvedAt = startedAt + packet.Delay;
                 if (index == 0 && packet.Delay == 0)
                 {
-                    ResolvePacket(packet, request);
+                    ResolvePlayerPacket(packet, request, job);
                     continue;
                 }
 
                 _scheduler.Schedule(resolvedAt, () =>
                 {
                     if (_acceptingEntities && packet.Caster.IsAlive && packet.Caster.HP != 0)
-                        ResolvePacket(packet, request);
+                        ResolvePlayerPacket(packet, request, job);
                 }, "判定后续技能结算包");
-            }
-
-            void ResolvePacket(ActionEffects packet, ActionRequest request)
-            {
-                CollectActionStatuses(request, job, () =>
-                {
-                    // 组包时已确定的状态只随登记它的效果槽结算。
-                    if (preparedStatuses?.Count > 0)
-                        _actionStatuses.Statuses.AddRange(preparedStatuses.Where(status =>
-                            FindActionStatusTargetIndex(status.HitEffects, packet.Hits) >= 0));
-                    ResolvePlayerPacket(packet, request);
-                });
             }
         }
 
-        private void ResolvePlayerPacket(ActionEffects packet, ActionRequest request)
+        /// <summary>提交单个结算包，本包登记的状态随结算按目标槽调度。</summary>
+        private void ResolvePlayerPacket(ActionEffects packet, ActionRequest request, JobActionsBase job)
         {
             var resolvedAt = _scheduler.ElapsedSeconds;
             packet.Build?.Invoke(packet);
             ResolveActionResults(packet.Caster, request, packet.AnimationTarget, packet.ActionId, packet.Hits,
-                positionOverride: packet.Request.GroundPosition, playerJudgementAt: resolvedAt);
-            packet.AfterResolution?.Invoke();
+                positionOverride: packet.Position, playerJudgementAt: resolvedAt, statuses: packet.Statuses, job: job);
+            packet.AfterResolution?.Invoke(resolvedAt);
         }
 
         /// <summary>到达命中节点时，同步该目标槽里的治疗、回蓝和复活。伤害演出由原生目标轨播放。</summary>

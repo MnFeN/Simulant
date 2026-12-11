@@ -108,92 +108,95 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 ClearTimers();
         }
 
-        internal override bool TryHandleAction(Character player, ActionRequest request)
+        protected override bool? BuildAction(ActionEffects main, ActionEffectPackets packets)
         {
+            var player = main.Caster;
+            var request = main.Request;
             var target = player;
-            var effects = new List<ActionEffect>();
-            (Character Target, List<ActionEffect> Effects)[] hits = null;
-            var action = (ActionId)request.ActionId;
+            (Character Target, List<ActionEffect> Effects)[] hits;
+            var action = (ActionId)main.ActionId;
             ushort 血乱Mp = 0;
             switch (action)
             {
                 case ActionId.重斩:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
-                    AddDamage(effects, request, WeaponAttackType);
-                    AddWeaponCombo(effects, action);
+                        return false;
+                    main.AddDamage(target, WeaponAttackType);
+                    main.AddCombo(target);
                     break;
                 case ActionId.吸收斩:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
-                    AddDamage(effects, request, WeaponAttackType);
+                        return false;
+                    main.AddDamage(target, WeaponAttackType);
                     if (HasCombo(ActionId.重斩))
                     {
-                        AddMpRecovery(effects, 600);
-                        AddWeaponCombo(effects, action, comboSucceeded: true);
+                        main.AddMpRecovery(target, 600);
+                        main.AddCombo(target, succeeded: true);
                     }
                     break;
                 case ActionId.噬魂斩:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
-                    AddDamage(effects, request, WeaponAttackType);
+                        return false;
+                    main.AddDamage(target, WeaponAttackType);
                     if (HasCombo(ActionId.吸收斩))
                     {
-                        AddBlood(effects, 20);
-                        AddHealing(effects, 7500, atSource: true);
-                        AddWeaponCombo(effects, action, comboSucceeded: true);
+                        AddBlood(main, target, 20);
+                        main.AddHeal(target, 7500, atSource: true);
+                        main.AddCombo(target, succeeded: true);
                     }
                     break;
                 case ActionId.释放:
                     hits = AddAreaDamage(player, request, WeaponAttackType);
+                    main.AddHits(hits);
                     if (hits.Length != 0)
-                        AddWeaponCombo(hits[0].Effects, action);
+                        main.AddCombo(hits[0].Target);
                     break;
                 case ActionId.刚魂:
                     hits = AddAreaDamage(player, request, WeaponAttackType);
+                    main.AddHits(hits);
                     if (hits.Length != 0 && HasCombo(ActionId.释放))
                     {
-                        AddMpRecovery(hits[0].Effects, 600);
-                        AddBlood(hits[0].Effects, 20);
-                        AddWeaponCombo(hits[0].Effects, action, comboSucceeded: true);
+                        main.AddMpRecovery(hits[0].Target, 600);
+                        AddBlood(main, hits[0].Target, 20);
+                        main.AddCombo(hits[0].Target, succeeded: true);
                     }
                     break;
                 case ActionId.血乱:
                     GetGauge().DeliriumStep.Set(0);
-                    AddSourceStatus(player, effects, StatusId.血乱, 15, param: 3);
-                    AddSourceStatus(player, effects, StatusId.嗜血, 15, param: 3);
+                    main.AddStatus(player, StatusId.血乱, 15, param: 3, atSource: true);
+                    main.AddStatus(player, StatusId.嗜血, 15, param: 3, atSource: true);
                     break;
                 case ActionId.血溅:
                     if (!TryGetEnemy(player, request, out target) || !TrySpendGauge(player, request, GetGauge().Blood, 50))
-                        return true;
-                    AddDamage(effects, request, WeaponAttackType);
+                        return false;
+                    main.AddDamage(target, WeaponAttackType);
                     break;
                 case ActionId.寂灭:
                     if (!TrySpendGauge(player, request, GetGauge().Blood, 50))
-                        return true;
-                    hits = AddAreaDamage(player, request, WeaponAttackType);
+                        return false;
+                    main.AddHits(AddAreaDamage(player, request, WeaponAttackType));
                     break;
                 case ActionId.血红乱:
                 case ActionId.报应:
                 case ActionId.戮山:
                     if (!TryGetEnemy(player, request, out target) || !RequireStatus(player, request, StatusId.血乱))
-                        return true;
+                        return false;
                     var step = (ushort)(action - ActionId.血红乱);
                     var 血乱Step = GetGauge().DeliriumStep;
                     if (血乱Step.Get() != step)
                     {
                         player.RejectActionResult(request, 572);
-                        return true;
+                        return false;
                     }
-                    AddDamage(effects, request, WeaponAttackType);
+                    main.AddDamage(target, WeaponAttackType);
                     血乱Mp = 200;
                     ConsumeStatusStack(player, StatusId.血乱);
                     血乱Step.Set(action == ActionId.戮山 ? (ushort)0 : (ushort)(step + 1));
                     break;
                 case ActionId.刺穿:
                     if (!RequireStatus(player, request, StatusId.血乱))
-                        return true;
-                    hits = AddAreaDamage(player, request, WeaponAttackType);
+                        return false;
+                    main.AddHits(AddAreaDamage(player, request, WeaponAttackType));
                     血乱Mp = 500;
                     ConsumeStatusStack(player, StatusId.血乱);
                     if (!HasStatus(player, StatusId.血乱))
@@ -202,27 +205,28 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.暗影锋:
                 case ActionId.暗影波动:
                     if (!TryGetEnemy(player, request, out target) || !SpendMpOr暗技(player, request))
-                        return true;
+                        return false;
                     if (action == ActionId.暗影波动)
-                        hits = AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target);
+                        main.AddHits(AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target));
                     else
-                        AddDamage(effects, request, WeaponAttackType);
+                        main.AddDamage(target, WeaponAttackType);
                     var timer = GetGauge().DarksideTimer;
                     timer.Set((ushort)Math.Min(60000, timer.Get() + 30000));
                     break;
                 case ActionId.暗影使者:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
+                        return false;
                     if (GetGauge().DarksideTimer.Get() == 0)
                     {
                         player.RejectActionResult(request, 572);
-                        return true;
+                        return false;
                     }
-                    hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 25, selectedTarget: target);
+                    main.AddHits(AddAreaDamage(player, request, WeaponAttackType, decayPercent: 25, selectedTarget: target));
                     break;
                 case ActionId.腐秽大地:
+                    // 状态生效时在施放落点放置地面效果。
                     var saltedEarthPosition = request.GroundPosition ?? player.Pos3D;
-                    AddSourceStatus(player, effects, StatusId.腐秽大地, 15, onApply: () =>
+                    main.AddStatus(player, StatusId.腐秽大地, 15, atSource: true, onApply: () =>
                         Entities.PlaceGroundAreaEffect(player, request, 15, 380, 5, onTick: area =>
                         {
                             foreach (var enemy in GetAreaEnemies(area.Area, new Vector2(area.Position.X, area.Position.Y), area.Heading))
@@ -232,108 +236,139 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.腐秽黑暗:
                     if (!RequireStatus(player, request, StatusId.腐秽大地) ||
                         !Entities.TryGetGroundEffect(player, ActionId.腐秽大地, out var earth))
-                        return true;
-                    hits = AddAreaDamage(player, request, WeaponAttackType, ActionId.腐秽黑暗结算,
+                        return false;
+                    // 主包只确认技能，伤害随后以结算技能在地面效果处另行发送。
+                    var darknessHits = AddAreaDamage(player, request, WeaponAttackType, ActionId.腐秽黑暗结算,
                         new Vector2(earth.Position.X, earth.Position.Y), earth.Area, decayPercent: 25);
-                    ResolvePlayerAction(player, request, player, effects);
-                    Entities.ResolveActionResults(player, null, null, ActionId.腐秽黑暗结算, hits, positionOverride: earth.Position);
+                    main.EffectsFor(player);
+                    main.AnimationTarget = player;
+                    main.AfterResolution = _ => Entities.ResolveActionResults(player, null, null, ActionId.腐秽黑暗结算,
+                        darknessHits, positionOverride: earth.Position);
                     return true;
                 case ActionId.掠影示现:
                     GetGauge().ShadowTimer.Set(22000);
                     Summon掠影(player);
-                    AddSourceStatus(player, effects, StatusId.掠影的蔑视预备, 30);
+                    main.AddStatus(player, StatusId.掠影的蔑视预备, 30, atSource: true);
                     break;
                 case ActionId.掠影的蔑视:
                     if (!TryGetEnemy(player, request, out target) || !RequireStatus(player, request, StatusId.掠影的蔑视预备))
-                        return true;
-                    hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 25, selectedTarget: target);
+                        return false;
+                    main.AddHits(AddAreaDamage(player, request, WeaponAttackType, decayPercent: 25, selectedTarget: target));
                     RemoveStatus(player, StatusId.掠影的蔑视预备);
                     break;
                 case ActionId.吸血深渊:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
+                        return false;
                     hits = AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target);
+                    main.AddHits(hits);
                     foreach (var hit in hits)
-                        AddHealing(hit.Effects, 12500, atSource: true);
-                    AddMpRecovery(hits[0].Effects, 600);
+                        main.AddHeal(hit.Target, 12500, atSource: true);
+                    main.AddMpRecovery(hits[0].Target, 600);
                     break;
                 case ActionId.精雕怒斩:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
-                    AddDamage(effects, request, WeaponAttackType);
-                    AddHealing(effects, 12500, atSource: true);
-                    AddMpRecovery(effects, 600);
+                        return false;
+                    main.AddDamage(target, WeaponAttackType);
+                    main.AddHeal(target, 12500, atSource: true);
+                    main.AddMpRecovery(target, 600);
                     break;
                 case ActionId.伤残:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
-                    AddDamage(effects, request, WeaponAttackType);
+                        return false;
+                    main.AddDamage(target, WeaponAttackType);
                     break;
                 case ActionId.暗影步:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
+                        return false;
+                    main.EffectsFor(target);
                     break;
                 case ActionId.深恶痛绝:
-                    AddSelfStatus(player, effects, StatusId.深恶痛绝, 0);
+                    main.AddStatus(player, StatusId.深恶痛绝, 0);
                     break;
                 case ActionId.解除深恶痛绝:
-                    RemoveSourceStatus(player, effects, StatusId.深恶痛绝);
+                    main.RemoveSourceStatus(player, StatusId.深恶痛绝);
                     break;
                 case ActionId.弃明投暗:
-                    AddSelfStatus(player, effects, StatusId.弃明投暗, 10);
+                    main.AddStatus(player, StatusId.弃明投暗, 10);
                     break;
                 case ActionId.行尸走肉:
-                    AddSelfStatus(player, effects, StatusId.行尸走肉, 10);
+                    main.AddStatus(player, StatusId.行尸走肉, 10);
                     break;
                 case ActionId.暗黑布道:
                     hits = CreateHits(GetPartyInRange(player, request));
+                    main.AddHits(hits);
                     foreach (var hit in hits)
-                        AddTargetStatus(player, hit.Target, hit.Effects, StatusId.暗黑布道, 15);
+                        main.AddStatus(hit.Target, StatusId.暗黑布道, 15);
                     break;
                 case ActionId.至黑之夜:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true) ||
                         !TryGetMpCost(player, request, out var shieldCost))
-                        return true;
+                        return false;
                     ChangeMp(player, -shieldCost);
-                    AddTargetStatus(player, target, effects, StatusId.至黑之夜, 7, breaksOnDamage: true);
-                    ObserveStatus(target, StatusId.至黑之夜, player, onBreak: _ =>
-                    {
-                        GetGauge().DarkArtsState.Set(1);
-                        ApplyStatus(player, StatusId.暗技, 0);
-                    });
+                    main.AddStatus(target, StatusId.至黑之夜, 7, breaksOnDamage: true);
                     break;
                 case ActionId.献奉:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))
-                        return true;
-                    AddTargetStatus(player, target, effects, StatusId.献奉, 10);
+                        return false;
+                    main.AddStatus(target, StatusId.献奉, 10);
                     break;
                 case ActionId.暗影卫:
-                    AddSelfStatus(player, effects, StatusId.暗影卫, 15);
-                    AddLowHpHeal(player, player, effects, StatusId.影卫, 20, member => RestoreHp(member, 30000));
+                    main.AddStatus(player, StatusId.暗影卫, 15);
+                    main.AddStatus(player, StatusId.影卫, 20, param: 50);
                     break;
                 default:
-                    return false;
+                    return null;
             }
 
-            var firstEffects = hits == null ? effects : hits.FirstOrDefault().Effects;
+            // 首槽带伤害的魔法或战技消耗一层嗜血。
+            var first = main.Hits.FirstOrDefault();
             var category = GetAction(request).ActionCategory.RowId;
-            if ((category == 2 || category == 3) && firstEffects?.Any(effect => effect.Type == 3) == true &&
+            if ((category == 2 || category == 3) && first.Effects?.Any(effect => effect.Type == 3) == true &&
                 HasStatus(player, StatusId.嗜血))
             {
-                AddMpRecovery(firstEffects, 600);
+                main.AddMpRecovery(first.Target, 600);
                 GainGauge(GetGauge().Blood, 10);
                 ConsumeStatusStack(player, StatusId.嗜血);
             }
 
-            if (血乱Mp != 0 && firstEffects != null)
-                AddMpRecovery(firstEffects, 血乱Mp);
+            if (血乱Mp != 0 && first.Effects != null)
+                main.AddMpRecovery(first.Target, 血乱Mp);
 
             if (IsEnemy(target))
                 _lastEnemy = target;
-            else if (hits?.Length > 0 && IsEnemy(hits[0].Target))
-                _lastEnemy = hits[0].Target;
-            ResolvePlayerAction(player, request, target, effects, hits);
+            else if (first.Effects != null && IsEnemy(first.Target))
+                _lastEnemy = first.Target;
+            main.AnimationTarget = target;
             return true;
+        }
+
+        protected override void OnStatusApplied(Character player, Character holder, StatusId status)
+        {
+            if (status == StatusId.影卫 && TryConsumeLowHpStatus(player, holder, status))
+                RestoreHp(holder, 30000);
+        }
+
+        protected override void OnHolderDamaged(Character player, Character holder, StatusId status, uint value, uint lostHp)
+        {
+            if (status == StatusId.影卫 && TryConsumeLowHpStatus(player, holder, status))
+                RestoreHp(holder, 30000);
+        }
+
+        /// <summary>影卫到期前未触发时，到期结算治疗。</summary>
+        protected override void OnStatusExpired(Character player, Character holder, StatusId status, uint value)
+        {
+            if (status == StatusId.影卫)
+                RestoreHp(holder, 30000);
+        }
+
+        /// <summary>至黑之夜被完全吸收时获得暗技。</summary>
+        protected override void OnStatusBroken(Character player, Character holder, StatusId status)
+        {
+            if (status != StatusId.至黑之夜)
+                return;
+
+            GetGauge().DarkArtsState.Set(1);
+            ApplyStatus(player, StatusId.暗技, 0);
         }
 
         private void ClearTimers()
@@ -345,10 +380,10 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             gauge.DeliriumStep.Set(0);
         }
 
-        private void AddBlood(List<ActionEffect> effects, byte amount)
+        private void AddBlood(ActionEffects packet, Character target, byte amount)
         {
             GainGauge(GetGauge().Blood, amount);
-            AddGaugeEffect(effects, 214, amount);
+            packet.AddGauge(target, 214, amount);
         }
 
         private bool SpendMpOr暗技(Character player, ActionRequest request)

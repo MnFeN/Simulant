@@ -138,12 +138,13 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 ResetEnshroudGauge();
         }
 
-        internal override bool TryHandleAction(Character player, ActionRequest request)
+        protected override bool? BuildAction(ActionEffects main, ActionEffectPackets packets)
         {
+            var player = main.Caster;
+            var request = main.Request;
             var target = player;
-            var effects = new List<ActionEffect>();
-            (Character Target, List<ActionEffect> Effects)[] hits = null;
-            var action = (ActionId)request.ActionId;
+            (Character Target, List<ActionEffect> Effects)[] hits;
+            var action = (ActionId)main.ActionId;
             var usedAvatarStack = false;
             switch (action)
             {
@@ -151,44 +152,47 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.增盈切割:
                 case ActionId.地狱切割:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
-                    AddDamage(effects, request, WeaponAttackType);
+                        return false;
+                    main.AddDamage(target, WeaponAttackType);
                     if (action == ActionId.切割 || HasCombo(action == ActionId.增盈切割 ? ActionId.切割 : ActionId.增盈切割))
                     {
-                        AddSoul(effects, 10);
-                        AddWeaponCombo(effects, action, comboSucceeded: action != ActionId.切割);
+                        AddSoul(main, target, 10);
+                        main.AddCombo(target, succeeded: action != ActionId.切割);
                     }
                     break;
                 case ActionId.旋转钐割:
                 case ActionId.噩梦钐割:
                     hits = AddAreaDamage(player, request, WeaponAttackType);
+                    main.AddHits(hits);
                     if (hits.Length != 0 && (action == ActionId.旋转钐割 || HasCombo(ActionId.旋转钐割)))
                     {
-                        AddSoul(hits[0].Effects, 10);
-                        AddWeaponCombo(hits[0].Effects, action, comboSucceeded: action == ActionId.噩梦钐割);
+                        AddSoul(main, hits[0].Target, 10);
+                        main.AddCombo(hits[0].Target, succeeded: action == ActionId.噩梦钐割);
                     }
                     break;
                 case ActionId.死亡之影:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
-                    AddDamage(effects, request, WeaponAttackType);
-                    Add死亡烙印(player, target, effects);
+                        return false;
+                    main.AddDamage(target, WeaponAttackType);
+                    Add死亡烙印(main, target);
                     break;
                 case ActionId.死亡之涡:
                     hits = AddAreaDamage(player, request, WeaponAttackType);
+                    main.AddHits(hits);
                     foreach (var hit in hits)
-                        Add死亡烙印(player, hit.Target, hit.Effects);
+                        Add死亡烙印(main, hit.Target);
                     break;
                 case ActionId.灵魂切割:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
-                    AddDamage(effects, request, WeaponAttackType);
-                    AddSoul(effects, 50);
+                        return false;
+                    main.AddDamage(target, WeaponAttackType);
+                    AddSoul(main, target, 50);
                     break;
                 case ActionId.灵魂钐割:
                     hits = AddAreaDamage(player, request, WeaponAttackType);
+                    main.AddHits(hits);
                     if (hits.Length != 0)
-                        AddSoul(hits[0].Effects, 50);
+                        AddSoul(main, hits[0].Target, 50);
                     break;
                 case ActionId.隐匿挥割:
                 case ActionId.绞决爪:
@@ -196,20 +200,22 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.束缚挥割:
                 case ActionId.暴食:
                     if (!TryGetEnemy(player, request, out target) || !TrySpendGauge(player, request, GetGauge().Soul, 50))
-                        return true;
+                        return false;
                     var gluttony = action == ActionId.暴食;
                     var avatarStatus = gluttony && player.Level >= 96 ? StatusId.处刑人 : StatusId.妖异之镰;
                     if (action == ActionId.束缚挥割 || gluttony)
                     {
                         hits = AddAreaDamage(player, request, WeaponAttackType,
                             decayPercent: gluttony ? (byte)25 : (byte)0, selectedTarget: target);
-                        AddAvatarStatus(player, hits.Length == 0 ? effects : hits[0].Effects, avatarStatus, gluttony ? (ushort)2 : (ushort)1);
+                        main.AddHits(hits);
+                        if (hits.Length != 0)
+                            AddAvatarStatus(main, hits[0].Target, avatarStatus, gluttony ? (ushort)2 : (ushort)1);
                     }
                     else
                     {
-                        AddDamage(effects, request, WeaponAttackType);
+                        main.AddDamage(target, WeaponAttackType);
                         if (player.Level >= 70)
-                            AddAvatarStatus(player, effects, avatarStatus, 1);
+                            AddAvatarStatus(main, target, avatarStatus, 1);
                     }
                     break;
                 case ActionId.绞决:
@@ -219,14 +225,14 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     var enhanced = action == ActionId.绞决处刑 || action == ActionId.缢杀处刑;
                     var stack = enhanced ? StatusId.处刑人 : StatusId.妖异之镰;
                     if (!TryGetEnemy(player, request, out target) || !RequireStatus(player, request, stack))
-                        return true;
+                        return false;
                     _ = GetPositional(player, target); // 暂未实现身位差异
-                    AddDamage(effects, request, WeaponAttackType);
-                    AddShroud(effects);
+                    main.AddDamage(target, WeaponAttackType);
+                    AddShroud(main, target);
                     var gibbet = action == ActionId.绞决 || action == ActionId.绞决处刑;
                     if (HasStatus(player, gibbet ? StatusId.绞决效果提高 : StatusId.缢杀效果提高))
                         RemoveStatus(player, gibbet ? StatusId.绞决效果提高 : StatusId.缢杀效果提高);
-                    AddSourceStatus(player, effects, gibbet ? StatusId.缢杀效果提高 : StatusId.绞决效果提高, 60);
+                    main.AddStatus(target, gibbet ? StatusId.缢杀效果提高 : StatusId.绞决效果提高, 60, atSource: true);
                     ConsumeStatusStack(player, stack);
                     usedAvatarStack = true;
                     break;
@@ -234,38 +240,43 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.断首处刑:
                     var aoeStack = action == ActionId.断首处刑 ? StatusId.处刑人 : StatusId.妖异之镰;
                     if (!TryGetEnemy(player, request, out target) || !RequireStatus(player, request, aoeStack))
-                        return true;
+                        return false;
                     hits = AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target);
+                    main.AddHits(hits);
                     if (hits.Length != 0)
-                        AddShroud(hits[0].Effects);
+                        AddShroud(main, hits[0].Target);
                     ConsumeStatusStack(player, aoeStack);
                     usedAvatarStack = true;
                     break;
                 case ActionId.大丰收:
                     if (!TryGetEnemy(player, request, out target) || !RequireStatus(player, request, StatusId.死亡祭品))
-                        return true;
+                        return false;
                     hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 20, selectedTarget: target);
-                    var harvest = hits.Length == 0 ? effects : hits[0].Effects;
+                    main.AddHits(hits);
                     RemoveStatus(player, StatusId.死亡祭品);
-                    AddSourceStatus(player, harvest, StatusId.夜游魂衣预备, 30);
-                    if (player.Level >= 100)
-                        AddSourceStatus(player, harvest, StatusId.补完, 30);
+                    // 预备状态随首槽发送，范围打空时不获得。
+                    if (hits.Length != 0)
+                    {
+                        main.AddStatus(hits[0].Target, StatusId.夜游魂衣预备, 30, atSource: true);
+                        if (player.Level >= 100)
+                            main.AddStatus(hits[0].Target, StatusId.补完, 30, atSource: true);
+                    }
                     break;
                 case ActionId.夜游魂衣:
                     var gauge = GetGauge();
                     if (HasStatus(player, StatusId.夜游魂衣预备))
                         RemoveStatus(player, StatusId.夜游魂衣预备);
                     else if (!TrySpendGauge(player, request, gauge.Shroud, 50))
-                        return true;
+                        return false;
                     if (HasStatus(player, StatusId.完人预备))
                         RemoveStatus(player, StatusId.完人预备);
                     gauge.EnshroudedTimeRemaining.Set(30000);
                     gauge.LemureShroud.Set(5);
                     gauge.VoidShroud.Set(0);
                     ApplyStatus(player, StatusId.夜游魂, 30);
-                    AddGaugeEffect(effects, 260, 0);
+                    main.AddGauge(player, 260, 0);
                     if (player.Level >= 92)
-                        AddSourceStatus(player, effects, StatusId.祭牲预备, 30);
+                        main.AddStatus(player, StatusId.祭牲预备, 30, atSource: true);
                     _夜游魂Expiry?.Cancel();
                     _夜游魂Expiry = Entities.Scheduler.ScheduleAfter(30, () => EndEnshroud(player), "结束夜游魂衣");
                     break;
@@ -273,60 +284,63 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.交错收割:
                 case ActionId.阴冷收割:
                     if (!TryGetEnemy(player, request, out target) || !TrySpendGauge(player, request, GetGauge().LemureShroud, 1))
-                        return true;
+                        return false;
                     if (action == ActionId.阴冷收割)
-                        hits = AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target);
+                        main.AddHits(AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target));
                     else
                     {
-                        AddDamage(effects, request, WeaponAttackType);
+                        main.AddDamage(target, WeaponAttackType);
                         var isVoid = action == ActionId.虚无收割;
                         var current = isVoid ? StatusId.虚无收割效果提高 : StatusId.交错收割效果提高;
                         if (HasStatus(player, current))
                             RemoveStatus(player, current);
-                        AddSourceStatus(player, effects, isVoid ? StatusId.交错收割效果提高 : StatusId.虚无收割效果提高, 30);
+                        main.AddStatus(target, isVoid ? StatusId.交错收割效果提高 : StatusId.虚无收割效果提高, 30, atSource: true);
                     }
                     var enshroud = GetGauge();
                     if (enshroud.LemureShroud.Get() == 0)
                         EndEnshroud(player);
-                    else if (player.Level >= 86)
+                    else if (player.Level >= 86 && main.Hits.Count != 0)
                     {
+                        // 虚无量值随首槽发送，范围打空时不获得。
                         GainGauge(enshroud.VoidShroud, 1, 5);
-                        AddGaugeEffect(hits == null || hits.Length == 0 ? effects : hits[0].Effects, 259, 1);
+                        main.AddGauge(main.Hits[0].Target, 259, 1);
                     }
                     break;
                 case ActionId.夜游魂切割:
                 case ActionId.夜游魂钐割:
                     if (!TryGetEnemy(player, request, out target) || !TrySpendGauge(player, request, GetGauge().VoidShroud, 2))
-                        return true;
+                        return false;
                     if (action == ActionId.夜游魂切割)
-                        AddDamage(effects, request, WeaponAttackType);
+                        main.AddDamage(target, WeaponAttackType);
                     else
-                        hits = AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target);
+                        main.AddHits(AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target));
                     break;
                 case ActionId.团契:
                     if (!TryGetEnemy(player, request, out target) || !TrySpendGauge(player, request, GetGauge().LemureShroud, 1))
-                        return true;
+                        return false;
                     hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 20, selectedTarget: target);
+                    main.AddHits(hits);
                     EndEnshroud(player);
                     if (HasStatus(player, StatusId.补完))
                     {
                         RemoveStatus(player, StatusId.补完);
-                        AddSourceStatus(player, hits.Length == 0 ? effects : hits[0].Effects, StatusId.完人预备, 30);
+                        if (hits.Length != 0)
+                            main.AddStatus(hits[0].Target, StatusId.完人预备, 30, atSource: true);
                     }
                     break;
                 case ActionId.祭牲:
                 case ActionId.完人:
                     var ready = action == ActionId.祭牲 ? StatusId.祭牲预备 : StatusId.完人预备;
                     if (!TryGetEnemy(player, request, out target) || !RequireStatus(player, request, ready))
-                        return true;
-                    hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 20, selectedTarget: target);
+                        return false;
+                    main.AddHits(AddAreaDamage(player, request, WeaponAttackType, decayPercent: 20, selectedTarget: target));
                     RemoveStatus(player, ready);
                     break;
                 case ActionId.勾刃:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
-                    AddDamage(effects, request, WeaponAttackType);
-                    AddSoul(effects, 10);
+                        return false;
+                    main.AddDamage(target, WeaponAttackType);
+                    AddSoul(main, target, 10);
                     if (request.CastProc == ActionManager.CastTimeProc.EnhancedHarpe)
                     {
                         RemoveStatus(player, StatusId.勾刃效果提高);
@@ -334,56 +348,54 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     }
                     break;
                 case ActionId.播魂种:
-                    AddSourceStatus(player, effects, StatusId.播魂种, 0);
+                    main.AddStatus(player, StatusId.播魂种, 0, atSource: true);
                     break;
                 case ActionId.收获月:
                     if (!TryGetEnemy(player, request, out target) || !RequireStatus(player, request, StatusId.播魂种))
-                        return true;
+                        return false;
                     hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 50, selectedTarget: target);
+                    main.AddHits(hits);
                     if (hits.Length != 0)
-                        AddSoul(hits[0].Effects, 10);
+                        AddSoul(main, hits[0].Target, 10);
                     RemoveStatus(player, StatusId.播魂种);
                     break;
                 case ActionId.地狱入境:
                 case ActionId.地狱出境:
-                    AddSourceStatus(player, effects, StatusId.勾刃效果提高, 10);
+                    main.AddStatus(player, StatusId.勾刃效果提高, 10, atSource: true);
                     if (player.Level >= 74)
                     {
-                        AddSourceStatus(player, effects, StatusId.回退预备, 10);
+                        main.AddStatus(player, StatusId.回退预备, 10, atSource: true);
                         Entities.PlaceGroundAreaEffect(player, request, 10, 1219, 0.5f, onTick: null);
                     }
                     break;
                 case ActionId.回退:
                     if (!RequireStatus(player, request, StatusId.回退预备))
-                        return true;
+                        return false;
                     RemoveStatus(player, StatusId.回退预备);
                     Entities.RemoveGroundEffect(player, ActionId.地狱入境);
                     Entities.RemoveGroundEffect(player, ActionId.地狱出境);
+                    main.EffectsFor(player);
                     break;
                 case ActionId.神秘纹:
-                    AddSourceStatus(player, effects, StatusId.守护纹, 5, effectParam: (ushort)(player.MaxHP / 10), breaksOnDamage: true);
-                    if (player.Level >= 84)
-                        ObserveStatus(player, StatusId.守护纹, onBreak: _ => HealFromCrest(player));
+                    main.AddStatus(player, StatusId.守护纹, 5, effectParam: (ushort)(player.MaxHP / 10), atSource: true,
+                        breaksOnDamage: true);
                     break;
                 case ActionId.神秘环:
                     hits = CreateHits(GetPartyInRange(player, request));
+                    main.AddHits(hits);
                     foreach (var hit in hits)
                     {
-                        AddTargetStatus(player, hit.Target, hit.Effects, StatusId.神秘环, 20, effectParam: 3);
+                        main.AddStatus(hit.Target, StatusId.神秘环, 20, effectParam: 3);
                         if (player.Level >= 88)
                         {
-                            AddTargetStatus(player, hit.Target, hit.Effects, StatusId.祭祀环, 5, param: 1);
+                            main.AddStatus(hit.Target, StatusId.祭祀环, 5, param: 1);
                             if (hit.Target.Identity == player.Identity)
-                                AddSourceStatus(player, hit.Effects, StatusId.死亡祭祀, 6);
+                                main.AddStatus(hit.Target, StatusId.死亡祭祀, 6, atSource: true);
                         }
                     }
-                    // 模拟队友只做演出，祭祀结束时直接给固定满层。
-                    if (player.Level >= 88)
-                        ObserveStatus(player, StatusId.死亡祭祀,
-                            onExpire: _ => ApplyStatus(player, StatusId.死亡祭品, 30, 8));
                     break;
                 default:
-                    return false;
+                    return null;
             }
 
             var category = GetAction(request).ActionCategory.RowId;
@@ -394,42 +406,60 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 if (HasStatus(player, StatusId.处刑人))
                     RemoveStatus(player, StatusId.处刑人);
             }
-            ResolvePlayerAction(player, request, target, effects, hits);
+            main.AnimationTarget = target;
             return true;
         }
 
-        private void AddSoul(List<ActionEffect> effects, byte amount)
+        /// <summary>带死亡烙印的敌人被击倒时获得灵魂。</summary>
+        protected override void OnHolderDamaged(Character player, Character holder, StatusId status, uint value, uint lostHp)
+        {
+            if (status == StatusId.死亡烙印 && holder.HP == 0)
+            {
+                GainGauge(GetGauge().Soul, 10);
+                RemoveStatus(holder, StatusId.死亡烙印, player);
+            }
+        }
+
+        /// <summary>84 级起守护纹被击破时为周围队员施加活性纹。</summary>
+        protected override void OnStatusBroken(Character player, Character holder, StatusId status)
+        {
+            if (status == StatusId.守护纹 && player.Level >= 84)
+                HealFromCrest(player);
+        }
+
+        /// <summary>模拟队友只做演出，死亡祭祀结束时直接给固定满层。</summary>
+        protected override void OnStatusExpired(Character player, Character holder, StatusId status, uint value)
+        {
+            if (status == StatusId.死亡祭祀)
+                ApplyStatus(player, StatusId.死亡祭品, 30, 8);
+        }
+
+        private void AddSoul(ActionEffects packet, Character target, byte amount)
         {
             GainGauge(GetGauge().Soul, amount);
-            AddGaugeEffect(effects, 256, amount);
+            packet.AddGauge(target, 256, amount);
         }
 
-        private void AddShroud(List<ActionEffect> effects)
+        private void AddShroud(ActionEffects packet, Character target)
         {
             GainGauge(GetGauge().Shroud, 10);
-            AddGaugeEffect(effects, 257, 10);
+            packet.AddGauge(target, 257, 10);
         }
 
-        private void Add死亡烙印(Character player, Character target, List<ActionEffect> effects)
+        private static void Add死亡烙印(ActionEffects packet, Character target)
         {
-            var duration = TryGetStatus(target, StatusId.死亡烙印, out var mark, player) ? mark.RemainingTime + 30 : 30;
-            AddTargetStatus(player, target, effects, StatusId.死亡烙印, Math.Min(60, duration), effectParam: 10, param: 10);
-            ObserveStatus(target, StatusId.死亡烙印, player, onDamage: (member, _) =>
-            {
-                if (member.HP == 0)
-                {
-                    GainGauge(GetGauge().Soul, 10);
-                    RemoveStatus(member, StatusId.死亡烙印, player);
-                }
-            });
+            var duration = TryGetStatus(target, StatusId.死亡烙印, out var mark, packet.Caster) ? mark.RemainingTime + 30 : 30;
+            packet.AddStatus(target, StatusId.死亡烙印, Math.Min(60, duration), effectParam: 10, param: 10);
         }
 
-        private static void AddAvatarStatus(Character player, List<ActionEffect> effects, StatusId status, ushort stacks)
+        /// <summary>施加妖异之镰或处刑人，并移除另一种。</summary>
+        private static void AddAvatarStatus(ActionEffects packet, Character slot, StatusId status, ushort stacks)
         {
+            var player = packet.Caster;
             var previous = status == StatusId.处刑人 ? StatusId.妖异之镰 : StatusId.处刑人;
             if (HasStatus(player, previous))
                 RemoveStatus(player, previous);
-            AddSourceStatus(player, effects, status, 30, param: stacks);
+            packet.AddStatus(slot, status, 30, param: stacks, atSource: true);
         }
 
         private void EndEnshroud(Character player)

@@ -172,32 +172,34 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         internal override double GetAutoAttackInterval(Character player, double interval)
             => interval * (100 - _hastePercent) / 100;
 
-        internal override bool TryHandleAction(Character player, ActionRequest request)
+        protected override bool? BuildAction(ActionEffects main, ActionEffectPackets packets)
         {
+            var player = main.Caster;
+            var request = main.Request;
             var gauge = GetGauge();
-            var action = (ActionId)request.ActionId;
+            var action = (ActionId)main.ActionId;
             var target = player;
-            var effects = new List<ActionEffect>();
-            (Character Target, List<ActionEffect> Effects)[] hits = null;
+            (Character Target, List<ActionEffect> Effects)[] hits;
             switch (action)
             {
                 case ActionId.强力射击:
                 case ActionId.爆发射击:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
-                    AddDamage(effects, request, WeaponAttackType);
-                    TryHawksEye(player, effects, action == ActionId.强力射击 ? 20 : 35);
-                    AddWeaponCombo(effects, action);
+                        return false;
+                    main.AddDamage(target, WeaponAttackType);
+                    TryHawksEye(main, target, action == ActionId.强力射击 ? 20 : 35);
+                    main.AddCombo(target);
                     break;
                 case ActionId.连珠箭:
                 case ActionId.百首龙牙箭:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
+                        return false;
                     hits = AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target);
+                    main.AddHits(hits);
                     if (hits.Length != 0)
                     {
-                        TryHawksEye(player, hits[0].Effects, action == ActionId.连珠箭 ? 30 : 35);
-                        AddWeaponCombo(hits[0].Effects, action);
+                        TryHawksEye(main, hits[0].Target, action == ActionId.连珠箭 ? 30 : 35);
+                        main.AddCombo(hits[0].Target);
                     }
                     break;
                 case ActionId.直线射击:
@@ -205,23 +207,24 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.广域群射:
                 case ActionId.影噬箭:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
+                        return false;
                     var barrage = HasStatus(player, StatusId.纷乱箭);
                     if (!barrage && !RequireStatus(player, request, StatusId.鹰眼))
-                        return true;
+                        return false;
 
                     if (action == ActionId.直线射击 || action == ActionId.辉煌箭)
                     {
-                        AddDamage(effects, request, WeaponAttackType);
+                        main.AddDamage(target, WeaponAttackType);
                         if (barrage)
                         {
-                            AddDamage(effects, request, WeaponAttackType);
-                            AddDamage(effects, request, WeaponAttackType);
+                            main.AddDamage(target, WeaponAttackType);
+                            main.AddDamage(target, WeaponAttackType);
                         }
                     }
                     else
                     {
                         hits = AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target);
+                        main.AddHits(hits);
                         if (barrage)
                             foreach (var hit in hits)
                             {
@@ -239,31 +242,31 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.狂风蚀箭:
                 case ActionId.伶牙俐齿:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
-                    AddDamage(effects, request, WeaponAttackType);
+                        return false;
+                    main.AddDamage(target, WeaponAttackType);
                     var poison = player.Level >= 64 ? StatusId.烈毒咬箭 : StatusId.毒咬箭;
                     var wind = player.Level >= 64 ? StatusId.狂风蚀箭 : StatusId.风蚀箭;
                     if (action == ActionId.伶牙俐齿)
                     {
                         if (TryGetStatus(target, poison, out _, player))
-                            AddHoTDoT(player, target, effects, poison, 45, player.Level >= 64 ? (ushort)2000 : (ushort)1500);
+                            main.AddHoTDoT(target, poison, 45, player.Level >= 64 ? (ushort)2000 : (ushort)1500);
                         if (TryGetStatus(target, wind, out _, player))
-                            AddHoTDoT(player, target, effects, wind, 45, player.Level >= 64 ? (ushort)2500 : (ushort)2000);
+                            main.AddHoTDoT(target, wind, 45, player.Level >= 64 ? (ushort)2500 : (ushort)2000);
                     }
                     else if (action == ActionId.毒咬箭 || action == ActionId.烈毒咬箭)
-                        AddHoTDoT(player, target, effects, poison, 45, player.Level >= 64 ? (ushort)2000 : (ushort)1500);
+                        main.AddHoTDoT(target, poison, 45, player.Level >= 64 ? (ushort)2000 : (ushort)1500);
                     else
-                        AddHoTDoT(player, target, effects, wind, 45, player.Level >= 64 ? (ushort)2500 : (ushort)2000);
-                    TryHawksEye(player, effects, 35);
-                    AddWeaponCombo(effects, action);
+                        main.AddHoTDoT(target, wind, 45, player.Level >= 64 ? (ushort)2500 : (ushort)2000);
+                    TryHawksEye(main, target, 35);
+                    main.AddCombo(target);
                     break;
                 case ActionId.九天连箭:
                 case ActionId.失血箭:
                 case ActionId.碎心箭:
                 case ActionId.侧风诱导箭:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
-                    AddDamage(effects, request, WeaponAttackType);
+                        return false;
+                    main.AddDamage(target, WeaponAttackType);
                     if (action == ActionId.九天连箭 && player.Level >= 68 &&
                         ((SongFlags)gauge.SongFlags & SongFlags.WanderersMinuet) != 0)
                         GainRepertoire(player, gauge);
@@ -275,23 +278,23 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.共鸣箭:
                 case ActionId.光明神的返场余音:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
+                        return false;
                     var ready = action == ActionId.爆破箭 ? StatusId.爆破箭预备
                         : action == ActionId.共鸣箭 ? StatusId.共鸣箭预备
                         : action == ActionId.光明神的返场余音 ? StatusId.返场余音预备 : 0;
                     if (ready != 0 && !RequireStatus(player, request, ready))
-                        return true;
+                        return false;
                     if (action == ActionId.绝峰箭 && (byte)gauge.SoulVoice < 20 ||
                         action == ActionId.完美音调 && (byte)gauge.Repertoire == 0)
                     {
                         player.RejectActionResult(request, 572);
-                        return true;
+                        return false;
                     }
 
                     hits = AddAreaDamage(player, request, WeaponAttackType,
                         decayPercent: action == ActionId.绝峰箭 || action == ActionId.死亡箭雨 ? (byte)0 : (byte)50,
                         selectedTarget: target);
-                    effects = hits.Length == 0 ? effects : hits[0].Effects;
+                    main.AddHits(hits);
                     var scale = GetDamageScale(action, gauge);
                     foreach (var hit in hits)
                     {
@@ -301,8 +304,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     }
                     if (action == ActionId.绝峰箭)
                     {
-                        if (player.Level >= 86 && (byte)gauge.SoulVoice >= 80)
-                            AddSourceStatus(player, effects, StatusId.爆破箭预备, 10);
+                        if (player.Level >= 86 && (byte)gauge.SoulVoice >= 80 && hits.Length != 0)
+                            main.AddStatus(hits[0].Target, StatusId.爆破箭预备, 10, atSource: true);
                         gauge.SoulVoice.Set(0);
                     }
                     if (action == ActionId.完美音调)
@@ -312,15 +315,16 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     break;
                 case ActionId.后跃射击:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
+                        return false;
+                    main.EffectsFor(target);
                     break;
                 case ActionId.猛者强击:
-                    AddSelfStatus(player, effects, StatusId.猛者强击, 20, effectParam: 15);
+                    main.AddStatus(player, StatusId.猛者强击, 20, effectParam: 15);
                     break;
                 case ActionId.纷乱箭:
-                    AddSourceStatus(player, effects, StatusId.纷乱箭, 10, effectParam: 2);
+                    main.AddStatus(player, StatusId.纷乱箭, 10, effectParam: 2, atSource: true);
                     if (player.Level >= 96)
-                        AddSourceStatus(player, effects, StatusId.共鸣箭预备, 30);
+                        main.AddStatus(player, StatusId.共鸣箭预备, 30, atSource: true);
                     break;
                 case ActionId.贤者的叙事谣:
                     StartSong(player, gauge, SongFlags.MagesBallad, SongFlags.MagesBalladCoda);
@@ -348,7 +352,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         if (count == 0)
                         {
                             player.RejectActionResult(request, 572);
-                            return true;
+                            return false;
                         }
                         strength = (ushort)(count * 2);
                         gauge.RadiantFinaleCoda.Set(count);
@@ -356,26 +360,27 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     }
 
                     hits = CreateHits(GetPartyInRange(player, request));
+                    main.AddHits(hits);
                     foreach (var hit in hits)
-                        AddTargetStatus(player, hit.Target, hit.Effects, buff, seconds, effectParam: strength);
+                        main.AddStatus(hit.Target, buff, seconds, effectParam: strength);
                     if (action == ActionId.光明神的最终乐章)
                     {
-                        AddSourceStatus(player, hits[0].Effects, StatusId.最终乐章_自身, 20);
+                        main.AddStatus(hits[0].Target, StatusId.最终乐章_自身, 20, atSource: true);
                         if (player.Level >= 100)
-                            AddSourceStatus(player, hits[0].Effects, StatusId.返场余音预备, 30);
+                            main.AddStatus(hits[0].Target, StatusId.返场余音预备, 30, atSource: true);
                     }
                     break;
                 case ActionId.光阴神的礼赞凯歌:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))
-                        return true;
-                    if (!AddDispel(target, effects))
-                        AddTargetStatus(player, target, effects, StatusId.光阴神的礼赞凯歌, 30, effectParam: 10);
+                        return false;
+                    if (!AddDispel(target, main.EffectsFor(target)))
+                        main.AddStatus(target, StatusId.光阴神的礼赞凯歌, 30, effectParam: 10);
                     break;
                 default:
-                    return false;
+                    return null;
             }
 
-            ResolvePlayerAction(player, request, target, effects, hits);
+            main.AnimationTarget = target;
             return true;
         }
 
@@ -428,10 +433,10 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             player.ActorControl(Game.ActorControlCategory.BardRepertoireEffect);
         }
 
-        private void TryHawksEye(Character player, List<ActionEffect> effects, int chance)
+        private void TryHawksEye(ActionEffects packet, Character slot, int chance)
         {
             if (_random.Next(100) < chance)
-                AddSourceStatus(player, effects, StatusId.鹰眼, 30);
+                packet.AddStatus(slot, StatusId.鹰眼, 30, atSource: true);
         }
 
         private static double GetDamageScale(ActionId action, BardGauge gauge)

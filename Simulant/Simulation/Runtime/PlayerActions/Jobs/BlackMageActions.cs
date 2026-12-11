@@ -4,6 +4,7 @@ using Simulant.Game.FFCS.Client.Game;
 using Simulant.Game.FFCS.Client.Game.Gauge;
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandler.Effect;
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
 using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
@@ -140,73 +141,73 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         internal override double GetAutoAttackInterval(Character player, double interval)
             => _leyLinesHaste.IsApplied ? interval * 0.85 : interval;
 
-        internal override bool TryHandleAction(Character player, ActionRequest request)
+        protected override bool? BuildAction(ActionEffects main, ActionEffectPackets packets)
         {
+            var player = main.Caster;
+            var request = main.Request;
             var gauge = GetGauge();
-            var action = (ActionId)request.ActionId;
+            var action = (ActionId)main.ActionId;
             var target = player;
-            var effects = new List<ActionEffect>();
             switch (action)
             {
                 case ActionId.星灵移位:
-                    SetElement(player, gauge, effects, -Math.Sign((sbyte)gauge.ElementStance), 53);
+                    SetElement(main, player, gauge, -Math.Sign((sbyte)gauge.ElementStance), 53);
                     break;
                 case ActionId.魔泉:
-                    AddMpRecovery(effects, 10000);
-                    SetElement(player, gauge, effects, 3, 67);
+                    main.AddMpRecovery(player, 10000);
+                    SetElement(main, player, gauge, 3, 67);
                     gauge.UmbralHearts.Set(player.Level >= 58 ? (byte)3 : (byte)0);
                     if (player.Level >= 90)
                         gauge.ParadoxActive.Enable();
-                    AddGaugeEffect(effects, 322, 0);
+                    main.AddGauge(player, 322, 0);
                     ApplyStatus(player, StatusId.云砧, 0);
                     break;
                 case ActionId.灵极魂:
                     var ice = player.Native.InCombat ? Math.Min(3, gauge.UmbralStacks + 1) : 3;
-                    SetElement(player, gauge, effects, -ice, 45);
+                    SetElement(main, player, gauge, -ice, 45);
                     if (player.Level >= 58)
                         GainGauge(gauge.UmbralHearts, player.Native.InCombat ? 1 : 3, 3);
-                    RecoverIceMp(player, effects, ice);
-                    AddWeaponCombo(effects, action);
+                    RecoverIceMp(main, player, ice);
+                    main.AddCombo(player);
                     break;
                 case ActionId.详述:
                     GainPolyglot(player, gauge);
-                    AddGaugeEffect(effects, 268, 0);
+                    main.AddGauge(player, 268, 0);
                     break;
                 case ActionId.三连咏唱:
-                    AddSourceStatus(player, effects, StatusId.三连咏唱, 15, param: 3);
+                    main.AddStatus(player, StatusId.三连咏唱, 15, param: 3, atSource: true);
                     break;
                 case ActionId.魔罩:
                     var shield = (ushort)Math.Min(ushort.MaxValue, player.MaxHP * 30u / 100);
-                    AddSelfStatus(player, effects, StatusId.魔罩, 20, effectParam: shield, breaksOnDamage: true);
+                    main.AddStatus(player, StatusId.魔罩, 20, effectParam: shield, breaksOnDamage: true);
                     break;
                 case ActionId.黑魔纹:
-                    PlaceLeyLines(player, request, effects, 20);
+                    PlaceLeyLines(main, 20);
                     break;
                 case ActionId.魔纹重置:
                     if (!TryGetLeyLines(player, out var previous))
                     {
                         player.RejectActionResult(request, 572);
-                        return true;
+                        return false;
                     }
                     var remaining = (float)(previous.ExpiresAt - Entities.Scheduler.ElapsedSeconds);
                     Entities.RemoveGroundEffect(player, previous.ActionId);
-                    PlaceLeyLines(player, request, effects, remaining);
+                    PlaceLeyLines(main, remaining);
                     break;
                 case ActionId.以太步:
                     if (!TryGetPartyTarget(player, request, out target))
-                        return true;
-                    effects.Add(new ActionEffect { Type = 0x3D });
+                        return false;
+                    main.EffectsFor(target).Add(new ActionEffect { Type = 0x3D });
                     break;
                 case ActionId.魔纹步:
                     if (!TryGetLeyLines(player, out var field))
                     {
                         player.RejectActionResult(request, 572);
-                        return true;
+                        return false;
                     }
-                    effects.Add(new ActionEffect { Type = 0x3D });
-                    Entities.ResolveActionResults(player, request, player, request.ActionId,
-                        new[] { (Target: player, Effects: effects) }, positionOverride: field.Position);
-                    return true;
+                    main.EffectsFor(player).Add(new ActionEffect { Type = 0x3D });
+                    main.Position = field.Position;
+                    break;
                 case ActionId.火炎:
                 case ActionId.烈炎:
                 case ActionId.高烈炎:
@@ -231,47 +232,50 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.震雷:
                 case ActionId.霹雷:
                 case ActionId.高震雷:
-                    return ResolveSpell(player, request, action, gauge);
+                    return BuildSpell(main, action, gauge);
                 default:
-                    return false;
+                    return null;
             }
 
-            ResolvePlayerAction(player, request, target, effects);
+            main.AnimationTarget = target;
             return true;
         }
 
-        private bool ResolveSpell(Character player, ActionRequest request, ActionId action, BlackMageGauge gauge)
+        private bool BuildSpell(ActionEffects main, ActionId action, BlackMageGauge gauge)
         {
+            var player = main.Caster;
+            var request = main.Request;
             if (!TryGetEnemy(player, request, out var target) || !TryGetMpCost(player, request, out var cost))
-                return true;
+                return false;
             if (action == ActionId.悖论)
             {
                 cost = gauge.AstralStacks > 0 ? 1600 : 0;
                 if (player.MP < cost)
                 {
                     player.RejectActionResult(request, 568);
-                    return true;
+                    return false;
                 }
             }
             if ((action == ActionId.秽浊 || action == ActionId.异言) &&
                 !TrySpendGauge(player, request, gauge.PolyglotStacks, 1))
-                return true;
+                return false;
 
             var thunder = GetThunderStatus(action);
             if (thunder.Id != 0 && !RequireStatus(player, request, StatusId.云砧))
-                return true;
+                return false;
 
-            var effects = new List<ActionEffect>();
+            // 范围打空时没有承载自身效果的目标槽，量谱和回蓝只更新本地状态。
+            var slot = target;
             (Character Target, List<ActionEffect> Effects)[] hits = null;
             var row = GetAction(request);
             if (row.EffectRange == 0)
-                AddDamage(effects, request, WeaponAttackType);
+                main.AddDamage(target, WeaponAttackType);
             else
             {
                 var decay = action == ActionId.耀星 ? 65 : action == ActionId.核爆 ? 30 : action == ActionId.秽浊 ? 25 : 0;
                 hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: (byte)decay, selectedTarget: target);
-                if (hits.Length != 0)
-                    effects = hits[0].Effects;
+                main.AddHits(hits);
+                slot = hits.Length == 0 ? null : hits[0].Target;
             }
 
             ChangeMp(player, -cost);
@@ -286,29 +290,30 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     var fire = action == ActionId.火炎;
                     var next = fire ? (stance < 0 ? 0 : Math.Min(stance + 1, max))
                         : (stance > 0 ? 0 : Math.Max(stance - 1, -max));
-                    SetElement(player, gauge, effects, next, 67);
+                    SetElement(main, slot, gauge, next, 67);
                     if (fire && player.Level >= 42 && _random.Next(100) < 40)
-                        AddSourceStatus(player, effects, StatusId.火苗, 0);
+                        main.AddStatus(slot, StatusId.火苗, 0, atSource: true);
                     break;
                 case ActionId.烈炎:
-                    SetElement(player, gauge, effects, player.Level >= 35 ? max : Math.Min(max, formerFire + 1), 67);
+                    SetElement(main, slot, gauge, player.Level >= 35 ? max : Math.Min(max, formerFire + 1), 67);
                     break;
                 case ActionId.爆炎:
                 case ActionId.高烈炎:
                 case ActionId.绝望:
                 case ActionId.核爆:
-                    SetElement(player, gauge, effects, max, 67);
+                    SetElement(main, slot, gauge, max, 67);
                     break;
                 case ActionId.冰冻:
-                    SetElement(player, gauge, effects, -(player.Level >= 35 ? max : Math.Min(max, formerIce + 1)), 67);
+                    SetElement(main, slot, gauge, -(player.Level >= 35 ? max : Math.Min(max, formerIce + 1)), 67);
                     break;
                 case ActionId.冰封:
                 case ActionId.高冰冻:
-                    SetElement(player, gauge, effects, -max, 67);
+                    SetElement(main, slot, gauge, -max, 67);
                     break;
                 case ActionId.崩溃:
                     if (_random.Next(5) == 0)
                     {
+                        var effects = main.EffectsFor(target);
                         var damage = effects[0];
                         damage.Value *= 2;
                         effects[0] = damage;
@@ -325,7 +330,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.悖论:
                     gauge.ParadoxActive.Disable();
                     if (formerFire > 0)
-                        AddSourceStatus(player, effects, StatusId.火苗, 0);
+                        main.AddStatus(slot, StatusId.火苗, 0, atSource: true);
                     break;
             }
 
@@ -333,7 +338,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 action == ActionId.高冰冻 || action == ActionId.冰澈 || action == ActionId.玄冰)
             {
                 if (gauge.UmbralStacks > 0)
-                    RecoverIceMp(player, effects, Math.Max(1, formerIce));
+                    RecoverIceMp(main, slot, Math.Max(1, formerIce));
             }
 
             if (formerFire > 0 && cost > 0 && (byte)gauge.UmbralHearts > 0 &&
@@ -341,11 +346,11 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 action == ActionId.爆炎 || action == ActionId.炽炎 || action == ActionId.核爆))
             {
                 gauge.UmbralHearts.Set(action == ActionId.核爆 ? (byte)0 : (byte)(gauge.UmbralHearts - 1));
-                if (action == ActionId.炽炎 || action == ActionId.核爆)
-                    AddGaugeEffect(effects, 323, 1);
+                if ((action == ActionId.炽炎 || action == ActionId.核爆) && slot != null)
+                    main.AddGauge(slot, 323, 1);
             }
-            else if (action == ActionId.炽炎 || action == ActionId.核爆)
-                AddGaugeEffect(effects, 323, 0);
+            else if ((action == ActionId.炽炎 || action == ActionId.核爆) && slot != null)
+                main.AddGauge(slot, 323, 0);
             if (player.Level >= 100 && (action == ActionId.炽炎 || action == ActionId.核爆))
                 gauge.AstralSoulStacks = Math.Min(6, gauge.AstralSoulStacks + (action == ActionId.核爆 ? 3 : 1));
 
@@ -353,10 +358,10 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             {
                 RemoveStatus(player, StatusId.云砧);
                 if (hits == null)
-                    ApplyThunder(player, target, effects, thunder);
+                    ApplyThunder(main, target, thunder);
                 else
                     foreach (var hit in hits)
-                        ApplyThunder(player, hit.Target, hit.Effects, thunder);
+                        ApplyThunder(main, hit.Target, thunder);
             }
 
             if (request.CastProc == ActionManager.CastTimeProc.Firestarter)
@@ -364,13 +369,15 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             else if (request.CastProc == ActionManager.CastTimeProc.Triplecast)
                 ConsumeStatusStack(player, StatusId.三连咏唱);
 
-            AddWeaponCombo(effects, action);
-            ResolvePlayerAction(player, request, target, effects, hits);
+            if (slot != null)
+                main.AddCombo(slot);
+            main.AnimationTarget = target;
             return true;
         }
 
-        private static void SetElement(Character player, BlackMageGauge gauge, List<ActionEffect> effects, int next, ushort effect)
+        private static void SetElement(ActionEffects packet, Character slot, BlackMageGauge gauge, int next, ushort effect)
         {
+            var player = packet.Caster;
             var prior = (sbyte)gauge.ElementStance;
             var changedElement = prior * next < 0;
             if (player.Level >= 90 && changedElement && (prior == 3 || prior == -3 && (byte)gauge.UmbralHearts == 3))
@@ -395,16 +402,18 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             }
 
             gauge.ElementStance.Set((sbyte)next);
-            AddGaugeEffect(effects, effect, unchecked((byte)next));
+            if (slot != null)
+                packet.AddGauge(slot, effect, unchecked((byte)next));
         }
 
         private static void GainPolyglot(Character player, BlackMageGauge gauge)
             => GainGauge(gauge.PolyglotStacks, 1, player.Level >= 98 ? 3 : player.Level >= 80 ? 2 : 1);
 
-        private static void RecoverIceMp(Character player, List<ActionEffect> effects, int ice)
+        private static void RecoverIceMp(ActionEffects packet, Character slot, int ice)
         {
-            if (player.MP < player.MaxMp)
-                AddMpRecovery(effects, ice >= 3 ? (ushort)10000 : (ushort)(2500 * ice));
+            var player = packet.Caster;
+            if (slot != null && player.MP < player.MaxMp)
+                packet.AddMpRecovery(slot, ice >= 3 ? (ushort)10000 : (ushort)(2500 * ice));
         }
 
         private static (StatusId Id, float Seconds, ushort Amount) GetThunderStatus(ActionId action)
@@ -421,25 +430,27 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             }
         }
 
-        private static void ApplyThunder(Character player, Character target, List<ActionEffect> effects,
-            (StatusId Id, float Seconds, ushort Amount) thunder)
+        private static void ApplyThunder(ActionEffects packet, Character target, (StatusId Id, float Seconds, ushort Amount) thunder)
         {
+            var player = packet.Caster;
             foreach (var status in ThunderDots)
                 if (status != thunder.Id && TryGetStatus(target, status, out _, player))
                     RemoveStatus(target, status, player);
-            AddHoTDoT(player, target, effects, thunder.Id, thunder.Seconds, thunder.Amount);
+            packet.AddHoTDoT(target, thunder.Id, thunder.Seconds, thunder.Amount);
         }
 
         private static bool TryGetLeyLines(Character player, out SimEntityManager.GroundEffect field)
             => Entities.TryGetGroundEffect(player, ActionId.黑魔纹, out field) ||
                 Entities.TryGetGroundEffect(player, ActionId.魔纹重置, out field);
 
-        private void PlaceLeyLines(Character player, ActionRequest request, List<ActionEffect> effects, float duration)
+        /// <summary>登记黑魔纹状态，状态生效时在施放时的位置生成区域，区域时长和加速从此时起算。</summary>
+        private static void PlaceLeyLines(ActionEffects packet, float duration)
         {
-            // 黑魔纹状态生效时生成区域，区域时长和加速从此时起算。
+            var player = packet.Caster;
+            var request = packet.Request;
             var position = player.Pos3D;
-            AddSourceStatus(player, effects, StatusId.黑魔纹, duration,
-                onApply: () => Entities.PlaceGroundAreaEffect(player, request, duration, 377, 3, onTick: null, position: position));
+            packet.AddStatus(player, StatusId.黑魔纹, duration, atSource: true, onApply: () =>
+                Entities.PlaceGroundAreaEffect(player, request, duration, 377, 3, onTick: null, position: position));
         }
     }
 }

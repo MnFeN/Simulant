@@ -204,13 +204,14 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             }
         }
 
-        internal override bool TryHandleAction(Character player, ActionRequest request)
+        protected override bool? BuildAction(ActionEffects main, ActionEffectPackets packets)
         {
+            var player = main.Caster;
+            var request = main.Request;
             var gauge = GetGauge();
-            var action = (ActionId)request.ActionId;
+            var action = (ActionId)main.ActionId;
             var target = player;
-            var effects = new List<ActionEffect>();
-            (Character Target, List<ActionEffect> Effects)[] hits = null;
+            (Character Target, List<ActionEffect> Effects)[] hits;
             switch (action)
             {
                 case ActionId.天之印:
@@ -221,17 +222,15 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.后续人之印:
                     var mudra = action == ActionId.天之印 || action == ActionId.后续天之印 ? 1
                         : action == ActionId.地之印 || action == ActionId.后续地之印 ? 2 : 3;
-                    AddMudra(player, effects, StatusId.结印, mudra);
-                    ObserveStatus(player, StatusId.结印, onAction: InvalidateMudra);
+                    main.EffectsFor(player).Add(ApplyMudra(player, StatusId.结印, mudra));
                     break;
                 case ActionId.生杀予夺:
-                    AddSelfStatus(player, effects, StatusId.生杀予夺, 15, effectParam: 30);
+                    main.AddStatus(player, StatusId.生杀予夺, 15, effectParam: 30);
                     break;
                 case ActionId.天地人:
-                    AddSourceStatus(player, effects, StatusId.天地人, 6, effectParam: 918,
-                        onApply: () => _tenChiJinOrigin = player.Pos);
+                    main.AddStatus(player, StatusId.天地人, 6, effectParam: 918, atSource: true);
                     if (player.Level >= 100)
-                        AddSourceStatus(player, effects, StatusId.天理人道预备, 30);
+                        main.AddStatus(player, StatusId.天理人道预备, 30, atSource: true);
                     break;
                 case ActionId.忍术:
                 case ActionId.通灵之术:
@@ -253,7 +252,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.天地人风遁:
                 case ActionId.天地人土遁:
                 case ActionId.天地人水遁:
-                    return ResolveNinjutsu(player, request, action);
+                    return BuildNinjutsu(main, action);
 
                 case ActionId.双刃旋:
                 case ActionId.绝风:
@@ -263,80 +262,89 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.月影雷兽爪:
                 case ActionId.月影雷兽牙:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
+                        return false;
                     if (action == ActionId.月影雷兽爪 || action == ActionId.月影雷兽牙)
                     {
                         if (!RequireStatus(player, request, StatusId.月影雷兽预备))
-                            return true;
+                            return false;
                         ConsumeStatusStack(player, StatusId.月影雷兽预备);
                     }
                     else if (action != ActionId.飞刀 && HasStatus(player, StatusId.月影雷兽预备))
                         RemoveStatus(player, StatusId.月影雷兽预备);
-                    AddDamage(effects, request, WeaponAttackType);
-                    AdvanceCombo(player, effects, gauge, action);
+                    main.AddDamage(target, WeaponAttackType);
+                    AdvanceCombo(main, target, gauge, action);
                     break;
                 case ActionId.血雨飞花:
                 case ActionId.八卦无刃杀:
                     hits = AddAreaDamage(player, request, WeaponAttackType);
+                    main.AddHits(hits);
                     if (HasStatus(player, StatusId.月影雷兽预备))
                         RemoveStatus(player, StatusId.月影雷兽预备);
                     if (hits.Length != 0)
-                        AdvanceCombo(player, hits[0].Effects, gauge, action);
+                        AdvanceCombo(main, hits[0].Target, gauge, action);
+                    // 八卦无刃杀连击成功时，土遁中追加幻影野槌。
+                    if (action == ActionId.八卦无刃杀 && hits.Length != 0 && hits[0].Effects.Any(effect => effect.Type == 0x1B))
+                        main.AfterResolution = _ => Resolve幻影野槌(player);
                     break;
                 case ActionId.断绝:
                 case ActionId.梦幻三段:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
-                    AddDamage(effects, request, WeaponAttackType);
+                        return false;
+                    main.AddDamage(target, WeaponAttackType);
                     if (action == ActionId.梦幻三段)
                     {
-                        AddDamage(effects, request, WeaponAttackType);
-                        AddDamage(effects, request, WeaponAttackType);
+                        main.AddDamage(target, WeaponAttackType);
+                        main.AddDamage(target, WeaponAttackType);
                     }
                     break;
                 case ActionId.攻其不备:
                 case ActionId.百雷铳:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
+                        return false;
                     if (!HasStatus(player, StatusId.隐遁) && !RequireStatus(player, request, StatusId.忍隐))
-                        return true;
+                        return false;
                     if (action == ActionId.百雷铳)
                     {
                         hits = AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target);
+                        main.AddHits(hits);
                         foreach (var hit in hits)
-                            AddTargetStatus(player, hit.Target, hit.Effects, StatusId.百雷铳, 15, effectParam: 10);
+                            main.AddStatus(hit.Target, StatusId.百雷铳, 15, effectParam: 10);
                     }
                     else
                     {
-                        AddDamage(effects, request, WeaponAttackType);
-                        AddTargetStatus(player, target, effects, StatusId.攻其不备, 15, effectParam: 10);
+                        main.AddDamage(target, WeaponAttackType);
+                        main.AddStatus(target, StatusId.攻其不备, 15, effectParam: 10);
                     }
                     RemoveStatus(player, StatusId.忍隐);
                     break;
                 case ActionId.介毒之术:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
+                        return false;
                     hits = AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target);
+                    main.AddHits(hits);
                     foreach (var hit in hits)
-                        AddTargetStatus(player, hit.Target, hit.Effects, StatusId.介毒之术, 20, effectParam: 0x0505);
-                    effects = hits.Length == 0 ? effects : hits[0].Effects;
-                    AddNinki(effects, gauge, 40);
-                    if (player.Level >= 96)
-                        AddSourceStatus(player, effects, StatusId.秘技预备, 30);
+                        main.AddStatus(hit.Target, StatusId.介毒之术, 20, effectParam: 0x0505);
+                    // 忍气和秘技预备随首槽发送，范围打空时不获得。
+                    if (hits.Length != 0)
+                    {
+                        AddNinki(hits[0].Effects, gauge, 40);
+                        if (player.Level >= 96)
+                            main.AddStatus(hits[0].Target, StatusId.秘技预备, 30, atSource: true);
+                    }
                     break;
                 case ActionId.夺取:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
-                    AddDamage(effects, request, WeaponAttackType);
-                    AddTargetStatus(player, target, effects, StatusId.夺取, 20, effectParam: 0x0505);
+                        return false;
+                    main.AddDamage(target, WeaponAttackType);
+                    main.AddStatus(target, StatusId.夺取, 20, effectParam: 0x0505);
                     break;
                 case ActionId.命水:
                     if (!RequireStatus(player, request, StatusId.忍隐))
-                        return true;
+                        return false;
                     RemoveStatus(player, StatusId.忍隐);
-                    AddNinki(effects, gauge, 50);
+                    AddNinki(main.EffectsFor(player), gauge, 50);
                     if (player.Level >= 88)
-                        AddSourceStatus(player, effects, StatusId.命水, 30);
+                        main.AddStatus(player, StatusId.命水, 30, atSource: true);
                     break;
                 case ActionId.大虾蟆:
                 case ActionId.虾蟆仙:
@@ -344,12 +352,12 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.是生灭法:
                     if (!TryGetEnemy(player, request, out target) ||
                         !TrySpendGauge(player, request, gauge.Ninki, 50))
-                        return true;
+                        return false;
                     if (action == ActionId.大虾蟆 || action == ActionId.虾蟆仙)
-                        hits = AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target);
+                        main.AddHits(AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target));
                     else
                     {
-                        AddDamage(effects, request, WeaponAttackType);
+                        main.AddDamage(target, WeaponAttackType);
                         if (HasStatus(player, StatusId.命水))
                             RemoveStatus(player, StatusId.命水);
                     }
@@ -358,46 +366,47 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     break;
                 case ActionId.分身之术:
                     if (!TrySpendGauge(player, request, gauge.Ninki, 50))
-                        return true;
-                    Begin分身之术(player, effects);
+                        return false;
+                    Begin分身之术(main);
                     break;
                 case ActionId.残影镰鼬:
                     if (!TryGetEnemy(player, request, out target) ||
                         !RequireStatus(player, request, StatusId.残影镰鼬预备))
-                        return true;
+                        return false;
                     RemoveStatus(player, StatusId.残影镰鼬预备);
-                    AddNinki(effects, gauge, 5);
-                    var resolvedAt = ResolvePlayerAction(player, request, target, effects);
+                    AddNinki(main.EffectsFor(target), gauge, 5);
                     var clone = _clone;
                     if (clone?.IsActive == true)
-                        Entities.Scheduler.Schedule(resolvedAt + 分身结算延迟[ActionId.分身残影镰鼬],
-                            () => Resolve残影镰鼬(player, clone, target), "分身结算残影镰鼬");
-                    return true;
+                    {
+                        var shadowTarget = target;
+                        main.AfterResolution = resolvedAt => Entities.Scheduler.Schedule(
+                            resolvedAt + 分身结算延迟[ActionId.分身残影镰鼬],
+                            () => Resolve残影镰鼬(player, clone, shadowTarget), "分身结算残影镰鼬");
+                    }
+                    break;
                 case ActionId.天理人道:
                     if (!TryGetEnemy(player, request, out target) ||
                         !RequireStatus(player, request, StatusId.天理人道预备))
-                        return true;
-                    hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 50, selectedTarget: target);
+                        return false;
+                    main.AddHits(AddAreaDamage(player, request, WeaponAttackType, decayPercent: 50, selectedTarget: target));
                     RemoveStatus(player, StatusId.天理人道预备);
                     break;
                 case ActionId.缩地:
-                    effects.Add(new ActionEffect { Type = 0x3D });
+                    main.EffectsFor(player).Add(new ActionEffect { Type = 0x3D });
                     break;
                 case ActionId.残影:
-                    AddSelfStatus(player, effects, StatusId.残影, 20,
+                    main.AddStatus(player, StatusId.残影, 20,
                         effectParam: (ushort)Math.Min(ushort.MaxValue, player.MaxHP / 5), breaksOnDamage: true);
                     break;
                 case ActionId.隐遁:
                     if (HasStatus(player, StatusId.隐遁))
+                    {
                         RemoveStatus(player, StatusId.隐遁);
+                        main.EffectsFor(player);
+                    }
                     else
                     {
-                        AddSelfStatus(player, effects, StatusId.隐遁, 0, param: 50);
-                        ObserveStatus(player, StatusId.隐遁, onAction: (member, result) =>
-                        {
-                            if (result.ActionId != (uint)ActionId.隐遁 && result.ActionId != (uint)GeneralActions.ActionId.冲刺)
-                                RemoveStatus(member, StatusId.隐遁);
-                        });
+                        main.AddStatus(player, StatusId.隐遁, 0, param: 50);
                         if (player.Level >= 30)
                             RestoreCharges(ActionId.天之印, 2);
                         if (TryGetDoton(player, out var doton))
@@ -408,61 +417,104 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     }
                     break;
                 default:
-                    return false;
+                    return null;
             }
 
-            ResolvePlayerAction(player, request, target, effects, hits);
-            if (action == ActionId.八卦无刃杀 && hits.Length != 0 && hits[0].Effects.Any(effect => effect.Type == 0x1B))
-                Resolve幻影野槌(player);
+            main.AnimationTarget = target;
             return true;
         }
 
-        private void AdvanceCombo(Character player, List<ActionEffect> effects, NinjaGauge gauge, ActionId action)
+        protected override void OnStatusApplied(Character player, Character holder, StatusId status)
         {
+            // 天地人以生效时的位置为原点，移动后中断。
+            if (status == StatusId.天地人)
+                _tenChiJinOrigin = player.Pos;
+        }
+
+        protected override void OnSourceAction(Character player, Character holder, StatusId status, PlayerActionResult result)
+        {
+            switch (status)
+            {
+                case StatusId.结印:
+                    InvalidateMudra(player, result);
+                    break;
+                case StatusId.隐遁:
+                    // 隐遁只在再次使用隐遁或冲刺时保留。
+                    if (result.ActionId != (uint)ActionId.隐遁 && result.ActionId != (uint)GeneralActions.ActionId.冲刺)
+                        RemoveStatus(holder, StatusId.隐遁);
+                    break;
+                case StatusId.分身之术:
+                    var attack = Get分身技能((ActionId)result.ActionId);
+                    if (attack == 0 || result.DamagedTargets.Count == 0)
+                        return;
+
+                    ConsumeStatusStack(holder, StatusId.分身之术);
+                    var clone = _clone;
+                    if (clone?.IsActive == true)
+                    {
+                        分身结算延迟.TryGetValue(attack, out var delay);
+                        Entities.Scheduler.Schedule(result.ResolvedAt + delay,
+                            () => Resolve分身攻击(clone, attack, result.DamagedTargets), "结算分身攻击");
+                    }
+                    break;
+            }
+        }
+
+        private void AdvanceCombo(ActionEffects packet, Character slot, NinjaGauge gauge, ActionId action)
+        {
+            var player = packet.Caster;
             if (action == ActionId.双刃旋 || action == ActionId.血雨飞花)
-                AddWeaponCombo(effects, action);
+                packet.AddCombo(slot);
             else if (action == ActionId.绝风 && HasCombo(ActionId.双刃旋) ||
                 action == ActionId.八卦无刃杀 && HasCombo(ActionId.血雨飞花) ||
                 (action == ActionId.旋风刃 || action == ActionId.强甲破点突) && HasCombo(ActionId.绝风))
             {
-                AddWeaponCombo(effects, action, comboSucceeded: true);
+                packet.AddCombo(slot, succeeded: true);
                 if (action == ActionId.强甲破点突)
                 {
                     GainGauge(gauge.Kazematoi, 2, 5);
-                    AddGaugeEffect(effects, 327, 2);
+                    packet.AddGauge(slot, 327, 2);
                 }
                 else if (action == ActionId.旋风刃 && (byte)gauge.Kazematoi != 0)
                     gauge.Kazematoi.Set((byte)(gauge.Kazematoi - 1));
                 if ((action == ActionId.旋风刃 || action == ActionId.强甲破点突) && player.Level >= 78)
-                    AddNinki(effects, gauge, player.Level >= 84 ? (byte)10 : (byte)5);
+                    AddNinki(packet.EffectsFor(slot), gauge, player.Level >= 84 ? (byte)10 : (byte)5);
             }
             if (player.Level >= 62)
-                AddNinki(effects, gauge, 5);
+                AddNinki(packet.EffectsFor(slot), gauge, 5);
         }
 
-        private bool ResolveNinjutsu(Character player, ActionRequest request, ActionId action)
+        private bool? BuildNinjutsu(ActionEffects main, ActionId action)
         {
-            var effects = new List<ActionEffect>();
-            (Character Target, List<ActionEffect> Effects)[] hits = null;
+            var player = main.Caster;
+            var request = main.Request;
             var target = player;
             var tenChiJin = action >= ActionId.天地人风魔天 && action <= ActionId.天地人水遁;
             var ninjutsu = action == ActionId.忍术 ? ActionId.通灵之术 : action;
+            main.ActionId = (uint)ninjutsu;
             var aoe = ninjutsu == ActionId.火遁之术 || ninjutsu == ActionId.风遁之术 ||
                 ninjutsu == ActionId.劫火灭却之术 || ninjutsu == ActionId.天地人火遁 || ninjutsu == ActionId.天地人风遁;
             var doton = ninjutsu == ActionId.土遁之术 || ninjutsu == ActionId.天地人土遁;
+            // 忍术的附加效果随首槽发送。范围忍术打空时没有首槽。
+            var slot = player;
             if (!doton && ninjutsu != ActionId.通灵之术)
             {
                 if (!TryGetEnemy(player, request, out target))
-                    return true;
+                    return false;
                 if (aoe)
                 {
-                    hits = AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target);
-                    if (hits.Length != 0)
-                        effects = hits[0].Effects;
+                    var hits = AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target);
+                    main.AddHits(hits);
+                    slot = hits.Length != 0 ? hits[0].Target : null;
                 }
                 else
-                    AddDamage(effects, request, WeaponAttackType);
+                {
+                    main.AddDamage(target, WeaponAttackType);
+                    slot = target;
+                }
             }
+            else
+                main.EffectsFor(player);
 
             switch (ninjutsu)
             {
@@ -471,25 +523,26 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     if (player.Level >= 90)
                     {
                         TryGetStatus(player, StatusId.月影雷兽预备, out var ready);
-                        AddSourceStatus(player, effects, StatusId.月影雷兽预备, 30, param: (ushort)Math.Min(3, ready.Param + 1));
+                        main.AddStatus(slot, StatusId.月影雷兽预备, 30, param: (ushort)Math.Min(3, ready.Param + 1), atSource: true);
                     }
                     break;
                 case ActionId.冰遁之术:
                 case ActionId.天地人冰遁:
-                    AddTargetStatus(player, target, effects, GeneralActions.StatusId.止步, 15, breaksOnDamage: true);
+                    main.AddStatus(target, GeneralActions.StatusId.止步, 15, breaksOnDamage: true);
                     break;
                 case ActionId.风遁之术:
                 case ActionId.水遁之术:
                 case ActionId.天地人风遁:
                 case ActionId.天地人水遁:
-                    AddSourceStatus(player, effects, StatusId.忍隐, 20);
+                    if (slot != null)
+                        main.AddStatus(slot, StatusId.忍隐, 20, atSource: true);
                     break;
                 case ActionId.土遁之术:
                 case ActionId.天地人土遁:
                     if (TryGetDoton(player, out var oldDoton))
                         Entities.RemoveGroundEffect(player, oldDoton.ActionId);
                     Entities.PlaceGroundAreaEffect(player, request, 18, 194, 5, onTick: TickDoton);
-                    AddSourceStatus(player, effects, StatusId.土遁之术, 18, effectParam: 0xE4C3);
+                    main.AddStatus(slot, StatusId.土遁之术, 18, effectParam: 0xE4C3, atSource: true);
                     break;
             }
 
@@ -509,7 +562,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 {
                     var mudra = action <= ActionId.天地人风魔人 ? (int)(action - ActionId.天地人风魔天) + 1
                         : (int)(action - ActionId.天地人火遁) + 1;
-                    AddMudra(player, effects, StatusId.天地人, mudra);
+                    var mudraEffect = ApplyMudra(player, StatusId.天地人, mudra);
+                    if (slot != null)
+                        main.EffectsFor(slot).Add(mudraEffect);
                 }
             }
             else
@@ -521,13 +576,14 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     RemoveStatus(player, StatusId.隐遁);
             }
 
-            ResolvePlayerAction(player, request, target, effects, ninjutsu, hits);
             if (ninjutsu == ActionId.火遁之术 || ninjutsu == ActionId.劫火灭却之术 || ninjutsu == ActionId.天地人火遁)
-                Resolve幻影野槌(player);
+                main.AfterResolution = _ => Resolve幻影野槌(player);
+            main.AnimationTarget = target;
             return true;
         }
 
-        private static void AddMudra(Character player, List<ActionEffect> effects, StatusId status, int mudra)
+        /// <summary>按结印顺序更新结印或天地人状态，返回随结算发送的状态效果项。</summary>
+        private static ActionEffect ApplyMudra(Character player, StatusId status, int mudra)
         {
             TryGetStatus(player, status, out var current);
             var sequence = current.Param;
@@ -547,7 +603,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             }
             // 结印状态的参数由低到高每两位记录一道印。缺少有效印序时忍术派生为通灵之术。
             ApplyStatus(player, status, current.RemainingTime > 0 ? current.RemainingTime : 6, (ushort)next);
-            effects.Add(new ActionEffect { Type = 0x0E, Param2 = (byte)next, Param4 = 0x80, Value = (ushort)status });
+            return new ActionEffect { Type = 0x0E, Param2 = (byte)next, Param4 = 0x80, Value = (ushort)status };
         }
 
         private static void InvalidateMudra(Character player, PlayerActionResult result)
@@ -567,30 +623,16 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             AddGaugeEffect(effects, 159, amount);
         }
 
-        private void Begin分身之术(Character player, List<ActionEffect> effects)
+        private void Begin分身之术(ActionEffects packet)
         {
-            AddGaugeEffect(effects, 157, 0);
-            AddSourceStatus(player, effects, StatusId.分身之术, 30, param: 5);
+            var player = packet.Caster;
+            packet.AddGauge(player, 157, 0);
+            packet.AddStatus(player, StatusId.分身之术, 30, param: 5, atSource: true);
             if (player.Level >= 82)
-                AddSourceStatus(player, effects, StatusId.残影镰鼬预备, 45);
+                packet.AddStatus(player, StatusId.残影镰鼬预备, 45, atSource: true);
 
             SpawnActionPet(player, 10897, 8313, 19, pet => _clone = pet,
                 duration: player.Level >= 82 ? 45 : 30, displayFlags: 0x4002B);
-            ObserveStatus(player, StatusId.分身之术, onAction: (owner, result) =>
-            {
-                var attack = Get分身技能((ActionId)result.ActionId);
-                if (attack == 0 || result.DamagedTargets.Count == 0)
-                    return;
-
-                ConsumeStatusStack(owner, StatusId.分身之术);
-                var clone = _clone;
-                if (clone?.IsActive == true)
-                {
-                    分身结算延迟.TryGetValue(attack, out var delay);
-                    Entities.Scheduler.Schedule(result.ResolvedAt + delay,
-                        () => Resolve分身攻击(clone, attack, result.DamagedTargets), "结算分身攻击");
-                }
-            });
         }
 
         private void Resolve分身攻击(SimActor clone, ActionId attack, IReadOnlyList<Character> targets)

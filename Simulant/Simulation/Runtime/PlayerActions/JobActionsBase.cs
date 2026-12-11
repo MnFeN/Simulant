@@ -89,6 +89,34 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         internal virtual void OnAutoAttack()
         {
         }
+
+        /// <summary>向职能技能和来源职业分发本机玩家施加的状态事件。</summary>
+        internal static void DispatchStatusEvent(StatusEvent kind, Character source, Character holder, ushort statusId,
+            PlayerActionResult result, uint lostHp, uint value)
+        {
+            GeneralActions.HandleStatusEvent(kind, source, holder, (GeneralActions.StatusId)statusId, result);
+            For(source.Job)?.HandleStatusEvent(kind, source, holder, statusId, result, lostHp, value);
+        }
+
+        internal abstract void HandleStatusEvent(StatusEvent kind, Character source, Character holder,
+            ushort statusId, PlayerActionResult result, uint lostHp, uint value);
+    }
+
+    /// <summary>本机玩家施加的状态在会话中经历的事件。</summary>
+    internal enum StatusEvent
+    {
+        /// <summary>技能结算施加的状态实际生效。</summary>
+        Applied,
+        /// <summary>状态随公共三秒刻度或自身间隔结算一次。</summary>
+        Tick,
+        /// <summary>状态持续时间结束。</summary>
+        Expired,
+        /// <summary>护盾被伤害击破。</summary>
+        Broken,
+        /// <summary>状态持有者受到伤害。</summary>
+        HolderDamaged,
+        /// <summary>状态来源成功结算一次本机技能或自动攻击。</summary>
+        SourceAction
     }
 
     /// <summary>为每个职业实现提供量谱访问和开战状态清理。</summary>
@@ -130,6 +158,66 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
         internal sealed override void ClearStatusesOnSimStart(SimEntityManager entities, Character player)
             => entities.ClearPlayerStatuses(player, StatusesToClear);
+
+        internal sealed override void HandleStatusEvent(StatusEvent kind, Character source, Character holder,
+            ushort statusId, PlayerActionResult result, uint lostHp, uint value)
+        {
+            var status = (TStatus)Enum.ToObject(typeof(TStatus), statusId);
+            switch (kind)
+            {
+                case StatusEvent.Applied:
+                    OnStatusApplied(source, holder, status);
+                    break;
+                case StatusEvent.Tick:
+                    OnStatusTick(source, holder, status);
+                    break;
+                case StatusEvent.Expired:
+                    OnStatusExpired(source, holder, status, value);
+                    break;
+                case StatusEvent.Broken:
+                    OnStatusBroken(source, holder, status);
+                    break;
+                case StatusEvent.HolderDamaged:
+                    OnHolderDamaged(source, holder, status, value, lostHp);
+                    break;
+                case StatusEvent.SourceAction:
+                    OnSourceAction(source, holder, status, result);
+                    break;
+            }
+        }
+
+        /// <summary>技能结算施加的状态实际生效后执行。</summary>
+        protected virtual void OnStatusApplied(Character player, Character holder, TStatus status)
+        {
+        }
+
+        /// <summary>状态有效期间随公共三秒刻度执行。自行计时的状态按其间隔执行。</summary>
+        protected virtual void OnStatusTick(Character player, Character holder, TStatus status)
+        {
+        }
+
+        /// <summary>状态到期移除后执行。</summary>
+        /// <param name="value">施加时随本次施放保存的数值。</param>
+        protected virtual void OnStatusExpired(Character player, Character holder, TStatus status, uint value)
+        {
+        }
+
+        /// <summary>护盾被伤害击破并移除后执行。</summary>
+        protected virtual void OnStatusBroken(Character player, Character holder, TStatus status)
+        {
+        }
+
+        /// <summary>状态持有者受伤后执行。护盾已先按本次伤害击破。</summary>
+        /// <param name="value">施加时随本次施放保存的数值。</param>
+        /// <param name="lostHp">本次实际损失的生命值。</param>
+        protected virtual void OnHolderDamaged(Character player, Character holder, TStatus status, uint value, uint lostHp)
+        {
+        }
+
+        /// <summary>状态有效期间，本机玩家每成功结算一次技能或自动攻击，对每个状态执行一次。</summary>
+        protected virtual void OnSourceAction(Character player, Character holder, TStatus status, PlayerActionResult result)
+        {
+        }
     }
 
     internal enum DevState

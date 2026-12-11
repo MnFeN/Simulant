@@ -152,13 +152,14 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         internal override double GetAutoAttackInterval(Character player, double interval)
             => HasStatus(player, StatusId.疾风极意) ? interval * 0.5 : interval;
 
-        internal override bool TryHandleAction(Character player, ActionRequest request)
+        protected override bool? BuildAction(ActionEffects main, ActionEffectPackets packets)
         {
+            var player = main.Caster;
+            var request = main.Request;
             var gauge = GetGauge();
-            var action = (ActionId)request.ActionId;
+            var action = (ActionId)main.ActionId;
             var target = player;
-            var effects = new List<ActionEffect>();
-            (Character Target, List<ActionEffect> Effects)[] hits = null;
+            (Character Target, List<ActionEffect> Effects)[] hits;
             switch (action)
             {
                 case ActionId.连击:
@@ -171,18 +172,19 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.豹袭崩拳:
                 case ActionId.破碎拳:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
-                    AddDamage(effects, request, WeaponAttackType);
-                    AdvanceForm(player, effects, action, gauge);
+                        return false;
+                    main.AddDamage(target, WeaponAttackType);
+                    AdvanceForm(main, target, action, gauge);
                     break;
                 case ActionId.破坏神冲:
                 case ActionId.破坏神脚:
                 case ActionId.四面脚:
                 case ActionId.地烈劲:
                     hits = AddAreaDamage(player, request, WeaponAttackType);
+                    main.AddHits(hits);
                     if (hits.Length != 0)
                     {
-                        var critical = AdvanceForm(player, hits[0].Effects, action, gauge);
+                        var critical = AdvanceForm(main, hits[0].Target, action, gauge);
                         for (var i = 1; critical && i < hits.Length; i++)
                             MarkCritical(hits[i].Effects);
                     }
@@ -192,6 +194,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.阴阳斗气:
                 case ActionId.万象斗气:
                     GainGauge(gauge.Chakra, player.Native.InCombat ? 1 : 5, ChakraLimit(player));
+                    main.EffectsFor(player);
                     break;
                 case ActionId.铁山靠:
                 case ActionId.阴阳斗气斩:
@@ -199,23 +202,17 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.万象斗气圈:
                     if (!TryGetEnemy(player, request, out target) ||
                         !TrySpendGauge(player, request, gauge.Chakra, 5))
-                        return true;
+                        return false;
                     if (action == ActionId.铁山靠 || action == ActionId.阴阳斗气斩)
-                        AddDamage(effects, request, WeaponAttackType);
+                        main.AddDamage(target, WeaponAttackType);
                     else
-                        hits = AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target);
+                        main.AddHits(AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target));
                     break;
                 case ActionId.演武:
-                    AddSelfStatus(player, effects, StatusId.无相身形, 30);
+                    main.AddStatus(player, StatusId.无相身形, 30);
                     break;
                 case ActionId.震脚:
-                    AddSelfStatus(player, effects, StatusId.震脚, 20, param: 3);
-                    ObserveStatus(player, StatusId.震脚, onExpire: _ =>
-                    {
-                        var current = GetGauge();
-                        if ((BeastChakraType)current.BeastChakra3 == BeastChakraType.None)
-                            ClearBeastChakra(current);
-                    });
+                    main.AddStatus(player, StatusId.震脚, 20, param: 3);
                     break;
                 case ActionId.翻天脚:
                 case ActionId.苍气炮:
@@ -227,103 +224,125 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     if ((BeastChakraType)gauge.BeastChakra3 == BeastChakraType.None)
                     {
                         player.RejectActionResult(request, 572);
-                        return true;
+                        return false;
                     }
                     if (action == ActionId.翻天脚 || action == ActionId.斗魂旋风脚 || action == ActionId.梦幻斗舞)
                     {
                         if (!TryGetEnemy(player, request, out target))
-                            return true;
+                            return false;
                         if (action == ActionId.翻天脚)
-                            AddDamage(effects, request, WeaponAttackType);
+                            main.AddDamage(target, WeaponAttackType);
                         else
-                            hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 35, selectedTarget: target);
+                            main.AddHits(AddAreaDamage(player, request, WeaponAttackType, decayPercent: 35, selectedTarget: target));
                     }
                     else
-                        hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 35);
-                    FinishBlitz(player, hits == null || hits.Length == 0 ? effects : hits[0].Effects, gauge, action);
+                        main.AddHits(AddAreaDamage(player, request, WeaponAttackType, decayPercent: 35));
+                    FinishBlitz(main, gauge, action);
                     break;
                 case ActionId.金刚极意:
-                    AddSourceStatus(player, effects, StatusId.金刚极意, 10, effectParam: 236);
-                    ObserveStatus(player, StatusId.金刚极意, onDamage: (member, _) =>
-                    {
-                        if (!HasStatus(member, StatusId.金刚决意))
-                            ApplyHoTDoT(member, member, StatusId.金刚决意, 15, 5000, isHealing: true);
-                    });
-                    AddSourceStatus(player, effects, StatusId.金刚周天预备, 30);
+                    main.AddStatus(player, StatusId.金刚极意, 10, effectParam: 236, atSource: true);
+                    main.AddStatus(player, StatusId.金刚周天预备, 30, atSource: true);
                     break;
                 case ActionId.金刚周天:
                     if (!RequireStatus(player, request, StatusId.金刚周天预备))
-                        return true;
+                        return false;
                     var healing = HasStatus(player, StatusId.金刚决意) ? 25000u : 15000u;
                     hits = CreateHits(GetPartyInRange(player, request));
+                    main.AddHits(hits);
                     foreach (var hit in hits)
-                        AddHealing(hit.Effects, healing);
+                        main.AddHeal(hit.Target, healing);
                     RemoveStatus(player, StatusId.金刚周天预备);
                     break;
                 case ActionId.红莲极意:
-                    AddSourceStatus(player, effects, StatusId.红莲极意, 20, effectParam: 15);
+                    main.AddStatus(player, StatusId.红莲极意, 20, effectParam: 15, atSource: true);
                     if (player.Level >= 100)
-                        AddSourceStatus(player, effects, StatusId.乾坤斗气弹预备, 20);
+                        main.AddStatus(player, StatusId.乾坤斗气弹预备, 20, atSource: true);
                     break;
                 case ActionId.疾风极意:
-                    AddSelfStatus(player, effects, StatusId.疾风极意, 15, effectParam: 206);
+                    main.AddStatus(player, StatusId.疾风极意, 15, effectParam: 206);
                     if (player.Level >= 96)
-                        AddSourceStatus(player, effects, StatusId.绝空拳预备, 15);
+                        main.AddStatus(player, StatusId.绝空拳预备, 15, atSource: true);
                     break;
                 case ActionId.绝空拳:
                 case ActionId.乾坤斗气弹:
                     var ready = action == ActionId.绝空拳 ? StatusId.绝空拳预备 : StatusId.乾坤斗气弹预备;
                     if (!TryGetEnemy(player, request, out target) || !RequireStatus(player, request, ready))
-                        return true;
+                        return false;
                     hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 35, selectedTarget: target);
+                    main.AddHits(hits);
                     RemoveStatus(player, ready);
-                    if (action == ActionId.乾坤斗气弹)
-                        AddSourceStatus(player, hits.Length == 0 ? effects : hits[0].Effects, StatusId.无相身形, 30);
+                    if (action == ActionId.乾坤斗气弹 && hits.Length != 0)
+                        main.AddStatus(hits[0].Target, StatusId.无相身形, 30, atSource: true);
                     break;
                 case ActionId.六合星导脚:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
+                        return false;
                     var potency = 780 + (byte)gauge.Chakra * 80;
-                    AddDamage(effects, action, WeaponAttackType, (ushort)(10000 * potency / 780));
+                    main.AddDamage(target, WeaponAttackType, (ushort)(10000 * potency / 780));
                     gauge.Chakra.Set(0);
-                    AddSourceStatus(player, effects, StatusId.六合星导脚, 5, param: 20);
-                    AddWeaponCombo(effects, action);
+                    main.AddStatus(target, StatusId.六合星导脚, 5, param: 20, atSource: true);
+                    main.AddCombo(target);
                     break;
                 case ActionId.真言:
                     hits = CreateHits(GetPartyInRange(player, request));
+                    main.AddHits(hits);
                     foreach (var hit in hits)
-                        AddTargetStatus(player, hit.Target, hit.Effects, StatusId.真言, 15, effectParam: 10);
+                        main.AddStatus(hit.Target, StatusId.真言, 15, effectParam: 10);
                     break;
                 case ActionId.义结金兰:
                     hits = CreateHits(GetPartyInRange(player, request));
+                    main.AddHits(hits);
                     foreach (var hit in hits)
                     {
-                        AddTargetStatus(player, hit.Target, hit.Effects, StatusId.义结金兰_攻击, 20, effectParam: 5);
-                        AddTargetStatus(player, hit.Target, hit.Effects, StatusId.义结金兰_斗气, 20,
+                        main.AddStatus(hit.Target, StatusId.义结金兰_攻击, 20, effectParam: 5);
+                        main.AddStatus(hit.Target, StatusId.义结金兰_斗气, 20,
                             effectParam: hit.Target.Identity == player.Identity ? (ushort)0x6400 : (ushort)0x1400);
                     }
-                    ObserveStatus(player, StatusId.义结金兰_斗气, onAction: (member, result) =>
-                    {
-                        if ((result.IsWeaponskill || result.IsSpell) && result.DamagedTargets.Count != 0 &&
-                            (member.Level >= 88 || _random.Next(100) < 20))
-                            GainGauge(GetGauge().Chakra, 1, 10);
-                    });
                     break;
                 case ActionId.轻身步法:
                     target = FindTarget(request);
                     if (!IsEnemy(target) && !TryGetPartyTarget(player, request, out target))
-                        return true;
+                        return false;
+                    main.EffectsFor(target);
                     break;
                 default:
-                    return false;
+                    return null;
             }
 
-            ResolvePlayerAction(player, request, target, effects, hits);
+            main.AnimationTarget = target;
             return true;
         }
 
-        private bool AdvanceForm(Character player, List<ActionEffect> effects, ActionId action, MonkGauge gauge)
+        protected override void OnStatusExpired(Character player, Character holder, StatusId status, uint value)
         {
+            if (status != StatusId.震脚)
+                return;
+
+            var gauge = GetGauge();
+            if ((BeastChakraType)gauge.BeastChakra3 == BeastChakraType.None)
+                ClearBeastChakra(gauge);
+        }
+
+        /// <summary>金刚极意期间受伤时获得金刚决意。</summary>
+        protected override void OnHolderDamaged(Character player, Character holder, StatusId status, uint value, uint lostHp)
+        {
+            if (status == StatusId.金刚极意 && !HasStatus(holder, StatusId.金刚决意))
+                ApplyHoTDoT(holder, holder, StatusId.金刚决意, 15, 5000, isHealing: true);
+        }
+
+        /// <summary>自身的义结金兰期间，命中敌人的战技和魔法获得斗气。88 级以下按 20% 概率触发。</summary>
+        protected override void OnSourceAction(Character player, Character holder, StatusId status, PlayerActionResult result)
+        {
+            if (status == StatusId.义结金兰_斗气 && holder.Identity == player.Identity &&
+                (result.IsWeaponskill || result.IsSpell) && result.DamagedTargets.Count != 0 &&
+                (holder.Level >= 88 || _random.Next(100) < 20))
+                GainGauge(GetGauge().Chakra, 1, 10);
+        }
+
+        /// <summary>按当前身形推进连段。返回本次是否必定暴击。</summary>
+        private bool AdvanceForm(ActionEffects packet, Character slot, ActionId action, MonkGauge gauge)
+        {
+            var player = packet.Caster;
             var form = GetForm(action);
             var current = Forms[(int)form - 1];
             var balance = HasStatus(player, StatusId.震脚);
@@ -332,7 +351,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             var critical = hasForm && (action == ActionId.连击 || action == ActionId.猿舞连击 || action == ActionId.破坏神脚);
             if (critical)
             {
-                MarkCritical(effects);
+                MarkCritical(packet.EffectsFor(slot));
                 if (player.Level >= 38 && (player.Level >= 74 || _random.Next(100) < 80))
                     GainGauge(gauge.Chakra, 1, ChakraLimit(player));
             }
@@ -346,7 +365,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 var stored = (byte)gauge.BeastChakraStacks;
                 var stacks = addsPower ? (form == BeastChakraType.Coeurl ? 2 : 1) : Math.Max(0, (stored >> shift & 3) - 1);
                 gauge.BeastChakraStacks.Set((byte)((stored & ~(3 << shift)) | stacks << shift));
-                AddGaugeEffect(effects, 325, (byte)((int)form - 1));
+                packet.AddGauge(slot, 325, (byte)((int)form - 1));
             }
 
             if (balance)
@@ -362,15 +381,17 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 foreach (var previous in Forms)
                     if (HasStatus(player, previous))
                         RemoveStatus(player, previous);
-                AddSourceStatus(player, effects, Forms[(int)form % 3], 30);
+                packet.AddStatus(slot, Forms[(int)form % 3], 30, atSource: true);
             }
 
-            AddWeaponCombo(effects, action);
+            packet.AddCombo(slot);
             return critical;
         }
 
-        private static void FinishBlitz(Character player, List<ActionEffect> effects, MonkGauge gauge, ActionId action)
+        /// <summary>结算必杀技，无相身形和连击记录在首槽。范围打空时不获得。</summary>
+        private static void FinishBlitz(ActionEffects packet, MonkGauge gauge, ActionId action)
         {
+            var player = packet.Caster;
             var nadi = (NadiFlags)gauge.Nadi;
             if (action == ActionId.斗魂旋风脚 || action == ActionId.梦幻斗舞)
                 nadi = 0;
@@ -380,8 +401,12 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 nadi |= NadiFlags.Lunar;
             gauge.Nadi.Set(nadi);
             ClearBeastChakra(gauge);
-            AddSourceStatus(player, effects, StatusId.无相身形, 30);
-            AddWeaponCombo(effects, action);
+            if (packet.Hits.Count != 0)
+            {
+                var slot = packet.Hits[0].Target;
+                packet.AddStatus(slot, StatusId.无相身形, 30, atSource: true);
+                packet.AddCombo(slot);
+            }
             player.ActorControl(ActorControlCategory.MonkChakraConsumptionEffect);
         }
 

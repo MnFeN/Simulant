@@ -151,12 +151,13 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         internal override double GetAutoAttackInterval(Character player, double interval)
             => _疾速.IsApplied ? interval * 0.85 : interval;
 
-        internal override bool TryHandleAction(Character player, ActionRequest request)
+        protected override bool? BuildAction(ActionEffects main, ActionEffectPackets packets)
         {
-            var action = (ActionId)request.ActionId;
+            var player = main.Caster;
+            var request = main.Request;
+            var action = (ActionId)main.ActionId;
             var target = player;
-            var effects = new List<ActionEffect>();
-            (Character Target, List<ActionEffect> Effects)[] hits = null;
+            (Character Target, List<ActionEffect> Effects)[] hits;
             var gauge = GetGauge();
             switch (action)
             {
@@ -169,9 +170,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.背击獠齿:
                 case ActionId.背裂獠齿:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
-                    AddDamage(effects, request, WeaponAttackType);
-                    AdvanceFangs(player, effects, action, gauge);
+                        return false;
+                    main.AddDamage(target, WeaponAttackType);
+                    AdvanceFangs(main, target, action, gauge);
                     break;
                 case ActionId.咬噬尖牙:
                 case ActionId.穿裂尖牙:
@@ -180,71 +181,78 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.乱击獠牙:
                 case ActionId.乱裂獠牙:
                     hits = AddAreaDamage(player, request, WeaponAttackType);
+                    main.AddHits(hits);
                     if (hits.Length != 0)
-                        AdvanceFangs(player, hits[0].Effects, action, gauge);
+                        AdvanceFangs(main, hits[0].Target, action, gauge);
                     break;
                 case ActionId.强碎灵蛇:
                 case ActionId.猛袭盘蛇:
                 case ActionId.疾速盘蛇:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
-                    AddDamage(effects, request, WeaponAttackType);
-                    AdvanceCoils(player, effects, action, gauge);
+                        return false;
+                    main.AddDamage(target, WeaponAttackType);
+                    AdvanceCoils(main, target, action, gauge);
                     break;
                 case ActionId.强碎灵蝰:
                 case ActionId.猛袭盘蝰:
                 case ActionId.疾速盘蝰:
                     hits = AddAreaDamage(player, request, WeaponAttackType);
+                    main.AddHits(hits);
                     if (hits.Length != 0)
-                        AdvanceCoils(player, hits[0].Effects, action, gauge);
+                        AdvanceCoils(main, hits[0].Target, action, gauge);
                     break;
                 case ActionId.蛇尾击:
                 case ActionId.双牙连击:
                 case ActionId.双牙乱击:
                 case ActionId.飞蛇之牙:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
-                    AddDamage(effects, request, WeaponAttackType);
-                    ResolveFollowUp(player, effects, action, gauge);
+                        return false;
+                    main.AddDamage(target, WeaponAttackType);
+                    ResolveFollowUp(main, target, action, gauge);
                     break;
                 case ActionId.蛇尾闪:
                 case ActionId.双牙连闪:
                 case ActionId.双牙乱闪:
                     hits = AddAreaDamage(player, request, WeaponAttackType);
-                    ResolveFollowUp(player, hits.Length == 0 ? effects : hits[0].Effects, action, gauge);
+                    main.AddHits(hits);
+                    ResolveFollowUp(main, hits.Length == 0 ? null : hits[0].Target, action, gauge);
                     break;
                 case ActionId.飞蛇之尾:
                 case ActionId.飞蛇连尾击:
                 case ActionId.飞蛇乱尾击:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
+                        return false;
                     if (action == ActionId.飞蛇之尾 && !TrySpendGauge(player, request, gauge.RattlingCoilStacks, 1))
-                        return true;
+                        return false;
                     hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 75, selectedTarget: target);
-                    effects = hits.Length == 0 ? effects : hits[0].Effects;
+                    main.AddHits(hits);
+                    var slot = hits.Length == 0 ? null : hits[0].Target;
                     if (action == ActionId.飞蛇之尾 && player.Level >= 92)
                     {
-                        ReadyFollowUp(effects, gauge, 9);
-                        AddSourceStatus(player, effects, StatusId.连尾锐尾, 60);
+                        // 派生编号和连尾锐尾随首槽发送，范围打空时不获得。
+                        if (slot != null)
+                        {
+                            ReadyFollowUp(main, slot, gauge, 9);
+                            main.AddStatus(slot, StatusId.连尾锐尾, 60, atSource: true);
+                        }
                     }
                     else
-                        ResolveFollowUp(player, effects, action, gauge);
+                        ResolveFollowUp(main, slot, action, gauge);
                     break;
                 case ActionId.蛇灵气:
-                    GainCoil(player, effects, gauge);
-                    AddSourceStatus(player, effects, StatusId.祖灵降临预备, 30);
+                    GainCoil(main, player, gauge);
+                    main.AddStatus(player, StatusId.祖灵降临预备, 30, atSource: true);
                     break;
                 case ActionId.祖灵降临:
                     if (HasStatus(player, StatusId.祖灵降临预备))
                         RemoveStatus(player, StatusId.祖灵降临预备);
                     else if (!TrySpendGauge(player, request, gauge.SerpentOffering, 50))
-                        return true;
-                    hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 75);
+                        return false;
+                    main.AddHits(AddAreaDamage(player, request, WeaponAttackType, decayPercent: 75));
                     gauge.AnguineTribute.Set(player.Level >= 96 ? (byte)5 : (byte)4);
                     gauge.ReawakenedTimer.Set(30000);
                     gauge.SerpentComboState.Set(0);
                     ApplyStatus(player, StatusId.祖灵降临, 30);
-                    ObserveStatus(player, StatusId.祖灵降临, onExpire: _ => ClearReawakened(GetGauge()));
                     break;
                 case ActionId.祖灵之牙一式:
                 case ActionId.祖灵之牙二式:
@@ -253,39 +261,49 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.祖灵大蛇牙:
                     if (!TryGetEnemy(player, request, out target) ||
                         !TrySpendGauge(player, request, gauge.AnguineTribute, 1))
-                        return true;
+                        return false;
                     hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 75, selectedTarget: target);
+                    main.AddHits(hits);
                     if (action == ActionId.祖灵大蛇牙 || (byte)gauge.AnguineTribute == 0)
                     {
                         ClearReawakened(gauge);
                         RemoveStatus(player, StatusId.祖灵降临);
                     }
                     if (player.Level >= 100 && action != ActionId.祖灵大蛇牙 && hits.Length != 0)
-                        ReadyFollowUp(hits[0].Effects, gauge, (byte)((uint)action - (uint)ActionId.祖灵之牙一式 + (byte)SerpentCombo.FirstLegacy));
+                        ReadyFollowUp(main, hits[0].Target, gauge, (byte)((uint)action - (uint)ActionId.祖灵之牙一式 + (byte)SerpentCombo.FirstLegacy));
                     break;
                 case ActionId.祖灵之蛇一式:
                 case ActionId.祖灵之蛇二式:
                 case ActionId.祖灵之蛇三式:
                 case ActionId.祖灵之蛇四式:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
-                    hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 75, selectedTarget: target);
+                        return false;
+                    main.AddHits(AddAreaDamage(player, request, WeaponAttackType, decayPercent: 75, selectedTarget: target));
                     gauge.SerpentComboState.Set(0);
                     break;
                 case ActionId.蛇行:
                     target = FindTarget(request);
                     if (!IsEnemy(target) && !TryGetPartyTarget(player, request, out target))
-                        return true;
+                        return false;
+                    main.EffectsFor(target);
                     break;
                 default:
-                    return false;
+                    return null;
             }
-            ResolvePlayerAction(player, request, target, effects, hits);
+
+            main.AnimationTarget = target;
             return true;
         }
 
-        private void AdvanceFangs(Character player, List<ActionEffect> effects, ActionId action, ViperGauge gauge)
+        protected override void OnStatusExpired(Character player, Character holder, StatusId status, uint value)
         {
+            if (status == StatusId.祖灵降临)
+                ClearReawakened(GetGauge());
+        }
+
+        private void AdvanceFangs(ActionEffects packet, Character slot, ActionId action, ViperGauge gauge)
+        {
+            var player = packet.Caster;
             switch (action)
             {
                 case ActionId.咬噬尖齿:
@@ -294,35 +312,36 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.穿裂尖牙:
                     var steel = action == ActionId.咬噬尖齿 || action == ActionId.咬噬尖牙;
                     RemoveStatus(player, steel ? StatusId.咬噬锐牙 : StatusId.穿裂锐牙);
-                    AddSourceStatus(player, effects, steel ? StatusId.穿裂锐牙 : StatusId.咬噬锐牙, 60);
-                    AddWeaponCombo(effects, action);
+                    packet.AddStatus(slot, steel ? StatusId.穿裂锐牙 : StatusId.咬噬锐牙, 60, atSource: true);
+                    packet.AddCombo(slot);
                     return;
                 case ActionId.猛袭利齿:
                 case ActionId.猛袭利牙:
                 case ActionId.疾速利齿:
                 case ActionId.疾速利牙:
-                    AddCoilBuff(player, effects, action == ActionId.猛袭利齿 || action == ActionId.猛袭利牙);
+                    AddCoilBuff(packet, slot, action == ActionId.猛袭利齿 || action == ActionId.猛袭利牙);
                     break;
                 default:
                     if (_finisher != 0)
                         RemoveStatus(player, _finisher);
                     _finisher = GetFinisher(action);
-                    AddSourceStatus(player, effects, _finisher, 60);
+                    packet.AddStatus(slot, _finisher, 60, atSource: true);
                     if (player.Level >= 55)
-                        ReadyFollowUp(effects, gauge, (byte)(action >= ActionId.乱击獠牙 ? SerpentCombo.LastLash : SerpentCombo.DeathRattle));
-                    AddOffering(player, effects, gauge, 10);
+                        ReadyFollowUp(packet, slot, gauge, (byte)(action >= ActionId.乱击獠牙 ? SerpentCombo.LastLash : SerpentCombo.DeathRattle));
+                    AddOffering(packet, slot, gauge, 10);
                     break;
             }
-            AddWeaponCombo(effects, action, comboSucceeded: true);
+            packet.AddCombo(slot, succeeded: true);
         }
 
-        private void AdvanceCoils(Character player, List<ActionEffect> effects, ActionId action, ViperGauge gauge)
+        private void AdvanceCoils(ActionEffects packet, Character slot, ActionId action, ViperGauge gauge)
         {
+            var player = packet.Caster;
             if (action == ActionId.强碎灵蛇 || action == ActionId.强碎灵蝰)
             {
                 gauge.DreadCombo.Set(action == ActionId.强碎灵蛇 ? DreadCombo.Dreadwinder : DreadCombo.PitOfDread);
                 if (player.Level >= 82)
-                    GainCoil(player, effects, gauge);
+                    GainCoil(packet, slot, gauge);
                 return;
             }
 
@@ -333,31 +352,33 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 ? (hunter ? DreadCombo.HuntersCoil : DreadCombo.SwiftskinsCoil)
                 : (hunter ? DreadCombo.HuntersDen : DreadCombo.SwiftskinsDen);
             gauge.DreadCombo.Set(first ? next : (DreadCombo)0);
-            AddCoilBuff(player, effects, hunter);
-            AddOffering(player, effects, gauge, 5);
+            AddCoilBuff(packet, slot, hunter);
+            AddOffering(packet, slot, gauge, 5);
             if (player.Level < (single ? 75 : 80))
                 return;
 
-            ReadyFollowUp(effects, gauge, single ? (byte)7 : (byte)8);
+            ReadyFollowUp(packet, slot, gauge, single ? (byte)7 : (byte)8);
             var twin = single
                 ? (hunter ? StatusId.连击双锐牙 : StatusId.乱击双锐牙)
                 : (hunter ? StatusId.连闪双锐牙 : StatusId.乱闪双锐牙);
-            AddSourceStatus(player, effects, twin, 30);
+            packet.AddStatus(slot, twin, 30, atSource: true);
         }
 
-        private void AddCoilBuff(Character player, List<ActionEffect> effects, bool hunter)
+        private void AddCoilBuff(ActionEffects packet, Character slot, bool hunter)
         {
             if (hunter)
-                AddSourceStatus(player, effects, StatusId.猛袭, 40, effectParam: 10);
+                packet.AddStatus(slot, StatusId.猛袭, 40, effectParam: 10, atSource: true);
             else
             {
-                AddSourceStatus(player, effects, StatusId.疾速, 40, effectParam: 241);
-                _疾速.Apply(player, 15);
+                packet.AddStatus(slot, StatusId.疾速, 40, effectParam: 241, atSource: true);
+                _疾速.Apply(packet.Caster, 15);
             }
         }
 
-        private static void ResolveFollowUp(Character player, List<ActionEffect> effects, ActionId action, ViperGauge gauge)
+        /// <summary>结算双牙和飞蛇追击的连段，下一追击预备随目标槽发送。范围打空时不获得。</summary>
+        private static void ResolveFollowUp(ActionEffects packet, Character slot, ActionId action, ViperGauge gauge)
         {
+            var player = packet.Caster;
             if (action == ActionId.蛇尾击 || action == ActionId.蛇尾闪)
                 gauge.SerpentComboState.Set(0);
             else if (action >= ActionId.双牙连击 && action <= ActionId.双牙乱闪 ||
@@ -376,32 +397,34 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     if (action != ActionId.飞蛇乱尾击 && (state & 3) != 3)
                     {
                         var next = (StatusId)((ushort)used + (left ? 1 : -1));
-                        AddSourceStatus(player, effects, next, action == ActionId.飞蛇连尾击 ? 60 : 30, effectParam: 256);
+                        var seconds = action == ActionId.飞蛇连尾击 ? 60 : 30;
+                        if (slot != null)
+                            packet.AddStatus(slot, next, seconds, effectParam: 256, atSource: true);
                     }
                 }
             }
         }
 
-        private static void ReadyFollowUp(List<ActionEffect> effects, ViperGauge gauge, byte combo)
+        /// <summary>用 0x3E / 332 效果项同步蛇尾术、双牙和飞蛇之尾的派生编号。</summary>
+        private static void ReadyFollowUp(ActionEffects packet, Character slot, ViperGauge gauge, byte combo)
         {
-            // 用 0x3E / 332 效果项同步蛇尾术、双牙和飞蛇之尾的派生编号。
             gauge.SerpentComboState.Set((byte)(combo << 2));
-            AddGaugeEffect(effects, 332, combo);
+            packet.AddGauge(slot, 332, combo);
         }
 
-        private static void GainCoil(Character player, List<ActionEffect> effects, ViperGauge gauge)
+        private static void GainCoil(ActionEffects packet, Character slot, ViperGauge gauge)
         {
-            GainGauge(gauge.RattlingCoilStacks, 1, player.Level >= 88 ? 3 : 2);
-            AddGaugeEffect(effects, 302, 1);
+            GainGauge(gauge.RattlingCoilStacks, 1, packet.Caster.Level >= 88 ? 3 : 2);
+            packet.AddGauge(slot, 302, 1);
         }
 
-        private static void AddOffering(Character player, List<ActionEffect> effects, ViperGauge gauge, byte amount)
+        private static void AddOffering(ActionEffects packet, Character slot, ViperGauge gauge, byte amount)
         {
-            if (player.Level < 90)
+            if (packet.Caster.Level < 90)
                 return;
 
             GainGauge(gauge.SerpentOffering, amount);
-            AddGaugeEffect(effects, 303, amount);
+            packet.AddGauge(slot, 303, amount);
         }
 
         private static void ClearReawakened(ViperGauge gauge)

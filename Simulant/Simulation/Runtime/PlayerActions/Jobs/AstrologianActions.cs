@@ -103,7 +103,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         private const byte WeaponAttackType = 3;
         private const byte StarPetId = 11;
-        private readonly StationaryStatus<StatusId> _命运之轮 = new StationaryStatus<StatusId>(StatusId.命运之轮);
+        private readonly StationaryStatus<StatusId> _命运之轮 = new StationaryStatus<StatusId>(StatusId.命运之轮, interval: 1);
         private readonly Dictionary<EntityIdentity, ulong> _大宇宙Damage = new Dictionary<EntityIdentity, ulong>();
 
         protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
@@ -148,18 +148,19 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 Entities.RemoveGroundEffect(player, ActionId.命运之轮);
         }
 
-        internal override bool TryHandleAction(Character player, ActionRequest request)
+        protected override bool? BuildAction(ActionEffects main, ActionEffectPackets packets)
         {
-            var action = (ActionId)request.ActionId;
+            var action = (ActionId)main.ActionId;
             if (!Enum.IsDefined(typeof(ActionId), action))
-                return false;
+                return null;
 
+            var player = main.Caster;
+            var request = main.Request;
             var target = player;
-            var effects = new List<ActionEffect>();
-            IReadOnlyList<(Character Target, List<ActionEffect> Effects)> hits = null;
+            (Character Target, List<ActionEffect> Effects)[] hits;
             var mpCost = 0;
             if (GetAction(request).ActionCategory.RowId == 2 && !TryGetMpCost(player, request, out mpCost))
-                return true;
+                return false;
 
             switch (action)
             {
@@ -169,31 +170,32 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.煞星:
                 case ActionId.落陷凶星:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
-                    AddDamage(effects, request, WeaponAttackType);
-                    AddWeaponCombo(effects, action);
+                        return false;
+                    main.AddDamage(target, WeaponAttackType);
+                    main.AddCombo(target);
                     break;
                 case ActionId.烧灼:
                 case ActionId.炽灼:
                 case ActionId.焚灼:
                     if (!TryGetEnemy(player, request, out target))
-                        return true;
-                    AddHoTDoT(player, target, effects, action == ActionId.焚灼 ? StatusId.焚灼 :
+                        return false;
+                    main.AddHoTDoT(target, action == ActionId.焚灼 ? StatusId.焚灼 :
                         action == ActionId.炽灼 ? StatusId.炽灼 : StatusId.烧灼, 30, 10000);
-                    AddWeaponCombo(effects, action);
+                    main.AddCombo(target);
                     break;
                 case ActionId.重力:
                 case ActionId.中重力:
                 case ActionId.神谕:
                     if (!TryGetEnemy(player, request, out target) ||
                         action == ActionId.神谕 && !RequireStatus(player, request, StatusId.神谕预备))
-                        return true;
+                        return false;
                     hits = AddAreaDamage(player, request, WeaponAttackType,
                         decayPercent: action == ActionId.神谕 ? (byte)50 : (byte)0, selectedTarget: target);
+                    main.AddHits(hits);
                     if (action == ActionId.神谕)
                         RemoveStatus(player, StatusId.神谕预备);
-                    else if (hits.Count != 0)
-                        AddWeaponCombo(hits[0].Effects, action);
+                    else if (hits.Length != 0)
+                        main.AddCombo(hits[0].Target);
                     break;
                 case ActionId.吉星:
                 case ActionId.吉星相位:
@@ -201,26 +203,26 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.先天禀赋:
                 case ActionId.天星交错:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))
-                        return true;
+                        return false;
                     var healing = action == ActionId.吉星 ? 12500u : action == ActionId.福星 ? 20000u :
                         action == ActionId.先天禀赋 ? DignityHealing(target) : action == ActionId.天星交错 ? 5000u : 6250u;
                     var spell = action == ActionId.吉星 || action == ActionId.福星 || action == ActionId.吉星相位;
                     var sect = spell && HasStatus(player, StatusId.中间学派);
                     if (sect)
                         healing = healing * 12 / 10;
-                    AddHealing(effects, healing);
+                    main.AddHeal(target, healing);
                     if (action == ActionId.吉星相位)
                     {
-                        AddHoTDoT(player, target, effects, StatusId.吉星相位, 15, 6250, isHealing: true);
+                        main.AddHoTDoT(target, StatusId.吉星相位, 15, 6250, isHealing: true);
                         if (sect)
-                            AddTargetStatus(player, target, effects, StatusId.中间学派_护盾, 30,
+                            main.AddStatus(target, StatusId.中间学派_护盾, 30,
                                 effectParam: (ushort)(healing * 25 / 10), breaksOnDamage: true);
                     }
                     else if (action == ActionId.天星交错)
-                        AddTargetStatus(player, target, effects, StatusId.天星交错, 30, effectParam: 10000, breaksOnDamage: true);
+                        main.AddStatus(target, StatusId.天星交错, 30, effectParam: 10000, breaksOnDamage: true);
                     if (spell)
                     {
-                        AddWeaponCombo(effects, action);
+                        main.AddCombo(target);
                         var synastry = GetPartyCandidates(player).FirstOrDefault(member =>
                             TryGetStatus(member, StatusId.星位合图_目标, out _, player));
                         if (synastry != null)
@@ -232,6 +234,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.阳星合相:
                 case ActionId.天星冲日:
                     hits = CreateHits(GetPartyInRange(player, request));
+                    main.AddHits(hits);
                     var isAspected = action == ActionId.阳星相位 || action == ActionId.阳星合相;
                     var helios = action != ActionId.天星冲日;
                     var neutral = helios && HasStatus(player, StatusId.中间学派);
@@ -240,59 +243,58 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         groupHeal = groupHeal * 12 / 10;
                     foreach (var hit in hits)
                     {
-                        AddHealing(hit.Effects, groupHeal);
+                        main.AddHeal(hit.Target, groupHeal);
                         if (isAspected)
                         {
-                            AddHoTDoT(player, hit.Target, hit.Effects,
-                                action == ActionId.阳星合相 ? StatusId.阳星合相 : StatusId.阳星相位, 15,
+                            main.AddHoTDoT(hit.Target, action == ActionId.阳星合相 ? StatusId.阳星合相 : StatusId.阳星相位, 15,
                                 action == ActionId.阳星合相 ? (ushort)4375 : (ushort)3750, isHealing: true);
                         }
                         else if (!helios)
-                            AddHoTDoT(player, hit.Target, hit.Effects, StatusId.天星冲日, 15, 2500, isHealing: true);
+                            main.AddHoTDoT(hit.Target, StatusId.天星冲日, 15, 2500, isHealing: true);
                         if (helios)
                         {
                             if (TryGetStatus(hit.Target, StatusId.天宫图, out _, player))
                             {
                                 RemoveStatus(hit.Target, StatusId.天宫图, player);
-                                AddHoroscope(player, hit.Target, hit.Effects, enhanced: true);
+                                AddHoroscope(main, hit.Target, enhanced: true);
                             }
                             if (neutral && isAspected)
-                                AddTargetStatus(player, hit.Target, hit.Effects, StatusId.中间学派_护盾, 30,
+                                main.AddStatus(hit.Target, StatusId.中间学派_护盾, 30,
                                     effectParam: (ushort)(groupHeal * 125 / 100), breaksOnDamage: true);
-                            AddWeaponCombo(hit.Effects, action);
+                            main.AddCombo(hit.Target);
                         }
                     }
                     break;
                 case ActionId.生辰:
                     if (!TryGetPartyTarget(player, request, out target, dead: true))
-                        return true;
-                    OfferRaise(player, target, effects, action);
+                        return false;
+                    OfferRaise(player, target, main.EffectsFor(target), action);
                     break;
                 case ActionId.光速:
                     // 客户端将状态参数按有符号 16 位读取，每单位修正 100 毫秒。
-                    AddSelfStatus(player, effects, StatusId.光速, 15, param: unchecked((ushort)-25));
+                    main.AddStatus(player, StatusId.光速, 15, param: unchecked((ushort)-25));
                     break;
                 case ActionId.星位合图:
                     if (!TryGetPartyTarget(player, request, out target))
-                        return true;
-                    AddTargetStatus(player, target, effects, StatusId.星位合图_目标, 20, effectParam: 40);
-                    AddSourceStatus(player, effects, StatusId.星位合图, 20);
+                        return false;
+                    main.AddStatus(target, StatusId.星位合图_目标, 20, effectParam: 40);
+                    main.AddStatus(target, StatusId.星位合图, 20, atSource: true);
                     break;
                 case ActionId.星极抽卡:
                 case ActionId.灵极抽卡:
                     var draw = action == ActionId.星极抽卡 ? AstrologianDraw.Astral : AstrologianDraw.Umbral;
                     DrawCards(draw, player.Level);
-                    AddMpRecovery(effects, (ushort)(player.MaxMp / 5));
-                    AddGaugeEffect(effects, 320, (byte)draw);
+                    main.AddMpRecovery(player, (ushort)(player.MaxMp / 5));
+                    main.AddGauge(player, 320, (byte)draw);
                     break;
                 case ActionId.太阳神之衡:
                 case ActionId.战争神之枪:
                     var balance = action == ActionId.太阳神之衡;
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true) ||
                         !PlayCard(player, request, 0, balance ? AstrologianCard.Balance : AstrologianCard.Spear))
-                        return true;
+                        return false;
                     var melee = SimJobActions.For(target.Job)?.Melee == true;
-                    AddTargetStatus(player, target, effects, balance ? StatusId.太阳神之衡 : StatusId.战争神之枪, 15,
+                    main.AddStatus(target, balance ? StatusId.太阳神之衡 : StatusId.战争神之枪, 15,
                         effectParam: melee == balance ? (ushort)6 : (ushort)3);
                     break;
                 case ActionId.放浪神之箭:
@@ -300,8 +302,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     var arrow = action == ActionId.放浪神之箭;
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true) ||
                         !PlayCard(player, request, 1, arrow ? AstrologianCard.Arrow : AstrologianCard.Bole))
-                        return true;
-                    AddTargetStatus(player, target, effects, arrow ? StatusId.放浪神之箭 : StatusId.世界树之干, 15,
+                        return false;
+                    main.AddStatus(target, arrow ? StatusId.放浪神之箭 : StatusId.世界树之干, 15,
                         effectParam: arrow ? (ushort)10 : (ushort)0xF6);
                     break;
                 case ActionId.建筑神之塔:
@@ -309,129 +311,171 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     var spire = action == ActionId.建筑神之塔;
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true) ||
                         !PlayCard(player, request, 2, spire ? AstrologianCard.Spire : AstrologianCard.Ewer))
-                        return true;
+                        return false;
                     if (spire)
-                        AddTargetStatus(player, target, effects, StatusId.建筑神之塔, 30, effectParam: 10000, breaksOnDamage: true);
+                        main.AddStatus(target, StatusId.建筑神之塔, 30, effectParam: 10000, breaksOnDamage: true);
                     else
-                        AddHoTDoT(player, target, effects, StatusId.河流神之瓶, 15, 5000, isHealing: true);
+                        main.AddHoTDoT(target, StatusId.河流神之瓶, 15, 5000, isHealing: true);
                     break;
                 case ActionId.王冠之领主:
                     if (!PlayCard(player, request, 3, AstrologianCard.Lord))
-                        return true;
-                    hits = AddAreaDamage(player, request, WeaponAttackType);
+                        return false;
+                    main.AddHits(AddAreaDamage(player, request, WeaponAttackType));
                     break;
                 case ActionId.王冠之贵妇:
                     if (!PlayCard(player, request, 3, AstrologianCard.Lady))
-                        return true;
+                        return false;
                     hits = CreateHits(GetPartyInRange(player, request));
+                    main.AddHits(hits);
                     foreach (var hit in hits)
-                        AddHealing(hit.Effects, 10000);
+                        main.AddHeal(hit.Target, 10000);
                     break;
                 case ActionId.占卜:
                 case ActionId.太阳星座:
                     var divination = action == ActionId.占卜;
                     if (!divination && !RequireStatus(player, request, StatusId.太阳星座预备))
-                        return true;
+                        return false;
                     hits = CreateHits(GetPartyInRange(player, request));
+                    main.AddHits(hits);
                     foreach (var hit in hits)
                     {
-                        AddTargetStatus(player, hit.Target, hit.Effects, divination ? StatusId.占卜 : StatusId.太阳星座,
+                        main.AddStatus(hit.Target, divination ? StatusId.占卜 : StatusId.太阳星座,
                             divination ? 20 : 15, effectParam: divination ? (ushort)6 : (ushort)0xF6);
                         if (divination && player.Level >= 92 && hit.Target.Identity == player.Identity)
-                            AddSourceStatus(player, hit.Effects, StatusId.神谕预备, 30);
+                            main.AddStatus(hit.Target, StatusId.神谕预备, 30, atSource: true);
                     }
                     if (!divination)
                         RemoveStatus(player, StatusId.太阳星座预备);
                     break;
                 case ActionId.中间学派:
-                    AddSourceStatus(player, effects, StatusId.中间学派, 20, effectParam: 20);
+                    main.AddStatus(player, StatusId.中间学派, 20, effectParam: 20, atSource: true);
                     if (player.Level >= 100)
-                        AddSourceStatus(player, effects, StatusId.太阳星座预备, 30);
+                        main.AddStatus(player, StatusId.太阳星座预备, 30, atSource: true);
                     break;
                 case ActionId.命运之轮:
-                    var wheelHits = CreateHits(GetPartyInRange(player, request));
-                    hits = wheelHits;
-                    foreach (var hit in wheelHits)
-                        AddTargetStatus(player, hit.Target, hit.Effects, StatusId.命运之轮_减伤, 10, effectParam: 0xF6);
-
-                    SimEntityManager.GroundEffect wheel = null;
-                    _命运之轮.ApplyAfterAction(player, wheelHits[0].Effects, 18, () => Refresh命运之轮(player, wheel),
-                        interval: 1, param: 0x0F3A, onApply: () =>
-                        {
-                            wheel = Entities.PlaceGroundAreaEffect(player, request, 18, 379, 8, onTick: null);
-                            Refresh命运之轮(player, wheel);
-                        });
+                    hits = CreateHits(GetPartyInRange(player, request));
+                    main.AddHits(hits);
+                    foreach (var hit in hits)
+                        main.AddStatus(hit.Target, StatusId.命运之轮_减伤, 10, effectParam: 0xF6);
+                    _命运之轮.ApplyAfterAction(main, hits[0].Target, 18, param: 0x0F3A, onApply: () =>
+                        Refresh命运之轮(player, Entities.PlaceGroundAreaEffect(player, request, 18, 379, 8, onTick: null)));
                     break;
                 case ActionId.地星:
                     Place地星(player, request);
-                    AddSourceStatus(player, effects, StatusId.地星主宰, 10);
-                    AddGaugeEffect(effects, 157, 0);
+                    main.AddStatus(player, StatusId.地星主宰, 10, atSource: true);
+                    main.AddGauge(player, 157, 0);
                     break;
                 case ActionId.星体爆轰:
                     if (!Entities.TryGetGroundEffect(player, ActionId.地星, out var star))
                     {
                         player.RejectActionResult(request, 572);
-                        return true;
+                        return false;
                     }
-                    effects.Add(new ActionEffect { Type = 0x3D });
+                    main.EffectsFor(player).Add(new ActionEffect { Type = 0x3D });
                     var empowered = HasStatus(player, StatusId.巨星主宰);
-                    var resolvedAt = ResolvePlayerAction(player, request, target, effects);
                     // 手动引爆后另行结算地星伤害和治疗，巨星的结算稍晚。
-                    Detonate地星(player, star, empowered, resolvedAt + (empowered ? 0.092 : 0.087));
+                    main.AfterResolution = resolvedAt =>
+                        Detonate地星(player, star, empowered, resolvedAt + (empowered ? 0.092 : 0.087));
                     return true;
                 case ActionId.天宫图:
                     hits = CreateHits(GetPartyInRange(player, request));
+                    main.AddHits(hits);
                     foreach (var hit in hits)
-                        AddHoroscope(player, hit.Target, hit.Effects, enhanced: false);
+                        AddHoroscope(main, hit.Target, enhanced: false);
                     break;
                 case ActionId.天宫图_治疗:
                     hits = CreateHits(GetPartyInRange(player, request).Where(member =>
                         TryGetStatus(member, StatusId.天宫图, out _, player) || TryGetStatus(member, StatusId.阳星天宫图, out _, player)));
+                    main.AddHits(hits);
                     foreach (var hit in hits)
                     {
                         var enhanced = TryGetStatus(hit.Target, StatusId.阳星天宫图, out _, player);
                         RemoveStatus(hit.Target, enhanced ? StatusId.阳星天宫图 : StatusId.天宫图, player);
-                        AddHealing(hit.Effects, enhanced ? 10000u : 5000u);
+                        main.AddHeal(hit.Target, enhanced ? 10000u : 5000u);
                     }
                     break;
                 case ActionId.擢升:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))
-                        return true;
-                    AddTargetStatus(player, target, effects, StatusId.擢升, 8, effectParam: 0xF6);
-                    ObserveStatus(target, StatusId.擢升, player, onExpire: member =>
-                        ApplyPeriodicEffect(player, member, StatusId.擢升, 12500, isHealing: true));
+                        return false;
+                    main.AddStatus(target, StatusId.擢升, 8, effectParam: 0xF6);
                     break;
                 case ActionId.大宇宙:
                     var cosmosOrigin = player.Pos;
                     var cosmosParty = CreateHits(GetPartyInRange(player, request, cosmosOrigin));
+                    main.AddHits(CreateMixedAreaDamageHits(GetAreaEnemies(player, request, cosmosOrigin), cosmosOrigin, cosmosParty,
+                        request.ActionId, WeaponAttackType, decayPercent: 40));
                     foreach (var hit in cosmosParty)
                     {
-                        var member = hit.Target;
-                        AddTargetStatus(player, member, hit.Effects, StatusId.大宇宙, 15, effectParam: 0x8000);
-                        _大宇宙Damage[member.Identity] = 0;
-                        ObserveStatus(member, StatusId.大宇宙, player, onDamage: (recipient, hp) => _大宇宙Damage[recipient.Identity] += hp,
-                            onExpire: recipient =>
-                                ApplyPeriodicEffect(player, recipient, StatusId.大宇宙, Get小宇宙Healing(recipient), isHealing: true));
+                        main.AddStatus(hit.Target, StatusId.大宇宙, 15, effectParam: 0x8000);
+                        _大宇宙Damage[hit.Target.Identity] = 0;
                     }
-                    hits = CreateMixedAreaDamageHits(GetAreaEnemies(player, request, cosmosOrigin), cosmosOrigin, cosmosParty,
-                        request.ActionId, WeaponAttackType, decayPercent: 40);
                     break;
                 case ActionId.小宇宙:
                     hits = CreateHits(GetPartyInRange(player, request)
                         .Where(member => TryGetStatus(member, StatusId.大宇宙, out _, player)));
+                    main.AddHits(hits);
                     foreach (var hit in hits)
                     {
                         RemoveStatus(hit.Target, StatusId.大宇宙, player);
-                        AddHealing(hit.Effects, Get小宇宙Healing(hit.Target));
+                        main.AddHeal(hit.Target, Get小宇宙Healing(hit.Target));
                     }
                     break;
                 default:
-                    return false;
+                    return null;
             }
 
             ChangeMp(player, -mpCost);
-            ResolvePlayerAction(player, request, target, effects, hits);
+            main.AnimationTarget = target;
             return true;
+        }
+
+        protected override void OnStatusApplied(Character player, Character holder, StatusId status)
+        {
+            if (status != StatusId.命运之轮)
+                return;
+
+            _命运之轮.OnApplied(player);
+        }
+
+        protected override void OnStatusTick(Character player, Character holder, StatusId status)
+        {
+            if (status == StatusId.命运之轮 && _命运之轮.Tick(player) &&
+                Entities.TryGetGroundEffect(player, ActionId.命运之轮, out var field))
+                Refresh命运之轮(player, field);
+        }
+
+        protected override void OnStatusExpired(Character player, Character holder, StatusId status, uint value)
+        {
+            switch (status)
+            {
+                case StatusId.命运之轮:
+                    _命运之轮.Reset();
+                    break;
+                case StatusId.天宫图:
+                    ApplyPeriodicEffect(player, holder, status, 5000, isHealing: true);
+                    break;
+                case StatusId.阳星天宫图:
+                    ApplyPeriodicEffect(player, holder, status, 10000, isHealing: true);
+                    break;
+                case StatusId.擢升:
+                    ApplyPeriodicEffect(player, holder, status, 12500, isHealing: true);
+                    break;
+                case StatusId.大宇宙:
+                    ApplyPeriodicEffect(player, holder, status, Get小宇宙Healing(holder), isHealing: true);
+                    break;
+            }
+        }
+
+        protected override void OnHolderDamaged(Character player, Character holder, StatusId status, uint value, uint lostHp)
+        {
+            if (status == StatusId.大宇宙)
+                _大宇宙Damage[holder.Identity] += lostHp;
+        }
+
+        protected override void OnSourceAction(Character player, Character holder, StatusId status, PlayerActionResult result)
+        {
+            if (status == StatusId.命运之轮)
+                _命运之轮.OnSourceAction(player, result);
         }
 
         private void DrawCards(AstrologianDraw draw, byte level)
@@ -467,13 +511,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             return (uint)(10000 + 12500 * Math.Min(1, (1 - hp) / 0.7));
         }
 
-        private static void AddHoroscope(Character player, Character target, List<ActionEffect> effects, bool enhanced)
-        {
-            var status = enhanced ? StatusId.阳星天宫图 : StatusId.天宫图;
-            AddTargetStatus(player, target, effects, status, enhanced ? 30 : 10);
-            ObserveStatus(target, status, player, onExpire: member =>
-                ApplyPeriodicEffect(player, member, status, enhanced ? 10000u : 5000u, isHealing: true));
-        }
+        private static void AddHoroscope(ActionEffects packet, Character target, bool enhanced)
+            => packet.AddStatus(target, enhanced ? StatusId.阳星天宫图 : StatusId.天宫图, enhanced ? 30 : 10);
 
         private static void Refresh命运之轮(Character player, SimEntityManager.GroundEffect wheel)
         {

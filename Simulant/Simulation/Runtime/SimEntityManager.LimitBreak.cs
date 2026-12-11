@@ -356,13 +356,11 @@ namespace Simulant.Simulation.Runtime
 
                 var animationLock = LimitBreakAnimationLocks[(LimitBreakActionId)action.RowId];
                 var resolvedAt = _scheduler.ElapsedSeconds;
-                CollectActionStatuses(request, null, () =>
-                {
-                    var hits = hostile ? BuildDamageLimitBreakHits(source, target, action, point, heading) :
-                        BuildPartyLimitBreakHits(source, action, level);
-                    ResolveActionResults(source.Entity, request, action.TargetArea ? null : target.Entity, action.RowId,
-                        hits, animationLock, action.TargetArea ? (Vector3?)point : null, resolvedAt, heading);
-                });
+                var statuses = new List<ActionStatus>();
+                var hits = hostile ? BuildDamageLimitBreakHits(source, target, action, point, heading) :
+                    BuildPartyLimitBreakHits(source, action, level, statuses);
+                ResolveActionResults(source.Entity, request, action.TargetArea ? null : target.Entity, action.RowId,
+                    hits, animationLock, action.TargetArea ? (Vector3?)point : null, resolvedAt, heading, statuses: statuses);
 
                 if (source == _limitBreakPlayer)
                     source.Entity.PlayBlendTimeline((ushort)action.AnimationEnd.RowId);
@@ -387,7 +385,8 @@ namespace Simulant.Simulation.Runtime
             return TankLimitBreakEffects.TryGetValue((LimitBreakActionId)action, out var effect) && effect.Status == status;
         }
 
-        private (Character Target, List<ActionEffect> Effects)[] BuildPartyLimitBreakHits(SimActor source, ActionRow action, int level)
+        private (Character Target, List<ActionEffect> Effects)[] BuildPartyLimitBreakHits(SimActor source, ActionRow action, int level,
+            List<ActionStatus> statuses)
         {
             var tank = TankLimitBreakEffects.TryGetValue((LimitBreakActionId)action.RowId, out var effect);
             var area = ActionArea.FromAction(action.RowId);
@@ -401,8 +400,17 @@ namespace Simulant.Simulation.Runtime
             foreach (var hit in hits)
             {
                 if (tank)
-                    hit.Effects.Add(SetActionStatus(source, Attach(hit.Target), effect.Status, effect.Duration, 0,
-                        effect.EffectParam, hitEffects: hit.Effects));
+                {
+                    statuses.Add(new ActionStatus
+                    {
+                        Source = source,
+                        Target = Attach(hit.Target),
+                        Id = effect.Status,
+                        Seconds = effect.Duration,
+                        HitEffects = hit.Effects
+                    });
+                    hit.Effects.Add(PlayerActionRules.CreateStatusEffect(effect.Status, effectParam: effect.EffectParam));
+                }
                 else if (hit.Target.HP == 0)
                     hit.Effects.Add(new ActionEffect { Type = LimitBreakReviveEffectType, Value = 1 });
                 else

@@ -307,7 +307,7 @@ namespace Simulant.Core
             if (encounter?.TryUseLimitBreak(player, request) == true)
                 return;
 
-            _entities.CollectActionStatuses(request, jobActions, () => ResolveCapturedAction(player, request, job, jobActions));
+            ResolveCapturedAction(player, request, job, jobActions);
         }
 
         private void ResolveCapturedAction(Character player, ActionRequest request, Job job, JobActionsBase jobActions)
