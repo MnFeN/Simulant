@@ -52,7 +52,7 @@ namespace Simulant.Content.U6a.Presets
         {
             const double start = 3;
             var timeline = new SimTimeline();
-            timeline.At(start, () => Play(BuildRound(this, start, TowerOccurrence, MainTankDirection, TowerGroups)),
+            timeline.At(start, () => Play(BuildRound(this, start, TowerOccurrence, scene.MainTankDirection, TowerGroups)),
                 $"第 {TowerOccurrence} 轮死亡轮回剑");
             var firstTrinity = 21.49 + (TowerOccurrence - 1) * 1.073;
             Trinity.Add(timeline, 1 + (TowerOccurrence - 1) * 3, firstTrinity);
@@ -60,10 +60,11 @@ namespace Simulant.Content.U6a.Presets
             return timeline;
         }
 
-        internal static SimTimeline BuildRound(U6aPreset fight, double offset, int occurrence, Vector2 front, AkhMornGroups groups)
+        internal static SimTimeline BuildRound(U6aPreset preset, double offset, int occurrence, Vector2 front, AkhMornGroups groups)
         {
+            var scene = preset.scene;
             var timeline = new SimTimeline();
-            var ice = fight.Random.Next(2) == 0;
+            var ice = preset.Random.Next(2) == 0;
             var directions = P7SwordDirections(front);
             var centers = directions.Select(SwordCenter).ToArray();
             var shared = groups == AkhMornGroups.ThreeThreeTwo ||
@@ -82,9 +83,9 @@ namespace Simulant.Content.U6a.Presets
             var count = 4 + occurrence;
             timeline.At(0, () =>
             {
-                fight.CastBoss(ActionId.死亡轮回剑_读条, 5.7f, front);
+                scene.CastBoss(ActionId.死亡轮回剑_读条, 5.7f, front);
                 for (var i = 0; i < centers.Length; i++)
-                    fight.CastAt(i, casts[i], centers[i], 0, 6.4f);
+                    scene.CastAt(i, casts[i], centers[i], 0, 6.4f);
             }, name + "本体与三塔读条");
             timeline.At(0.94, () =>
             {
@@ -92,38 +93,39 @@ namespace Simulant.Content.U6a.Presets
                 {
                     var safe = centers[i] + directions[i] * (ice ? -1.35f : 1.35f);
                     foreach (var slot in assignments[i])
-                        fight.Move(slot, safe, offset + 6.47, offset + 6.75 + count * 1.07, 0.45f);
+                        preset.Move(slot, safe, offset + 6.47, offset + 6.75 + count * 1.07, 0.45f);
                 }
             }, name + "分组进入安全半侧塔");
-            timeline.At(5.99, () => fight.BossEffect(ActionId.死亡轮回剑_读条, front), name + "读条结算");
+            timeline.At(5.99, () => scene.BossEffect(ActionId.死亡轮回剑_读条, front), name + "读条结算");
             if (!shared)
             {
                 timeline.At(6.2, () =>
                 {
-                    if (blueTank != fight.PlayerIndex)
-                        fight.Arena.EntityManager.UseInvulnerability(fight.Arena.Party[blueTank]);
+                    if (blueTank != preset.PlayerIndex)
+                        scene.EntityManager.UseInvulnerability(scene.Party[blueTank]);
                 }, "假队员蓝塔坦使用无敌");
             }
-            timeline.At(6.67, () => ResolveTowers(fight, name, centers, assignments, casts), name + "三塔首次结算");
-            阿斯卡隆冰焰.Add(timeline, fight, 0.933, 6.79, ice, front, name);
+            timeline.At(6.67, () => ResolveTowers(preset, name, centers, assignments, casts), name + "三塔首次结算");
+            阿斯卡隆冰焰.Add(timeline, preset, 0.933, 6.79, ice, front, name);
             for (var i = 1; i < count; i++)
             {
                 var pulse = i;
                 var hit = 6.67 + 2.18 + (i - 1) * 1.073;
-                timeline.At(hit - 0.80, () => fight.BossEffect(pulse == count - 1 ? ActionId.死亡轮回剑_最后一击 : ActionId.死亡轮回剑_挥剑), name + "连续挥剑");
-                timeline.At(hit, () => ResolveTowers(fight, $"{name}／第 {pulse + 1} 击", centers, assignments,
+                timeline.At(hit - 0.80, () => scene.BossEffect(pulse == count - 1 ? ActionId.死亡轮回剑_最后一击 : ActionId.死亡轮回剑_挥剑), name + "连续挥剑");
+                timeline.At(hit, () => ResolveTowers(preset, $"{name}／第 {pulse + 1} 击", centers, assignments,
                     new[] { ActionId.死亡轮回剑_红塔连击, ActionId.死亡轮回剑_红塔连击, ActionId.死亡轮回剑_蓝塔连击 },
                     alternate: pulse % 2 == 0), name + "连续分摊");
             }
             return timeline;
         }
 
-        private static void ResolveTowers(U6aPreset fight, string name, Vector2[] centers, int[][] assignments,
+        private static void ResolveTowers(U6aPreset preset, string name, Vector2[] centers, int[][] assignments,
             ActionId[] actions, bool alternate = false)
         {
+            var scene = preset.scene;
             // 另一组的蓝塔由刚刚演出钢铁或月环的实体负责。
             var helpers = alternate ? new[] { 5, 4, 3 } : new[] { 0, 1, 2 };
-            fight.Resolve(centers.Select((point, index) =>
+            scene.Resolve(centers.Select((point, index) =>
             {
                 var expected = assignments[index];
                 var label = name + (index == 0 ? "／左红塔" : index == 1 ? "／右红塔" : "／蓝塔");
@@ -131,9 +133,9 @@ namespace Simulant.Content.U6a.Presets
                 {
                     RequiredPlayers = expected.Length,
                     Check = participants => AreaMechanic.CheckPartyAssignment(participants, expected),
-                    Visual = result => fight.PointEffect(helpers[index], result.Participants.Count == 0 ? ActionId.死亡轮回剑_漏塔 : actions[index],
-                        point, result.Participants.Count == 0 ? fight.Arena.Party : result.HitActors),
-                    Failed = result => fight.Report(result.DescribeFailure(label, expected), result)
+                    Visual = result => scene.PointEffect(helpers[index], result.Participants.Count == 0 ? ActionId.死亡轮回剑_漏塔 : actions[index],
+                        point, result.Participants.Count == 0 ? scene.Party : result.HitActors),
+                    Failed = result => preset.Report(result.DescribeFailure(label, expected), result)
                 };
             }));
         }

@@ -3,6 +3,8 @@ using Simulant.Core.Environment;
 using Simulant.Core;
 using Simulant.Game;
 using Simulant.Simulation.Runtime;
+using Simulant.Simulation.Mechanics;
+using System.Collections.Generic;
 using Simulant.Simulation;
 using System.Linq;
 using System.Numerics;
@@ -79,6 +81,7 @@ namespace Simulant.Content.U7b
         {
         }
 
+        internal uint DirectorId => _host.ZoneService.ContentDirectorId;
         internal const uint BossNameId = 7131;
         internal const uint BossMaxHp = 5694_3803;
         internal SimActor Kefka { get; private set; }
@@ -143,6 +146,22 @@ namespace Simulant.Content.U7b
                 });
             }
         }
+
+        internal void CastKefka(ActionId action, float seconds)
+            => Kefka.Cast(action, target: Kefka, castTime: seconds, executeOnFinish: false, omenHeading: Kefka.Heading);
+
+        internal void PlayKefkaEffect(ActionId action, IEnumerable<SimActor> targets = null)
+            => Kefka.ExecuteActionEffect(action, Kefka, hitTargets: targets, packetTargetCapacity: targets == null ? 1 : 8);
+
+        internal void CastAt(int helper, ActionId action, Vector2 position, float heading, float seconds, Vector2? omenPosition = null)
+        {
+            var actor = PlaceHelper(helper, position, heading);
+            actor.Cast(action, target: actor, omenPosition: new Vector3(omenPosition ?? position, 0), omenHeading: heading,
+                castTime: seconds, executeOnFinish: false);
+        }
+
+        internal void Resolve(IEnumerable<SimMechanic> mechanics)
+            => Run(new MechanicGroup(mechanics) { Name = "绝妖星 P5" });
 
         // 播放凯夫卡的语音时同步写入对应的 NpcYell 日志。
         internal void PlayKefkaVoice(ushort npcYell, uint voiceLine)

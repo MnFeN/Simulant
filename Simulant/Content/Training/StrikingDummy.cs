@@ -15,9 +15,11 @@ using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.Training
 {
-    [SimTerritory(StrikingDummy.ArenaTerritoryId)]
-    internal sealed class StrikingDummy : SimPresetBase
+    [SimTerritory(ArenaTerritoryId)]
+    internal sealed class StrikingDummy : SimPresetBase<SimScene>
     {
+        protected override SimScene CreateScene(SimEntityManager entities) => new SimScene(_host, entities);
+
         internal const int ArenaTerritoryId = 1083;
 
         public override int TerritoryId => ArenaTerritoryId;
@@ -61,9 +63,9 @@ namespace Simulant.Content.Training
 
         private void SpawnSheep()
         {
-            CurrentScene.PrepareSoloParty();
-            var player = CurrentScene.Party[0];
-            CurrentScene.EntityManager.EnterCombatOnHostileAction = true;
+            scene.PrepareSoloParty();
+            var player = scene.Party[0];
+            scene.EntityManager.EnterCombatOnHostileAction = true;
             var playerPosition = player.Pos;
             var offsets = GetSheepOffsets().ToArray();
             var sheep = new List<(SimActor Actor, double? AttackAt)>(offsets.Length);
@@ -73,7 +75,7 @@ namespace Simulant.Content.Training
             foreach (var offset in offsets)
             {
                 var position = Center + offset;
-                CurrentScene.EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec
+                scene.EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec
                 {
                     BNpcBaseId = SheepBaseId,
                     BNpcNameId = SheepNameId,
@@ -84,7 +86,7 @@ namespace Simulant.Content.Training
                 }, actor =>
                 {
                     actor.Entity.HitboxRadius = SheepHitboxRadius;
-                    CurrentScene.EntityManager.SetPartyEnmity(actor, alsoSetCombatTarget: false, 100);
+                    scene.EntityManager.SetPartyEnmity(actor, alsoSetCombatTarget: false, 100);
                     actor.FollowTopEnmity = followMode;
                     sheep.Add((actor, null));
                     allReady();
@@ -168,7 +170,7 @@ namespace Simulant.Content.Training
             var damage = player.Entity.HP / 50;
             var effects = new List<ActionEffect>(1);
             PlayerActionRules.AddDamage(effects, SheepAutoAttack, weaponAttackType: 3, amount: damage);
-            CurrentScene.EntityManager.ResolveActionResults(sheep.Entity, null, player.Entity, SheepAutoAttack,
+            scene.EntityManager.ResolveActionResults(sheep.Entity, null, player.Entity, SheepAutoAttack,
                 new[] { (player.Entity, effects) }, animationLockOverride: 0.1f);
             player.TakeDamage(damage);
         }

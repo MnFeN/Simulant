@@ -5,6 +5,7 @@ using Simulant.Core.Entity;
 using Simulant.Simulation;
 using Simulant.Simulation.Runtime;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Simulant.Core.Environment;
@@ -203,9 +204,22 @@ namespace Simulant.Content.U7a
             boss.Entity.SetNetworkTarget(Party[0].Entity);
         }
 
+        internal void PointEffect(int helper, ActionId action, Vector2 position, float heading = 0,
+            IEnumerable<SimActor> hitTargets = null)
+        {
+            var actor = PlaceHelper(helper, position, heading);
+            actor.ExecuteActionEffect(action, actor, heading, hitTargets);
+        }
+
+        internal void TargetEffect(ActionId action, int target, IEnumerable<SimActor> hitTargets = null)
+            => PlaceHelper(target, Party[target].Pos).ExecuteActionEffect(action, Party[target], hitTargets: hitTargets);
+
+        internal void GroundEffect(int helper, ActionId action, Vector2 position, IEnumerable<SimActor> hit = null, float duration = 2.1f)
+            => PlaceHelper(helper, position).ExecuteActionEffectAt(action, new Vector3(position, -0.0153f), 0, duration, hit, 8);
+
         private float _pandoraHeading = πf;
         internal float PandoraHeading => Pandora.FollowTopEnmity == EnmityFollowMode.Disabled ? _pandoraHeading : Pandora.Heading;
-        internal int PandoraMainTank => Party.IndexOf(EntityManager.GetPartyEnmityOrder(Pandora).FirstOrDefault() ?? Party[0]);
+        internal int PandoraMainTank => Party.IndexOf(Pandora.GetPartyEnmityOrder().FirstOrDefault() ?? Party[0]);
 
         internal void FacePandora(float heading)
         {

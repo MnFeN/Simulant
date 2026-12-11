@@ -37,9 +37,9 @@ namespace Simulant.Content.U7a.Presets
 
         protected override void SchedulePrelude()
         {
-            Eden.Pandora.Entity.SetNetworkVitals(4_419_532);
-            Eden.Pandora.SetTargetable(true);
-            Eden.EntityManager.ShowLimitBreakGauge(Eden.Party[Self], 3, 30_000);
+            scene.Pandora.Entity.SetNetworkVitals(4_419_532);
+            scene.Pandora.SetTargetable(true);
+            scene.EntityManager.ShowLimitBreakGauge(scene.Party[Self], 3, 30_000);
         }
 
         protected override SimTimeline BuildExercise() => ParadiseLost();
@@ -59,7 +59,7 @@ namespace Simulant.Content.U7a.Presets
             if (eventId == 0 || !PacketDispatcher.EventHandlersReady)
                 throw new InvalidOperationException("当前副本的原生过场入口未就绪。");
 
-            var playerId = (ulong)Eden.Party[Self].Id;
+            var playerId = (ulong)scene.Party[Self].Id;
             _clearEventId = eventId;
             PacketDispatcher.HandleEventStartPacket(eventId, playerId, ClearEventType, 1, 1);
             PacketDispatcher.HandleEventPlayPacket(playerId, eventId, 3, 0x08502403,

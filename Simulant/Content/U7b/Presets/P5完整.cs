@@ -48,7 +48,7 @@ namespace Simulant.Content.U7b.Presets
         protected override SimTimeline BuildExercise()
         {
             var timeline = new SimTimeline();
-            timeline.At(0, () => HealthTrack.Play(Boss, Scheduler, Origin), "开始回放本体血量");
+            timeline.At(0, () => HealthTrack.Play(scene.Kefka, Scheduler, Origin), "开始回放本体血量");
 
             // 时间轴以本体可选中为零点。
             BuildUltima(timeline, 3.13);
@@ -68,15 +68,15 @@ namespace Simulant.Content.U7b.Presets
             魔击.Add(timeline, this, new[] { 142.09, 145.22, 148.35 }, 0, invulnerableTank: true);
             const double forsaken = 149.68;
             timeline.At(forsaken, P55遗弃末世.BuildRound(this, forsaken, completePhase: true));
-            timeline.At(194.25, () => CastBoss(ActionId.遗弃末点, 25.7f), "遗弃末点读条");
+            timeline.At(194.25, () => scene.CastKefka(ActionId.遗弃末点, 25.7f), "遗弃末点读条");
             timeline.At(212.913, () =>
             {
-                Boss.StopCasting();
-                Boss.Entity.SetNetworkVitals(0);
-                Boss.ActorControl(ActorControlCategory.DeathAnimation);
-                Boss.ActorControl(ActorControlCategory.SetStatus, 2);
-                Boss.SetTargetable(false);
-                Arena.EntityManager.SetCombatTarget(null);
+                scene.Kefka.StopCasting();
+                scene.Kefka.Entity.SetNetworkVitals(0);
+                scene.Kefka.ActorControl(ActorControlCategory.DeathAnimation);
+                scene.Kefka.ActorControl(ActorControlCategory.SetStatus, 2);
+                scene.Kefka.SetTargetable(false);
+                scene.EntityManager.SetCombatTarget(null);
             }, "完成阶段，凯夫卡倒下");
             Finish(timeline, 214.3);
             return timeline;
@@ -87,12 +87,12 @@ namespace Simulant.Content.U7b.Presets
 
         private void BuildUltima(SimTimeline timeline, double start)
         {
-            timeline.At(start, () => CastBoss(ActionId.连续究极_读条, 3.7f), "连续究极读条");
-            timeline.At(start + 3.98, () => BossEffect(ActionId.连续究极_读条), "连续究极起手");
+            timeline.At(start, () => scene.CastKefka(ActionId.连续究极_读条, 3.7f), "连续究极读条");
+            timeline.At(start + 3.98, () => scene.PlayKefkaEffect(ActionId.连续究极_读条), "连续究极起手");
             timeline.Repeat(start + 5.1, 0.7, 4, hit =>
             {
-                var caster = Helper(hit, Center, Boss.Heading);
-                caster.ExecuteActionEffect(ActionId.连续究极_结算, caster, hitTargets: Arena.Party, packetTargetCapacity: 8);
+                var caster = scene.PlaceHelper(hit, Center, scene.Kefka.Heading);
+                caster.ExecuteActionEffect(ActionId.连续究极_结算, caster, hitTargets: scene.Party, packetTargetCapacity: 8);
             }, "连续究极结算");
         }
     }

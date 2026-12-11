@@ -24,10 +24,9 @@ namespace Simulant.Content.U6a.Presets
     }
 
     /// <summary>为龙威骑神练习准备小队和首领，在实体就绪后启动本段时间轴并处理结算反馈。</summary>
-    internal abstract class U6aPreset : SimPresetBase
+    internal abstract class U6aPreset : SimPresetBase<Scene>
     {
-        internal Scene Arena => (Scene)CurrentScene;
-        internal override SimScene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
+        protected override Scene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
 
         public override int TerritoryId => 968;
         public override string Author => "阿洛";
@@ -53,8 +52,7 @@ namespace Simulant.Content.U6a.Presets
         [SimOption] public Role8 PlayerSlot { get; set; }
         [SimOption] public TrinityOrder BaitOrder { get; set; }
 
-        internal SimActor Boss => Arena.Thordan;
-        internal SimActor[] Helpers { get; }
+        private readonly int _helperCount;
         protected double Origin { get; private set; }
         protected virtual Vector2 InitialBossPosition => Center;
         protected virtual bool InitialBossTargetable => true;
@@ -62,30 +60,30 @@ namespace Simulant.Content.U6a.Presets
         protected U6aPreset(int helperCount)
         {
             Trinity = new 三剑一体(this);
-            Helpers = new SimActor[helperCount];
+            _helperCount = helperCount;
         }
 
         protected sealed override void BuildTimeline(SimTimeline timeline)
         {
-            timeline.At(0, () => Arena.GeneratePartyMembers((int)PlayerSlot, PrepareEnemies), "准备绝龙诗 P7 小队");
+            timeline.At(0, () => scene.GeneratePartyMembers((int)PlayerSlot, PrepareEnemies), "准备绝龙诗 P7 小队");
         }
 
         private void PrepareEnemies()
         {
-            var ready = SimScene.WhenAllActorsReady(Helpers.Length + 1, () =>
+            var ready = SimScene.WhenAllActorsReady(_helperCount + 1, () =>
                 Scheduler.ScheduleAfter(2, Begin, "龙威骑神与演出实体就绪"));
             var heading = InitialBossPosition == Center ? π : InitialBossPosition.HeadingTo(Center);
-            Arena.PrepareThordan(InitialBossPosition, (float)heading, InitialBossTargetable, ready);
-            Arena.SpawnHelpers(Helpers, new Vector3(Center, 0), ready, Scene.BossName);
+            scene.PrepareThordan(InitialBossPosition, (float)heading, InitialBossTargetable, ready);
+            scene.SpawnHelpers(_helperCount, new Vector3(Center, 0), ready, Scene.BossName);
         }
 
         private void Begin()
         {
-            Arena.StartThordanCombat();
-            for (var slot = 0; slot < Arena.Party.Count; slot++)
+            scene.StartThordanCombat();
+            for (var slot = 0; slot < scene.Party.Count; slot++)
             {
-                Arena.Party[slot].Pos = SimPosition.Ellipse(三剑一体.Position(North, slot, -1), 0.3f).Sample(Random);
-                Arena.Party[slot].Heading = (float)Arena.Party[slot].Pos.HeadingTo(Center);
+                scene.Party[slot].Pos = SimPosition.Ellipse(三剑一体.Position(North, slot, -1), 0.3f).Sample(Random);
+                scene.Party[slot].Heading = (float)scene.Party[slot].Pos.HeadingTo(Center);
             }
 
             var timeline = BuildExercise();
@@ -99,22 +97,12 @@ namespace Simulant.Content.U6a.Presets
         {
             timeline.At(at, () =>
             {
-                VfxManager.ShowLockOn(Arena.Party[PlayerIndex].Address, "m0489trg_a0c");
+                VfxManager.ShowLockOn(scene.Party[PlayerIndex].Address, "m0489trg_a0c");
                 _host.LogSim($"［绝龙诗］{_preset.Name}练习完成。");
             }, "完成练习");
             timeline.At(at + 3, FinishTimeline, "回收绝龙诗 P7 模拟实体");
         }
 
-        internal Vector2 MainTankDirection
-        {
-            get
-            {
-                var center = Boss.Pos;
-                var tank = Arena.EntityManager.GetPartyEnmityOrder(Boss).FirstOrDefault();
-                var direction = (tank?.Pos ?? center) - center;
-                return direction.LengthSquared() < 0.01f ? UnitVector(Boss.Heading) : Vector2.Normalize(direction);
-            }
-        }
         internal static Vector2 Relative(Vector2 front, float right, float forward)
             => Center + front.RotateDir(-1, 4) * right + front * forward;
 
@@ -132,34 +120,8 @@ namespace Simulant.Content.U6a.Presets
         internal void Move(int slot, Vector2 position, double arrive, double hold, float tolerance = 0.22f, bool urgent = false)
         {
             if (slot != PlayerIndex)
-                Arena.Party[slot].MoveForMechanic(SimPosition.Ellipse(position, tolerance), Origin + arrive, Origin + hold, urgent);
+                scene.Party[slot].MoveForMechanic(SimPosition.Ellipse(position, tolerance), Origin + arrive, Origin + hold, urgent);
         }
-
-        internal void CastBoss(ActionId action, float duration, Vector2 front)
-            => Boss.Cast(action, target: Boss, castTime: duration, omenHeading: (float)front.Heading(), executeOnFinish: false);
-
-        internal SimActor Helper(int index, Vector2 position, float heading = 0)
-        {
-            var actor = Helpers[index];
-            actor.ActorSetPos(new Vector3(position, 0), heading);
-            return actor;
-        }
-
-        internal void CastAt(int helper, ActionId action, Vector2 point, float heading, float seconds)
-        {
-            var actor = Helper(helper, point, heading);
-            actor.Cast(action, target: actor, omenPosition: new Vector3(point, 0), omenHeading: heading,
-                castTime: seconds, executeOnFinish: false);
-        }
-
-        internal void PointEffect(int helper, ActionId action, Vector2 point, IEnumerable<SimActor> actors, float heading = 0)
-        {
-            var source = Helper(helper, point, heading);
-            source.ExecuteActionEffect(action, source, heading, actors, 8);
-        }
-
-        internal void BossEffect(ActionId action, Vector2? castDirection = null)
-            => Boss.ExecuteActionEffect(action, Boss, castDirection.HasValue ? (float)castDirection.Value.Heading() : (float?)null);
 
         internal AreaMechanic Avoid(string name, ActionArea area, Vector2 center, Action<MechanicResult> visual)
             => new AreaMechanic(name, area, center)
@@ -170,17 +132,14 @@ namespace Simulant.Content.U6a.Presets
                     result.Participants.Select(member => member.Slot)), result)
             };
 
-        internal void Resolve(IEnumerable<SimMechanic> group)
-            => Arena.EntityManager.RunMechanic(new MechanicGroup(group) { Name = "绝龙诗 P7" });
-
         internal void Report(MechanicError error, MechanicResult result = null)
         {
             var message = error.Format(PlayerIndex, slot => Roles[slot]);
             _host.LogWarning(message);
             GameChat.SendEcho(message, playSound: true);
             foreach (var offender in error.Offenders)
-                if (Arena.Party[offender].IsActive)
-                    VfxManager.ShowLockOn(Arena.Party[offender].Address, "m0489trg_b0c");
+                if (scene.Party[offender].IsActive)
+                    VfxManager.ShowLockOn(scene.Party[offender].Address, "m0489trg_b0c");
             if (result != null)
                 result.FailureReported = true;
         }

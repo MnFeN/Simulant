@@ -129,6 +129,9 @@ namespace Simulant.Simulation.Runtime
                 playerActions?.NotifyDamage(Entity, lostHp);
         }
 
+        /// <summary>按此角色的仇恨顺序取得存活队员。</summary>
+        internal SimActor[] GetPartyEnmityOrder() => Manager.GetPartyEnmityOrder(this);
+
         /// <summary>网络 Boss 对当前一仇的行为，默认为关闭。转向和追击均通过 ActorMove 同步。</summary>
         public EnmityFollowMode FollowTopEnmity
         {

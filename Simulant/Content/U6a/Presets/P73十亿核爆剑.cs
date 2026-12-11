@@ -33,24 +33,25 @@ namespace Simulant.Content.U6a.Presets
         {
             const double start = 3;
             var timeline = new SimTimeline();
-            timeline.At(start, () => Play(BuildRound(this, start, 1, MainTankDirection)), "第 1 轮十亿核爆剑");
+            timeline.At(start, () => Play(BuildRound(this, start, 1, scene.MainTankDirection)), "第 1 轮十亿核爆剑");
             Trinity.Add(timeline, 2, 30.19);
             Finish(timeline, 36);
             return timeline;
         }
 
-        internal static SimTimeline BuildRound(U6aPreset fight, double offset, int occurrence, Vector2 front)
+        internal static SimTimeline BuildRound(U6aPreset preset, double offset, int occurrence, Vector2 front)
         {
+            var scene = preset.scene;
             var timeline = new SimTimeline();
-            var ice = fight.Random.Next(2) == 0;
-            var turn = fight.Random.Next(2) == 0 ? -1 : 1;
+            var ice = preset.Random.Next(2) == 0;
+            var turn = preset.Random.Next(2) == 0 ? -1 : 1;
             var directions = P7SwordDirections(front);
-            var first = fight.Random.Next(directions.Length);
+            var first = preset.Random.Next(directions.Length);
             var name = $"第 {occurrence} 轮十亿核爆剑";
             var actions = new[] { ActionId.十亿核爆剑_第一击, ActionId.十亿核爆剑_第二击, ActionId.十亿核爆剑_第三击 };
-            timeline.At(0, () => fight.CastBoss(ActionId.十亿核爆剑_读条, 7.7f, front), name + "本体读条");
-            timeline.At(7.96, () => fight.BossEffect(ActionId.十亿核爆剑_读条, front), name + "读条结算");
-            阿斯卡隆冰焰.Add(timeline, fight, 0.933, 9.12, ice, front, name);
+            timeline.At(0, () => scene.CastBoss(ActionId.十亿核爆剑_读条, 7.7f, front), name + "本体读条");
+            timeline.At(7.96, () => scene.BossEffect(ActionId.十亿核爆剑_读条, front), name + "读条结算");
+            阿斯卡隆冰焰.Add(timeline, preset, 0.933, 9.12, ice, front, name);
             for (var i = 0; i < 3; i++)
             {
                 var round = i;
@@ -62,23 +63,23 @@ namespace Simulant.Content.U6a.Presets
                 var moveStart = round == 0 ? 0.95 : hit - (round == 1 ? 3.7 : 3.85);
                 var safeRadius = round == 0 && ice ? 7.65f : 11;
                 var safe = Center - direction * safeRadius;
-                timeline.At(0, () => fight.CastAt(helper, cast, impact, 0, 8.7f + round * 4), name + $"第 {round + 1} 颗核爆读条");
+                timeline.At(0, () => scene.CastAt(helper, cast, impact, 0, 8.7f + round * 4), name + $"第 {round + 1} 颗核爆读条");
                 timeline.At(moveStart, () =>
                 {
                     foreach (var slot in Slots)
-                        fight.Move(slot, safe, offset + hit - 0.15, offset + hit + 0.22, round == 0 && ice ? 0.15f : 0.35f, urgent: round != 0);
+                        preset.Move(slot, safe, offset + hit - 0.15, offset + hit + 0.22, round == 0 && ice ? 0.15f : 0.35f, urgent: round != 0);
                 }, name + $"远离第 {round + 1} 颗核爆");
                 timeline.At(hit, () =>
                 {
-                    var snapshot = PartySnapshot.Capture(fight.Arena.Party);
-                    fight.PointEffect(helper, cast, impact, snapshot.Members.Select(member => member.Actor));
+                    var snapshot = PartySnapshot.Capture(scene.Party);
+                    scene.PointEffect(helper, cast, impact, snapshot.Members.Select(member => member.Actor));
                     // 核爆伤害在距落点 21 米处衰减至最低值。
                     var unsafeArea = ActionArea.Circle(21);
                     var tooClose = snapshot.InArea(unsafeArea, impact).Select(member => member.Slot).ToArray();
                     if (tooClose.Length == 0)
                         return;
                     var label = name + $"／第 {round + 1} 颗核爆";
-                    fight.Report(MechanicError.Rule(label, tooClose, "距离爆点不足 21 米。").WithAttribution(tooClose));
+                    preset.Report(MechanicError.Rule(label, tooClose, "距离爆点不足 21 米。").WithAttribution(tooClose));
                     throw new SimMechanicFailedException(label, null, true);
                 }, name + $"第 {round + 1} 颗核爆结算");
             }

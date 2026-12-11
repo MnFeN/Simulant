@@ -97,28 +97,8 @@ namespace Simulant.Simulation
             return new SimSession(host, this, randomSeed);
         }
 
-        /// <summary>本轮练习共享的场景，在加载预设选项前创建。</summary>
-        internal SimScene CurrentScene { get; private set; }
-
-        /// <summary>有专用场景的副本在每轮开始时创建自己的实例。</summary>
-        internal virtual SimScene CreateScene(SimEntityManager entities) => new SimScene(_host, entities);
-
-        internal void Prepare(SimEntityManager entities)
-        {
-            _host.LogSim($"正在开始模拟：{_preset.Name}（{_preset.Phase.Name}）");
-            CurrentScene = CreateScene(entities);
-            LoadOptionsFrom(_preset.Options);
-        }
-
-        internal void Start()
-        {
-            CurrentScene.EntityManager.Attach(_host.EntityProvider.GetMyself());
-            var timeline = new SimTimeline();
-            BuildTimeline(timeline);
-            // 准备入口从当前时刻开始；网络实体的后续机制由就绪回调排入。
-            Scheduler.ScheduleAfter(0, () => Play(timeline), "开始时间轴");
-            _host.LogSim("模拟已开始。");
-        }
+        internal abstract void Prepare(SimEntityManager entities);
+        internal abstract void Start();
 
         internal void Stop()
         {
@@ -145,15 +125,6 @@ namespace Simulant.Simulation
         protected void Play(SimTimeline timeline, double delaySeconds = 0)
             => Scheduler.Play(timeline, delaySeconds);
 
-        /// <summary>把一次机制接入子时间轴；开始、判定和清理由当前会话管理。</summary>
-        protected SimTimeline Mechanic(SimMechanic mechanic)
-        {
-            if (mechanic == null)
-                throw new ArgumentNullException(nameof(mechanic));
-
-            return new SimTimeline().At(0, () => CurrentScene.EntityManager.RunMechanic(mechanic), mechanic.Name);
-        }
-
         internal void LoadOptionsFrom(IEnumerable<SimOptionBase> options)
         {
             // 传入的所有 UI 选项构建为字典，过滤掉非 SimOption<T> 子类（没有 PropertyName）
@@ -179,6 +150,42 @@ namespace Simulant.Simulation
                 var optionValue = prop.GetValue(this);
                 _host.LogSim(FormattableString.Invariant($"应用当前模拟选项：{prop.Name} = {optionValue}"));
             }
+        }
+    }
+
+    /// <summary>由预设声明本轮场景类型，创建的同一实例供时间轴和机制使用。</summary>
+    public abstract class SimPresetBase<TScene> : SimPresetBase where TScene : SimScene
+    {
+        /// <summary>本轮练习共享的场景，在加载预设选项前创建。</summary>
+        internal TScene scene { get; private set; }
+
+        /// <summary>有专用场景的副本在每轮开始时创建自己的实例。</summary>
+        protected abstract TScene CreateScene(SimEntityManager entities);
+
+        internal sealed override void Prepare(SimEntityManager entities)
+        {
+            _host.LogSim($"正在开始模拟：{_preset.Name}（{_preset.Phase.Name}）");
+            scene = CreateScene(entities);
+            LoadOptionsFrom(_preset.Options);
+        }
+
+        internal sealed override void Start()
+        {
+            scene.EntityManager.Attach(_host.EntityProvider.GetMyself());
+            var timeline = new SimTimeline();
+            BuildTimeline(timeline);
+            // 准备入口从当前时刻开始；网络实体的后续机制由就绪回调排入。
+            Scheduler.ScheduleAfter(0, () => Play(timeline), "开始时间轴");
+            _host.LogSim("模拟已开始。");
+        }
+
+        /// <summary>把一次机制接入子时间轴；开始、判定和清理由当前会话管理。</summary>
+        protected SimTimeline Mechanic(SimMechanic mechanic)
+        {
+            if (mechanic == null)
+                throw new ArgumentNullException(nameof(mechanic));
+
+            return new SimTimeline().At(0, () => scene.Run(mechanic), mechanic.Name);
         }
     }
 

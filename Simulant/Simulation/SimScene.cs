@@ -1,6 +1,7 @@
 ﻿using Simulant.ACT;
 using Simulant.Core;
 using Simulant.Core.Entity;
+using Simulant.Simulation.Mechanics;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
 using System;
@@ -21,6 +22,8 @@ namespace Simulant.Simulation
 
         /// <summary>按职能顺序排列的本轮小队，网络队员全部就绪后一次填入。</summary>
         internal List<SimActor> Party => EntityManager.Party;
+
+        internal SimActor[] Helpers { get; private set; } = Array.Empty<SimActor>();
 
         internal SimActor MT => EntityManager.GetPartyMember(1);
         internal SimActor ST => EntityManager.GetPartyMember(2);
@@ -76,8 +79,10 @@ namespace Simulant.Simulation
         }
 
         /// <summary>将就绪的技能假人填入对应槽位，每个假人到位后通知一次。</summary>
-        internal void SpawnHelpers(SimActor[] helpers, Vector3 position, Action onHelperReady, uint nameId = 0)
+        internal void SpawnHelpers(int count, Vector3 position, Action onHelperReady, uint nameId = 0)
         {
+            var helpers = new SimActor[count];
+            Helpers = helpers;
             for (var i = 0; i < helpers.Length; i++)
             {
                 var index = i;
@@ -87,6 +92,23 @@ namespace Simulant.Simulation
                     onHelperReady();
                 }, nameId);
             }
+        }
+
+        /// <summary>辅助施法者的瞬时演出需要同步位置和朝向，使用原生瞬移以免等待移动插值。</summary>
+        internal SimActor PlaceHelper(int index, Vector2 position, float heading = 0)
+        {
+            var actor = Helpers[index];
+            actor.ActorSetPos(new Vector3(position, 0), heading);
+            return actor;
+        }
+
+        internal void Run(SimMechanic mechanic) => EntityManager.RunMechanic(mechanic);
+
+        internal void Run(IEnumerable<SimMechanic> mechanics)
+        {
+            var group = mechanics as IReadOnlyList<SimMechanic> ?? mechanics.ToArray();
+            if (group.Count != 0)
+                Run(group.Count == 1 ? group[0] : new MechanicGroup(group));
         }
 
         /// <summary>每个实体完成准备后调用一次返回的回调，最后一个就绪时执行后续步骤。</summary>

@@ -58,7 +58,7 @@ namespace Simulant.Content.U7a.Presets
 
         public override PhaseData Phase => Scene.P5;
 
-        protected override void PrepareBosses(Action<SimActor> ready) => Eden.PreparePandora(ready);
+        protected override void PrepareBosses(Action<SimActor> ready) => scene.PreparePandora(ready);
 
         public override string Name => "P5-2 复乐园";
         public override string Author => "阿洛";
@@ -145,8 +145,8 @@ namespace Simulant.Content.U7a.Presets
             private const double SecondCleave = 18.081;
             private const double TowerStatusDelay = 0.60;
 
-            private readonly U7aPreset _fight;
-            private Scene Eden => _fight.Eden;
+            private readonly U7aPreset _preset;
+            private readonly Scene _scene;
             private readonly double _offset;
             private readonly int _occurrence;
             private readonly ActionArea _towerArea;
@@ -160,10 +160,11 @@ namespace Simulant.Content.U7a.Presets
             private int _firstCleaveTarget;
             private float _openingHeading;
 
-            internal Round(U7aPreset fight, double offset, int occurrence,
+            internal Round(U7aPreset preset, double offset, int occurrence,
                 ParadiseTower firstTower, ExerciseTurn rotation, ParadiseWings wings, ParadiseTowerRule rule, ParadiseTowerGroups groups)
             {
-                _fight = fight;
+                _preset = preset;
+                _scene = preset.scene;
                 _offset = offset;
                 _occurrence = occurrence;
                 _firstDirN3 = (int)firstTower + 1; // 三塔枚举从南起算，南对应 dirN3 的 1。
@@ -189,17 +190,17 @@ namespace Simulant.Content.U7a.Presets
                 var thirdTowerHit = _occurrence == 1 ? 21.358 : 21.388;
                 var timeline = new SimTimeline();
                 if (_occurrence == 1)
-                    timeline.At(0, () => Eden.ShowDialogue(_fight.Self, 35, Scene.PandoraNameId), "潘多拉的复乐园台词");
+                    timeline.At(0, () => _scene.ShowDialogue(_preset.Self, 35, Scene.PandoraNameId), "潘多拉的复乐园台词");
 
                 timeline.At(0, () =>
                 {
-                    _initialTank = Eden.Party.IndexOf(Eden.EntityManager.GetPartyEnmityOrder(Eden.Pandora)
-                        .FirstOrDefault(actor => actor == Eden.Party[0] || actor == Eden.Party[1]) ?? Eden.Party[0]);
-                    _openingHeading = Eden.PandoraHeading;
-                    Eden.LockPandoraFacing();
-                    CastFrom(Eden.Pandora, ActionId.复乐园, 3.7f, Eden.PandoraHeading);
+                    _initialTank = _scene.Party.IndexOf(_scene.Pandora.GetPartyEnmityOrder()
+                        .FirstOrDefault(actor => actor == _scene.Party[0] || actor == _scene.Party[1]) ?? _scene.Party[0]);
+                    _openingHeading = _scene.PandoraHeading;
+                    _scene.LockPandoraFacing();
+                    CastFrom(_scene.Pandora, ActionId.复乐园, 3.7f, _scene.PandoraHeading);
                 }, "复乐园读条");
-                timeline.At(4.008, () => Eden.Pandora.ExecuteActionEffect(ActionId.复乐园, Eden.Pandora, Eden.PandoraHeading, null, 1, 3.1f), "复乐园结算");
+                timeline.At(4.008, () => _scene.Pandora.ExecuteActionEffect(ActionId.复乐园, _scene.Pandora, _scene.PandoraHeading, null, 1, 3.1f), "复乐园结算");
                 timeline.At(4.803, () =>
                 {
                     ShowTower(0);
@@ -209,26 +210,26 @@ namespace Simulant.Content.U7a.Presets
                 }, "第一塔出现");
                 if (_occurrence == 1)
                 {
-                    timeline.At(5.949, () => Eden.ShowDialogue(_fight.Self, 39, Scene.RyneNameId), "琳的复乐园台词");
-                    timeline.At(11.015, () => Eden.ShowDialogue(_fight.Self, 40, Scene.GaiaNameId), "盖娅的复乐园台词");
+                    timeline.At(5.949, () => _scene.ShowDialogue(_preset.Self, 39, Scene.RyneNameId), "琳的复乐园台词");
+                    timeline.At(11.015, () => _scene.ShowDialogue(_preset.Self, 40, Scene.GaiaNameId), "盖娅的复乐园台词");
                 }
                 timeline.At(7.014, () =>
                 {
-                    _firstCleaveTarget = Eden.PandoraMainTank;
-                    Eden.Pandora.ActorControl(ActorControlCategory.SetModelState, 4);
+                    _firstCleaveTarget = _scene.PandoraMainTank;
+                    _scene.Pandora.ActorControl(ActorControlCategory.SetModelState, 4);
                     StartTether(0);
                     MoveAll(FirstPosition, 13.75, Math.Max(firstTowerHit, firstCleave));
                 }, "首翼亮起与连线");
-                timeline.At(7.117, () => CastFrom(Eden.Pandora, opening, 6.6f, Eden.PandoraHeading), "光与暗的孤翼读条");
+                timeline.At(7.117, () => CastFrom(_scene.Pandora, opening, 6.6f, _scene.PandoraHeading), "光与暗的孤翼读条");
                 timeline.At(8.300, () => ShowTower(1), "第二塔出现");
                 timeline.At(11.751, () => ShowTower(2), "第三塔出现");
                 timeline.At(11.4, () => UseTankAction(TankForWing(1), provoke: true), "另一名坦克挑衅");
                 timeline.At(12.5, () =>
                 {
-                    if (Eden.PandoraMainTank == TankForWing(1))
+                    if (_scene.PandoraMainTank == TankForWing(1))
                         UseTankAction(_initialTank, provoke: false);
                 }, "原一仇退避");
-                timeline.At(14.001, () => Eden.Pandora.ExecuteActionEffect(opening, Eden.Pandora, Eden.PandoraHeading, null, 1, 0.2f), "光与暗的孤翼读条结算");
+                timeline.At(14.001, () => _scene.Pandora.ExecuteActionEffect(opening, _scene.Pandora, _scene.PandoraHeading, null, 1, 0.2f), "光与暗的孤翼读条结算");
                 AddTowerResolution(timeline, 0, 14.249, firstTowerHit);
                 timeline.At(firstCleave, () => ResolveCleave(0), "第一翼扇形");
                 timeline.At(Math.Max(firstTowerHit, firstCleave), () => MoveAll(SecondPosition, 17.62, thirdTowerHit, true),
@@ -237,20 +238,20 @@ namespace Simulant.Content.U7a.Presets
                 timeline.At(15.528, () => StartTether(1), "切换第二翼连线");
                 AddTowerResolution(timeline, 1, 17.777, SecondTowerHit);
                 timeline.At(SecondCleave, () => ResolveCleave(1), "第二翼扇形");
-                timeline.At(18.797, () => Eden.Pandora.ActorControl(ActorControlCategory.SetModelState, 0), "孤翼模型恢复");
+                timeline.At(18.797, () => _scene.Pandora.ActorControl(ActorControlCategory.SetModelState, 0), "孤翼模型恢复");
                 timeline.At(18.860, () => ResolveTether(1), "第二翼连线死刑");
-                timeline.At(19.486, () => Eden.Pandora.CancelTether(), "孤翼连线结束");
+                timeline.At(19.486, () => _scene.Pandora.CancelTether(), "孤翼连线结束");
                 AddTowerResolution(timeline, 2, 21.268, thirdTowerHit);
                 timeline.At(thirdTowerHit + 0.05, () =>
                 {
                     Move(TankForWing(1), Spot(Center + new Vector2(0, -8), 0.4f), 23.40, 23.40, true);
                     Move(_initialTank, Spot(Center + new Vector2(0, 8), 0.4f), 23.40, 23.40, true);
-                    Eden.Pandora.FollowTopEnmity = EnmityFollowMode.FacingOnly;
+                    _scene.Pandora.FollowTopEnmity = EnmityFollowMode.FacingOnly;
                 }, "三塔结束后由当前一仇拉正");
                 if (_occurrence == 1)
                 {
-                    PandoraAutoAttack.Add(timeline, _fight, 23.628, 24.383);
-                    PandoraAutoAttack.Add(timeline, _fight, 26.794, 27.530);
+                    PandoraAutoAttack.Add(timeline, _scene, 23.628, 24.383);
+                    PandoraAutoAttack.Add(timeline, _scene, 26.794, 27.530);
                 }
                 return timeline;
             }
@@ -258,8 +259,8 @@ namespace Simulant.Content.U7a.Presets
             private void ShowTower(int wave)
             {
                 var slot = TowerMapSlot(wave);
-                _fight.Map(slot, 2, 1);
-                _fight.Map(slot - 3, 1, 4);
+                _scene.PlayMapEffect(slot, 2, 1);
+                _scene.PlayMapEffect(slot - 3, 1, 4);
                 _towerCounts[wave] = 0;
                 RefreshTower(wave);
             }
@@ -269,19 +270,19 @@ namespace Simulant.Content.U7a.Presets
                 var previous = _towerCounts[wave];
                 if (previous < 0)
                     return;
-                var count = Math.Min(2, PartySnapshot.Capture(Eden.Party).InArea(_towerArea, TowerCenter(wave)).Count);
+                var count = Math.Min(2, PartySnapshot.Capture(_scene.Party).InArea(_towerArea, TowerCenter(wave)).Count);
                 if (count != previous)
                 {
                     var slot = TowerMapSlot(wave);
                     if (count == 0)
-                        _fight.Map(slot, 0x100, 1);
+                        _scene.PlayMapEffect(slot, 0x100, 1);
                     else if (count == 1)
-                        _fight.Map(slot, 0x20, 0x10);
+                        _scene.PlayMapEffect(slot, 0x20, 0x10);
                     else
-                        _fight.Map(slot, 0x80, 0x40);
+                        _scene.PlayMapEffect(slot, 0x80, 0x40);
                     _towerCounts[wave] = count;
                 }
-                _fight.Scheduler.ScheduleAfter(0.12, () => RefreshTower(wave), "刷新双人塔人数演出");
+                _preset.Scheduler.ScheduleAfter(0.12, () => RefreshTower(wave), "刷新双人塔人数演出");
             }
 
             private void AddTowerResolution(SimTimeline timeline, int wave, double hide, double hit)
@@ -290,8 +291,8 @@ namespace Simulant.Content.U7a.Presets
                 timeline.At(hide, () =>
                 {
                     _towerCounts[wave] = -1;
-                    _fight.Helper(1, tower, (float)tower.HeadingTo(Center));
-                    _fight.Map(TowerMapSlot(wave), 8, 4);
+                    _scene.PlaceHelper(1, tower, (float)tower.HeadingTo(Center));
+                    _scene.PlayMapEffect(TowerMapSlot(wave), 8, 4);
                 }, $"第 {wave + 1} 塔结束预兆");
                 timeline.At(hit, () => ResolveTower(wave, tower), $"第 {wave + 1} 塔结算");
             }
@@ -299,8 +300,8 @@ namespace Simulant.Content.U7a.Presets
             private void ResolveTower(int wave, Vector2 point)
             {
                 var name = $"第 {wave + 1} 座双人塔";
-                var snapshot = PartySnapshot.Capture(Eden.Party);
-                var vulnerable = snapshot.Members.Where(member => _fight.Now < _magicVulnerableUntil[member.Slot]).Select(member => member.Slot).ToArray();
+                var snapshot = PartySnapshot.Capture(_scene.Party);
+                var vulnerable = snapshot.Members.Where(member => _preset.Now < _magicVulnerableUntil[member.Slot]).Select(member => member.Slot).ToArray();
                 var expected = TowerPair(wave);
                 var mechanic = new AreaMechanic(name, _towerArea, point)
                 {
@@ -309,7 +310,7 @@ namespace Simulant.Content.U7a.Presets
                     Check = members => members.Any(member => vulnerable.Contains(member.Slot)) ? "有队员在魔法受伤加重期间踩塔。" : null,
                     Visual = result =>
                     {
-                        var helper = _fight.Helpers[1];
+                        var helper = _scene.Helpers[1];
                         var filled = result.Participants.Count >= 2;
                         helper.ExecuteActionEffect(filled ? ActionId.爆炸_塔 : ActionId.大爆炸, helper, (float)point.HeadingTo(Center),
                             filled ? result.HitActors : snapshot.Members.Select(member => member.Actor), 8, 2.1f);
@@ -318,18 +319,18 @@ namespace Simulant.Content.U7a.Presets
                     },
                     Failed = result =>
                     {
-                        var inside = result.Participants.Any(member => member.Slot == _fight.Self);
-                        var selfError = inside ? vulnerable.Contains(_fight.Self) : expected.Contains(_fight.Self);
-                        _fight.Report(result.DescribeFailure(name, expected).WithAttribution(selfError ? new[] { _fight.Self } : Array.Empty<int>()), result);
+                        var inside = result.Participants.Any(member => member.Slot == _preset.Self);
+                        var selfError = inside ? vulnerable.Contains(_preset.Self) : expected.Contains(_preset.Self);
+                        _preset.Report(result.DescribeFailure(name, expected).WithAttribution(selfError ? new[] { _preset.Self } : Array.Empty<int>()), result);
                     }
                 };
-                _fight.Run(mechanic);
+                _scene.Run(mechanic);
             }
 
             private void StartTether(int wave)
             {
                 if (_shownTether >= 0)
-                    Eden.Pandora.CancelTether();
+                    _scene.Pandora.CancelTether();
                 _shownTether = -1;
                 _trackingWing = wave;
                 RefreshTether(wave);
@@ -339,9 +340,9 @@ namespace Simulant.Content.U7a.Presets
             {
                 if (_trackingWing != wave)
                     return;
-                var snapshot = PartySnapshot.Capture(Eden.Party);
-                ShowTether(wave, FindTetherTarget(snapshot, wave, wave == 0 ? _firstCleaveTarget : Eden.PandoraMainTank));
-                _fight.Scheduler.ScheduleAfter(0.12, () => RefreshTether(wave), "按距离更新孤翼连线");
+                var snapshot = PartySnapshot.Capture(_scene.Party);
+                ShowTether(wave, FindTetherTarget(snapshot, wave, wave == 0 ? _firstCleaveTarget : _scene.PandoraMainTank));
+                _preset.Scheduler.ScheduleAfter(0.12, () => RefreshTether(wave), "按距离更新孤翼连线");
             }
 
             private int FindTetherTarget(PartySnapshot snapshot, int wave, int cleaveTarget)
@@ -355,15 +356,15 @@ namespace Simulant.Content.U7a.Presets
             {
                 if (_shownTether == target)
                     return;
-                Eden.Pandora.TetherTo(Eden.Party[target], Dark(wave) ? 1u : 2u);
+                _scene.Pandora.TetherTo(_scene.Party[target], Dark(wave) ? 1u : 2u);
                 _shownTether = target;
             }
 
             private void ResolveCleave(int wave)
             {
-                var snapshot = PartySnapshot.Capture(Eden.Party);
+                var snapshot = PartySnapshot.Capture(_scene.Party);
                 _busterSnapshots[wave] = snapshot;
-                var target = wave == 0 ? _firstCleaveTarget : Eden.PandoraMainTank;
+                var target = wave == 0 ? _firstCleaveTarget : _scene.PandoraMainTank;
                 _tetherTargets[wave] = FindTetherTarget(snapshot, wave, target);
                 ShowTether(wave, _tetherTargets[wave]);
                 _trackingWing = -1;
@@ -371,8 +372,8 @@ namespace Simulant.Content.U7a.Presets
                 var dark = Dark(wave);
                 var action = dark ? ActionId.光与暗的孤翼_暗扇形 : ActionId.光与暗的孤翼_光扇形;
                 var name = $"第 {wave + 1} 翼{(dark ? "暗" : "光")}扇形死刑";
-                Eden.FacePandora((float)Center.HeadingTo(snapshot.Get(target).Position));
-                var facing = Eden.PandoraHeading;
+                _scene.FacePandora((float)Center.HeadingTo(snapshot.Get(target).Position));
+                var facing = _scene.PandoraHeading;
                 var area = ActionArea.FromAction(action, coneAngleDegrees: 225);
                 var mechanic = new AreaMechanic(name, area, Center)
                 {
@@ -383,20 +384,20 @@ namespace Simulant.Content.U7a.Presets
                     Check = _ => target == expected ? null : "本次扇形没有由应有的坦克承伤，请检查换仇时机。",
                     Visual = result =>
                     {
-                        Eden.Pandora.ExecuteActionEffect(action, Eden.Pandora, facing, result.HitActors,
+                        _scene.Pandora.ExecuteActionEffect(action, _scene.Pandora, facing, result.HitActors,
                             result.Participants.Count <= 1 ? 1 : 8, 3.6f);
-                        _fight.RefreshStatus(result, StatusId.物理受伤加重, 4, Eden.Pandora, 0.8);
+                        _preset.RefreshStatus(result, StatusId.物理受伤加重, 4, _scene.Pandora, 0.8);
                     },
                     Failed = result =>
                     {
-                        var wrongSwap = target != expected && _fight.Self == TankForWing(1);
-                        var ownSplash = _fight.Self == target && HitsPlannedPosition(result, area, wave, target);
-                        var stoodInCleave = target == expected && _fight.Self != target && result.Participants.Any(member => member.Slot == _fight.Self);
-                        _fight.Report(result.DescribeBaitFailure(name, new[] { expected }, expected, target)
-                            .WithAttribution(wrongSwap || ownSplash || stoodInCleave ? new[] { _fight.Self } : Array.Empty<int>()), result);
+                        var wrongSwap = target != expected && _preset.Self == TankForWing(1);
+                        var ownSplash = _preset.Self == target && HitsPlannedPosition(result, area, wave, target);
+                        var stoodInCleave = target == expected && _preset.Self != target && result.Participants.Any(member => member.Slot == _preset.Self);
+                        _preset.Report(result.DescribeBaitFailure(name, new[] { expected }, expected, target)
+                            .WithAttribution(wrongSwap || ownSplash || stoodInCleave ? new[] { _preset.Self } : Array.Empty<int>()), result);
                     }
                 };
-                _fight.Run(mechanic);
+                _scene.Run(mechanic);
             }
 
             private void ResolveTether(int wave)
@@ -407,9 +408,9 @@ namespace Simulant.Content.U7a.Presets
                 var dark = Dark(wave);
                 var action = dark ? ActionId.光与暗的孤翼_近连线 : ActionId.光与暗的孤翼_远连线;
                 var name = $"第 {wave + 1} 翼{(dark ? "最近" : "最远")}连线死刑";
-                var helper = _fight.Helper(0, Center, _openingHeading);
+                var helper = _scene.PlaceHelper(0, Center, _openingHeading);
                 var area = ActionArea.FromAction(action);
-                var vulnerable = snapshot.Members.Where(member => _fight.Now < _magicVulnerableUntil[member.Slot]).Select(member => member.Slot).ToArray();
+                var vulnerable = snapshot.Members.Where(member => _preset.Now < _magicVulnerableUntil[member.Slot]).Select(member => member.Slot).ToArray();
                 var mechanic = new AreaMechanic(name, area, snapshot.Get(actual).Position)
                 {
                     LockedSnapshot = snapshot,
@@ -419,19 +420,19 @@ namespace Simulant.Content.U7a.Presets
                         members.Any(member => vulnerable.Contains(member.Slot)) ? "有队员带着魔法受伤加重吃到连线死刑。" : null,
                     Visual = result =>
                     {
-                        helper.ExecuteActionEffect(action, Eden.Party[actual], _openingHeading, result.HitActors,
+                        helper.ExecuteActionEffect(action, _scene.Party[actual], _openingHeading, result.HitActors,
                             result.Participants.Count <= 1 ? 1 : 8, 1.1f);
                         ApplyMagicVulnerability(result, 4, helper, 0.48);
                     },
                     Failed = result =>
                     {
-                        var wrongBait = actual != expected && (_fight.Self == actual || _fight.Self == expected);
-                        var ownSplash = _fight.Self == actual && HitsPlannedPosition(result, area, wave, actual);
-                        _fight.Report(result.DescribeBaitFailure(name, new[] { expected }, expected, actual)
-                            .WithAttribution(wrongBait || ownSplash ? new[] { _fight.Self } : Array.Empty<int>()), result);
+                        var wrongBait = actual != expected && (_preset.Self == actual || _preset.Self == expected);
+                        var ownSplash = _preset.Self == actual && HitsPlannedPosition(result, area, wave, actual);
+                        _preset.Report(result.DescribeBaitFailure(name, new[] { expected }, expected, actual)
+                            .WithAttribution(wrongBait || ownSplash ? new[] { _preset.Self } : Array.Empty<int>()), result);
                     }
                 };
-                _fight.Run(mechanic);
+                _scene.Run(mechanic);
             }
 
             private bool HitsPlannedPosition(MechanicResult result, ActionArea area, int wave, int target)
@@ -440,10 +441,10 @@ namespace Simulant.Content.U7a.Presets
 
             private void ApplyMagicVulnerability(MechanicResult result, float duration, SimActor source, double delay)
             {
-                var until = _fight.Now + delay + duration;
+                var until = _preset.Now + delay + duration;
                 foreach (var member in result.Participants)
                     _magicVulnerableUntil[member.Slot] = Math.Max(until, _magicVulnerableUntil[member.Slot]);
-                _fight.RefreshStatus(result, StatusId.魔法受伤加重, duration, source, delay);
+                _preset.RefreshStatus(result, StatusId.魔法受伤加重, duration, source, delay);
             }
 
             private int TankForWing(int wave) => wave == 0 ? _initialTank : 1 - _initialTank;
@@ -452,15 +453,15 @@ namespace Simulant.Content.U7a.Presets
             internal SimPosition SecondPosition(int slot) => SecondRolePosition(RoleSlot(slot));
 
             private void Move(int slot, SimPosition position, double arrive, double hold, bool urgent = false)
-                => _fight.Move(slot, position, _offset + arrive, _offset + hold, urgent);
+                => _preset.Move(slot, position, _offset + arrive, _offset + hold, urgent);
 
             private void MoveAll(Func<int, SimPosition> positions, double arrive, double hold, bool urgent = false)
-                => _fight.MoveAll(positions, _offset + arrive, _offset + hold, urgent);
+                => _preset.MoveAll(positions, _offset + arrive, _offset + hold, urgent);
 
             private void UseTankAction(int slot, bool provoke)
             {
-                if (slot != _fight.Self)
-                    Eden.EntityManager.UsePartyEnmityAction(Eden.Party[slot], provoke, provoke ? Eden.Pandora : Eden.Party[1 - slot]);
+                if (slot != _preset.Self)
+                    _scene.EntityManager.UsePartyEnmityAction(_scene.Party[slot], provoke, provoke ? _scene.Pandora : _scene.Party[1 - slot]);
             }
 
             private readonly int _firstDirN3;

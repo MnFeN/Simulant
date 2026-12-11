@@ -1,4 +1,3 @@
-using Simulant.Content.U7a.Entities;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Mechanics;
 using Simulant.Simulation.Runtime;
@@ -13,14 +12,15 @@ namespace Simulant.Content.U7a.Abilities
         internal const string Name = "碎灵一击分散";
         internal readonly ActionArea Area = ActionArea.FromAction(ActionId.碎灵一击_结算);
         internal readonly PartyMemberSnapshot Target;
-        private readonly SimEntityManager _entities;
+        private readonly Scene _scene;
         private readonly PartySnapshot _snapshot;
 
-        internal 碎灵一击(SimEntityManager entities, int self, 未来的碎片 crystal, Random random)
+        internal 碎灵一击(Scene scene, int self, Random random)
         {
-            _entities = entities;
-            _snapshot = PartySnapshot.Capture(entities.Party);
-            var positions = Enumerable.Range(0, entities.Party.Count).Select(slot => _snapshot.Get(slot).Position).ToArray();
+            _scene = scene;
+            var crystal = scene.Crystal;
+            _snapshot = PartySnapshot.Capture(scene.Party);
+            var positions = Enumerable.Range(0, scene.Party.Count).Select(slot => _snapshot.Get(slot).Position).ToArray();
             Target = _snapshot.Get(SelectTarget(positions, self, Area, crystal?.Pos, crystal?.HitboxRadius ?? 0, random));
         }
 
@@ -36,7 +36,7 @@ namespace Simulant.Content.U7a.Abilities
         }
 
         internal Action<MechanicResult> KnockbackFrom(Vector2 center)
-            => result => SimKnockback.Resolve(_entities.Scheduler, result.HitActors,
+            => result => SimKnockback.Resolve(_scene.EntityManager.Scheduler, result.HitActors,
                 KnockbackEffect.Radial(center, 40, 0.8f), exclude: Target.Actor);
 
         internal void Resolve(AreaMechanic mechanic)
@@ -44,7 +44,7 @@ namespace Simulant.Content.U7a.Abilities
             // 跳跃演出后 0.934 秒结算伤害和击退，沿用锁定目标时的站位。
             mechanic.LockedSnapshot = _snapshot;
             mechanic.ResolveAfter = 0.934;
-            _entities.RunMechanic(mechanic);
+            _scene.Run(mechanic);
         }
     }
 }

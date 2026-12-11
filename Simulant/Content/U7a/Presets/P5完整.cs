@@ -82,21 +82,21 @@ namespace Simulant.Content.U7a.Presets
         protected override SimPosition InitialPartyPosition(int slot) => Spot(Center + new Vector2(0, 14), 0.5f);
 
         protected override void PrepareBosses(Action<SimActor> ready)
-            => Eden.PreparePandora(actor =>
+            => scene.PreparePandora(actor =>
             {
-                Eden.LockPandoraFacing();
+                scene.LockPandoraFacing();
                 ready(actor);
             }, heading: 0, maxHp: PandoraMaxHp, targetable: false);
 
         protected override void SchedulePrelude()
         {
             // 开场由辅助施法者给全队施加击倒，解除后潘多拉才可选中。
-            foreach (var actor in Eden.Party)
-                actor.SetStatus(OpeningStun, OpeningStunSeconds, OpeningStunParam, Helpers[0]);
-            Eden.EntityManager.ShowLimitBreakGauge(Eden.Party[Self], 3, 30_000);
+            foreach (var actor in scene.Party)
+                actor.SetStatus(OpeningStun, OpeningStunSeconds, OpeningStunParam, scene.Helpers[0]);
+            scene.EntityManager.ShowLimitBreakGauge(scene.Party[Self], 3, 30_000);
 
             Scheduler.ScheduleAfter(OpeningStunSeconds,
-                () => Eden.EntityManager.CombatLog?.Director(_host.ZoneService.ContentDirectorId, 0x8000001B, 1, 0, 0, 0), "全队击倒解除");
+                () => scene.EntityManager.CombatLog?.Director(_host.ZoneService.ContentDirectorId, 0x8000001B, 1, 0, 0, 0), "全队击倒解除");
         }
 
         protected override SimTimeline BuildExercise()
@@ -104,14 +104,14 @@ namespace Simulant.Content.U7a.Presets
             var timeline = new SimTimeline();
             timeline.At(0, () =>
             {
-                Eden.Pandora.SetTargetable(true);
-                Eden.Pandora.FollowTopEnmity = EnmityFollowMode.FacingOnly;
-                HealthTrack.Play(Eden.Pandora, Scheduler, Origin);
+                scene.Pandora.SetTargetable(true);
+                scene.Pandora.FollowTopEnmity = EnmityFollowMode.FacingOnly;
+                HealthTrack.Play(scene.Pandora, Scheduler, Origin);
             }, "潘多拉可选中并开始血量回放");
             timeline.AtEach(LimitBreakBonuses, bonus => bonus.At,
-                bonus => Eden.EntityManager.GainLimitBreak(bonus.Units, bonus.Presentation), _ => "极限技槽额外充能");
-            timeline.At(1.023, () => Eden.ShowDialogue(Self, 36, Scene.PandoraNameId), "潘多拉开场台词");
-            PandoraAutoAttack.Add(timeline, this, 3.159, 3.835);
+                bonus => scene.EntityManager.GainLimitBreak(bonus.Units, bonus.Presentation), _ => "极限技槽额外充能");
+            timeline.At(1.023, () => scene.ShowDialogue(Self, 36, Scene.PandoraNameId), "潘多拉开场台词");
+            PandoraAutoAttack.Add(timeline, scene, 3.159, 3.835);
 
             FulgentBlade(0, 1);
             ParadiseRegained(37.149, 1);
@@ -152,49 +152,49 @@ namespace Simulant.Content.U7a.Presets
             var timeline = new SimTimeline();
             timeline.At(0, () =>
             {
-                Eden.LockPandoraFacing();
-                CastFrom(Eden.Pandora, ActionId.潘多拉魔盒, 11.7f, Eden.PandoraHeading);
+                scene.LockPandoraFacing();
+                CastFrom(scene.Pandora, ActionId.潘多拉魔盒, 11.7f, scene.PandoraHeading);
             }, "潘多拉魔盒读条");
-            timeline.At(0.889, () => Eden.ShowDialogue(Self, 34, Scene.PandoraNameId), "潘多拉魔盒起手台词");
-            timeline.At(7.930, () => Eden.ShowDialogue(Self, 38, Scene.PandoraNameId), "潘多拉魔盒结算前台词");
+            timeline.At(0.889, () => scene.ShowDialogue(Self, 34, Scene.PandoraNameId), "潘多拉魔盒起手台词");
+            timeline.At(7.930, () => scene.ShowDialogue(Self, 38, Scene.PandoraNameId), "潘多拉魔盒结算前台词");
             timeline.At(8.222, UseTankLimitBreakIfNeeded, "非坦克玩家由假坦克开启三级极限技");
             timeline.At(12.017, () =>
             {
-                Eden.Pandora.ExecuteActionEffect(ActionId.潘多拉魔盒, Eden.Pandora, Eden.PandoraHeading, Eden.Party, 8, 6.1f);
-                if (!Eden.EntityManager.TankLimitBreakActive)
+                scene.Pandora.ExecuteActionEffect(ActionId.潘多拉魔盒, scene.Pandora, scene.PandoraHeading, scene.Party, 8, 6.1f);
+                if (!scene.EntityManager.TankLimitBreakActive)
                     throw new SimMechanicFailedException("潘多拉魔盒", "结算时需要坦克三级极限技减伤。");
             }, "潘多拉魔盒全屏结算");
-            timeline.At(13.960, () => Map(Memories, 0x10, 8), "场外回忆画面暗下");
-            timeline.At(18.12, () => Eden.Pandora.FollowTopEnmity = EnmityFollowMode.FacingOnly, "魔盒演出后恢复一仇转向");
-            timeline.At(19.072, () => Map(Memories, 0x20, 1), "场外回忆画面恢复");
+            timeline.At(13.960, () => scene.PlayMapEffect(Memories, 0x10, 8), "场外回忆画面暗下");
+            timeline.At(18.12, () => scene.Pandora.FollowTopEnmity = EnmityFollowMode.FacingOnly, "魔盒演出后恢复一仇转向");
+            timeline.At(19.072, () => scene.PlayMapEffect(Memories, 0x20, 1), "场外回忆画面恢复");
             return timeline;
         }
 
         private void UseTankLimitBreakIfNeeded()
         {
-            if (SimEntityManager.IsTankJob(Eden.Party[Self].Job))
+            if (SimEntityManager.IsTankJob(scene.Party[Self].Job))
                 return;
 
-            var tank = Eden.Party.FirstOrDefault(actor => actor.IsActive && actor.Entity.HP != 0 && SimEntityManager.IsTankJob(actor.Job));
+            var tank = scene.Party.FirstOrDefault(actor => actor.IsActive && actor.Entity.HP != 0 && SimEntityManager.IsTankJob(actor.Job));
             if (tank != null)
-                Eden.EntityManager.UsePartyLimitBreak(tank, 3);
+                scene.EntityManager.UsePartyLimitBreak(tank, 3);
         }
 
         protected SimTimeline ParadiseLost()
         {
             const double enrageAt = 21.5;
             var timeline = new SimTimeline();
-            timeline.At(0, () => Eden.ShowDialogue(Self, 48, Scene.PandoraNameId), "潘多拉的失乐园台词");
+            timeline.At(0, () => scene.ShowDialogue(Self, 48, Scene.PandoraNameId), "潘多拉的失乐园台词");
             timeline.At(0, () =>
             {
-                Eden.LockPandoraFacing();
-                Helper(0, Center, Eden.PandoraHeading).Cast(ActionId.失乐园_预兆, target: Helpers[0], castTime: 21.2f, executeOnFinish: false);
-                CastFrom(Eden.Pandora, ActionId.失乐园_读条, 11.7f, Eden.PandoraHeading);
+                scene.LockPandoraFacing();
+                scene.PlaceHelper(0, Center, scene.PandoraHeading).Cast(ActionId.失乐园_预兆, target: scene.Helpers[0], castTime: 21.2f, executeOnFinish: false);
+                CastFrom(scene.Pandora, ActionId.失乐园_读条, 11.7f, scene.PandoraHeading);
             }, "失乐园本体与辅助施法者读条");
-            timeline.At(5.429, () => Eden.ShowDialogue(Self, 49, Scene.GaiaNameId), "盖娅的失乐园台词");
-            timeline.At(10.501, () => Eden.ShowDialogue(Self, 50, Scene.RyneNameId), "琳的失乐园台词");
-            timeline.At(12.035, () => Eden.Pandora.ExecuteActionEffect(ActionId.失乐园_读条, Eden.Pandora, Eden.PandoraHeading, null, 1, 13.8f), "失乐园本体演出");
-            timeline.At(12.454, () => Eden.EntityManager.GainLimitBreak(30_000, 5), "失乐园读条中补满极限技槽");
+            timeline.At(5.429, () => scene.ShowDialogue(Self, 49, Scene.GaiaNameId), "盖娅的失乐园台词");
+            timeline.At(10.501, () => scene.ShowDialogue(Self, 50, Scene.RyneNameId), "琳的失乐园台词");
+            timeline.At(12.035, () => scene.Pandora.ExecuteActionEffect(ActionId.失乐园_读条, scene.Pandora, scene.PandoraHeading, null, 1, 13.8f), "失乐园本体演出");
+            timeline.At(12.454, () => scene.EntityManager.GainLimitBreak(30_000, 5), "失乐园读条中补满极限技槽");
             if (ClearEnding)
             {
                 const double defeatAt = enrageAt - 3;
@@ -203,8 +203,8 @@ namespace Simulant.Content.U7a.Presets
                 timeline.At(defeatAt + 0.048, BeginClearScene, "过本黑屏");
                 timeline.At(defeatAt + 1.069, () =>
                 {
-                    Eden.Pandora.ActorControl(ActorControlCategory.SetRenderVisibility, 0);
-                    Eden.Pandora.ActorControl(ActorControlCategory.PlayActionTimeline, 0x49);
+                    scene.Pandora.ActorControl(ActorControlCategory.SetRenderVisibility, 0);
+                    scene.Pandora.ActorControl(ActorControlCategory.PlayActionTimeline, 0x49);
                     _host.EnvironmentService.SetWeather(Scene.Complete.Weather, 0);
                     _host.EnvironmentService.SetBgm(Scene.Complete.BGM);
                 }, "隐藏潘多拉并切换过本天气和音乐");
@@ -215,15 +215,15 @@ namespace Simulant.Content.U7a.Presets
                     _clearTransitionActive = false;
                     Complete();
                 }, "过本黑屏结束");
-                timeline.At(completeAt + 1, () => Eden.Party[Self].ShowItemGain(TotemItemId, 1), "获得巫女图腾");
-                timeline.At(defeatAt + 8.079, () => Eden.Pandora.ActorControl(ActorControlCategory.DeadFadeOut), "潘多拉死亡淡出");
-                timeline.At(defeatAt + 9.917, () => Eden.EntityManager.Delete(Eden.Pandora), "回收潘多拉");
+                timeline.At(completeAt + 1, () => scene.Party[Self].ShowItemGain(TotemItemId, 1), "获得巫女图腾");
+                timeline.At(defeatAt + 8.079, () => scene.Pandora.ActorControl(ActorControlCategory.DeadFadeOut), "潘多拉死亡淡出");
+                timeline.At(defeatAt + 9.917, () => scene.EntityManager.Delete(scene.Pandora), "回收潘多拉");
             }
             else
             {
                 timeline.At(enrageAt, () =>
                 {
-                    Helpers[0].ExecuteActionEffect(ActionId.失乐园_预兆, Helpers[0], Eden.PandoraHeading, Eden.Party, 8, 2.1f);
+                    scene.Helpers[0].ExecuteActionEffect(ActionId.失乐园_预兆, scene.Helpers[0], scene.PandoraHeading, scene.Party, 8, 2.1f);
                 }, "失乐园狂暴结算");
                 timeline.At(enrageAt + 2.1, () => throw new SimMechanicFailedException("失乐园狂暴"), "狂暴结束");
             }
@@ -232,17 +232,17 @@ namespace Simulant.Content.U7a.Presets
 
         private void DefeatPandora()
         {
-            Eden.Pandora.StopCasting();
-            Helpers[0].StopCasting();
-            Eden.Pandora.Entity.SetNetworkVitals(0);
-            Eden.Pandora.ActorControl(ActorControlCategory.ResetActionTimeline);
-            Eden.Pandora.ActorControl(ActorControlCategory.DeathAnimation, 0xFFFF);
-            Eden.Pandora.ActorControl(ActorControlCategory.SetStatus, 2);
-            Eden.Pandora.SetTargetable(false);
-            Eden.EntityManager.SetCombatTarget(null);
+            scene.Pandora.StopCasting();
+            scene.Helpers[0].StopCasting();
+            scene.Pandora.Entity.SetNetworkVitals(0);
+            scene.Pandora.ActorControl(ActorControlCategory.ResetActionTimeline);
+            scene.Pandora.ActorControl(ActorControlCategory.DeathAnimation, 0xFFFF);
+            scene.Pandora.ActorControl(ActorControlCategory.SetStatus, 2);
+            scene.Pandora.SetTargetable(false);
+            scene.EntityManager.SetCombatTarget(null);
             for (uint slot = 0x30; slot <= 0x35; slot++)
-                Map(slot, 4, 4);
-            Map(Memories, 8, 4);
+                scene.PlayMapEffect(slot, 4, 4);
+            scene.PlayMapEffect(Memories, 8, 4);
         }
 
         private void BeginClearScene()
@@ -252,9 +252,9 @@ namespace Simulant.Content.U7a.Presets
             StartClearTransition();
 
             var director = _host.ZoneService.ContentDirectorId;
-            Eden.EntityManager.CombatLog?.Director(director, 0x40000003, 0, 0, 0, 0);
-            Eden.EntityManager.CombatLog?.Director(director, 0x40000007, 0, 0, 0, 0);
-            Eden.EntityManager.CombatLog?.Director(director, 0x40000007, 1, 0, 0, 0);
+            scene.EntityManager.CombatLog?.Director(director, 0x40000003, 0, 0, 0, 0);
+            scene.EntityManager.CombatLog?.Director(director, 0x40000007, 0, 0, 0, 0);
+            scene.EntityManager.CombatLog?.Director(director, 0x40000007, 1, 0, 0, 0);
         }
 
         protected virtual void StartClearTransition() => _host.EnvironmentService.FadeScreen(true, 30);
@@ -282,7 +282,7 @@ namespace Simulant.Content.U7a.Presets
                     EnemyListVisibility = false
                 };
 
-                Eden.EntityManager.SpawnNetworkBNpc(spec, actor => actor.Entity.Scale = scale);
+                scene.EntityManager.SpawnNetworkBNpc(spec, actor => actor.Entity.Scale = scale);
             }
         }
 

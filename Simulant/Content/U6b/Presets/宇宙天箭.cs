@@ -16,9 +16,9 @@ using System.Numerics;
 namespace Simulant.Content.U6b.Presets
 {
     [PhaseSelectionOrder(6)]
-    internal class 宇宙天箭 : SimPresetBase
+    internal class 宇宙天箭 : SimPresetBase<Scene>
     {
-        internal override SimScene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
+        protected override Scene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
 
         public override int TerritoryId => 1122;
         public override string Name => "P6 宇宙天箭";
@@ -58,8 +58,7 @@ namespace Simulant.Content.U6b.Presets
         [SimOption]
         internal ArrowOccurrence Occurrence { get; set; }
 
-        private Scene Arena => (Scene)CurrentScene;
-        private readonly SimActor[] _helpers = new SimActor[20];
+        private const int HelperCount = 20;
         private readonly HashSet<int> _marked = new HashSet<int>();
         private int[] _beamOrder;
         private int _chargeTarget, _mistakes;
@@ -71,23 +70,23 @@ namespace Simulant.Content.U6b.Presets
             if (SelfSlot < 0 || SelfSlot >= 8)
                 throw new InvalidOperationException("宇宙天箭的职能必须在 MT 至 D4 范围内。");
 
-            timeline.At(0, () => Arena.GeneratePartyMembers((int)PlayerSlot, PrepareActors), "生成天箭模拟小队");
+            timeline.At(0, () => scene.GeneratePartyMembers((int)PlayerSlot, PrepareActors), "生成天箭模拟小队");
         }
 
         private void PrepareActors()
         {
             for (var slot = 0; slot < 8; slot++)
             {
-                Arena.Party[slot].Pos = SpawnArea.Sample(Random);
-                Arena.Party[slot].Heading = (float)Arena.Party[slot].Pos.HeadingTo(Center);
+                scene.Party[slot].Pos = SpawnArea.Sample(Random);
+                scene.Party[slot].Heading = (float)scene.Party[slot].Pos.HeadingTo(Center);
             }
 
-            var actorReady = SimScene.WhenAllActorsReady(1 + _helpers.Length, () =>
+            var actorReady = SimScene.WhenAllActorsReady(1 + HelperCount, () =>
                 Scheduler.ScheduleAfter(3, StartMechanic, "实体就绪后开始宇宙天箭"));
 
-            Arena.PrepareOmega(actorReady);
+            scene.PrepareOmega(actorReady);
 
-            Arena.SpawnHelpers(_helpers, new Vector3(100, 100, 0), actorReady);
+            scene.SpawnHelpers(HelperCount, new Vector3(100, 100, 0), actorReady);
         }
 
         private void StartMechanic()
@@ -96,11 +95,11 @@ namespace Simulant.Content.U6b.Presets
             _beamOrder = Enumerable.Range(0, 8).ToArray();
             AssignmentRandom.Shuffle(_beamOrder, Random);
             _chargeTarget = Random.Next(8);
-            Arena.StartOmegaCombat();
+            scene.StartOmegaCombat();
             _host.LogSim($"[宇宙天箭] 你的职能为 {Roles[SelfSlot]}；{(Occurrence == ArrowOccurrence.First ? "第一次，后接宇宙龙炎" : "第二次，后接波动炮")}；{(ArrowMode == ArrowMode.InsideFirst ? "先内侧" : "先外侧")}。");
             var timeline = new SimTimeline();
             var finish = FollowupHit(Occurrence);
-            timeline.At(0, () => Arena.Omega.Cast(ActionId.宇宙天箭_读条), "宇宙天箭读条");
+            timeline.At(0, () => scene.Omega.Cast(ActionId.宇宙天箭_读条), "宇宙天箭读条");
             var nextHelper = 0;
 
             for (var set = 0; set < 2; set++)
@@ -133,14 +132,14 @@ namespace Simulant.Content.U6b.Presets
                 if (slot == SelfSlot)
                     continue;
 
-                var actor = Arena.Party[slot];
+                var actor = scene.Party[slot];
 
                 timeline.AtEach(Route(ArrowMode, Occurrence, slot), move => move.Start,
                     move => actor.MoveForMechanic(move.Area, _origin + move.Arrival, _origin + finish + 1, urgent: move.Start > 0),
                     _ => $"{Roles[slot]} 天箭走位");
             }
 
-            timeline.At(FollowupCast(Occurrence), () => Arena.Omega.Cast(Occurrence == ArrowOccurrence.First ? ActionId.宇宙龙炎_读条 : ActionId.波动炮_读条), "天箭后续读条");
+            timeline.At(FollowupCast(Occurrence), () => scene.Omega.Cast(Occurrence == ArrowOccurrence.First ? ActionId.宇宙龙炎_读条 : ActionId.波动炮_读条), "天箭后续读条");
 
             if (Occurrence == ArrowOccurrence.Second)
                 timeline.AtEach(Enumerable.Range(0, 2), BeamHit, ResolveBeams, wave => $"第 {wave + 1} 组四人波动炮");
@@ -168,7 +167,7 @@ namespace Simulant.Content.U6b.Presets
 
         private SimActor PlaceHelper(int index, Vector2 position, float heading)
         {
-            var actor = _helpers[index];
+            var actor = scene.Helpers[index];
             actor.Pos = position;
             actor.Heading = heading;
             return actor;
@@ -199,7 +198,7 @@ namespace Simulant.Content.U6b.Presets
         {
             try
             {
-                VfxManager.ShowLockOn(Arena.Party[slot].Address, marker);
+                VfxManager.ShowLockOn(scene.Party[slot].Address, marker);
             }
             catch (Exception error)
             {
@@ -210,7 +209,7 @@ namespace Simulant.Content.U6b.Presets
 
         private void ResolveArrows(int wave, Shot[] shots)
         {
-            Arena.EntityManager.RunMechanic(new MechanicGroup(shots.Select((shot, index) => new AreaMechanic($"第 {wave + 1} 次天箭",
+            scene.Run(new MechanicGroup(shots.Select((shot, index) => new AreaMechanic($"第 {wave + 1} 次天箭",
                 ActionArea.FromAction(shot.Action), shot.Position)
             {
                 Heading = shot.Heading,
@@ -240,7 +239,7 @@ namespace Simulant.Content.U6b.Presets
             Vector2[] actualPositions = null;
             int[] targets = null;
 
-            Arena.EntityManager.RunMechanic(new MechanicGroup(Enumerable.Range(0, 3).Select(index => new AreaMechanic(index < 2 ? "宇宙龙炎近点死刑" : "宇宙龙炎远点分摊",
+            scene.Run(new MechanicGroup(Enumerable.Range(0, 3).Select(index => new AreaMechanic(index < 2 ? "宇宙龙炎近点死刑" : "宇宙龙炎远点分摊",
                 index < 2 ? tankArea : stackArea)
             {
                 RequiredPlayers = index < 2 ? 1 : 6,
@@ -254,8 +253,8 @@ namespace Simulant.Content.U6b.Presets
                 Check = members => index < 2
                     ? (targets[index] < 2 && members.All(member => member.Slot < 2) ? null : "死刑必须由双 T 在近点单独引导。")
                     : (targets[index] >= 2 && members.All(member => member.Slot >= 2) ? null : "分摊必须由非坦克在远点引导，由六名非坦克共同承担。"), // 龙炎在被引导者身上播放，必须提供目标，单播施法者动作不会产生完整特效。
-                Visual = result => PlaceHelper(12 + index, Arena.Omega.Pos, (float)Arena.Omega.Pos.HeadingTo(Arena.Party[targets[index]].Pos))
-                        .ExecuteActionEffect(index < 2 ? ActionId.宇宙龙炎_死刑 : ActionId.宇宙龙炎_分摊, Arena.Party[targets[index]], hitTargets: result.HitActors),
+                Visual = result => PlaceHelper(12 + index, scene.Omega.Pos, (float)scene.Omega.Pos.HeadingTo(scene.Party[targets[index]].Pos))
+                        .ExecuteActionEffect(index < 2 ? ActionId.宇宙龙炎_死刑 : ActionId.宇宙龙炎_分摊, scene.Party[targets[index]], hitTargets: result.HitActors),
             }))
             {
                 Name = "宇宙龙炎",
@@ -293,7 +292,7 @@ namespace Simulant.Content.U6b.Presets
             var area = ActionArea.FromAction(ActionId.波动炮_分散);
             Vector2[] actualPositions = null;
 
-            Arena.EntityManager.RunMechanic(new MechanicGroup(targets.Select((target, index) => new AreaMechanic($"第 {wave + 1} 组 {Roles[target]} 的波动炮",
+            scene.Run(new MechanicGroup(targets.Select((target, index) => new AreaMechanic($"第 {wave + 1} 组 {Roles[target]} 的波动炮",
                 area, Center)
             {
                 HeadingAtResolve = snapshot =>
@@ -304,7 +303,7 @@ namespace Simulant.Content.U6b.Presets
                 RequiredPlayers = 1,
                 FailureSeverity = MechanicFailureSeverity.Warning,
                 Visual = result => PlaceHelper(12 + index, Center,
-                    (float)Center.HeadingTo(Arena.Party[target].Pos)).Execute(ActionId.波动炮_分散, result.HitActors),
+                    (float)Center.HeadingTo(scene.Party[target].Pos)).Execute(ActionId.波动炮_分散, result.HitActors),
             }))
             {
                 Name = $"第 {wave + 1} 组波动炮",
@@ -336,7 +335,7 @@ namespace Simulant.Content.U6b.Presets
             Vector2[] actualPositions = null;
             int[] front = null;
 
-            Arena.EntityManager.RunMechanic(new AreaMechanic("波动炮八人分摊", area, Center)
+            scene.Run(new AreaMechanic("波动炮八人分摊", area, Center)
             {
                 RequiredPlayers = 8,
                 FailureSeverity = MechanicFailureSeverity.Warning,
@@ -350,8 +349,8 @@ namespace Simulant.Content.U6b.Presets
                 Check = members => front.All(slot => slot < 2) ? null : "双 T 必须站在分摊队列最前方挡枪。",
                 Visual = result =>
                 {
-                    Arena.Omega.FaceNetwork((float)Center.HeadingTo(Arena.Party[_chargeTarget].Pos));
-                    Arena.Omega.ExecuteActionEffect(ActionId.波动炮_分摊, Arena.Party[_chargeTarget], hitTargets: result.HitActors);
+                    scene.Omega.FaceNetwork((float)Center.HeadingTo(scene.Party[_chargeTarget].Pos));
+                    scene.Omega.ExecuteActionEffect(ActionId.波动炮_分摊, scene.Party[_chargeTarget], hitTargets: result.HitActors);
                 },
                 Failed = result => Report(result.DescribeFailure("波动炮八人分摊", Enumerable.Range(0, 8), _chargeTarget)
                     .WithDetail("最前两人：" + string.Join(" ", front.Select(slot => Roles[slot])))

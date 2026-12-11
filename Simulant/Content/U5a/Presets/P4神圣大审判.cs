@@ -15,9 +15,9 @@ using System.Numerics;
 namespace Simulant.Content.U5a.Presets
 {
     [PhaseSelectionOrder(4)]
-    internal sealed class P4神圣大审判 : SimPresetBase
+    internal sealed class P4神圣大审判 : SimPresetBase<Scene>
     {
-        internal override SimScene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
+        protected override Scene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
 
         public override int TerritoryId => 887;
         public override string Name => "P4 神圣大审判";
@@ -72,7 +72,7 @@ namespace Simulant.Content.U5a.Presets
 
         protected override void BuildTimeline(SimTimeline timeline)
         {
-            timeline.At(0, () => ((Scene)CurrentScene).PrepareAlexander(PrepareFlareCasters), "生成完美亚历山大");
+            timeline.At(0, () => scene.PrepareAlexander(PrepareFlareCasters), "生成完美亚历山大");
         }
 
         private void PrepareFlareCasters(SimActor boss)
@@ -92,7 +92,7 @@ namespace Simulant.Content.U5a.Presets
                 {
                     var group = Layout[row][column];
 
-                    CurrentScene.Dummy(new Vector3(84 + 8 * column, 84 + 8 * row, 0), 0, actor =>
+                    scene.Dummy(new Vector3(84 + 8 * column, 84 + 8 * row, 0), 0, actor =>
                     {
                         groups[group].Add(actor);
                         actorReady();
@@ -103,9 +103,9 @@ namespace Simulant.Content.U5a.Presets
 
         private void BeginJudgment(SimActor boss, Dictionary<char, List<SimActor>> groups)
         {
-            CurrentScene.PrepareSoloParty();
-            var myself = CurrentScene.Party[0];
-            CurrentScene.EntityManager.SetPartyEnmity(boss, 100);
+            scene.PrepareSoloParty();
+            var myself = scene.Party[0];
+            scene.EntityManager.SetPartyEnmity(boss, 100);
             var order = Orders[(int)FlareOrder];
             var mechanic = new SimTimeline();
             mechanic.At(0, () => boss.Cast(ActionId.神圣大审判_读条), "神圣大审判读条");
@@ -138,7 +138,7 @@ namespace Simulant.Content.U5a.Presets
             }, "神圣大审判结果");
 
             // 保留最后的技能动画，手动取消仍由会话统一回收实体、预兆和标点。
-            mechanic.At(24, () => CurrentScene.EntityManager.Clear(), "回收神圣大审判实体");
+            mechanic.At(24, () => scene.EntityManager.Clear(), "回收神圣大审判实体");
             Scheduler.ScheduleAfter(3, () => Play(mechanic), "实体就绪后开始神圣大审判");
         }
 
@@ -147,7 +147,7 @@ namespace Simulant.Content.U5a.Presets
             var area = ActionArea.FromAction(ActionId.神圣大审判_结算);
 
             // 同一快照判定整组圆形；先播放全部爆炸，再汇总一次提示，避免重叠圆重复报错。
-            CurrentScene.EntityManager.RunMechanic(new MechanicGroup(casters.Select(actor => new AreaMechanic(name, area, actor.Pos)
+            scene.Run(new MechanicGroup(casters.Select(actor => new AreaMechanic(name, area, actor.Pos)
             {
                 MaxPlayers = 0,
                 FailureSeverity = MechanicFailureSeverity.Warning,

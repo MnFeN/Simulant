@@ -20,9 +20,9 @@ namespace Simulant.Content.U7a.Abilities
             actor.ActorMove(new Vector3(destination, 0), heading, 90);
         }
 
-        internal static void Kick(U7aPreset fight, SimActor actor, ActionId action, ActionArea area)
+        internal static void Kick(U7aPreset preset, SimActor actor, ActionId action, ActionArea area)
         {
-            fight.Run(fight.HitArea(action == ActionId.阔斧回旋踢 ? "斧踢" : "镰踢月环", area, actor.Pos, actor.Heading, result =>
+            preset.scene.Run(preset.HitArea(action == ActionId.阔斧回旋踢 ? "斧踢" : "镰踢月环", area, actor.Pos, actor.Heading, result =>
                 actor.ExecuteActionEffect(action, actor, result.Heading, result.HitActors, 8, 2.1f), Array.Empty<int>()));
         }
     }

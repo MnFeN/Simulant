@@ -16,11 +16,9 @@ using static Simulant.Utils.Maths;
 namespace Simulant.Content.U7b.Presets
 {
     /// <summary>为凯夫卡 P5练习准备小队和首领，在实体就绪后启动本段时间轴并处理结算反馈。</summary>
-    internal abstract class U7bPreset : SimPresetBase
+    internal abstract class U7bPreset : SimPresetBase<Scene>
     {
-        internal uint DirectorId => _host.ZoneService.ContentDirectorId;
-        internal Scene Arena => (Scene)CurrentScene;
-        internal override SimScene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
+        protected override Scene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
 
         public override int TerritoryId => 1363;
         public override string Author => "阿洛";
@@ -34,12 +32,11 @@ namespace Simulant.Content.U7b.Presets
         internal static readonly Vector2 Center = new Vector2(100, 100);
         protected static readonly int[] AllSlots = Enumerable.Range(0, 8).ToArray();
         private int SelectedSlot => (int)PlayerSlot - 1;
+        private readonly int _helperCount;
         private bool _failed;
 
         [SimOption] public Role8 PlayerSlot { get; set; }
 
-        internal SimActor Boss => Arena.Kefka;
-        internal SimActor[] Helpers { get; }
         protected double Origin { get; private set; }
         internal virtual bool Solo => false;
         protected virtual int InitialMainTank => 0;
@@ -49,7 +46,7 @@ namespace Simulant.Content.U7b.Presets
 
         protected U7bPreset(int helperCount)
         {
-            Helpers = new SimActor[helperCount];
+            _helperCount = helperCount;
         }
 
         protected sealed override void BuildTimeline(SimTimeline timeline)
@@ -58,32 +55,32 @@ namespace Simulant.Content.U7b.Presets
             {
                 if (Solo)
                 {
-                    CurrentScene.PrepareSoloParty();
+                    scene.PrepareSoloParty();
                     PrepareActors();
                 }
                 else
-                    Arena.GeneratePartyMembers((int)PlayerSlot, PrepareActors);
+                    scene.GeneratePartyMembers((int)PlayerSlot, PrepareActors);
             }, "准备绝妖星 P5 小队");
         }
 
         private void PrepareActors()
         {
-            var ready = SimScene.WhenAllActorsReady(Helpers.Length + 1, () =>
+            var ready = SimScene.WhenAllActorsReady(_helperCount + 1, () =>
                 Scheduler.ScheduleAfter(2, BeginExercise, "凯夫卡与演出实体就绪"));
-            Arena.PrepareKefka(ready);
-            Arena.SpawnHelpers(Helpers, new Vector3(Center, 0), ready, Scene.BossNameId);
+            scene.PrepareKefka(ready);
+            scene.SpawnHelpers(_helperCount, new Vector3(Center, 0), ready, Scene.BossNameId);
         }
 
         private void BeginExercise()
         {
-            Arena.StartKefkaCombat(InitialMainTank);
+            scene.StartKefkaCombat(InitialMainTank);
 
             if (!Solo)
             {
                 foreach (var slot in AllSlots)
                 {
-                    Arena.Party[slot].Pos = Spot(InitialPartyPosition(slot), 0.22f).Sample(Random);
-                    Arena.Party[slot].Heading = (float)Arena.Party[slot].Pos.HeadingTo(Center);
+                    scene.Party[slot].Pos = Spot(InitialPartyPosition(slot), 0.22f).Sample(Random);
+                    scene.Party[slot].Heading = (float)scene.Party[slot].Pos.HeadingTo(Center);
                 }
             }
 
@@ -99,7 +96,7 @@ namespace Simulant.Content.U7b.Presets
             timeline.At(at, () =>
             {
                 if (!_failed)
-                    VfxManager.ShowLockOn(Arena.Party[LocalSlot].Address, "m0489trg_a0c");
+                    VfxManager.ShowLockOn(scene.Party[LocalSlot].Address, "m0489trg_a0c");
                 _host.LogSim($"［绝妖星］{_preset.Name}练习完成。");
             }, "完成练习");
             timeline.At(at + 3, FinishTimeline, "回收绝妖星 P5 模拟实体与场地");
@@ -108,7 +105,7 @@ namespace Simulant.Content.U7b.Presets
         internal void Move(int slot, Vector2 position, double arrive, double hold, float tolerance = 0.24f, bool urgent = false)
         {
             if (!Solo && slot != SelectedSlot)
-                Arena.Party[slot].MoveForMechanic(Spot(position, tolerance), Origin + arrive, Origin + hold, urgent);
+                scene.Party[slot].MoveForMechanic(Spot(position, tolerance), Origin + arrive, Origin + hold, urgent);
         }
 
         internal void MoveParty(Vector2 position, double arrive, double hold, float tolerance = 0.24f, bool urgent = false)
@@ -118,26 +115,6 @@ namespace Simulant.Content.U7b.Presets
         }
 
         private static SimPosition Spot(Vector2 center, float radius) => SimPosition.Ellipse(center, radius);
-
-        internal SimActor Helper(int index, Vector2 position, float heading = 0)
-        {
-            var helper = Helpers[index];
-            helper.ActorSetPos(new Vector3(position, 0), heading);
-            return helper;
-        }
-
-        internal void CastBoss(ActionId action, float seconds)
-            => Boss.Cast(action, target: Boss, castTime: seconds, executeOnFinish: false, omenHeading: Boss.Heading);
-
-        internal void BossEffect(ActionId action, IEnumerable<SimActor> targets = null)
-            => Boss.ExecuteActionEffect(action, Boss, hitTargets: targets, packetTargetCapacity: targets == null ? 1 : 8);
-
-        internal void CastAt(int helper, ActionId action, Vector2 position, float heading, float seconds, Vector2? omenPosition = null)
-        {
-            var actor = Helper(helper, position, heading);
-            actor.Cast(action, target: actor, omenPosition: new Vector3(omenPosition ?? position, 0), omenHeading: heading,
-                castTime: seconds, executeOnFinish: false);
-        }
 
         internal AreaMechanic Ground(string name, ActionId action, int helper, Vector2 position, float heading = 0,
             ActionArea? area = null, MechanicFailureSeverity severity = MechanicFailureSeverity.Fatal, Vector2? casterPosition = null)
@@ -149,7 +126,7 @@ namespace Simulant.Content.U7b.Presets
                 FailureSeverity = severity,
                 Visual = result =>
                 {
-                    var actor = Helper(helper, casterPosition ?? position, heading);
+                    var actor = scene.PlaceHelper(helper, casterPosition ?? position, heading);
                     actor.ExecuteActionEffect(action, actor, heading, result.HitActors, 8);
                 },
                 Failed = result => Report(result.DescribeFailure(name, Array.Empty<int>())
@@ -169,16 +146,13 @@ namespace Simulant.Content.U7b.Presets
                 Visual = result =>
                 {
                     var caster = action == ActionId.混沌涡旋_分散 || action == ActionId.遗弃末狱
-                        ? Helpers[helper] : Helper(helper, Center, Boss.Heading);
-                    caster.ExecuteActionEffect(action, Arena.Party[target], hitTargets: result.HitActors, packetTargetCapacity: 8);
+                        ? scene.Helpers[helper] : scene.PlaceHelper(helper, Center, scene.Kefka.Heading);
+                    caster.ExecuteActionEffect(action, scene.Party[target], hitTargets: result.HitActors, packetTargetCapacity: 8);
                     after?.Invoke(result);
                 },
                 Failed = result => Report(result.DescribeFailure(name, expected, target), result)
             };
         }
-
-        internal void Resolve(IEnumerable<SimMechanic> mechanics)
-            => Arena.EntityManager.RunMechanic(new MechanicGroup(mechanics) { Name = "绝妖星 P5" });
 
         internal void Report(MechanicError error, MechanicResult result = null)
         {
@@ -188,8 +162,8 @@ namespace Simulant.Content.U7b.Presets
             GameChat.SendEcho(message, playSound: true);
             foreach (var slot in error.Offenders)
             {
-                if (Arena.Party[slot].IsActive)
-                    VfxManager.ShowLockOn(Arena.Party[slot].Address, "m0489trg_b0c");
+                if (scene.Party[slot].IsActive)
+                    VfxManager.ShowLockOn(scene.Party[slot].Address, "m0489trg_b0c");
             }
             if (result != null)
                 result.FailureReported = true;

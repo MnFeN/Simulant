@@ -57,10 +57,11 @@ namespace Simulant.Content.U7b.Presets
         private static readonly int[] EdenDirs16 = { 0, 14, 4, 8, 6, 10, 2, 12 };
         private static readonly int[] OmegaDirs16 = { 1, 15, 5, 11, 7, 9, 3, 13 };
 
-        internal static SimTimeline BuildRound(U7bPreset fight, double offset, OrchestraSpread spread, int opener)
+        internal static SimTimeline BuildRound(U7bPreset preset, double offset, OrchestraSpread spread, int opener)
         {
+            var scene = preset.scene;
             var timeline = new SimTimeline();
-            var firstHoly = AllSlots.Skip(2).OrderBy(_ => fight.Random.Next()).Take(3).ToArray();
+            var firstHoly = AllSlots.Skip(2).OrderBy(_ => preset.Random.Next()).Take(3).ToArray();
             var secondHoly = AllSlots.Skip(2).Except(firstHoly).ToArray();
             var flare = opener;
             var holy = 1 - opener;
@@ -70,25 +71,25 @@ namespace Simulant.Content.U7b.Presets
             var crowd = Center - tankSide * 12.0f;
             timeline.At(0, () =>
             {
-                fight.CastBoss(ActionId.癫狂交响曲_读条, 4.7f);
-                fight.Arena.PlayKefkaVoice(19496, 8206501);
+                scene.CastKefka(ActionId.癫狂交响曲_读条, 4.7f);
+                scene.PlayKefkaVoice(19496, 8206501);
                 for (var slot = 0; slot < 8; slot++)
-                    fight.Move(slot, Position(spread, slot), offset + 5.55, offset + 5.95);
+                    preset.Move(slot, Position(spread, slot), offset + 5.55, offset + 5.95);
             }, "癫狂交响曲读条与八方分散");
-            timeline.At(4.99, () => fight.BossEffect(ActionId.癫狂交响曲_读条), "癫狂交响曲起手");
+            timeline.At(4.99, () => scene.PlayKefkaEffect(ActionId.癫狂交响曲_读条), "癫狂交响曲起手");
             timeline.At(5.89, () =>
             {
-                var enmity = fight.Arena.EntityManager.GetPartyEnmityOrder(fight.Boss);
+                var enmity = scene.Kefka.GetPartyEnmityOrder();
                 if (enmity.Length >= 2)
                 {
-                    flare = fight.Arena.Party.IndexOf(enmity[0]);
-                    holy = fight.Arena.Party.IndexOf(enmity[1]);
+                    flare = scene.Party.IndexOf(enmity[0]);
+                    holy = scene.Party.IndexOf(enmity[1]);
                 }
-                var snapshot = PartySnapshot.Capture(fight.Arena.Party);
-                fight.Resolve(new[] { flare, holy }.Concat(firstHoly).Select((slot, index) =>
-                    fight.Targeted(snapshot, slot < 2 ? "癫狂交响曲／核爆点名" : "癫狂交响曲／第一轮神圣",
+                var snapshot = PartySnapshot.Capture(scene.Party);
+                scene.Resolve(new[] { flare, holy }.Concat(firstHoly).Select((slot, index) =>
+                    preset.Targeted(snapshot, slot < 2 ? "癫狂交响曲／核爆点名" : "癫狂交响曲／第一轮神圣",
                         slot == flare || slot == holy ? ActionId.核爆 : ActionId.神圣, index, slot, new[] { slot },
-                        after: result => ApplyMagicVulnerability(result, fight.Helpers[index], slot == flare || slot == holy ? 2.5f : 12f))));
+                        after: result => ApplyMagicVulnerability(result, scene.Helpers[index], slot == flare || slot == holy ? 2.5f : 12f))));
             }, "核爆与三人神圣分散结算");
             timeline.At(6.04, () =>
             {
@@ -96,72 +97,72 @@ namespace Simulant.Content.U7b.Presets
                 {
                     // 相邻引导者相差 45 度，两人的取样区都必须避开对方半径 5 米的神圣。
                     var point = slot < 2 ? tankStack : Center + SpreadOffset(spread, slot, firstHoly.Contains(slot) ? 14.5 : 7.5);
-                    fight.Move(slot, point, offset + 8.88, offset + 9.12, urgent: true);
+                    preset.Move(slot, point, offset + 8.88, offset + 9.12, urgent: true);
                 }
             }, "双坦集合，首轮神圣后退，另一组三人引导");
             timeline.At(6.49, () =>
             {
-                fight.Arena.Party[flare].SetStatus(StatusId.顺手加个核爆, 6, 0, fight.Boss);
-                fight.Arena.Party[holy].SetStatus(StatusId.顺手加个神圣, 6, 0, fight.Boss);
+                scene.Party[flare].SetStatus(StatusId.顺手加个核爆, 6, 0, scene.Kefka);
+                scene.Party[holy].SetStatus(StatusId.顺手加个神圣, 6, 0, scene.Kefka);
             }, "施加顺手加个核爆与神圣");
-            timeline.At(8.16, () => fight.BossEffect(ActionId.癫狂交响曲_起手), "癫狂交响曲追加演出");
+            timeline.At(8.16, () => scene.PlayKefkaEffect(ActionId.癫狂交响曲_起手), "癫狂交响曲追加演出");
             timeline.At(9.06, () =>
             {
-                var snapshot = PartySnapshot.Capture(fight.Arena.Party);
-                var closest = snapshot.Nearest(fight.Boss.Pos, 3).Select(member => member.Slot).ToArray();
+                var snapshot = PartySnapshot.Capture(scene.Party);
+                var closest = snapshot.Nearest(scene.Kefka.Pos, 3).Select(member => member.Slot).ToArray();
                 var mechanics = new List<SimMechanic>
                 {
-                    fight.Targeted(snapshot, "癫狂交响曲／混沌核爆", ActionId.混沌核爆_分摊, 3, flare, 魔击.Tanks)
+                    preset.Targeted(snapshot, "癫狂交响曲／混沌核爆", ActionId.混沌核爆_分摊, 3, flare, 魔击.Tanks)
                 };
                 mechanics.AddRange(closest.Select((slot, index) =>
-                    fight.Targeted(snapshot, "癫狂交响曲／第二轮神圣", ActionId.神圣, index, slot, new[] { slot },
-                        after: result => ApplyMagicVulnerability(result, fight.Helpers[index], 12))));
-                fight.Resolve(mechanics);
+                    preset.Targeted(snapshot, "癫狂交响曲／第二轮神圣", ActionId.神圣, index, slot, new[] { slot },
+                        after: result => ApplyMagicVulnerability(result, scene.Helpers[index], 12))));
+                scene.Resolve(mechanics);
                 if (!closest.OrderBy(slot => slot).SequenceEqual(secondHoly.OrderBy(slot => slot)))
                 {
                     var error = MechanicError.Fixed("癫狂交响曲／第二轮神圣引导", secondHoly, closest,
                         "实际目标是离凯夫卡最近的三人，首轮吃过神圣的队员应后退。");
-                    fight.Report(error);
+                    preset.Report(error);
                     throw new SimMechanicFailedException("癫狂交响曲／第二轮神圣引导", null, true);
                 }
             }, "混沌核爆与最近三人神圣结算");
             timeline.At(9.15, () =>
             {
                 // 神圣坦接一仇并开无敌单吃神圣，核爆坦独自去场边。
-                if (holy != fight.LocalSlot)
-                    fight.Arena.EntityManager.UsePartyEnmityAction(fight.Arena.Party[holy], provoke: true, target: fight.Boss);
-                fight.Move(flare, edge, offset + 12.20, offset + 12.7, urgent: true);
-                fight.Move(holy, tankStack - tankSide * 3.5f, offset + 12.20, offset + 12.7, urgent: true);
+                if (holy != preset.LocalSlot)
+                    scene.EntityManager.UsePartyEnmityAction(scene.Party[holy], provoke: true, target: scene.Kefka);
+                preset.Move(flare, edge, offset + 12.20, offset + 12.7, urgent: true);
+                preset.Move(holy, tankStack - tankSide * 3.5f, offset + 12.20, offset + 12.7, urgent: true);
                 for (var slot = 2; slot < 8; slot++)
-                    fight.Move(slot, crowd, offset + 12.20, offset + 12.7, 0.4f, urgent: true);
+                    preset.Move(slot, crowd, offset + 12.20, offset + 12.7, 0.4f, urgent: true);
             }, "核爆坦去场边，神圣坦接仇恨，大团远离核爆");
             timeline.At(11.25, () =>
             {
-                if (holy != fight.LocalSlot)
-                    fight.Arena.EntityManager.UseInvulnerability(fight.Arena.Party[holy]);
+                if (holy != preset.LocalSlot)
+                    scene.EntityManager.UseInvulnerability(scene.Party[holy]);
             }, "模拟神圣坦开无敌");
             timeline.At(12.56, () =>
             {
-                var snapshot = PartySnapshot.Capture(fight.Arena.Party);
-                var protectedTank = fight.Arena.Party[holy].JudgementInvulnerable;
+                var snapshot = PartySnapshot.Capture(scene.Party);
+                var protectedTank = scene.Party[holy].JudgementInvulnerable;
                 var flareExpected = protectedTank && snapshot.InArea(ActionArea.FromAction(ActionId.核爆扩散),
                     snapshot.Get(flare).Position).Any(member => member.Slot == holy) ? new[] { flare, holy } : new[] { flare };
                 var holyExpected = protectedTank ? new[] { holy } : firstHoly.Concat(new[] { holy }).ToArray();
-                fight.Resolve(new[]
+                scene.Resolve(new[]
                 {
-                    fight.Targeted(snapshot, "癫狂交响曲／核爆扩散", ActionId.核爆扩散, 0, flare, flareExpected),
-                    fight.Targeted(snapshot, "癫狂交响曲／混沌神圣", ActionId.混沌神圣_分摊, 1, holy, holyExpected)
+                    preset.Targeted(snapshot, "癫狂交响曲／核爆扩散", ActionId.核爆扩散, 0, flare, flareExpected),
+                    preset.Targeted(snapshot, "癫狂交响曲／混沌神圣", ActionId.混沌神圣_分摊, 1, holy, holyExpected)
                 });
-                fight.Arena.Party[flare].RemoveStatus(StatusId.顺手加个核爆);
-                fight.Arena.Party[holy].RemoveStatus(StatusId.顺手加个神圣);
+                scene.Party[flare].RemoveStatus(StatusId.顺手加个核爆);
+                scene.Party[holy].RemoveStatus(StatusId.顺手加个神圣);
 
-                var top = fight.Arena.EntityManager.GetPartyEnmityOrder(fight.Boss).FirstOrDefault();
-                if (top != fight.Arena.Party[holy])
+                var top = scene.Kefka.GetPartyEnmityOrder().FirstOrDefault();
+                if (top != scene.Party[holy])
                 {
-                    var actual = fight.Arena.Party.IndexOf(top);
+                    var actual = scene.Party.IndexOf(top);
                     var error = MechanicError.Bait("癫狂交响曲／交换一仇", new[] { holy }, actual < 0 ? Array.Empty<int>() : new[] { actual },
                         holy, actual < 0 ? (int?)null : actual, reason: "神圣坦应在核爆扩散前接走一仇。");
-                    fight.Report(error);
+                    preset.Report(error);
                     throw new SimMechanicFailedException("癫狂交响曲／交换一仇", null, true);
                 }
             }, "核爆扩散、神圣分摊与一仇检查");

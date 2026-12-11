@@ -24,7 +24,7 @@ namespace Simulant.Content.U7a.Presets
 
         public override PhaseData Phase => Scene.P2;
         protected override void PrepareBosses(Action<SimActor> ready)
-            => Eden.PrepareIceMaiden(Center, 0, lightForm: false, ready: ready);
+            => scene.PrepareIceMaiden(Center, 0, lightForm: false, ready: ready);
 
         public override string Name => "P2-1 钻石星尘";
         public override string Author => "阿洛";
@@ -53,11 +53,11 @@ namespace Simulant.Content.U7a.Presets
         {
             BeforeOpening(SouthernJumpAt, () =>
             {
-                Shiva.ActorControl(ActorControlCategory.SetModelState, 4);
-                Eden.SetTankTarget(Shiva);
+                scene.Shiva.ActorControl(ActorControlCategory.SetModelState, 4);
+                scene.SetTankTarget(scene.Shiva);
             }, "冰巫女仇恨及初始形态");
-            BeforeOpening(SouthernJumpAt, () => ShivaActions.StartJump(Shiva, SouthernLanding, 0), "冰巫女跳向南侧");
-            BeforeOpening(-0.567, () => ShivaActions.FinishJump(Shiva, SouthernLanding, 0), "冰巫女在南侧落地");
+            BeforeOpening(SouthernJumpAt, () => ShivaActions.StartJump(scene.Shiva, SouthernLanding, 0), "冰巫女跳向南侧");
+            BeforeOpening(-0.567, () => ShivaActions.FinishJump(scene.Shiva, SouthernLanding, 0), "冰巫女在南侧落地");
             BeforeOpening(-0.455, () => AttackTopEnmity(ActionId.AA_P2), "冰巫女普攻");
         }
 
@@ -235,7 +235,7 @@ namespace Simulant.Content.U7a.Presets
         private static Vector2 SouthernLanding => Center + new Vector2(0, 5);
 
         protected override void PrepareAdditionalActors(Action ready)
-            => Eden.EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec
+            => scene.EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec
             {
                 BNpcBaseId = 17824,
                 BNpcNameId = 13554,
@@ -275,23 +275,23 @@ namespace Simulant.Content.U7a.Presets
                 timeline.At(time, () => AttackTopEnmity(ActionId.AA_P2), "冰巫女普攻");
             timeline.At(0, () =>
             {
-                Shiva.ActorMove(Shiva.Pos3D, πf, 90);
-                CastFrom(Shiva, ActionId.镜中显影, 2.7f, πf);
+                scene.Shiva.ActorMove(scene.Shiva.Pos3D, πf, 90);
+                CastFrom(scene.Shiva, ActionId.镜中显影, 2.7f, πf);
             }, "本体转向场中，镜中显影读条");
-            timeline.At(2.923, () => Shiva.ExecuteActionEffect(ActionId.镜中显影, Shiva, null, null, 1, 2.1f), "镜中显影结算");
-            timeline.At(5.020, () => Map(0, 2, 1), "镜中显影场地变化");
+            timeline.At(2.923, () => scene.Shiva.ExecuteActionEffect(ActionId.镜中显影, scene.Shiva, null, null, 1, 2.1f), "镜中显影结算");
+            timeline.At(5.020, () => scene.PlayMapEffect(0, 2, 1), "镜中显影场地变化");
             timeline.At(5.091, () =>
             {
-                CastFrom(Shiva, ActionId.钻石星尘, 4.7f);
-                Voice(Shiva, 8205523);
+                CastFrom(scene.Shiva, ActionId.钻石星尘, 4.7f);
+                Voice(scene.Shiva, 8205523);
             }, "钻石星尘读条及语音");
             timeline.At(6.061, () =>
             {
                 Play(_reflection, 4566);
-                Eden.EntityManager.SetEnemyListVisibility(_reflection, true);
+                scene.EntityManager.SetEnemyListVisibility(_reflection, true);
             }, "巫女的镜像显现");
-            timeline.At(9.111, () => Map(0, 8, 4), "镜中显影场效结束");
-            timeline.At(10.079, () => Shiva.ExecuteActionEffect(ActionId.钻石星尘, Shiva, null, Eden.Party, 8, 2.6f), "钻石星尘全屏伤害");
+            timeline.At(9.111, () => scene.PlayMapEffect(0, 8, 4), "镜中显影场效结束");
+            timeline.At(10.079, () => scene.Shiva.ExecuteActionEffect(ActionId.钻石星尘, scene.Shiva, null, scene.Party, 8, 2.6f), "钻石星尘全屏伤害");
         }
 
         private void AddKickAndIceMarkers(SimTimeline timeline)
@@ -307,16 +307,16 @@ namespace Simulant.Content.U7a.Presets
             {
                 _reflection.ActorMove(_reflection.Pos3D, πf, 90);
                 CastFrom(_reflection, kick, 5.7f, πf);
-                Eden.Yell(_reflection, Axe ? 8205519u : 8205520u, 13554, Axe ? (ushort)18187 : (ushort)18188);
+                scene.Yell(_reflection, Axe ? 8205519u : 8205520u, 13554, Axe ? (ushort)18187 : (ushort)18188);
             }, "分身斧踢或镰踢读条与喊话");
             timeline.At(13.165, () =>
             {
-                Shiva.SetTargetable(false);
+                scene.Shiva.SetTargetable(false);
                 foreach (var slot in Marked)
                     Icon(slot, 345);
                 MoveAll(slot => KickArea(Center, slot), 18.35, 19.78);
             }, "本体不可选中，分配冰石头标和扇形站位");
-            timeline.At(13.247, () => Play(Shiva, 4581), "本体隐去");
+            timeline.At(13.247, () => Play(scene.Shiva, 4581), "本体隐去");
             timeline.At(14.018, () => _reflection.ActorControl(ActorControlCategory.SetModelAttributes, 249), "回旋踢模型属性");
             timeline.At(18.947, () =>
             {
@@ -326,7 +326,7 @@ namespace Simulant.Content.U7a.Presets
             }, "斧踢或镰踢结算与冰石外放");
             timeline.At(19.751, () =>
             {
-                Run(光之海啸.Cones(this, PartySnapshot.Capture(Eden.Party), Center, ConeHelper, Unmarked));
+                scene.Run(光之海啸.Cones(this, PartySnapshot.Capture(scene.Party), Center, ConeHelper, Unmarked));
                 foreach (var slot in Unmarked)
                     Move(slot, IceMarkerArea(Center, slot),
                         21.52, 21.72, urgent: true);
@@ -344,10 +344,10 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(23.138, () => _reflection.ActorSetPos(new Vector3(ReflectionPoint, 0), ReflectionHeading), "镜像跳跃落地");
             timeline.At(23.361, () =>
             {
-                Shiva.ActorSetPos(new Vector3(Center, 0), 0);
+                scene.Shiva.ActorSetPos(new Vector3(Center, 0), 0);
                 CastFlowers();
             }, "本体回到场中，四组冰针开始读条");
-            timeline.At(23.447, () => Play(Shiva, 7747), "本体在中央显现");
+            timeline.At(23.447, () => Play(scene.Shiva, 7747), "本体在中央显现");
             timeline.At(23.768, () => CastFrom(_reflection, ActionId.罪神圣_读条, 4.7f, ReflectionHeading), "罪神圣读条");
             timeline.At(25.582, HeavenlyStrike, "天降一击结算");
             timeline.At(28.387, ResolveFlowers, "四个冰花的圆形和双十字结算");
@@ -356,11 +356,11 @@ namespace Simulant.Content.U7a.Presets
         private void AddStackTrail(SimTimeline timeline)
         {
             timeline.At(28.43, () => MoveToStack(0), "冰花结算后开始第一轮分摊走位");
-            timeline.At(28.704, () => Play(Shiva, 4581), "本体再次隐去");
+            timeline.At(28.704, () => Play(scene.Shiva, 4581), "本体再次隐去");
             timeline.At(28.758, () => _reflection.ExecuteActionEffect(ActionId.罪神圣_读条, _reflection, ReflectionHeading, null, 1, 3.1f),
                 "罪神圣读条结算");
-            timeline.At(30.761, () => Shiva.ActorSetPos(new Vector3(GazePoint, 0), GazeHeading), "本体移至场边");
-            timeline.At(30.847, () => Play(Shiva, 7747), "本体在场边重新出现");
+            timeline.At(30.761, () => scene.Shiva.ActorSetPos(new Vector3(GazePoint, 0), GazeHeading), "本体移至场边");
+            timeline.At(30.847, () => Play(scene.Shiva, 7747), "本体在场边重新出现");
             for (var i = 0; i < StackRounds; i++)
             {
                 var wave = i;
@@ -383,7 +383,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(IceFloorAt, () =>
             {
                 _reflection.ActorControl(ActorControlCategory.SetModelAttributes, 240);
-                Map(23, 32, 16);
+                scene.PlayMapEffect(23, 32, 16);
             }, "场地结冰");
             timeline.At(38.282, () =>
             {
@@ -403,27 +403,27 @@ namespace Simulant.Content.U7a.Presets
                 {
                     var dir8 = IcicleDirections[i];
                     var center = Center + PolarDir8(16, dir8);
-                    CastFrom(Helper(i, center, (float)(dir8 + 4).Dir8ToRad()), ActionId.冰柱冲击, 8.7f, ground: center);
+                    CastFrom(scene.PlaceHelper(i, center, (float)(dir8 + 4).Dir8ToRad()), ActionId.冰柱冲击, 8.7f, ground: center);
                 }
             }, "冰柱冲击预兆");
-            timeline.At(hitAt, () => Run(Enumerable.Range(first, count).Select(index =>
+            timeline.At(hitAt, () => scene.Run(Enumerable.Range(first, count).Select(index =>
             {
                 var position = Center + PolarDir8(16, IcicleDirections[index]);
                 return HitArea("冰柱冲击", ActionArea.Circle(10), position, 0, result =>
-                    GroundEffect(index, ActionId.冰柱冲击, position, result.HitActors), Array.Empty<int>());
+                    scene.GroundEffect(index, ActionId.冰柱冲击, position, result.HitActors), Array.Empty<int>());
             })), "冰柱冲击结算");
         }
 
         private void ResolveIceMarkers()
         {
-            var snapshot = PartySnapshot.Capture(Eden.Party);
-            Run(Marked.Select((slot, i) =>
+            var snapshot = PartySnapshot.Capture(scene.Party);
+            scene.Run(Marked.Select((slot, i) =>
             {
                 var position = _flowers[i] = snapshot.Get(slot).Position;
                 var mechanic = HitArea("冰石分散", FlowerCircle, position, 0, result =>
                 {
-                    GroundEffect(ConeHelper + i, ActionId.冰石, position, result.HitActors);
-                    RefreshStatus(result, StatusId.魔法受伤加重, 1.956f, Helpers[ConeHelper + i]);
+                    scene.GroundEffect(ConeHelper + i, ActionId.冰石, position, result.HitActors);
+                    RefreshStatus(result, StatusId.魔法受伤加重, 1.956f, scene.Helpers[ConeHelper + i]);
                 }, new[] { slot });
                 mechanic.LockedSnapshot = snapshot;
                 return (SimMechanic)mechanic;
@@ -436,16 +436,16 @@ namespace Simulant.Content.U7a.Presets
             {
                 var index = FlowerHelper + 3 * i;
                 for (var shape = 0; shape < 3; shape++)
-                    CastFrom(Helper(index + shape, _flowers[i], shape == 2 ? -πf / 4 : 0),
+                    CastFrom(scene.PlaceHelper(index + shape, _flowers[i], shape == 2 ? -πf / 4 : 0),
                         shape == 0 ? ActionId.冰针_圆形 : ActionId.冰针_十字, 4.7f);
             }
         }
 
         private void ResolveFlowers()
         {
-            Run(Enumerable.Range(0, 12).Select(i =>
+            scene.Run(Enumerable.Range(0, 12).Select(i =>
             {
-                var helper = Helpers[FlowerHelper + i];
+                var helper = scene.Helpers[FlowerHelper + i];
                 var heading = i % 3 == 2 ? -πf / 4 : 0;
                 var position = _flowers[i / 3];
                 var circle = i % 3 == 0;
@@ -457,9 +457,9 @@ namespace Simulant.Content.U7a.Presets
 
         private void HeavenlyStrike()
         {
-            Shiva.ExecuteActionEffect(ActionId.天降一击, Shiva, 0, Eden.Party, 8, 3.1f);
+            scene.Shiva.ExecuteActionEffect(ActionId.天降一击, scene.Shiva, 0, scene.Party, 8, 3.1f);
             // 效果项 0x1F 指向 Knockback 156；本机在结算包后约 0.79 秒开始位移。
-            SimKnockback.Resolve(Scheduler, Eden.Party, KnockbackEffect.RadialFromRow(Center, HeavenlyStrikeKnockback),
+            SimKnockback.Resolve(Scheduler, scene.Party, KnockbackEffect.RadialFromRow(Center, HeavenlyStrikeKnockback),
                 movementAt: Origin + KnockbackStartsAt,
                 // 强制移动开始后排队，队友实际落地就能向场边躲冰花。
                 afterMovement: () => MoveAll(slot => FlowerDodgeArea(Center, slot % 2), 28.24, 28.42, urgent: true),
@@ -472,15 +472,15 @@ namespace Simulant.Content.U7a.Presets
 
         private void ResolveStack(int wave)
         {
-            var snapshot = PartySnapshot.Capture(Eden.Party);
-            Run(Enumerable.Range(0, 2).Select(i =>
+            var snapshot = PartySnapshot.Capture(scene.Party);
+            scene.Run(Enumerable.Range(0, 2).Select(i =>
             {
                 var group = Enumerable.Range(0, 4).Select(index => i + 2 * index).ToArray();
                 var position = snapshot.Get(2 + i).Position;
                 var mechanic = HitArea("罪神圣四人分摊", ActionArea.Circle(6), position, 0, result =>
                 {
-                    GroundEffect(ConeHelper + i, ActionId.罪神圣_分摊, position, result.HitActors, 1.6f);
-                    RefreshStatus(result, StatusId.魔法受伤加重, 0.956f, Helpers[ConeHelper + i]);
+                    scene.GroundEffect(ConeHelper + i, ActionId.罪神圣_分摊, position, result.HitActors, 1.6f);
+                    RefreshStatus(result, StatusId.魔法受伤加重, 0.956f, scene.Helpers[ConeHelper + i]);
                     _icePuddles.Add(this, 2 * wave + i, position, 6, PuddleSpawnAt(wave), PuddleFadeAt(wave), PuddleRemovalAt(wave));
                 }, group);
                 mechanic.LockedSnapshot = snapshot;
@@ -495,10 +495,10 @@ namespace Simulant.Content.U7a.Presets
             _reflection.ActorControl(ActorControlCategory.StanceChange, 17);
             _reflection.ActorControl(ActorControlCategory.GainEffect, (uint)WeaponState, iceTransformation);
             if (_host.ZoneService.ContentDirectorId == 0x800375BF)
-                Eden.Party[Self].ActorControlSelf(ActorControlCategory.DirectorUpdate, 0x800375BF, 0x80000027,
-                    4, 2, 12809, Shiva.Id);
+                scene.Party[Self].ActorControlSelf(ActorControlCategory.DirectorUpdate, 0x800375BF, 0x80000027,
+                    4, 2, 12809, scene.Shiva.Id);
 
-            var shiva = Shiva;
+            var shiva = scene.Shiva;
             shiva.ActorControl(ActorControlCategory.SetModelAttributes, Scene.LightShivaModelAttributes);
             shiva.ActorControl(ActorControlCategory.StanceChange, 44);
             shiva.ActorControl(ActorControlCategory.GainEffect, (uint)WeaponState, Scene.LightShivaTransformation);
@@ -512,7 +512,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 if (slot == Self)
                     continue;
-                var actor = Eden.Party[slot];
+                var actor = scene.Party[slot];
                 actor.SuspendBehavior(0.65);
                 actor.ActorMove(actor.Pos3D, (float)GazePoint.HeadingTo(actor.Pos), 0);
             }
@@ -520,10 +520,10 @@ namespace Simulant.Content.U7a.Presets
 
         private void ArmorEffects()
         {
-            var frost = Helper(22, ReflectionPoint, ReflectionHeading);
+            var frost = scene.PlaceHelper(22, ReflectionPoint, ReflectionHeading);
             frost.ExecuteActionEffect(ActionId.冰霜护甲, frost, ReflectionHeading, null, 1, 2.1f);
-            var look = Helper(23, GazePoint, GazeHeading);
-            var hit = PartySnapshot.Capture(Eden.Party).Members.Where(player =>
+            var look = scene.PlaceHelper(23, GazePoint, GazeHeading);
+            var hit = PartySnapshot.Capture(scene.Party).Members.Where(player =>
                 FacingGaze(player.Actor, player.Position, GazePoint)).ToArray();
             look.ExecuteActionEffect(ActionId.闪光护甲, look, look.Heading, hit.Select(player => player.Actor), 8, 2.1f);
             if (hit.Length == 0)
@@ -548,13 +548,13 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(41.020, () =>
             {
                 _reflection.ActorControl(ActorControlCategory.SetModelAttributes, 243);
-                Eden.LogNpcYell(_reflection.Id, 13554, front ? (ushort)18189 : (ushort)18190);
+                scene.LogNpcYell(_reflection.Id, 13554, front ? (ushort)18189 : (ushort)18190);
             }, "双剑技喊话与模型属性");
             timeline.At(41.083, () =>
             {
                 CastFrom(_reflection, firstAction, 3.2f, SwordHeading(front));
                 Voice(_reflection, front ? 8205521u : 8205522u);
-                Play(Shiva, 4581);
+                Play(scene.Shiva, 4581);
             }, "双剑技第一击读条，本体隐去");
             timeline.At(FirstSlideAt, () => SlideParty(front, SecondSlideAt), "滑到双剑第一击的安全侧");
             timeline.At(FirstSword, () => ResolveSword(firstAction, front, 2.1f), "双剑技第一击");
@@ -570,33 +570,33 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(49.712, () =>
             {
                 Play(_reflection, 4580);
-                Eden.EntityManager.SetEnemyListVisibility(_reflection, false);
+                scene.EntityManager.SetEnemyListVisibility(_reflection, false);
             }, "镜像退场");
             timeline.At(50.139, () =>
             {
                 for (var slot = 0; slot < 8; slot++)
                     ClearStatus(slot, ThinIce);
-                Map(23, 0x40, 1);
-                Shiva.ActorSetPos(new Vector3(Center, 0), πf);
-                Shiva.SetTargetable(true);
+                scene.PlayMapEffect(23, 0x40, 1);
+                scene.Shiva.ActorSetPos(new Vector3(Center, 0), πf);
+                scene.Shiva.SetTargetable(true);
             }, "恢复普通地面、本体归位并可选中");
             timeline.At(BossAppearsAt, () =>
             {
-                Play(Shiva, 7747);
-                if (!Shiva.Entity.IsTargetable)
-                    Shiva.SetTargetable(true);
+                Play(scene.Shiva, 7747);
+                if (!scene.Shiva.Entity.IsTargetable)
+                    scene.Shiva.SetTargetable(true);
                 _bossAppeared = true;
                 for (var slot = 0; slot < 8; slot++)
                     if (!_sliding[slot])
                         MoveToRay(slot);
             }, "本体显现及同侧神圣射线站位");
-            timeline.At(51.0, () => Eden.EntityManager.Delete(_reflection), "回收巫女的镜像");
+            timeline.At(51.0, () => scene.EntityManager.Delete(_reflection), "回收巫女的镜像");
         }
 
         private float SwordHeading(bool front) => front ? ReflectionHeading : (float)Reflection.Dir8ToRad();
 
         private void ResolveSword(ActionId action, bool front, float animationLock)
-            => Run(HitArea("双剑技", ActionArea.Cone(front ? 30 : 40, front ? 270 : 90), ReflectionPoint, SwordHeading(front),
+            => scene.Run(HitArea("双剑技", ActionArea.Cone(front ? 30 : 40, front ? 270 : 90), ReflectionPoint, SwordHeading(front),
                 result => _reflection.ExecuteActionEffect(action, _reflection, ReflectionHeading, result.HitActors, 8, animationLock),
                 Array.Empty<int>()));
 
@@ -604,7 +604,7 @@ namespace Simulant.Content.U7a.Presets
         {
             if (slot == Self || _sliding[slot])
                 return false;
-            var actor = Eden.Party[slot];
+            var actor = scene.Party[slot];
             return actor.IsActive && !actor.MovementLocked && actor.Entity.HP != 0;
         }
 
@@ -616,7 +616,7 @@ namespace Simulant.Content.U7a.Presets
             if (candidates.Length == 0)
                 return;
             var slot = candidates[Random.Next(candidates.Length)];
-            var behind = IsBehind(Center, Eden.Party[slot].Pos);
+            var behind = IsBehind(Center, scene.Party[slot].Pos);
             if (walkBack)
                 _lateWalkBackSlot = slot;
             Slide(slot, !behind, holdUntil);
@@ -626,7 +626,7 @@ namespace Simulant.Content.U7a.Presets
         {
             foreach (var slot in Enumerable.Range(0, 8).Where(CanSlide))
             {
-                var actor = Eden.Party[slot];
+                var actor = scene.Party[slot];
                 if (IsBehind(Center, actor.Pos) == behind)
                     actor.SuspendBehavior(Math.Max(0, holdUntil - Now));
                 else
@@ -636,7 +636,7 @@ namespace Simulant.Content.U7a.Presets
 
         private void Slide(int slot, bool behind, double holdUntil)
         {
-            var actor = Eden.Party[slot];
+            var actor = scene.Party[slot];
             actor.SuspendBehavior(Math.Max(SlideDuration, holdUntil - Now));
             var destination = new Vector3(IceArea(Center, slot, behind).Sample(Random), actor.Pos3D.Z);
             var heading = (float)actor.Pos.HeadingTo(new Vector2(destination.X, destination.Y));
@@ -661,29 +661,29 @@ namespace Simulant.Content.U7a.Presets
         {
             if (slot == Self)
                 return;
-            var actor = Eden.Party[slot];
+            var actor = scene.Party[slot];
             if (!actor.IsActive || actor.Entity.HP == 0)
                 return;
             var melee = SimJobActions.For(actor.Job)?.Melee == true;
             if (melee && slot != _lateWalkBackSlot)
                 actor.GapCloseForMechanic(Origin + 58.2);
             else
-                Move(slot, RayGatherArea(Center, Shiva.Entity.HitboxRadius), 55.8, 58.2, urgent: true);
+                Move(slot, RayGatherArea(Center, scene.Shiva.Entity.HitboxRadius), 55.8, 58.2, urgent: true);
         }
 
         private void AddRay(SimTimeline timeline)
         {
-            timeline.At(52.409, () => CastFrom(Shiva, ActionId.神圣射线_读条, 4.7f), "神圣射线读条");
-            timeline.At(57.368, () => Shiva.ExecuteActionEffect(ActionId.神圣射线_读条, Shiva, null, null, 1, 0.4f), "神圣射线读条结算");
+            timeline.At(52.409, () => CastFrom(scene.Shiva, ActionId.神圣射线_读条, 4.7f), "神圣射线读条");
+            timeline.At(57.368, () => scene.Shiva.ExecuteActionEffect(ActionId.神圣射线_读条, scene.Shiva, null, null, 1, 0.4f), "神圣射线读条结算");
             timeline.At(57.942, () =>
             {
                 // 射线特效跟随本体模型。结算前同步转向，判定使用同一朝向。
-                _rayHeading = (float)Center.HeadingTo(Eden.Party[0].JudgementPosition);
-                Shiva.ActorMove(Shiva.Pos3D, _rayHeading, 90);
+                _rayHeading = (float)Center.HeadingTo(scene.Party[0].JudgementPosition);
+                scene.Shiva.ActorMove(scene.Shiva.Pos3D, _rayHeading, 90);
             }, "神圣射线锁定面向");
             timeline.At(58.068, () =>
-                Run(HitArea("神圣射线直线分摊", ActionArea.Rectangle(65, 6), Center, _rayHeading,
-                    result => Shiva.ExecuteActionEffect(ActionId.神圣射线_结算, Shiva, _rayHeading, result.HitActors, 8, 3.1f),
+                scene.Run(HitArea("神圣射线直线分摊", ActionArea.Rectangle(65, 6), Center, _rayHeading,
+                    result => scene.Shiva.ExecuteActionEffect(ActionId.神圣射线_结算, scene.Shiva, _rayHeading, result.HitActors, 8, 3.1f),
                     Enumerable.Range(0, 8).ToArray())), "神圣射线直线分摊结算");
         }
     }

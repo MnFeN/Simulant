@@ -29,7 +29,7 @@ namespace Simulant.Content.U7a.Presets
 
         public override PhaseData Phase => Scene.P5;
 
-        protected override void PrepareBosses(Action<SimActor> ready) => Eden.PreparePandora(ready);
+        protected override void PrepareBosses(Action<SimActor> ready) => scene.PreparePandora(ready);
 
         public override string Name => "P5-3 星灵之剑";
         public override string Author => "阿洛";
@@ -90,8 +90,8 @@ namespace Simulant.Content.U7a.Presets
             private static readonly StatusId[] ResistanceDown = { StatusId.光属性耐性大幅降低, StatusId.暗属性耐性大幅降低 };
             private static readonly string[] Colors = { "光", "暗" };
 
-            private readonly U7aPreset _fight;
-            private Scene Eden => _fight.Eden;
+            private readonly U7aPreset _preset;
+            private readonly Scene _scene;
             private readonly double _offset;
             private readonly int _occurrence;
             private readonly float? _startFacing;
@@ -102,9 +102,10 @@ namespace Simulant.Content.U7a.Presets
             private readonly float[] _beamHeading = new float[2];
             private readonly double[,] _resistanceUntil = new double[2, 8];
 
-            internal Round(U7aPreset fight, double offset, int occurrence, PolarizingOrder order, float? facing = null)
+            internal Round(U7aPreset preset, double offset, int occurrence, PolarizingOrder order, float? facing = null)
             {
-                _fight = fight;
+                _preset = preset;
+                _scene = preset.scene;
                 _offset = offset;
                 _occurrence = occurrence;
                 _order = order;
@@ -120,11 +121,11 @@ namespace Simulant.Content.U7a.Presets
                 var timeline = new SimTimeline();
                 timeline.At(0, () =>
                 {
-                    _facing = _startFacing ?? Eden.PandoraHeading;
-                    Eden.LockPandoraFacing();
+                    _facing = _startFacing ?? _scene.PandoraHeading;
+                    _scene.LockPandoraFacing();
                     if (_startFacing.HasValue)
                     {
-                        Eden.FacePandora(_facing);
+                        _scene.FacePandora(_facing);
                         GameMarkers.PlaceWaymarks(WaymarkLayout.Center(100, 100).Rotate(_facing)
                             .At("A", -5, 5).At("1", -7, 7).At("3", -9, 9)
                             .At("B", 5, 5).At("2", 7, 7).At("4", 9, 9)
@@ -138,25 +139,25 @@ namespace Simulant.Content.U7a.Presets
 
                 if (_occurrence == 1)
                 {
-                    timeline.At(19.279, () => Eden.ShowDialogue(_fight.Self, 41, Scene.GaiaNameId), "盖娅的星灵之剑台词");
-                    timeline.At(24.286, () => Eden.ShowDialogue(_fight.Self, 42, Scene.RyneNameId), "琳的星灵之剑台词");
-                    PandoraAutoAttack.Add(timeline, _fight, 25.784, 26.463);
+                    timeline.At(19.279, () => _scene.ShowDialogue(_preset.Self, 41, Scene.GaiaNameId), "盖娅的星灵之剑台词");
+                    timeline.At(24.286, () => _scene.ShowDialogue(_preset.Self, 42, Scene.RyneNameId), "琳的星灵之剑台词");
+                    PandoraAutoAttack.Add(timeline, _scene, 25.784, 26.463);
                 }
-                PandoraAutoAttack.Add(timeline, _fight, 22.599, 23.292);
-                timeline.At(22.78, () => Eden.Pandora.FollowTopEnmity = EnmityFollowMode.FacingOnly, "星灵之剑结束后跟随一仇转向");
+                PandoraAutoAttack.Add(timeline, _scene, 22.599, 23.292);
+                timeline.At(22.78, () => _scene.Pandora.FollowTopEnmity = EnmityFollowMode.FacingOnly, "星灵之剑结束后跟随一仇转向");
                 return timeline;
             }
 
             private void AddRound(SimTimeline timeline, int round)
             {
                 var action = round == 0 ? ActionId.星灵之剑_首轮 : ActionId.星灵之剑_后续;
-                timeline.At(BossCastAt(round), () => CastFrom(Eden.Pandora, action, round == 0 ? 6.2f : 2.2f, Eden.PandoraHeading), $"第 {round + 1} 轮星灵之剑读条");
+                timeline.At(BossCastAt(round), () => CastFrom(_scene.Pandora, action, round == 0 ? 6.2f : 2.2f, _scene.PandoraHeading), $"第 {round + 1} 轮星灵之剑读条");
                 timeline.At(BossHitAt(round), () =>
                 {
-                    Eden.Pandora.ExecuteActionEffect(action, Eden.Pandora, Eden.PandoraHeading, null, 1, 2.1f);
-                    var snapshot = PartySnapshot.Capture(Eden.Party);
+                    _scene.Pandora.ExecuteActionEffect(action, _scene.Pandora, _scene.PandoraHeading, null, 1, 2.1f);
+                    var snapshot = PartySnapshot.Capture(_scene.Party);
                     for (var side = 0; side < BeamActions.Length; side++)
-                        _fight.Helper(HelperIndex(round, side), Center, SelectBeam(snapshot, side));
+                        _scene.PlaceHelper(HelperIndex(round, side), Center, SelectBeam(snapshot, side));
                 }, $"第 {round + 1} 轮星灵之剑结算");
                 timeline.At(BeamCastAt(round), () => CastBeams(round), $"第 {round + 1} 轮光暗分摊锁定及读条");
                 var aftershock = AftershockAt(round);
@@ -175,11 +176,11 @@ namespace Simulant.Content.U7a.Presets
 
             private void CastBeams(int round)
             {
-                var snapshot = PartySnapshot.Capture(Eden.Party);
+                var snapshot = PartySnapshot.Capture(_scene.Party);
                 for (var side = 0; side < BeamActions.Length; side++)
                 {
                     _beamHeading[side] = SelectBeam(snapshot, side);
-                    var helper = _fight.Helper(HelperIndex(round, side), Center, _beamHeading[side]);
+                    var helper = _scene.PlaceHelper(HelperIndex(round, side), Center, _beamHeading[side]);
                     helper.Cast(BeamActions[side], target: helper, castTime: 0.2f, omenHeading: _beamHeading[side], executeOnFinish: false);
                 }
             }
@@ -196,8 +197,8 @@ namespace Simulant.Content.U7a.Presets
 
             private void ResolveBeams(int round)
             {
-                var snapshot = PartySnapshot.Capture(Eden.Party);
-                _fight.Run(new[] { Stack(round, 0, snapshot), Stack(round, 1, snapshot) });
+                var snapshot = PartySnapshot.Capture(_scene.Party);
+                _scene.Run(new[] { Stack(round, 0, snapshot), Stack(round, 1, snapshot) });
             }
 
             private AreaMechanic Stack(int round, int side, PartySnapshot snapshot)
@@ -208,7 +209,7 @@ namespace Simulant.Content.U7a.Presets
                 var heading = _beamHeading[side];
                 var opposite = _beamHeading[1 - side];
                 var expected = Enumerable.Range(0, 8).Where(slot => Side(round, slot) == side).ToArray();
-                var blocked = Enumerable.Range(0, 8).Where(slot => _fight.Now < _resistanceUntil[side, slot]).ToArray();
+                var blocked = Enumerable.Range(0, 8).Where(slot => _preset.Now < _resistanceUntil[side, slot]).ToArray();
                 bool DoubleHit(PartyMemberSnapshot member) => _beamArea.Contains(member.Position, Center, opposite);
 
                 return new AreaMechanic(name, _beamArea, Center)
@@ -227,37 +228,37 @@ namespace Simulant.Content.U7a.Presets
                     },
                     Visual = result =>
                     {
-                        var helper = _fight.Helpers[HelperIndex(round, side)];
+                        var helper = _scene.Helpers[HelperIndex(round, side)];
                         helper.ExecuteActionEffect(BeamActions[side], helper, heading, result.HitActors, 8, 2.1f);
-                        _fight.RefreshStatus(result, StatusId.魔法受伤加重, 1, helper);
+                        _preset.RefreshStatus(result, StatusId.魔法受伤加重, 1, helper);
                         if (target.HasValue && result.Participants.Any(member => member.Slot == target))
                         {
                             var slot = target.Value;
-                            _resistanceUntil[side, slot] = _fight.Now + 16.6;
-                            _fight.Scheduler.ScheduleRelativeToNode(0.60, () => _fight.RefreshStatus(slot, ResistanceDown[side], 16, helper), "挡枪者获得耐性降低");
+                            _resistanceUntil[side, slot] = _preset.Now + 16.6;
+                            _preset.Scheduler.ScheduleRelativeToNode(0.60, () => _preset.RefreshStatus(slot, ResistanceDown[side], 16, helper), "挡枪者获得耐性降低");
                         }
                     },
                     Failed = result =>
                     {
-                        var inLine = result.Participants.Any(member => member.Slot == _fight.Self);
-                        var ownBait = target != front && (target == _fight.Self || front == _fight.Self);
+                        var inLine = result.Participants.Any(member => member.Slot == _preset.Self);
+                        var ownBait = target != front && (target == _preset.Self || front == _preset.Self);
                         var ownPosition = inLine
-                            ? blocked.Contains(_fight.Self) || DoubleHit(snapshot.Get(_fight.Self)) || !expected.Contains(_fight.Self) && result.Participants.Count > 4
-                            : expected.Contains(_fight.Self) && result.Participants.Count < 4;
-                        _fight.Report(result.DescribeBaitFailure(name, expected, front, target)
-                            .WithAttribution(ownBait || ownPosition ? new[] { _fight.Self } : Array.Empty<int>()), result);
+                            ? blocked.Contains(_preset.Self) || DoubleHit(snapshot.Get(_preset.Self)) || !expected.Contains(_preset.Self) && result.Participants.Count > 4
+                            : expected.Contains(_preset.Self) && result.Participants.Count < 4;
+                        _preset.Report(result.DescribeBaitFailure(name, expected, front, target)
+                            .WithAttribution(ownBait || ownPosition ? new[] { _preset.Self } : Array.Empty<int>()), result);
                     }
                 };
             }
 
             private void ResolveAftershocks(int round)
             {
-                var snapshot = PartySnapshot.Capture(Eden.Party);
-                _fight.Run(Enumerable.Range(0, AftershockActions.Length).Select(side =>
+                var snapshot = PartySnapshot.Capture(_scene.Party);
+                _scene.Run(Enumerable.Range(0, AftershockActions.Length).Select(side =>
                 {
                     var name = $"第 {round + 1} 轮{Colors[side]}之波涛余波";
                     var heading = _beamHeading[side];
-                    var helper = _fight.Helper(HelperIndex(round, side), Center, heading);
+                    var helper = _scene.PlaceHelper(HelperIndex(round, side), Center, heading);
                     return new AreaMechanic(name, _beamArea, Center)
                     {
                         Heading = heading,
@@ -265,14 +266,14 @@ namespace Simulant.Content.U7a.Presets
                         MaxPlayers = 0,
                         FailureSeverity = MechanicFailureSeverity.Warning,
                         Visual = result => helper.ExecuteActionEffect(AftershockActions[side], helper, heading, result.HitActors, 8, 2.1f),
-                        Failed = result => _fight.Report(result.DescribeFailure(name, Array.Empty<int>())
+                        Failed = result => _preset.Report(result.DescribeFailure(name, Array.Empty<int>())
                             .WithAttribution(result.Participants.Select(member => member.Slot)), result)
                     };
                 }));
             }
 
             private void MoveAll(Func<int, SimPosition> positions, double arrive, double hold, bool urgent = false)
-                => _fight.MoveAll(positions, _offset + arrive, _offset + hold, urgent);
+                => _preset.MoveAll(positions, _offset + arrive, _offset + hold, urgent);
 
             private static int HelperIndex(int round, int side) => (round % 2) * 2 + side;
 

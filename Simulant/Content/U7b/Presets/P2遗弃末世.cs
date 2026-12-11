@@ -18,9 +18,9 @@ using System.Numerics;
 namespace Simulant.Content.U7b.Presets
 {
     [PhaseSelectionOrder(2.5)]
-    internal sealed class P2遗弃末世 : SimPresetBase
+    internal sealed class P2遗弃末世 : SimPresetBase<Scene>
     {
-        internal override SimScene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
+        protected override Scene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
 
         public override int TerritoryId => 1363;
         public override string Name => "P2遗弃末世";
@@ -62,9 +62,7 @@ namespace Simulant.Content.U7b.Presets
         };
 
         private const StatusId TroubleStatus = StatusId.咏唱危机;
-        private Scene Arena => (Scene)CurrentScene;
-        private SimActor[] Casters => Arena.ForsakenCasters;
-        private readonly SimActor[] _helpers = new SimActor[10];
+        private const int HelperCount = 10;
         private readonly int[] _stacks = new int[8];
         private readonly ForsakenMarker[] _markers = new ForsakenMarker[8];
         private readonly List<int>[] _triggered = new List<int>[8];
@@ -110,7 +108,7 @@ namespace Simulant.Content.U7b.Presets
 
             _host.LogSim($"[遗弃末世] 你的职能为 {Roles[SelfSlot]}，{(GroupA[SelfSlot] ? "A 组（1238）" : "B 组（4567）")}，初始{MarkerName(InitialMarkers[SelfSlot])}；假队员自行安排走位，在目标时间前到达。");
 
-            timeline.At(0, () => Arena.GeneratePartyMembers((int)PlayerSlot, PrepareEnemies), "准备遗弃末世小队");
+            timeline.At(0, () => scene.GeneratePartyMembers((int)PlayerSlot, PrepareEnemies), "准备遗弃末世小队");
         }
 
         private void PrepareEnemies()
@@ -118,38 +116,38 @@ namespace Simulant.Content.U7b.Presets
             // 开场全队按职能预站位；进入机制后只控制假队员，真实玩家自行走位。
             for (var i = 0; i < 8; i++)
             {
-                Arena.Party[i].Pos = InitialPosition(i, SimJobActions.For(Arena.Party[i].Job)?.Melee == true).Sample(Random);
-                Arena.Party[i].Heading = (float)Arena.Party[i].Pos.HeadingTo(Center);
+                scene.Party[i].Pos = InitialPosition(i, SimJobActions.For(scene.Party[i].Job)?.Melee == true).Sample(Random);
+                scene.Party[i].Heading = (float)scene.Party[i].Pos.HeadingTo(Center);
             }
 
-            var actorReady = SimScene.WhenAllActorsReady(Casters.Length + _helpers.Length, () =>
+            var actorReady = SimScene.WhenAllActorsReady(scene.ForsakenCasters.Length + HelperCount, () =>
             {
-                Arena.StartForsakenCombat();
+                scene.StartForsakenCombat();
                 Scheduler.ScheduleAfter(3, StartMechanic, "演出实体就绪后开始遗弃末世");
             });
 
-            Arena.PrepareForsakenCasters(actorReady);
-            Arena.SpawnHelpers(_helpers, new Vector3(100, 100, 0), actorReady);
+            scene.PrepareForsakenCasters(actorReady);
+            scene.SpawnHelpers(HelperCount, new Vector3(100, 100, 0), actorReady);
         }
 
         private void ApplyMarker(int slot, ForsakenMarker marker)
         {
             for (var id = StatusId.咏唱危机_分摊; id <= StatusId.咏唱危机_扇形; id++)
-                Arena.Party[slot].RemoveStatus(id);
+                scene.Party[slot].RemoveStatus(id);
 
             if (marker == ForsakenMarker.None)
                 return;
 
             var status = marker == ForsakenMarker.Stack ? StatusId.咏唱危机_分摊 :
                 marker == ForsakenMarker.Circle ? StatusId.咏唱危机_圆形 : StatusId.咏唱危机_扇形;
-            Arena.Party[slot].SetStatus(status, 0, 0, Casters[0]);
+            scene.Party[slot].SetStatus(status, 0, 0, scene.ForsakenCasters[0]);
             // 头标本身使用原生收包入口；第二参数是被点名者 ID。
-            Arena.Party[slot].ActorControl(ActorControlCategory.TargetIcon, (uint)marker, Arena.Party[slot].Id);
+            scene.Party[slot].ActorControl(ActorControlCategory.TargetIcon, (uint)marker, scene.Party[slot].Id);
         }
 
         private void Effect(int helper, Vector2 position, float heading, ActionId action, IEnumerable<SimActor> hitTargets = null)
         {
-            var actor = _helpers[helper];
+            var actor = scene.Helpers[helper];
             // 隐藏的技能假人每次演出前初始化位置与朝向，不播放走位过程。
             actor.Pos = position;
             actor.Heading = heading;
@@ -162,7 +160,7 @@ namespace Simulant.Content.U7b.Presets
                 return;
 
             // 切地图或切进程会先使旧实体身份失效。
-            if (Casters[0] != null && Casters[0].Entity.IsAlive)
+            if (scene.ForsakenCasters[0] != null && scene.ForsakenCasters[0].Entity.IsAlive)
                 _host.EnvironmentService.SetWeather(_preset.Phase.Weather, 0);
             _weatherChanged = false;
         }
@@ -179,10 +177,10 @@ namespace Simulant.Content.U7b.Presets
         {
             try
             {
-                if (slot < 0 || slot >= Arena.Party.Count || !Arena.Party[slot].IsActive)
+                if (slot < 0 || slot >= scene.Party.Count || !scene.Party[slot].IsActive)
                     return;
 
-                VfxManager.ShowLockOn(Arena.Party[slot].Address, marker);
+                VfxManager.ShowLockOn(scene.Party[slot].Address, marker);
             }
             catch (Exception error)
             {
@@ -304,8 +302,8 @@ namespace Simulant.Content.U7b.Presets
                 Check = players => players.Any(player => _stacks[player.Slot] == 0) ? "踩塔者已没有咏唱危机层数。" : null,
                 Started = context =>
                 {
-                    Arena.PlayMapEffect(round.TowerMapIndices[tower], 2);
-                    context.ScheduleAfter(3.03, () => Arena.PlayMapEffect(round.TowerMapIndices[tower], 8), "塔动画转换");
+                    scene.PlayMapEffect(round.TowerMapIndices[tower], 2);
+                    context.ScheduleAfter(3.03, () => scene.PlayMapEffect(round.TowerMapIndices[tower], 8), "塔动画转换");
                 },
                 Visual = result => Effect(8 + tower, result.Center, 0, result.Success ? ActionId.光之波动 : ActionId.光之大波动, result.HitActors),
                 Failed = result => ReportTowerFailure(index, tower, result),
@@ -320,7 +318,7 @@ namespace Simulant.Content.U7b.Presets
                         _host.LogSim($"[遗弃末世] {Roles[player.Slot]} 的踩塔分工与约定解法不同，已按实际入塔者结算。");
                     }
                 },
-                Cleanup = _ => Arena.PlayMapEffect(round.TowerMapIndices[tower], 4),
+                Cleanup = _ => scene.PlayMapEffect(round.TowerMapIndices[tower], 4),
             });
             return new MechanicGroup(towers)
             {
@@ -347,18 +345,18 @@ namespace Simulant.Content.U7b.Presets
                             return 0;
 
                         var center = snapshot.Get(source).Position;
-                        var bait = snapshot.Nearest(center, Arena.Party[source])
+                        var bait = snapshot.Nearest(center, scene.Party[source])
                             ?? throw new InvalidOperationException("扇形没有可引导的队员。");
                         baitSlot = bait.Slot;
                         return (float)center.HeadingTo(bait.Position);
                     },
-                    Exclude = fan ? Arena.Party[source] : null,
+                    Exclude = fan ? scene.Party[source] : null,
                     RequiredPlayers = marker == ForsakenMarker.Stack ? 3 : 1,
                     Visual = result =>
                     {
                         // 目标仍由历史判定选定，特效在该目标当前的位置和方向上播放。
-                        var center = Arena.Party[source].Pos;
-                        var heading = baitSlot.HasValue ? (float)center.HeadingTo(Arena.Party[baitSlot.Value].Pos) : 0;
+                        var center = scene.Party[source].Pos;
+                        var heading = baitSlot.HasValue ? (float)center.HeadingTo(scene.Party[baitSlot.Value].Pos) : 0;
                         Effect(source, center, heading, action, result.HitActors);
 
                         if (fan)
@@ -379,7 +377,7 @@ namespace Simulant.Content.U7b.Presets
                 return;
             }
 
-            Arena.EntityManager.RunMechanic(new MechanicGroup(spells)
+            scene.Run(new MechanicGroup(spells)
             {
                 Name = $"第 {index + 1} 轮钢铁、扇形与分摊",
                 Resolved = result =>
@@ -400,20 +398,20 @@ namespace Simulant.Content.U7b.Presets
             }
 
             for (var slot = 0; slot < 8; slot++)
-                _stacks[slot] = Arena.Party[slot].AdjustStatusStacks(TroubleStatus, _triggered[index].Contains(slot) ? -1 : 0, 30, Casters[0]);
+                _stacks[slot] = scene.Party[slot].AdjustStatusStacks(TroubleStatus, _triggered[index].Contains(slot) ? -1 : 0, 30, scene.ForsakenCasters[0]);
 
             _host.LogSim($"[遗弃末世] 第 {index + 1}/8 轮完成；剩余层数 {string.Join("、", Enumerable.Range(0, 8).Select(slot => Roles[slot] + ":" + _stacks[slot]))}。");
         }
 
         private void SelectJumpTargets() // 本体取最近者，三个分身依次取第二至第四近者，不按动作包的先后重新选人。
-        => _jumpTargets = PartySnapshot.Capture(Arena.Party).Nearest(Center, 4).Select(player => player.Slot).ToArray();
+        => _jumpTargets = PartySnapshot.Capture(scene.Party).Nearest(Center, 4).Select(player => player.Slot).ToArray();
 
         private void ResolveJumps(ForsakenRound round, IEnumerable<int> sources)
         {
             var jumps = sources.Select(source =>
             {
                 var target = _jumpTargets[source];
-                var actor = Casters[source];
+                var actor = scene.ForsakenCasters[source];
                 var action = source == 0
                     ? (round.FutureEnd ? ActionId.未来终结_本体 : ActionId.过去终结_本体)
                     : (round.FutureEnd ? ActionId.未来终结_分身 : ActionId.过去终结_分身);
@@ -424,7 +422,7 @@ namespace Simulant.Content.U7b.Presets
                     Visual = result =>
                     {
                         // 落点在动作触发时锁定，延迟发送移动包时不再次追踪玩家。
-                        var targetPosition = Arena.Party[target].Pos;
+                        var targetPosition = scene.Party[target].Pos;
                         Center.MoveTowards(targetPosition, 4, out var landing);
                         var position = new Vector3(landing, actor.Pos3D.Z);
                         var heading = Distance(Center, targetPosition) > 0.0001f ? (float)Center.HeadingTo(targetPosition) : πf;
@@ -432,7 +430,7 @@ namespace Simulant.Content.U7b.Presets
                         actor.Entity.ResetBaseTimeline();
                         actor.FaceNetwork(heading);
                         // 圆形伤害仍以目标为中心；施法者沿场中心到目标的方向，停在目标前四米。
-                        actor.ExecuteActionEffect(action, Arena.Party[target], hitTargets: result.HitActors);
+                        actor.ExecuteActionEffect(action, scene.Party[target], hitTargets: result.HitActors);
 
                         // 跳跃演出后同步落点，后续半场刀以该实体的位置为起点。
                         Scheduler.ScheduleAfter(0.65, () =>
@@ -443,7 +441,7 @@ namespace Simulant.Content.U7b.Presets
                     },
                 };
             });
-            Arena.EntityManager.RunMechanic(new MechanicGroup(jumps)
+            scene.Run(new MechanicGroup(jumps)
             {
                 Name = $"第 {round.Number} 轮近点圆",
                 Resolved = result => ApplyMagicHits(result, $"第 {round.Number} 轮近点圆"),
@@ -452,12 +450,12 @@ namespace Simulant.Content.U7b.Presets
 
         private void LockCleave(ForsakenRound round, int source)
         {
-            var actor = Casters[source];
-            var snapshot = PartySnapshot.Capture(Arena.Party);
+            var actor = scene.ForsakenCasters[source];
+            var snapshot = PartySnapshot.Capture(scene.Party);
             var origin = actor.Pos;
             var target = snapshot.Nearest(origin) ?? throw new InvalidOperationException("前后刀没有可引导的队员。");
             var heading = Vector2.DistanceSquared(origin, target.Position) < 0.0001f ? πf : (float)origin.HeadingTo(target.Position);
-            var visualTarget = Arena.Party[target.Slot].Pos;
+            var visualTarget = scene.Party[target.Slot].Pos;
             var visualHeading = Vector2.DistanceSquared(origin, visualTarget) < 0.0001f ? π : origin.HeadingTo(visualTarget);
 
             // 判定和演出各自在原锁定时刻保存方向，读条期间均不继续追踪。
@@ -472,7 +470,7 @@ namespace Simulant.Content.U7b.Presets
         {
             var action = round.FutureEnd ? ActionId.消灭之脚_前方 : ActionId.消灭之脚_后方;
             var name = $"第 {round.Number} 轮{(round.FutureEnd ? "前刀" : "后刀")}";
-            Arena.EntityManager.RunMechanic(new MechanicGroup(sources.Select(source => new AreaMechanic(name,
+            scene.Run(new MechanicGroup(sources.Select(source => new AreaMechanic(name,
                 ActionArea.FromAction(action, coneAngleDegrees: 180), _cleaveOrigins[source])
             {
                 Heading = _cleaveHeadings[source],
@@ -481,7 +479,7 @@ namespace Simulant.Content.U7b.Presets
                 Failed = result => Warn(result.DescribeFailure(name, Array.Empty<int>())
                     .WithAttribution(result.Participants.Select(player => player.Slot),
                         $"自身未避开{(round.FutureEnd ? "前刀" : "后刀")}范围")),
-                Visual = result => Casters[source].Execute(action, result.HitActors),
+                Visual = result => scene.ForsakenCasters[source].Execute(action, result.HitActors),
             })));
         }
 
@@ -504,7 +502,7 @@ namespace Simulant.Content.U7b.Presets
                         .WithDetail("仅凭受伤次数无法确定责任人，需结合各次伤害的位置与点名检查"));
 
                 _lastMagicHit[slot] = now;
-                Arena.Party[slot].SetStatus(StatusId.魔法受伤加重, 1.96f, 0, Casters[0]);
+                scene.Party[slot].SetStatus(StatusId.魔法受伤加重, 1.96f, 0, scene.ForsakenCasters[0]);
             }
         }
 
@@ -515,11 +513,11 @@ namespace Simulant.Content.U7b.Presets
 
             timeline.At(0, () =>
             {
-                Arena.PlayMapEffect(0x11, 8);
-                Casters[0].Cast(ActionId.遗弃末世);
+                scene.PlayMapEffect(0x11, 8);
+                scene.ForsakenCasters[0].Cast(ActionId.遗弃末世);
             }, "遗弃末世读条");
 
-            timeline.At(6.961, () => Arena.PlayMapEffect(0x11, 2), "遗弃末世全屏效果");
+            timeline.At(6.961, () => scene.PlayMapEffect(0x11, 2), "遗弃末世全屏效果");
             timeline.At(7.9, () =>
             {
                 _weatherChanged = true;
@@ -529,11 +527,11 @@ namespace Simulant.Content.U7b.Presets
             timeline.At(8.568, () =>
             {
                 // 原始 101 行在 0x12 的动画 4 使用低位 1（00040001）。
-                Arena.PlayMapEffect(0x12, 4, 1);
+                scene.PlayMapEffect(0x12, 4, 1);
 
                 for (var slot = 0; slot < 8; slot++)
                 {
-                    Arena.Party[slot].SetStatus(TroubleStatus, 30, (ushort)_stacks[slot], Casters[0]);
+                    scene.Party[slot].SetStatus(TroubleStatus, 30, (ushort)_stacks[slot], scene.ForsakenCasters[0]);
                     ApplyMarker(slot, _markers[slot]);
                 }
             }, "四层咏唱危机与初始钢扇分摊点名");
@@ -544,7 +542,7 @@ namespace Simulant.Content.U7b.Presets
             for (var pair = 0; pair < 4; pair++)
                 AddEndAttacks(timeline, pair);
 
-            timeline.At(108.043, () => Casters[0].Cast(ActionId.制裁之光), "制裁之光读条");
+            timeline.At(108.043, () => scene.ForsakenCasters[0].Cast(ActionId.制裁之光), "制裁之光读条");
 
             timeline.At(113.043, () =>
             {
@@ -586,8 +584,8 @@ namespace Simulant.Content.U7b.Presets
             timeline.At(EndCast(pair), () =>
             {
                 // 上轮跳跃已改变实际落点；新一轮通过收包恢复中心与朝北面向。
-                Casters[0].ActorMove(new Vector3(Center, Casters[0].Pos3D.Z), πf);
-                Casters[0].Cast(round.FutureEnd ? ActionId.未来终结_读条 : ActionId.过去终结_读条);
+                scene.ForsakenCasters[0].ActorMove(new Vector3(Center, scene.ForsakenCasters[0].Pos3D.Z), πf);
+                scene.ForsakenCasters[0].Cast(round.FutureEnd ? ActionId.未来终结_读条 : ActionId.过去终结_读条);
             }, $"第 {pair + 1} 次{(round.FutureEnd ? "未来" : "过去")}终结读条");
 
             timeline.At(RowMin(JumpHit, pair) - 0.09, () =>
@@ -595,9 +593,9 @@ namespace Simulant.Content.U7b.Presets
                 for (var caster = 1; caster < 4; caster++)
                 {
                     // 分身仍隐藏时初始化本轮出场位置，出现后的跳跃落地使用 ActorMove。
-                    Casters[caster].Pos = Center;
-                    Casters[caster].EnableDraw();
-                    Casters[caster].SetReadyToDraw();
+                    scene.ForsakenCasters[caster].Pos = Center;
+                    scene.ForsakenCasters[caster].EnableDraw();
+                    scene.ForsakenCasters[caster].SetReadyToDraw();
                 }
             }, $"第 {pair + 1} 次复制体出现");
 
@@ -616,15 +614,15 @@ namespace Simulant.Content.U7b.Presets
 
                 if (caster != 0)
                 {
-                    timeline.At(CleaveHit(pair, caster) + 3, () => Casters[source].ActorControl(ActorControlCategory.PlayActionTimeline, 0x1E39),
+                    timeline.At(CleaveHit(pair, caster) + 3, () => scene.ForsakenCasters[source].ActorControl(ActorControlCategory.PlayActionTimeline, 0x1E39),
                         $"第 {pair + 1} 次复制体 {caster} 退场动画");
-                    timeline.At(CleaveHit(pair, caster) + 4.5, () => Casters[source].Entity.DisableDraw(),
+                    timeline.At(CleaveHit(pair, caster) + 4.5, () => scene.ForsakenCasters[source].Entity.DisableDraw(),
                         $"第 {pair + 1} 次隐藏复制体 {caster}");
                 }
             }
 
             timeline.At(SpellHit(pair * 2 + 1) + 0.15, () =>
-                PlanPartyMovement(Arena.Party.Select(actor => round.GatheringPosition(SimJobActions.For(actor.Job)?.Melee == true)).ToArray(),
+                PlanPartyMovement(scene.Party.Select(actor => round.GatheringPosition(SimJobActions.For(actor.Job)?.Melee == true)).ToArray(),
                     GatheringArrival(pair), RowMax(CleaveLock, pair), northHeading),
                 $"安排第 {pair + 1} 次前后刀集合");
 
@@ -632,7 +630,7 @@ namespace Simulant.Content.U7b.Presets
             {
                 var firstHit = RowMin(CleaveHit, pair);
                 timeline.At(RowMax(CleaveLock, pair) + 0.1, () =>
-                    PlanPartyMovement(Arena.Party.Select(actor => round.GatheringPosition(SimJobActions.For(actor.Job)?.Melee == true, finalDodge: true)).ToArray(),
+                    PlanPartyMovement(scene.Party.Select(actor => round.GatheringPosition(SimJobActions.For(actor.Job)?.Melee == true, finalDodge: true)).ToArray(),
                         firstHit, RowMax(CleaveHit, pair) + 0.2, northHeading, urgent: true),
                     "四名施法者锁定后安排最终穿背");
             }
@@ -646,7 +644,7 @@ namespace Simulant.Content.U7b.Presets
                     continue;
 
                 // 解法只提供安全目的地和时间约束，出发、绕路、滑步与近战贪刀均由角色决定。
-                Arena.Party[slot].MoveForMechanic(destinations[slot], _origin + arriveAt, _origin + holdUntil, urgent, northHeading);
+                scene.Party[slot].MoveForMechanic(destinations[slot], _origin + arriveAt, _origin + holdUntil, urgent, northHeading);
             }
         }
 

@@ -32,28 +32,29 @@ namespace Simulant.Content.U7b.Presets
             return timeline;
         }
 
-        internal static SimTimeline BuildFlood(U7bPreset fight, double offset)
+        internal static SimTimeline BuildFlood(U7bPreset preset, double offset)
         {
+            var scene = preset.scene;
             var timeline = new SimTimeline();
             const float diagonal = 0.70710678f;
-            var rotation = fight.Random.Next(4);
-            var handedness = fight.Random.Next(2) == 0 ? 1 : -1;
+            var rotation = preset.Random.Next(4);
+            var handedness = preset.Random.Next(2) == 0 ? 1 : -1;
             var normalA = (new Vector2(diagonal, -diagonal) * handedness).RotateDir(-rotation, 4);
             var normalB = (new Vector2(diagonal, diagonal) * handedness).RotateDir(-rotation, 4);
             if (handedness < 0)
                 (normalA, normalB) = (normalB, normalA);
 
-            var stacks = AllSlots.OrderBy(_ => fight.Random.Next()).Take(4).ToArray();
+            var stacks = AllSlots.OrderBy(_ => preset.Random.Next()).Take(4).ToArray();
             var first = Center - 5 * (normalA + normalB);
             var middle = first + 10 * normalA;
             var last = middle + 10 * normalB;
             timeline.At(0, () =>
             {
-                fight.CastBoss(ActionId.洪水_读条, 4.7f);
-                fight.Arena.PlayKefkaVoice(19494, 8206499);
-                fight.MoveParty(first, offset + 5.75, offset + 9.25, 0.35f);
+                scene.CastKefka(ActionId.洪水_读条, 4.7f);
+                scene.PlayKefkaVoice(19494, 8206499);
+                preset.MoveParty(first, offset + 5.75, offset + 9.25, 0.35f);
             }, "洪水读条与四连水波起跑");
-            timeline.At(4.98, () => fight.BossEffect(ActionId.洪水_读条), "洪水本体结算");
+            timeline.At(4.98, () => scene.PlayKefkaEffect(ActionId.洪水_读条), "洪水本体结算");
 
             for (var wave = 0; wave < 4; wave++)
             {
@@ -78,27 +79,27 @@ namespace Simulant.Content.U7b.Presets
                 timeline.At(omen, () =>
                 {
                     for (var i = 0; i < positions.Length; i++)
-                        fight.CastAt(helper + i, ActionId.洪水_水波预兆, positions[i], heading, 1.2f, omenPosition: positions[i] - startOffset);
+                        scene.CastAt(helper + i, ActionId.洪水_水波预兆, positions[i], heading, 1.2f, omenPosition: positions[i] - startOffset);
                 }, name + "预兆");
                 timeline.At(omen + 1.47, () =>
                 {
                     for (var i = 0; i < positions.Length; i++)
                     {
-                        var caster = fight.Helpers[helper + i];
+                        var caster = scene.Helpers[helper + i];
                         caster.ExecuteActionEffect(ActionId.洪水_水波预兆, caster, heading);
                     }
                 }, name + "显示");
-                timeline.At(hit - 0.09, () => fight.Resolve(new[]
+                timeline.At(hit - 0.09, () => scene.Resolve(new[]
                 {
-                    fight.Targeted(PartySnapshot.Capture(fight.Arena.Party), stack, ActionId.混沌洪水_分摊, 6, target, AllSlots)
+                    preset.Targeted(PartySnapshot.Capture(scene.Party), stack, ActionId.混沌洪水_分摊, 6, target, AllSlots)
                 }), stack + "分摊");
-                timeline.At(hit, () => fight.Resolve(positions.Select((position, i) =>
-                    fight.Ground(name + (i == 0 ? "（内侧）" : "（外侧）"), ActionId.洪水_水波, helper + i, position - startOffset, heading,
+                timeline.At(hit, () => scene.Resolve(positions.Select((position, i) =>
+                    preset.Ground(name + (i == 0 ? "（内侧）" : "（外侧）"), ActionId.洪水_水波, helper + i, position - startOffset, heading,
                         severity: MechanicFailureSeverity.Warning, casterPosition: position))), name + "结算");
             }
 
-            timeline.At(6.23, () => fight.MoveParty(middle, offset + 7.91, offset + 9.25, 0.32f, urgent: true), "穿过第一组水波");
-            timeline.At(7.25, () => fight.MoveParty(last, offset + 8.96, offset + 9.35, 0.32f, urgent: true), "穿过第二组水波");
+            timeline.At(6.23, () => preset.MoveParty(middle, offset + 7.91, offset + 9.25, 0.32f, urgent: true), "穿过第一组水波");
+            timeline.At(7.25, () => preset.MoveParty(last, offset + 8.96, offset + 9.35, 0.32f, urgent: true), "穿过第二组水波");
             return timeline;
         }
     }

@@ -7,9 +7,9 @@ using System.Collections.Generic;
 namespace Simulant.Content.U6b.Presets
 {
     [PhaseSelectionOrder(3)]
-    internal class 屏幕探测 : SimPresetBase
+    internal class 屏幕探测 : SimPresetBase<Scene>
     {
-        internal override SimScene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
+        protected override Scene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
 
         public override int TerritoryId { get; } = 1122;
         public override string Name { get; } = "P3 屏幕探测";
