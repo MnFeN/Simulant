@@ -63,7 +63,11 @@ namespace Simulant.Game.FFCS.Client.Game.InstanceContent
             // FFCS 未声明。国服/国际服 7.58。
             // 从 ContentDirector.PlayMapEffectTimeline 的调用处追到场地更新，
             // 遍历 MapEffects 时检查 Flags 的 bit 0 并用 State 补播，成功后清除 bit 0 并置此位。
+            // 收包时只有已置此位的槽位立即播放动画，否则只写入 State 等待补播。
             internal MemoryBitField IsTimelineApplied => Ptr.BitField(0x0A, 1);
+
+            // 即上文的 bit 0：等待场地更新用 State 补播。
+            internal MemoryBitField IsTimelinePending => Ptr.BitField(0x0A, 0);
         }
     }
 }
