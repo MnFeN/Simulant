@@ -213,7 +213,7 @@ namespace Simulant.Core.Environment
             });
         }
 
-        /// <summary>直接播放场地动画，用于阶段初始化、模拟启停时还原初始状态和调试预览。机制演出使用 PlayMapEffect。</summary>
+        /// <summary>直接播放场地动画，不改槽位标记，用于调试预览。还原初始状态使用 ApplyInitialMapEffect，机制演出使用 PlayMapEffect。</summary>
         internal bool PlayMapEffectDirect(uint slot, ushort playTimelineMask, bool logFailure = true)
             => PlayMapEffectDirect(EventFramework.Instance.ContentDirector, slot, playTimelineMask, logFailure);
 
@@ -224,15 +224,6 @@ namespace Simulant.Core.Environment
             var layoutId = !effects.IsNull() && slot < effects.ItemCount.Get() ? (uint)effects.GetItem((int)slot).LayoutId : 0u;
             var success = layoutId != 0 && director.PlayMapEffectTimeline(slot, playTimelineMask);
 
-            // 与原生补播成功后一致：清除待补播并置已应用。
-            // 否则挂起的旧 State 会在场地更新时覆盖本次播放，该槽位在机制中首次收包也会被延后。
-            if (success)
-            {
-                var item = effects.GetItem((int)slot);
-                item.IsTimelinePending.Disable();
-                item.IsTimelineApplied.Enable();
-            }
-
             if (!success && logFailure)
             {
                 var missing = layoutId != 0 && ReadCurrentSharedGroups()?.HasInstance(layoutId) == false;
@@ -241,6 +232,21 @@ namespace Simulant.Core.Environment
             }
 
             return success;
+        }
+
+        /// <summary>阶段初始化、模拟启停时还原初始状态：直接播放后同步槽位标记。预览不同步，以免影响之后收到的场地特效。</summary>
+        internal bool ApplyInitialMapEffect(uint slot, ushort mask)
+        {
+            var director = EventFramework.Instance.ContentDirector;
+            if (!PlayMapEffectDirect(director, slot, mask, logFailure: false))
+                return false;
+
+            // 与原生补播成功后一致：清除待补播并置已应用。
+            // 否则挂起的旧 State 会在场地更新时覆盖本次播放，该槽位在机制中首次收包也会被延后。
+            var item = director.MapEffects.GetItem((int)slot);
+            item.IsTimelinePending.Disable();
+            item.IsTimelineApplied.Enable();
+            return true;
         }
 
         public void SetBgm(ushort songId)
