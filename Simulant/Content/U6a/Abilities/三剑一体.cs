@@ -37,10 +37,10 @@ namespace Simulant.Content.U6a.Abilities
             return slot == bait ? U6aPreset.Relative(front, 0, -1) : U6aPreset.Relative(front, (slot - 4.5f) * 0.32f, -10.5f);
         }
 
-        internal void Add(SimTimeline timeline, int group, double firstHit, double earliest = 0)
+        internal void Add(SimTimeline timeline, TrinityOrder baitOrder, int group, double firstHit, double earliest = 0)
         {
-            var scene = _preset.scene;
-            var firstBait = BaitSlot(_preset.BaitOrder, group);
+            var scene = _preset.Scene;
+            var firstBait = BaitSlot(baitOrder, group);
             var expectedTank = group % 2;
             var name = $"第 {group + 1} 组三剑一体";
             Vector2 front = default;
@@ -48,18 +48,19 @@ namespace Simulant.Content.U6a.Abilities
             {
                 front = scene.MainTankDirection;
                 var order = scene.Thordan.GetPartyEnmityOrder();
-                if (expectedTank != _preset.PlayerIndex && order.FirstOrDefault() != scene.Party[expectedTank])
+                if (expectedTank != _preset.Self && order.FirstOrDefault() != scene.Party[expectedTank])
                     scene.Party[expectedTank].Provoke(scene.Thordan);
                 foreach (var slot in U6aPreset.Slots)
                 {
                     var hold = slot == firstBait || slot == firstBait + 1 ? firstHit + 0.12 : firstHit + 4.18;
-                    _preset.Move(slot, Position(front, slot, firstBait), firstHit - 0.12, hold, urgent: true);
+                    _preset.Move(slot, SimPosition.Ellipse(Position(front, slot, firstBait), 0.22f), firstHit - 0.12, hold, urgent: true);
                 }
             }, name + "调整双坦仇恨与首刀引导");
             timeline.At(firstHit + 0.12, () =>
             {
-                _preset.Move(firstBait, Position(front, firstBait, firstBait + 1), firstHit + 3.9, firstHit + 4.22, urgent: true);
-                _preset.Move(firstBait + 1, Position(front, firstBait + 1, firstBait + 1), firstHit + 3.9, firstHit + 4.22, urgent: true);
+                for (var slot = firstBait; slot <= firstBait + 1; slot++)
+                    _preset.Move(slot, SimPosition.Ellipse(Position(front, slot, firstBait + 1), 0.22f),
+                        firstHit + 3.9, firstHit + 4.22, urgent: true);
             }, name + "交换第二刀引导");
             for (var i = 0; i < 2; i++)
             {
@@ -76,7 +77,7 @@ namespace Simulant.Content.U6a.Abilities
 
         private void ResolveTrinity(string name, int expectedTank, int expectedBait, int[] helpers)
         {
-            var scene = _preset.scene;
+            var scene = _preset.Scene;
             var snapshot = PartySnapshot.Capture(scene.Party);
             var tankOrder = scene.Thordan.GetPartyEnmityOrder();
             var first = scene.Party.IndexOf(tankOrder.ElementAtOrDefault(0));
@@ -122,7 +123,7 @@ namespace Simulant.Content.U6a.Abilities
             var stacks = previous.Until > now ? previous.Stacks + 1 : 1;
             _trinityVulnerability[element, slot] = (stacks, now + duration);
             var status = element == 0 ? StatusId.暗属性耐性降低 : StatusId.光属性耐性降低;
-            _preset.scene.Party[slot].SetStatus(status, duration, (ushort)stacks, source);
+            _preset.Scene.Party[slot].SetStatus(status, duration, (ushort)stacks, source);
         }
     }
 }

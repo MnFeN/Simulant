@@ -58,7 +58,7 @@ namespace Simulant.Content.U7a.Presets
 
         public override PhaseData Phase => Scene.P5;
 
-        protected override void PrepareBosses(Action<SimActor> ready) => scene.PreparePandora(ready);
+        protected override void PrepareBosses(Action<SimActor> ready) => Scene.PreparePandora(ready);
 
         public override string Name => "P5-2 复乐园";
         public override string Author => "阿洛";
@@ -69,7 +69,7 @@ namespace Simulant.Content.U7a.Presets
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            RoleOption<Role8>(nameof(PlayerSlot)),
+            Role8Option(),
             new ComboBoxOption<ParadiseTowerRule>(nameof(TowerRule), "踩塔分配方式", DefaultTowerRule, new Map<ParadiseTowerRule>
             {
                 [ParadiseTowerRule.FirstWing] = "按首翼（后、危险侧、安全侧）",
@@ -103,15 +103,8 @@ namespace Simulant.Content.U7a.Presets
 
         internal static (ParadiseTowerRule Rule, ParadiseTowerGroups Groups) ConfiguredAssignment(Configuration configuration)
         {
-            var saved = configuration?.Presets.Find(preset => preset.Id == typeof(P52复乐园).FullName);
-            return (ReadOption(nameof(TowerRule), DefaultTowerRule),
-                ReadOption(nameof(TowerGroups), DefaultTowerGroups));
-
-            T ReadOption<T>(string name, T fallback) where T : struct, Enum
-            {
-                var value = saved?.Options.Find(option => option.Name == name)?.Value;
-                return Enum.TryParse(value, out T parsed) && Enum.IsDefined(typeof(T), parsed) ? parsed : fallback;
-            }
+            var options = configuration.OptionsFor<P52复乐园>();
+            return (options.Read(nameof(TowerRule), DefaultTowerRule), options.Read(nameof(TowerGroups), DefaultTowerGroups));
         }
 
         [SimOption] public ParadiseTower FirstTower { get; set; }
@@ -164,7 +157,7 @@ namespace Simulant.Content.U7a.Presets
                 ParadiseTower firstTower, ExerciseTurn rotation, ParadiseWings wings, ParadiseTowerRule rule, ParadiseTowerGroups groups)
             {
                 _preset = preset;
-                _scene = preset.scene;
+                _scene = preset.Scene;
                 _offset = offset;
                 _occurrence = occurrence;
                 _firstDirN3 = (int)firstTower + 1; // 三塔枚举从南起算，南对应 dirN3 的 1。

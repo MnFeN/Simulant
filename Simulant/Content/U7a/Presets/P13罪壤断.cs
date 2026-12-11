@@ -26,7 +26,7 @@ namespace Simulant.Content.U7a.Presets
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            RoleOption<Role8>(nameof(PlayerSlot)),
+            Role8Option(),
             new CheckBoxOption(nameof(EastWest), "东西分组", false,
                 "勾选时南北两侧各排一行，奇数线去 D（西），偶数线去 B（东）。默认东西两侧各排一列，奇数线去 A（北），偶数线去 C（南）。")
         };
@@ -47,7 +47,7 @@ namespace Simulant.Content.U7a.Presets
         [SimOption] public bool EastWest { get; set; }
         protected override double OpeningLeadIn => 3.7;
 
-        protected override void PrepareBosses(Action<SimActor> ready) => scene.PrepareFatebreaker(ready);
+        protected override void PrepareBosses(Action<SimActor> ready) => Scene.PrepareFatebreaker(ready);
 
         public P13罪壤断() : base(4, 9707)
         {
@@ -74,7 +74,7 @@ namespace Simulant.Content.U7a.Presets
             for (var i = 0; i < _clones.Length; i++)
             {
                 var index = i;
-                scene.SpawnMechanicActor(17820, 9708, 3021, 0xA55BF5, Center + new Vector2(0, -30), 0, actor =>
+                Scene.SpawnMechanicActor(17820, 9708, 3021, 0xA55BF5, Center + new Vector2(0, -30), 0, actor =>
                 {
                     _clones[index] = actor;
                     actorReady();
@@ -82,9 +82,9 @@ namespace Simulant.Content.U7a.Presets
             }
         }
 
-        protected override void SchedulePrelude()
+        protected override void BeforeMainTimeline()
         {
-            ScheduleAtOrNow(-3.7, () => scene.SetTankTarget(Boss), "绝命战士仇恨");
+            ScheduleAtOrNow(-3.7, () => Scene.SetTankTarget(Boss), "绝命战士仇恨");
             ScheduleAtOrNow(-3.7, () => MoveAll(InitialPartyPosition, FirstLinkAt, 9, urgent: true), "罪壤断全队先排两列");
             foreach (var time in new[] { -3.615, -0.573 })
                 ScheduleAtOrNow(time, AutoAttack, "绝命战士普攻");
@@ -142,7 +142,7 @@ namespace Simulant.Content.U7a.Presets
                 .At(castEffectAt, () => caster.ExecuteActionEffect(castAction, caster, null, null, 1, 0.6f), "罪壤断读条结算")
                 .At(lockAt, () => Lock(wave, caster), "解除连线并施加浮空拘束")
                 .After(0.52, () => caster.ActorControl(ActorControlCategory.SetModelState, 28), "施法者蓄力姿态")
-                .At(chargeAt, () => caster.ExecuteActionEffect(chargeAction, scene.Party[_targets[wave]], _chargeHeadings[wave], null, 1, 3.1f),
+                .At(chargeAt, () => caster.ExecuteActionEffect(chargeAction, Scene.Party[_targets[wave]], _chargeHeadings[wave], null, 1, 3.1f),
                     "雷火冲锋")
                 .After(hitDelay, () => ResolveHit(wave), "火线分摊或雷线点名结算")
                 .After(0.12, () => caster.ActorControl(ActorControlCategory.SetModelState, 0), "施法者恢复姿态");
@@ -165,7 +165,7 @@ namespace Simulant.Content.U7a.Presets
         private void Link(int wave, SimActor actor, double at)
         {
             var target = _targets[wave];
-            actor.TetherTo(scene.Party[target], _fire[wave] ? 249u : 287u);
+            actor.TetherTo(Scene.Party[target], _fire[wave] ? 249u : 287u);
             var side = wave % 2;
             MoveInLine(target, side, wave / 2, at + 3, side == 0 ? 13.4 : 16.5);
 
@@ -207,7 +207,7 @@ namespace Simulant.Content.U7a.Presets
         private void Lock(int wave, SimActor actor)
         {
             var slot = _targets[wave];
-            var player = scene.Party[slot];
+            var player = Scene.Party[slot];
             _lockedPositions[wave] = player.JudgementPosition;
             _chargeHeadings[wave] = (float)actor.Pos.HeadingTo(_lockedPositions[wave]);
             actor.CancelTether();
@@ -215,9 +215,9 @@ namespace Simulant.Content.U7a.Presets
             actor.ExecuteActionEffect(ActionId.浮游拘束, player, _chargeHeadings[wave], null, 1, 2.1f);
             // 首次拘束追加单体吸引，落点取拘束时锁定的位置。
             if (wave == 0)
-                scene.PlaceHelper(0, _lockedPositions[wave]).ExecuteActionEffect(ActionId.浮游拘束_追加, player, 0, null, 1, 1.1f);
+                Scene.PlaceHelper(0, _lockedPositions[wave]).ExecuteActionEffect(ActionId.浮游拘束_追加, player, 0, null, 1, 1.1f);
             // 原生效果中另有拘束分支；Status 2304 本身没有 LockMovement 位。
-            scene.EntityManager.SetMovementLockStatus(player, (ushort)StatusId.浮游拘束, FettersDuration, 0xC8, actor);
+            Scene.EntityManager.SetMovementLockStatus(player, (ushort)StatusId.浮游拘束, FettersDuration, 0xC8, actor);
             player.SuspendBehavior(FettersDuration);
         }
 
@@ -227,41 +227,41 @@ namespace Simulant.Content.U7a.Presets
             var position = _lockedPositions[wave];
             if (!_fire[wave])
             {
-                var helper = scene.PlaceHelper(0, position);
-                helper.ExecuteActionEffect(ActionId.罪雷, scene.Party[target], 0, null, 1, 3.1f);
+                var helper = Scene.PlaceHelper(0, position);
+                helper.ExecuteActionEffect(ActionId.罪雷, Scene.Party[target], 0, null, 1, 3.1f);
                 RefreshStatus(target, StatusId.魔法受伤加重, 3.955f, helper);
                 return;
             }
 
-            var snapshot = PartySnapshot.Capture(scene.Party);
-            var nearest = snapshot.Nearest(position, 1, scene.Party[target])[0];
+            var snapshot = PartySnapshot.Capture(Scene.Party);
+            var nearest = snapshot.Nearest(position, 1, Scene.Party[target])[0];
             var heading = (float)position.HeadingTo(nearest.Position);
             var mechanic = HitArea("火线四人分摊", ActionArea.Cone(60, 90), position, heading, result =>
             {
-                var helper = scene.PlaceHelper(0, position, heading);
+                var helper = Scene.PlaceHelper(0, position, heading);
                 helper.ExecuteActionEffect(ActionId.罪烈焰, helper, heading, result.HitActors, 8, 0.6f);
                 RefreshStatus(result, StatusId.魔法受伤加重, 3.955f, helper);
             }, Group(wave));
             mechanic.LockedSnapshot = snapshot;
-            scene.Run(mechanic);
+            Scene.Run(mechanic);
         }
 
         private void ResolveLightningCones(int wave)
         {
-            var snapshot = PartySnapshot.Capture(scene.Party);
+            var snapshot = PartySnapshot.Capture(Scene.Party);
             var target = _targets[wave];
             var position = _lockedPositions[wave];
             var group = Group(wave);
-            scene.Run(snapshot.Nearest(position, 3, scene.Party[target]).Select((member, i) =>
+            Scene.Run(snapshot.Nearest(position, 3, Scene.Party[target]).Select((member, i) =>
             {
                 var heading = (float)position.HeadingTo(member.Position);
                 var cone = HitArea("雷线扇形", ActionArea.Cone(60, 120), position, heading, result =>
                 {
-                    var helper = scene.PlaceHelper(i + 1, position, heading);
+                    var helper = Scene.PlaceHelper(i + 1, position, heading);
                     helper.ExecuteActionEffect(ActionId.弓形冲波, helper, heading, result.HitActors, 1, 0.6f);
                     RefreshStatus(result, StatusId.魔法受伤加重, 3.955f, helper);
                 }, group.Contains(member.Slot) ? new[] { member.Slot } : Array.Empty<int>());
-                cone.Exclude = scene.Party[target];
+                cone.Exclude = Scene.Party[target];
                 cone.LockedSnapshot = snapshot;
                 return (SimMechanic)cone;
             }));

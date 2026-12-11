@@ -44,7 +44,7 @@ namespace Simulant.Content.U7a.Presets
     [PhaseSelectionOrder(3.2)]
     internal sealed class P32启示 : U7aPreset
     {
-        protected override void PrepareBosses(Action<SimActor> ready) => scene.PrepareOracle(ready);
+        protected override void PrepareBosses(Action<SimActor> ready) => Scene.PrepareOracle(ready);
 
         public override string Name => "P3-2 启示";
         public override string Author => "阿洛";
@@ -53,7 +53,7 @@ namespace Simulant.Content.U7a.Presets
         public override string Description => "从黑暗狂水点名开始，处理三轮四人分摊、碎灵一击、启示地火、八人分散及死刑击退。";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            RoleOption<Role8>(nameof(PlayerSlot)),
+            Role8Option(),
             new ComboBoxOption<ApocalypseSolution>(nameof(Solution), "分散与分摊的分组及优先级", ApocalypseSolution.SingleReverseD, new Map<ApocalypseSolution>
             {
                 [ApocalypseSolution.DoubleCN] = "双分组：H12 > T12 > D1-4（MMW）",
@@ -129,18 +129,18 @@ namespace Simulant.Content.U7a.Presets
                 for (var i = 0; i < 8; i++)
                     if (Orders[i] != 0)
                         Icon(i, 62);
-                scene.Oracle.Cast(ActionId.黑暗狂水_读条, executeOnFinish: false);
+                Scene.Oracle.Cast(ActionId.黑暗狂水_读条, executeOnFinish: false);
                 if (IsSingleGroup)
-                    MoveAll(slot => scene.Party[slot].Pos, 13.9, 15.65);
+                    MoveAll(slot => Scene.Party[slot].Pos, 13.9, 15.65);
                 else
                     MoveAll(InitialStack, 13.9, 15.65);
             }, "黑暗狂水读条并显示分摊标记");
-            timeline.At(4.88, () => scene.Oracle.ExecuteActionEffect(ActionId.黑暗狂水_读条, scene.Oracle), "黑暗狂水读条结束演出");
+            timeline.At(4.88, () => Scene.Oracle.ExecuteActionEffect(ActionId.黑暗狂水_读条, Scene.Oracle), "黑暗狂水读条结束演出");
             timeline.At(4.98, () =>
             {
                 for (var slot = 0; slot < 8; slot++)
                     if (Orders[slot] != 0)
-                        scene.TargetEffect(ActionId.黑暗狂水_点名, slot);
+                        Scene.TargetEffect(ActionId.黑暗狂水_点名, slot);
             }, "延迟水点名演出");
             timeline.At(5.54, () =>
             {
@@ -166,58 +166,54 @@ namespace Simulant.Content.U7a.Presets
                 for (var group = 0; group < 2; group++)
                     ShowDarkWaterStackMarker(Target(round, group));
             }, _ => "延迟水分摊标记");
-            timeline.At(8.05, () => scene.Oracle.Cast(ActionId.启示_读条, target: scene.Oracle), "启示读条");
+            timeline.At(8.05, () => Scene.Oracle.Cast(ActionId.启示_读条, target: Scene.Oracle), "启示读条");
             timeline.At(8.42, SpawnLights, "生成启示地火光点");
             timeline.AtEach(Enumerable.Range(0, LightAnimationCount), LightAnimationAt, AnimateLights, _ => "启示光点步进演出");
-            timeline.At(12.77, () => scene.PlayMapEffect(0x29, 0x20), "启示场地魔法阵");
-            timeline.At(37.96, () => scene.PlayMapEffect(0x29, 8), "启示地火场地效果结束");
-            timeline.At(14.17, () => scene.Oracle.Cast(ActionId.碎灵一击_读条, executeOnFinish: false), "碎灵一击读条");
+            timeline.At(12.77, () => Scene.PlayMapEffect(0x29, 0x20), "启示场地魔法阵");
+            timeline.At(37.96, () => Scene.PlayMapEffect(0x29, 8), "启示地火场地效果结束");
+            timeline.At(14.17, () => Scene.Oracle.Cast(ActionId.碎灵一击_读条, executeOnFinish: false), "碎灵一击读条");
             timeline.At(15.56, () => ResolveWater(0), "第一轮四人水分摊");
             timeline.At(15.61, () =>
             {
                 var positions = SampleFirstJump(Random);
                 MoveAll(slot => positions[slot], 17.32, 18.7, true);
             }, "水分摊后散开躲碎灵一击");
-            timeline.At(17.24, () => scene.Oracle.ExecuteActionEffect(ActionId.碎灵一击_读条, scene.Oracle), "碎灵一击读条结束演出");
-            timeline.At(17.52, () => ResolveSpiritTaker(scene.Oracle), "碎灵一击锁定与跳跃");
+            timeline.At(17.24, () => Scene.Oracle.ExecuteActionEffect(ActionId.碎灵一击_读条, Scene.Oracle), "碎灵一击读条结束演出");
+            timeline.At(17.52, () => ResolveSpiritTaker(Scene.Oracle), "碎灵一击锁定与跳跃");
             timeline.At(20.34, () =>
             {
-                scene.Oracle.ExecuteActionEffectAt(ActionId.跳跃_暗, new Vector3(Center, 0), πf);
-                scene.Oracle.ActorMove(new Vector3(Center, 0), πf, 0);
+                Scene.Oracle.ExecuteActionEffectAt(ActionId.跳跃_暗, new Vector3(Center, 0), πf);
+                Scene.Oracle.ActorMove(new Vector3(Center, 0), πf, 0);
                 MoveAll(Spread, 25.1, 28.95, true);
             }, "回场并进入启示分散安全区");
             timeline.At(23.7, () =>
             {
-                scene.Oracle.Cast(ActionId.暗炎喷发_读条, executeOnFinish: false);
+                Scene.Oracle.Cast(ActionId.暗炎喷发_读条, executeOnFinish: false);
                 for (var i = 0; i < 8; i++)
                     Icon(i, 139);
             }, "暗炎喷发八人分散读条");
             timeline.AtEach(Enumerable.Range(0, ExplosionCount), ExplosionAt,
-                wave => scene.Run(Explosions(wave).Select(point => Avoid("启示地火", ActionId.启示_地火, point,
+                wave => Scene.Run(Explosions(wave).Select(point => Avoid("启示地火", ActionId.启示_地火, point,
                     severity: MechanicFailureSeverity.Warning))), wave => $"第 {wave + 1} 轮启示地火");
-            timeline.At(27.64, () => scene.Oracle.ExecuteActionEffect(ActionId.暗炎喷发_读条, scene.Oracle), "暗炎喷发读条结束演出");
-            timeline.At(28.69, () => scene.Run(Enumerable.Range(0, 8).Select(i => Spread(Roles[i] + "的暗炎喷发", i))), "八人暗炎喷发判定");
+            timeline.At(27.64, () => Scene.Oracle.ExecuteActionEffect(ActionId.暗炎喷发_读条, Scene.Oracle), "暗炎喷发读条结束演出");
+            timeline.At(28.69, () => Scene.Run(Enumerable.Range(0, 8).Select(i => Spread(Roles[i] + "的暗炎喷发", i))), "八人暗炎喷发判定");
             // 外侧两人先经过前方近战的分散点，再回分摊组，不能斜穿相邻地火的圆边。
             timeline.At(28.74, () =>
             {
                 for (var slot = 0; slot < 8; slot++)
                     Move(slot, ReturnGate(slot), SpreadIndices[slot] >= 2 ? 30.2 : 29.65, 30.45, true);
             }, "分散后离开地火夹角");
-            timeline.At(30.45, () =>
-            {
-                for (var slot = 0; slot < 8; slot++)
-                    Move(slot, SecondStack(slot), 33.4, 34.65, true);
-            }, "沿安全方向按分摊组回中");
-            timeline.At(31.41, () => scene.Oracle.Cast(ActionId.暗夜舞蹈_读条, executeOnFinish: false), "至黑之舞读条");
+            timeline.At(30.45, () => MoveAll(SecondStack, 33.4, 34.65, true), "沿安全方向按分摊组回中");
+            timeline.At(31.41, () => Scene.Oracle.Cast(ActionId.暗夜舞蹈_读条, executeOnFinish: false), "至黑之舞读条");
             timeline.At(34.53, () => ResolveWater(1), "第二轮四人水分摊");
             timeline.At(34.55, () => Move(TankSlot, TankPosition, 36.35, 37.84, true), "分摊后坦克边出人群边转至 45° 贴边引导");
-            timeline.At(36.35, () => scene.Oracle.ExecuteActionEffect(ActionId.暗夜舞蹈_读条, scene.Oracle), "至黑之舞读条结束演出");
+            timeline.At(36.35, () => Scene.Oracle.ExecuteActionEffect(ActionId.暗夜舞蹈_读条, Scene.Oracle), "至黑之舞读条结束演出");
             timeline.At(36.81, BeginDance, "至黑之舞远点跳跃");
             timeline.At(39.599, Knockback, "至黑之舞击退演出与锁定");
             timeline.At(40.5, () => MoveAll(i => FinalStack(i, _dance), 42.6, 44.2, true, gapClose: true), "击退后近战突进并准备第三轮分摊");
             timeline.At(43.56, () => ResolveWater(2), "第三轮四人水分摊");
             timeline.At(43.65, () => MoveAll(_ => AfterFinalStack(_dance), 45.2, 49.1), "分摊结束后回到 Boss 身后集合");
-            timeline.At(43.96, () => scene.Oracle.Cast(ActionId.脉冲星震波, target: scene.Oracle), "脉冲星震波读条");
+            timeline.At(43.96, () => Scene.Oracle.Cast(ActionId.脉冲星震波, target: Scene.Oracle), "脉冲星震波读条");
             timeline.At(49.1, Complete, "完成启示练习");
             return timeline;
         }
@@ -233,16 +229,16 @@ namespace Simulant.Content.U7a.Presets
             var water = new MechanicGroup(mechanics);
             if (round == 2)
                 water.Resolved = _ => ClearPartyMarks();
-            scene.Run(water);
+            Scene.Run(water);
         }
 
         private void BeginDance()
         {
-            var snapshot = PartySnapshot.Capture(scene.Party);
-            var target = snapshot.Members.OrderByDescending(p => Vector2.DistanceSquared(p.Position, scene.Oracle.Pos)).First().Slot;
+            var snapshot = PartySnapshot.Capture(Scene.Party);
+            var target = snapshot.Members.OrderByDescending(p => Vector2.DistanceSquared(p.Position, Scene.Oracle.Pos)).First().Slot;
             var targetPosition = snapshot.Get(target).Position;
-            _dance = JumpLanding(scene.Oracle, targetPosition);
-            _danceHeading = (float)scene.Oracle.Pos.HeadingTo(targetPosition);
+            _dance = JumpLanding(Scene.Oracle, targetPosition);
+            _danceHeading = (float)Scene.Oracle.Pos.HeadingTo(targetPosition);
             var buster = Spread("至黑之舞死刑", target, ActionId.暗夜舞蹈_死刑, false);
             buster.LockedSnapshot = snapshot;
             buster.Check = _ => target != TankSlot ? $"应由 {Roles[TankSlot]} 引导，实际为 {Roles[target]}。" : null;
@@ -251,14 +247,14 @@ namespace Simulant.Content.U7a.Presets
                     ? new[] { Self } : Array.Empty<int>()), result);
             buster.Visual = result =>
             {
-                scene.Oracle.ActorMove(scene.Oracle.Entity.Pos3D, _danceHeading, 0);
-                scene.Oracle.ExecuteActionEffect(ActionId.暗夜舞蹈_死刑, scene.Party[target], _danceHeading, result.HitActors);
+                Scene.Oracle.ActorMove(Scene.Oracle.Entity.Pos3D, _danceHeading, 0);
+                Scene.Oracle.ExecuteActionEffect(ActionId.暗夜舞蹈_死刑, Scene.Party[target], _danceHeading, result.HitActors);
                 SimKnockback.Resolve(Scheduler, result.HitActors, KnockbackEffect.RadialFromRow(targetPosition, SpiritTakerKnockbackRow),
-                    movementAt: Scheduler.ElapsedSeconds + 1.02, exclude: scene.Party[target],
-                    beforeMovement: () => scene.Oracle.ActorMove(new Vector3(_dance, 0), _danceHeading, 0),
+                    movementAt: Scheduler.ElapsedSeconds + 1.02, exclude: Scene.Party[target],
+                    beforeMovement: () => Scene.Oracle.ActorMove(new Vector3(_dance, 0), _danceHeading, 0),
                     afterMovement: () => ReturnForKnockback(target), name: "至黑之舞落点与死刑击退");
             };
-            scene.Run(buster);
+            Scene.Run(buster);
             for (var i = 0; i < 8; i++)
                 if (i != target)
                     ReturnForKnockback(i);
@@ -275,10 +271,10 @@ namespace Simulant.Content.U7a.Presets
         private void Knockback()
         {
             // 演出时锁定击退目标，实际位移从时间轴 40.35 秒开始。
-            SimKnockback.Resolve(Scheduler, scene.Party, KnockbackEffect.RadialFromRow(_dance, 201),
+            SimKnockback.Resolve(Scheduler, Scene.Party, KnockbackEffect.RadialFromRow(_dance, 201),
                 movementAt: Origin + 40.35, name: "至黑之舞击退位移开始");
-            scene.Oracle.ActorMove(new Vector3(_dance, 0), _danceHeading, 0);
-            scene.Oracle.ExecuteActionEffectAt(ActionId.暗夜舞蹈_跳跃, new Vector3(_dance, 0), _danceHeading);
+            Scene.Oracle.ActorMove(new Vector3(_dance, 0), _danceHeading, 0);
+            Scene.Oracle.ExecuteActionEffectAt(ActionId.暗夜舞蹈_跳跃, new Vector3(_dance, 0), _danceHeading);
         }
 
         private void SpawnLights()
@@ -287,7 +283,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 var dir8 = i < 8 ? i : FirstLightDir8 + (i == 8 ? 0 : 4);
                 var point = i < 8 ? Center + PolarDir8(14, dir8) : Center;
-                _lights.Add(scene.SpawnEObj(new EventObjectSpawnSpec
+                _lights.Add(Scene.SpawnEObj(new EventObjectSpawnSpec
                 {
                     Index = (byte)(20 + i),
                     BaseId = 0x1EB0FF,
@@ -306,16 +302,16 @@ namespace Simulant.Content.U7a.Presets
         {
             if (beat <= 1)
             {
-                scene.PlayEObjAnimation(_lights[8], 4, 1);
-                scene.PlayEObjAnimation(_lights[9], 4, 1);
+                Scene.PlayEObjAnimation(_lights[8], 4, 1);
+                Scene.PlayEObjAnimation(_lights[9], 4, 1);
             }
             // 顺逆时针分别使用 0x10/0x20、0x40/0x80 播放及收尾；每拍最多续播三组圆弧。
             var animation = (ushort)(Turn > 0 ? beat == 4 ? 0x20 : 0x10 : beat == 4 ? 0x80 : 0x40);
             for (var trail = Math.Max(0, beat - 2); trail <= beat; trail++)
             {
                 var dir8 = Mod(FirstLightDir8 - Turn * trail, 8);
-                scene.PlayEObjAnimation(_lights[dir8], 4, animation);
-                scene.PlayEObjAnimation(_lights[(dir8 + 4) % 8], 4, animation);
+                Scene.PlayEObjAnimation(_lights[dir8], 4, animation);
+                Scene.PlayEObjAnimation(_lights[(dir8 + 4) % 8], 4, animation);
             }
         }
 

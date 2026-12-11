@@ -72,7 +72,7 @@ namespace Simulant.Content.U5a.Presets
 
         protected override void BuildTimeline(SimTimeline timeline)
         {
-            timeline.At(0, () => scene.PrepareAlexander(PrepareFlareCasters), "生成完美亚历山大");
+            timeline.At(0, () => Scene.PrepareAlexander(PrepareFlareCasters), "生成完美亚历山大");
         }
 
         private void PrepareFlareCasters(SimActor boss)
@@ -92,7 +92,7 @@ namespace Simulant.Content.U5a.Presets
                 {
                     var group = Layout[row][column];
 
-                    scene.Dummy(new Vector3(84 + 8 * column, 84 + 8 * row, 0), 0, actor =>
+                    Scene.Dummy(new Vector3(84 + 8 * column, 84 + 8 * row, 0), 0, actor =>
                     {
                         groups[group].Add(actor);
                         actorReady();
@@ -103,7 +103,7 @@ namespace Simulant.Content.U5a.Presets
 
         private void BeginJudgment(SimActor boss, Dictionary<char, List<SimActor>> groups)
         {
-            var myself = scene.PrepareSoloParty();
+            var myself = Scene.PrepareSoloParty();
             boss.SetPartyEnmity(100);
             var order = Orders[(int)FlareOrder];
             var mechanic = new SimTimeline();
@@ -146,7 +146,7 @@ namespace Simulant.Content.U5a.Presets
             var area = ActionArea.FromAction(ActionId.神圣大审判_结算);
 
             // 同一快照判定整组圆形；先播放全部爆炸，再汇总一次提示，避免重叠圆重复报错。
-            scene.Run(new MechanicGroup(casters.Select(actor => new AreaMechanic(name, area, actor.Pos)
+            Scene.Run(new MechanicGroup(casters.Select(actor => new AreaMechanic(name, area, actor.Pos)
             {
                 MaxPlayers = 0,
                 FailureSeverity = MechanicFailureSeverity.Warning,

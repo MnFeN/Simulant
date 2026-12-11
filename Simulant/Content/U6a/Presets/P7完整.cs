@@ -18,13 +18,10 @@ namespace Simulant.Content.U6a.Presets
     internal sealed class P7完整 : U6aPreset
     {
         public override string Name => "P7 完整阶段";
-        public override string Description => "从异史终结开始，连续练习百京核爆剑、死亡轮回剑、十亿核爆剑及八组三剑一体。";
+        public override string Description => "从异史终结开始，连续练习百京核爆剑、死亡轮回剑、十亿核爆剑及八组三剑一体。各段采用对应单练保存的解法与接刀顺序。";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            RoleOption<Role8>(nameof(PlayerSlot)),
-            P71百京核爆剑.FireStrategyOption(),
-            P72死亡轮回剑.TowerGroupsOption(),
-            BaitOrderOption(),
+            Role8Option(),
             new CheckBoxOption(nameof(PlayEnrage), "直至无尽顿悟剑狂暴结算", false)
         };
 
@@ -38,8 +35,6 @@ namespace Simulant.Content.U6a.Presets
         private int _world;
         private bool _openingMusic;
 
-        [SimOption] public ExaflareStrategy FireStrategy { get; set; }
-        [SimOption] public AkhMornGroups TowerGroups { get; set; }
         [SimOption] public bool PlayEnrage { get; set; }
 
         protected override Vector2 InitialBossPosition => Center + new Vector2(0, -12);
@@ -53,7 +48,7 @@ namespace Simulant.Content.U6a.Presets
         {
             var timeline = new SimTimeline();
             if (!PlayEnrage)
-                timeline.At(0, () => Health.Play(scene.Thordan, Origin), "开始回放本体血量");
+                timeline.At(0, () => Health.Play(Scene.Thordan, Origin), "开始回放本体血量");
 
             // 时间轴从异史终结结算开始。
             timeline.At(0, () =>
@@ -61,12 +56,25 @@ namespace Simulant.Content.U6a.Presets
                 _world = _host.WorldGeneration;
                 _openingMusic = true;
                 _host.EnvironmentService.SetBgm(1);
-                scene.PointEffect(2, ActionId.异史终结, Center + new Vector2(0, -12), scene.Party);
+                Scene.PointEffect(2, ActionId.异史终结, Center + new Vector2(0, -12), Scene.Party);
             }, "异史终结");
-            timeline.At(4.939, () => scene.Thordan.ActorSetPos(new Vector3(Center, 0), 0), "龙威骑神托尔丹回中");
-            timeline.At(8.992, () => scene.Thordan.SetTargetable(true), "龙威骑神托尔丹可选中");
-            timeline.At(9.074, () => scene.Thordan.ActorControl(ActorControlCategory.PlayActionTimeline, 0x1E43), "阶段开场演出");
+            timeline.At(4.939, () => Scene.Thordan.ActorSetPos(new Vector3(Center, 0), 0), "龙威骑神托尔丹回中");
+            timeline.At(8.992, () => Scene.Thordan.SetTargetable(true), "龙威骑神托尔丹可选中");
+            timeline.At(9.074, () => Scene.Thordan.ActorControl(ActorControlCategory.PlayActionTimeline, 0x1E43), "阶段开场演出");
             timeline.At(12.059, RestoreOpeningMusic, "切换至 P7 战斗音乐");
+
+            var configuration = _host.Configuration;
+            var exaflare = configuration.OptionsFor<P71百京核爆剑>();
+            var akhMorn = configuration.OptionsFor<P72死亡轮回剑>();
+            var gigaflare = configuration.OptionsFor<P73十亿核爆剑>();
+            var fireStrategy = exaflare.Read(nameof(P71百京核爆剑.FireStrategy), P71百京核爆剑.DefaultFireStrategy);
+            var towerGroups = akhMorn.Read(nameof(P72死亡轮回剑.TowerGroups), P72死亡轮回剑.DefaultTowerGroups);
+            var baitOrders = new[]
+            {
+                exaflare.Read(nameof(BaitOrder), DefaultBaitOrder),
+                akhMorn.Read(nameof(BaitOrder), DefaultBaitOrder),
+                gigaflare.Read(nameof(BaitOrder), DefaultBaitOrder)
+            };
 
             var starts = new[] { 13.275, 34.404, 58.966, 92.133, 113.388, 138.839, 172.075, 193.222 };
             var trinity = new[] { 28.461, 52.980, 86.118, 107.314, 132.849, 165.985, 187.217, 213.755 };
@@ -77,19 +85,19 @@ namespace Simulant.Content.U6a.Presets
                 switch (i % 3)
                 {
                     case 0:
-                        timeline.At(start, () => Play(P71百京核爆剑.BuildRound(this, start, occurrence, scene.MainTankDirection, FireStrategy)),
+                        timeline.At(start, () => Play(P71百京核爆剑.BuildRound(this, start, occurrence, Scene.MainTankDirection, fireStrategy)),
                             $"第 {occurrence} 轮百京核爆剑");
                         break;
                     case 1:
-                        timeline.At(start, () => Play(P72死亡轮回剑.BuildRound(this, start, occurrence, scene.MainTankDirection, TowerGroups)),
+                        timeline.At(start, () => Play(P72死亡轮回剑.BuildRound(this, start, occurrence, Scene.MainTankDirection, towerGroups)),
                             $"第 {occurrence} 轮死亡轮回剑");
                         break;
                     case 2:
-                        timeline.At(start, () => Play(P73十亿核爆剑.BuildRound(this, start, occurrence, scene.MainTankDirection)),
+                        timeline.At(start, () => Play(P73十亿核爆剑.BuildRound(this, start, occurrence, Scene.MainTankDirection)),
                             $"第 {occurrence} 轮十亿核爆剑");
                         break;
                 }
-                Trinity.Add(timeline, i, trinity[i], i % 3 == 0 ? start + 12.64 : 0);
+                Trinity.Add(timeline, baitOrders[i % 3], i, trinity[i], i % 3 == 0 ? start + 12.64 : 0);
             }
 
             const double enrage = 219.828;
@@ -98,14 +106,14 @@ namespace Simulant.Content.U6a.Presets
                 return timeline;
             timeline.At(222.722, () =>
             {
-                scene.Thordan.StopCasting();
+                Scene.Thordan.StopCasting();
                 for (var i = 0; i < 3; i++)
-                    scene.Helpers[i].StopCasting();
-                scene.Thordan.Entity.SetNetworkVitals(0);
-                scene.Thordan.ActorControl(ActorControlCategory.DeathAnimation);
-                scene.Thordan.ActorControl(ActorControlCategory.SetStatus, 2);
-                scene.Thordan.SetTargetable(false);
-                scene.SetCombatTarget(null);
+                    Scene.Helpers[i].StopCasting();
+                Scene.Thordan.Entity.SetNetworkVitals(0);
+                Scene.Thordan.ActorControl(ActorControlCategory.DeathAnimation);
+                Scene.Thordan.ActorControl(ActorControlCategory.SetStatus, 2);
+                Scene.Thordan.SetTargetable(false);
+                Scene.SetCombatTarget(null);
             }, "击败龙威骑神托尔丹");
             Finish(timeline, 224);
             return timeline;
@@ -114,14 +122,14 @@ namespace Simulant.Content.U6a.Presets
         private SimTimeline BuildEnrage(double start)
         {
             var timeline = new SimTimeline();
-            var front = scene.MainTankDirection;
+            var front = Scene.MainTankDirection;
             var centers = P7SwordDirections(front).Select(SwordCenter).ToArray();
             var actions = new[] { ActionId.无尽顿悟剑_左塔, ActionId.无尽顿悟剑_右塔, ActionId.无尽顿悟剑_后塔 };
             timeline.At(0, () =>
             {
-                scene.CastBoss(ActionId.无尽顿悟剑_读条, 9.7f, front);
+                Scene.CastBoss(ActionId.无尽顿悟剑_读条, 9.7f, front);
                 for (var i = 0; i < 3; i++)
-                    scene.CastAt(i, actions[i], centers[i], 0, 10.4f);
+                    Scene.CastAt(i, actions[i], centers[i], 0, 10.4f);
             }, "无尽顿悟剑读条");
             if (!PlayEnrage)
                 return timeline;
@@ -133,21 +141,21 @@ namespace Simulant.Content.U6a.Presets
             timeline.At(0.93, () =>
             {
                 for (var i = 0; i < firstSoakers.Length; i++)
-                    Move(firstSoakers[i], centers[i], start + 10.44, start + 10.90);
+                    Move(firstSoakers[i], SimPosition.Ellipse(centers[i], 0.22f), start + 10.44, start + 10.90);
                 foreach (var slot in Slots.Except(firstSoakers))
-                    Move(slot, Center, start + 10.44, start + 13.92);
+                    Move(slot, SimPosition.Ellipse(Center, 0.22f), start + 10.44, start + 13.92);
             }, "无尽顿悟剑安排三座单人塔");
-            timeline.At(9.99, () => scene.BossEffect(ActionId.无尽顿悟剑_读条, front), "无尽顿悟剑起手");
+            timeline.At(9.99, () => Scene.BossEffect(ActionId.无尽顿悟剑_读条, front), "无尽顿悟剑起手");
             timeline.At(10.69, () =>
             {
-                var snapshot = PartySnapshot.Capture(scene.Party);
+                var snapshot = PartySnapshot.Capture(Scene.Party);
                 for (var i = 0; i < centers.Length; i++)
                     HitEnrageTower(snapshot, i, actions[i]);
             }, "无尽顿悟剑三塔结算");
             timeline.At(10.8, () =>
             {
                 for (var i = 0; i < secondSoakers.Length; i++)
-                    Move(secondSoakers[i], centers[i], start + 13.68, start + 13.98);
+                    Move(secondSoakers[i], SimPosition.Ellipse(centers[i], 0.22f), start + 13.68, start + 13.98);
             }, "无尽顿悟剑安排后续踩塔");
             var pulses = new[] { (Swing: 13.11, Hit: 13.92, Blast: 14.99), (Swing: 16.16, Hit: 16.97, Blast: 18.05) };
             for (var pulse = 0; pulse < pulses.Length; pulse++)
@@ -155,19 +163,19 @@ namespace Simulant.Content.U6a.Presets
                 var timing = pulses[pulse];
                 var final = pulse == pulses.Length - 1;
                 var empty = new List<int>();
-                timeline.At(timing.Swing, () => scene.BossEffect(ActionId.无尽顿悟剑_挥剑, front), "无尽顿悟剑挥剑");
+                timeline.At(timing.Swing, () => Scene.BossEffect(ActionId.无尽顿悟剑_挥剑, front), "无尽顿悟剑挥剑");
                 timeline.At(timing.Hit, () =>
                 {
-                    var snapshot = PartySnapshot.Capture(scene.Party);
+                    var snapshot = PartySnapshot.Capture(Scene.Party);
                     for (var i = 0; i < centers.Length; i++)
                         if (!HitEnrageTower(snapshot, i, ActionId.无尽顿悟剑_塔内攻击))
                             empty.Add(i);
                 }, "无尽顿悟剑塔内攻击");
                 timeline.At(timing.Blast, () =>
                 {
-                    var survivors = scene.Party.Where(actor => !spent.Contains(actor)).ToArray();
+                    var survivors = Scene.Party.Where(actor => !spent.Contains(actor)).ToArray();
                     foreach (var i in empty)
-                        scene.PointEffect(i, ActionId.无尽顿悟剑_狂暴, centers[i], survivors);
+                        Scene.PointEffect(i, ActionId.无尽顿悟剑_狂暴, centers[i], survivors);
                     if (empty.Count != 0)
                         spent.UnionWith(survivors.Where(actor => !actor.JudgementInvulnerable));
                     if (final)
@@ -181,7 +189,7 @@ namespace Simulant.Content.U6a.Presets
                 // 99999 伤害按实际踩塔者结算。倒下的队员不计入后续波次。
                 var hits = snapshot.InArea(ActionArea.FromAction(action), centers[tower])
                     .Select(member => member.Actor).Where(actor => !spent.Contains(actor)).ToArray();
-                scene.PointEffect(tower, action, centers[tower], hits);
+                Scene.PointEffect(tower, action, centers[tower], hits);
                 spent.UnionWith(hits.Where(actor => !actor.JudgementInvulnerable));
                 return hits.Length != 0;
             }

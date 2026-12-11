@@ -62,7 +62,7 @@ namespace Simulant.Content.Training
 
         private void SpawnSheep()
         {
-            var player = scene.PrepareSoloParty(enterCombatOnHostileAction: true);
+            var player = Scene.PrepareSoloParty(enterCombatOnHostileAction: true);
             var playerPosition = player.Pos;
             var offsets = GetSheepOffsets().ToArray();
             var sheep = new List<(SimActor Actor, double? AttackAt)>(offsets.Length);
@@ -72,7 +72,7 @@ namespace Simulant.Content.Training
             foreach (var offset in offsets)
             {
                 var position = Center + offset;
-                scene.SpawnEnemy(SheepBaseId, SheepNameId, 100, new Vector3(position, 0), (float)position.HeadingTo(playerPosition), actor =>
+                Scene.SpawnEnemy(SheepBaseId, SheepNameId, 100, new Vector3(position, 0), (float)position.HeadingTo(playerPosition), actor =>
                 {
                     actor.Entity.HitboxRadius = SheepHitboxRadius;
                     actor.SetPartyEnmity(alsoSetCombatTarget: false, 100);
@@ -159,7 +159,7 @@ namespace Simulant.Content.Training
             var damage = player.Entity.HP / 50;
             var effects = new List<ActionEffect>(1);
             PlayerActionRules.AddDamage(effects, SheepAutoAttack, weaponAttackType: 3, amount: damage);
-            scene.EntityManager.ResolveActionResults(sheep.Entity, null, player.Entity, SheepAutoAttack,
+            Scene.EntityManager.ResolveActionResults(sheep.Entity, null, player.Entity, SheepAutoAttack,
                 new[] { (player.Entity, effects) }, animationLockOverride: 0.1f);
             player.TakeDamage(damage);
         }

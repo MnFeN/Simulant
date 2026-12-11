@@ -22,18 +22,15 @@ namespace Simulant.Content.U7b.Presets
         public override string Name => "P5-2 癫狂交响曲";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            RoleOption<Role8>(nameof(PlayerSlot)),
-            SpreadOption(),
-            new CheckBoxOption(nameof(SecondOrchestra), "练习第二次癫狂（MT 开无敌）", false)
-        };
-
-        internal static ComboBoxOption<OrchestraSpread> SpreadOption()
-            => new ComboBoxOption<OrchestraSpread>(nameof(Spread), "八方站位",
+            Role8Option(),
+            new ComboBoxOption<OrchestraSpread>(nameof(Spread), "八方站位",
                 OrchestraSpread.Eden, new Map<OrchestraSpread>
                 {
                     [OrchestraSpread.Eden] = "绝伊甸 P1 雾龙站位（正八方）",
                     [OrchestraSpread.Omega] = "绝欧米茄 P1 分散站位（斜八方）"
-                });
+                }),
+            new CheckBoxOption(nameof(SecondOrchestra), "练习第二次癫狂（MT 开无敌）", false)
+        };
 
         [SimOption] public OrchestraSpread Spread { get; set; }
         [SimOption] public bool SecondOrchestra { get; set; }
@@ -59,7 +56,7 @@ namespace Simulant.Content.U7b.Presets
 
         internal static SimTimeline BuildRound(U7bPreset preset, double offset, OrchestraSpread spread, int opener)
         {
-            var scene = preset.scene;
+            var scene = preset.Scene;
             var timeline = new SimTimeline();
             var firstHoly = AllSlots.Skip(2).OrderBy(_ => preset.Random.Next()).Take(3).ToArray();
             var secondHoly = AllSlots.Skip(2).Except(firstHoly).ToArray();
@@ -129,7 +126,7 @@ namespace Simulant.Content.U7b.Presets
             timeline.At(9.15, () =>
             {
                 // 神圣坦接一仇并开无敌单吃神圣，核爆坦独自去场边。
-                if (holy != preset.LocalSlot)
+                if (holy != preset.Self)
                     scene.Party[holy].Provoke(scene.Kefka);
                 preset.Move(flare, edge, offset + 12.20, offset + 12.7, urgent: true);
                 preset.Move(holy, tankStack - tankSide * 3.5f, offset + 12.20, offset + 12.7, urgent: true);
@@ -138,7 +135,7 @@ namespace Simulant.Content.U7b.Presets
             }, "核爆坦去场边，神圣坦接仇恨，大团远离核爆");
             timeline.At(11.25, () =>
             {
-                if (holy != preset.LocalSlot)
+                if (holy != preset.Self)
                     scene.Party[holy].UseInvulnerability();
             }, "模拟神圣坦开无敌");
             timeline.At(12.56, () =>

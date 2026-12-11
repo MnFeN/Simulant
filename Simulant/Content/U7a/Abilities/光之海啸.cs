@@ -15,7 +15,7 @@ namespace Simulant.Content.U7a.Abilities
         internal static IEnumerable<AreaMechanic> Cones(U7aPreset preset, PartySnapshot snapshot, Vector2 source, int firstHelper, int[] expected,
             ActionId action = ActionId.光之海啸_扇形, Action<MechanicResult, SimActor> onHit = null)
         {
-            var scene = preset.scene;
+            var scene = preset.Scene;
             var targets = snapshot.Nearest(source, expected.Length);
             var area = ActionArea.Cone(60, 30);
             for (var i = 0; i < targets.Count; i++)

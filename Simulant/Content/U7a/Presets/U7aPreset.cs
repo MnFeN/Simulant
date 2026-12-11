@@ -32,8 +32,6 @@ namespace Simulant.Content.U7a.Presets
         private readonly int _helperCount;
         protected override Scene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
         protected SimActor Boss { get; private set; }
-        internal int Self => Solo ? 0 : (int)PlayerSlot - 1;
-        internal virtual bool Solo => false;
         protected virtual bool IsP4 => false;
         protected uint HelperNameId { get; }
         protected virtual double OpeningAdvance => 0;
@@ -44,9 +42,6 @@ namespace Simulant.Content.U7a.Presets
         private bool _failedSelf;
         private bool _complete;
 
-        [SimOption(Optional = true)]
-        public Role8 PlayerSlot { get; set; } = Role8.MT;
-
         protected U7aPreset(int helperCount = 11, uint helperNameId = 0)
         {
             HelperNameId = helperNameId;
@@ -56,16 +51,7 @@ namespace Simulant.Content.U7a.Presets
         protected sealed override void BuildTimeline(SimTimeline timeline)
         {
             PrepareExercise();
-            timeline.At(0, () =>
-            {
-                if (Solo)
-                {
-                    scene.PrepareSoloParty();
-                    PrepareScene();
-                }
-                else
-                    scene.GeneratePartyMembers((int)PlayerSlot, PrepareScene);
-            }, "准备模拟小队和场景");
+            timeline.At(0, () => PrepareParty(PrepareScene), "准备模拟小队和场景");
         }
 
         protected virtual void PrepareExercise()
@@ -75,17 +61,13 @@ namespace Simulant.Content.U7a.Presets
         protected abstract SimTimeline BuildExercise();
         protected virtual SimPosition InitialPartyPosition(int slot) => Spot(Center, 5);
         protected virtual void PrepareAdditionalActors(Action ready) => ready();
-        protected virtual void SchedulePrelude()
+        protected virtual void BeforeMainTimeline()
         {
         }
 
         private void PrepareScene()
         {
-            for (var slot = 0; !Solo && slot < scene.Party.Count; slot++)
-            {
-                scene.Party[slot].Pos = InitialPartyPosition(slot).Sample(Random);
-                scene.Party[slot].Heading = πf;
-            }
+            PlaceParty(InitialPartyPosition);
 
             var actorReady = SimScene.WhenAllActorsReady(_helperCount + 1, () =>
                 PrepareAdditionalActors(() => Scheduler.ScheduleAfter(2, BeginExercise, "场景就绪后开始机制")));
@@ -94,7 +76,7 @@ namespace Simulant.Content.U7a.Presets
                 Boss = actor;
                 actorReady();
             });
-            scene.SpawnHelpers(_helperCount, new Vector3(Center, 0), actorReady, HelperNameId);
+            Scene.SpawnHelpers(_helperCount, new Vector3(Center, 0), actorReady, HelperNameId);
         }
 
         /// <summary>准备本段开场的首领。所需实体全部就绪后，将主首领交给 ready。</summary>
@@ -103,35 +85,23 @@ namespace Simulant.Content.U7a.Presets
         private void BeginExercise()
         {
             BeginTimeline(OpeningLeadIn - OpeningAdvance);
-            scene.SetCombatTarget(IsP4 ? scene.Shiva : Boss);
+            Scene.SetCombatTarget(IsP4 ? Scene.Shiva : Boss);
             if (IsP4)
-                scene.PlayMapEffect(0x2E, 2);
-            if (!Solo)
+                Scene.PlayMapEffect(0x2E, 2);
+            if (!IsSolo)
                 Poll(0.1, CheckArena, "电网检查");
-            SchedulePrelude();
+            BeforeMainTimeline();
             PlayFromOrigin(BuildExercise());
         }
 
         protected static SimPosition Spot(Vector2 position, float radius = 0.8f) => SimPosition.Ellipse(position, radius);
 
-        internal void Move(int slot, SimPosition position, double arrive, double hold, bool urgent = false, bool gapClose = false)
-        {
-            if (slot != Self)
-                scene.Party[slot].MoveForMechanic(position, Origin + arrive, Origin + hold, urgent, gapClose: gapClose);
-        }
-
-        internal void MoveAll(Func<int, SimPosition> destination, double arrive, double hold, bool urgent = false, bool gapClose = false)
-        {
-            for (var slot = 0; slot < 8; slot++)
-                Move(slot, destination(slot), arrive, hold, urgent, gapClose);
-        }
-
         protected void Status(int slot, StatusId status, float seconds, ushort param = 0)
-            => scene.Party[slot].SetStatus(status, seconds, param, Boss);
+            => Scene.Party[slot].SetStatus(status, seconds, param, Boss);
 
-        protected void ClearStatus(int slot, StatusId status) => scene.Party[slot].RemoveStatus(status);
+        protected void ClearStatus(int slot, StatusId status) => Scene.Party[slot].RemoveStatus(status);
 
-        protected void Icon(int slot, uint icon) => scene.Party[slot].ActorControl(ActorControlCategory.TargetIcon, icon, scene.Party[slot].Id);
+        protected void Icon(int slot, uint icon) => Scene.Party[slot].ActorControl(ActorControlCategory.TargetIcon, icon, Scene.Party[slot].Id);
 
         protected void ApplyDelayedDarkWater(int slot, float duration, float markerDuration)
         {
@@ -152,7 +122,7 @@ namespace Simulant.Content.U7a.Presets
             if (_partyMarks.Count == 0)
                 _partyMarksWorld = _host.WorldGeneration;
             _partyMarks.Add(markType);
-            scene.Mark(markType, scene.Party[slot]);
+            Scene.Mark(markType, Scene.Party[slot]);
         }
 
         protected void ClearPartyMarks()
@@ -167,7 +137,7 @@ namespace Simulant.Content.U7a.Presets
             foreach (var markType in _partyMarks.ToArray())
                 try
                 {
-                    scene.ClearMark(markType);
+                    Scene.ClearMark(markType);
                     _partyMarks.Remove(markType);
                 }
                 catch (Exception ex)
@@ -188,9 +158,9 @@ namespace Simulant.Content.U7a.Presets
                 Visual = result =>
                 {
                     if (helper.HasValue)
-                        scene.PointEffect(helper.Value, action, center, heading, result.HitActors);
+                        Scene.PointEffect(helper.Value, action, center, heading, result.HitActors);
                     else
-                        scene.Dummy(new Vector3(center, 0), heading,
+                        Scene.Dummy(new Vector3(center, 0), heading,
                             actor => actor.ExecuteActionEffectAt(action, new Vector3(center, 0), heading, hitTargets: result.HitActors));
                 },
                 Failed = result => Report(MechanicError.Fixed(name, Array.Empty<int>(), result.Participants.Select(p => p.Slot))
@@ -198,7 +168,7 @@ namespace Simulant.Content.U7a.Presets
             };
 
         protected AreaMechanic DarkWaterStack(string name, int target, IEnumerable<int> expected)
-            => WithStackEffects(黑暗狂水.CreateStack(scene, name, target, expected),
+            => WithStackEffects(黑暗狂水.CreateStack(Scene, name, target, expected),
                 ActionId.黑暗狂水_分摊, target, expected);
 
         protected AreaMechanic Stack(string name, int target, int minimum, IEnumerable<int> expected, ActionId action)
@@ -212,7 +182,7 @@ namespace Simulant.Content.U7a.Presets
             stack.FailureSeverity = MechanicFailureSeverity.Warning;
             stack.Visual = result =>
             {
-                scene.TargetEffect(action, target, result.HitActors);
+                Scene.TargetEffect(action, target, result.HitActors);
                 if (action == ActionId.黑暗狂水_分摊 || action == ActionId.黑暗神圣)
                     死亡刻印.ApplyIfUnderfilled(result, stack.RequiredPlayers ?? stack.MinPlayers.Value, Boss);
             };
@@ -226,7 +196,7 @@ namespace Simulant.Content.U7a.Presets
             var mechanic = new AreaMechanic(name, area ?? ActionArea.FromAction(action), centerSlot: target)
             {
                 MaxPlayers = 1,
-                Visual = result => scene.TargetEffect(action, target, result.HitActors),
+                Visual = result => Scene.TargetEffect(action, target, result.HitActors),
                 Failed = result => Report(result.DescribeFailure(name, new[] { target }, target)
                     .WithAttribution(Responsible(result, new[] { target }, target), "可能是自身站歪了"), result)
             };
@@ -238,7 +208,7 @@ namespace Simulant.Content.U7a.Presets
                 ? new[] { Self } : Array.Empty<int>();
 
         protected AreaMechanic ProtectCrystal(AreaMechanic mechanic, int target)
-            => scene.Crystal?.Protect(mechanic, target, Self, Report) ?? mechanic;
+            => Scene.Crystal?.Protect(mechanic, target, Self, Report) ?? mechanic;
 
         protected static bool FacingGaze(SimActor actor, Vector2 position, Vector2 source)
             => ActionArea.Cone(100, 90).Contains(source, position, actor.JudgementHeading);
@@ -251,7 +221,7 @@ namespace Simulant.Content.U7a.Presets
 
         protected void ResolveSpiritTaker(SimActor source)
         {
-            var hit = new 碎灵一击(scene, Self, Random);
+            var hit = new 碎灵一击(Scene, Self, Random);
             var target = hit.Target;
             var landing = JumpLanding(source, target.Position);
             var heading = (float)source.Pos.HeadingTo(target.Position);
@@ -274,7 +244,7 @@ namespace Simulant.Content.U7a.Presets
         {
             if (_complete)
                 return false;
-            var outside = Enumerable.Range(0, scene.Party.Count).Where(i => Vector2.DistanceSquared(scene.Party[i].JudgementPosition, Center) > 400).ToArray();
+            var outside = Enumerable.Range(0, Scene.Party.Count).Where(i => Vector2.DistanceSquared(Scene.Party[i].JudgementPosition, Center) > 400).ToArray();
             foreach (var slot in outside)
                 Report(MechanicError.Boundary("电网", slot));
             if (outside.Length != 0)
@@ -288,7 +258,7 @@ namespace Simulant.Content.U7a.Presets
         {
             _failedSelf |= slot == Self;
             if (_marked.Add(slot))
-                VfxManager.ShowLockOn(scene.Party[slot].Address, "m0489trg_b0c");
+                VfxManager.ShowLockOn(Scene.Party[slot].Address, "m0489trg_b0c");
         }
 
         internal void Report(MechanicError error, MechanicResult result = null)
@@ -306,7 +276,7 @@ namespace Simulant.Content.U7a.Presets
         {
             _complete = true;
             if (!_failedSelf)
-                VfxManager.ShowLockOn(scene.Party[Self].Address, "m0489trg_a0c");
+                VfxManager.ShowLockOn(Scene.Party[Self].Address, "m0489trg_a0c");
             _host.LogSim("本轮机制已结束，可停止或重新开始模拟。");
         }
 
@@ -334,7 +304,7 @@ namespace Simulant.Content.U7a.Presets
         internal void RefreshStatus(int slot, StatusId id, float duration, SimActor source, ushort param = 0)
         {
             ClearStatus(slot, id);
-            scene.Party[slot].SetStatus(id, duration, param, source);
+            Scene.Party[slot].SetStatus(id, duration, param, source);
         }
 
         protected void ApplyDamageDown(IEnumerable<int> hit, SimActor source)

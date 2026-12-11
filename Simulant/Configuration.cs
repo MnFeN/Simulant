@@ -1,5 +1,6 @@
 using Simulant.Core.Environment;
 using Simulant.Game.Data;
+using Simulant.Simulation;
 using Simulant.Simulation.Runtime;
 using System;
 using System.Collections.Generic;
@@ -40,6 +41,10 @@ namespace Simulant
         public List<PresetConfiguration> Presets { get; set; } = new List<PresetConfiguration>();
 
         public bool ShouldSerializePresets() => Presets.Count != 0;
+
+        /// <summary>读取指定单练保存的选项。使用默认设置的单练在配置中没有记录。</summary>
+        internal PresetConfiguration OptionsFor<TPreset>() where TPreset : SimPresetBase
+            => Presets.Find(preset => preset.Id == typeof(TPreset).FullName) ?? new PresetConfiguration();
 
         internal Configuration Copy()
         {
@@ -154,6 +159,14 @@ namespace Simulant
 
         [XmlElement("Option")]
         public List<PresetOptionConfiguration> Options { get; set; } = new List<PresetOptionConfiguration>();
+
+        internal T Read<T>(string name, T fallback) where T : struct, Enum
+            => Enum.TryParse(Value(name), out T value) && Enum.IsDefined(typeof(T), value) ? value : fallback;
+
+        internal bool Read(string name, bool fallback)
+            => bool.TryParse(Value(name), out var value) ? value : fallback;
+
+        private string Value(string name) => Options.Find(option => option.Name == name)?.Value;
     }
 
     public sealed class PresetOptionConfiguration

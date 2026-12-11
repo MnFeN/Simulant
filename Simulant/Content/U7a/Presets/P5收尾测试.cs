@@ -19,7 +19,7 @@ namespace Simulant.Content.U7a.Presets
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            RoleOption<Role8>(nameof(PlayerSlot)),
+            Role8Option(),
             new CheckBoxOption(nameof(UseNativeClearEvent), "播放原生过场（测试）", false,
                 "开启防火墙后，按回放执行副本过本 Event。")
         };
@@ -35,11 +35,11 @@ namespace Simulant.Content.U7a.Presets
 
         protected override double OpeningLeadIn => 0;
 
-        protected override void SchedulePrelude()
+        protected override void BeforeMainTimeline()
         {
-            scene.Pandora.Entity.SetNetworkVitals(4_419_532);
-            scene.Pandora.SetTargetable(true);
-            scene.PreparePandoraParty(Self, openingStun: false);
+            Scene.Pandora.Entity.SetNetworkVitals(4_419_532);
+            Scene.Pandora.SetTargetable(true);
+            Scene.PreparePandoraParty(Self, openingStun: false);
         }
 
         protected override SimTimeline BuildExercise() => ParadiseLost();
@@ -59,7 +59,7 @@ namespace Simulant.Content.U7a.Presets
             if (eventId == 0 || !PacketDispatcher.EventHandlersReady)
                 throw new InvalidOperationException("当前副本的原生过场入口未就绪。");
 
-            var playerId = (ulong)scene.Party[Self].Id;
+            var playerId = (ulong)Scene.Party[Self].Id;
             _clearEventId = eventId;
             PacketDispatcher.HandleEventStartPacket(eventId, playerId, ClearEventType, 1, 1);
             PacketDispatcher.HandleEventPlayPacket(playerId, eventId, 3, 0x08502403,

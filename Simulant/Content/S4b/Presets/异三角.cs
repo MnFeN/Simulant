@@ -55,7 +55,7 @@ namespace Simulant.Content.S4b.Presets
                 }
             }
 
-            timeline.At(0, () => scene.PrepareKefka(VerifyEntranceMovement ? new Vector3(0, 12, 0) : Vector3.Zero, boss =>
+            timeline.At(0, () => Scene.PrepareKefka(VerifyEntranceMovement ? new Vector3(0, 12, 0) : Vector3.Zero, boss =>
             {
                 // 准备 3 秒后，以本体读条为机制时间轴的零点。
                 var mechanic = new SimTimeline();
@@ -75,16 +75,16 @@ namespace Simulant.Content.S4b.Presets
 
         private SimTimeline SingleTriangleTimeline(Triangle triangle, byte index)
         {
-            var eobj = scene.SpawnEObj(triangle.CreateSpawnSpec(index));
+            var eobj = Scene.SpawnEObj(triangle.CreateSpawnSpec(index));
             var timeline = new SimTimeline();
-            timeline.At(1.1, () => scene.PlayEObjAnimation(eobj, 0, 0x20), "异三角出现");
-            timeline.At(2.6, () => scene.PlayEObjAnimation(eobj, 0, 0x80), "异三角旋转");
-            timeline.At(9.6, () => scene.PlayEObjAnimation(eobj, 0, 0x8), "异三角消失");
+            timeline.At(1.1, () => Scene.PlayEObjAnimation(eobj, 0, 0x20), "异三角出现");
+            timeline.At(2.6, () => Scene.PlayEObjAnimation(eobj, 0, 0x80), "异三角旋转");
+            timeline.At(9.6, () => Scene.PlayEObjAnimation(eobj, 0, 0x8), "异三角消失");
 
             timeline.At(9.7, () =>
             {
                 foreach (var pos in triangle.ResolveAbilityPos())
-                    scene.Dummy(pos, 0, actor =>
+                    Scene.Dummy(pos, 0, actor =>
                     {
                         actor.Execute(ActionId.异三角_爆炸);
                         actor.Despawn(3, "回收技能假人");

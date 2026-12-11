@@ -21,7 +21,7 @@ namespace Simulant.Content.U6a.Presets
         public override string Description => "练习钢铁或月环与三轮距离衰减，之后接两次三剑一体。";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            RoleOption<Role8>(nameof(PlayerSlot)),
+            Role8Option(),
             BaitOrderOption()
         };
 
@@ -33,15 +33,15 @@ namespace Simulant.Content.U6a.Presets
         {
             const double start = 3;
             var timeline = new SimTimeline();
-            timeline.At(start, () => Play(BuildRound(this, start, 1, scene.MainTankDirection)), "第 1 轮十亿核爆剑");
-            Trinity.Add(timeline, 2, 30.19);
+            timeline.At(start, () => Play(BuildRound(this, start, 1, Scene.MainTankDirection)), "第 1 轮十亿核爆剑");
+            Trinity.Add(timeline, BaitOrder, 2, 30.19);
             Finish(timeline, 36);
             return timeline;
         }
 
         internal static SimTimeline BuildRound(U6aPreset preset, double offset, int occurrence, Vector2 front)
         {
-            var scene = preset.scene;
+            var scene = preset.Scene;
             var timeline = new SimTimeline();
             var ice = preset.Random.Next(2) == 0;
             var turn = preset.Random.Next(2) == 0 ? -1 : 1;
@@ -62,13 +62,10 @@ namespace Simulant.Content.U6a.Presets
                 var hit = 8.99 + round * 4;
                 var moveStart = round == 0 ? 0.95 : hit - (round == 1 ? 3.7 : 3.85);
                 var safeRadius = round == 0 && ice ? 7.65f : 11;
-                var safe = Center - direction * safeRadius;
+                var safe = SimPosition.Ellipse(Center - direction * safeRadius, round == 0 && ice ? 0.15f : 0.35f);
                 timeline.At(0, () => scene.CastAt(helper, cast, impact, 0, 8.7f + round * 4), name + $"第 {round + 1} 颗核爆读条");
-                timeline.At(moveStart, () =>
-                {
-                    foreach (var slot in Slots)
-                        preset.Move(slot, safe, offset + hit - 0.15, offset + hit + 0.22, round == 0 && ice ? 0.15f : 0.35f, urgent: round != 0);
-                }, name + $"远离第 {round + 1} 颗核爆");
+                timeline.At(moveStart, () => preset.MoveAll(_ => safe, offset + hit - 0.15, offset + hit + 0.22, urgent: round != 0),
+                    name + $"远离第 {round + 1} 颗核爆");
                 timeline.At(hit, () =>
                 {
                     var snapshot = PartySnapshot.Capture(scene.Party);

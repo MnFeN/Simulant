@@ -33,7 +33,7 @@ namespace Simulant.Content.U6b.Presets
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            RoleOption<Role8>(nameof(PlayerSlot)),
+            Role8Option(),
             new ComboBoxOption<ArrowOccurrence>(nameof(Occurrence), "第几次天箭", ArrowOccurrence.First,
                 new Map<ArrowOccurrence>
             {
@@ -50,9 +50,6 @@ namespace Simulant.Content.U6b.Presets
         };
 
         [SimOption]
-        internal Role8 PlayerSlot { get; set; }
-
-        [SimOption]
         internal ArrowMode ArrowMode { get; set; }
 
         [SimOption]
@@ -62,29 +59,24 @@ namespace Simulant.Content.U6b.Presets
         private readonly HashSet<int> _marked = new HashSet<int>();
         private int[] _beamOrder;
         private int _chargeTarget, _mistakes;
-        private int SelfSlot => (int)PlayerSlot - 1;
 
         protected override void BuildTimeline(SimTimeline timeline)
         {
-            if (SelfSlot < 0 || SelfSlot >= 8)
+            if (Self < 0 || Self >= 8)
                 throw new InvalidOperationException("宇宙天箭的职能必须在 MT 至 D4 范围内。");
 
-            timeline.At(0, () => scene.GeneratePartyMembers((int)PlayerSlot, PrepareActors), "生成天箭模拟小队");
+            timeline.At(0, () => PrepareParty(PrepareActors), "生成天箭模拟小队");
         }
 
         private void PrepareActors()
         {
-            for (var slot = 0; slot < 8; slot++)
-            {
-                scene.Party[slot].Pos = SpawnArea.Sample(Random);
-                scene.Party[slot].Heading = (float)scene.Party[slot].Pos.HeadingTo(Center);
-            }
+            PlaceParty(_ => SpawnArea, Center);
 
             var actorReady = WhenActorsReady(1 + HelperCount, 3, StartMechanic, "实体就绪后开始宇宙天箭");
 
-            scene.PrepareOmega(actorReady);
+            Scene.PrepareOmega(actorReady);
 
-            scene.SpawnHelpers(HelperCount, new Vector3(100, 100, 0), actorReady);
+            Scene.SpawnHelpers(HelperCount, new Vector3(100, 100, 0), actorReady);
         }
 
         private void StartMechanic()
@@ -93,11 +85,11 @@ namespace Simulant.Content.U6b.Presets
             _beamOrder = Enumerable.Range(0, 8).ToArray();
             AssignmentRandom.Shuffle(_beamOrder, Random);
             _chargeTarget = Random.Next(8);
-            scene.StartOmegaCombat();
-            _host.LogSim($"[宇宙天箭] 你的职能为 {Roles[SelfSlot]}；{(Occurrence == ArrowOccurrence.First ? "第一次，后接宇宙龙炎" : "第二次，后接波动炮")}；{(ArrowMode == ArrowMode.InsideFirst ? "先内侧" : "先外侧")}。");
+            Scene.StartOmegaCombat();
+            _host.LogSim($"[宇宙天箭] 你的职能为 {Roles[Self]}；{(Occurrence == ArrowOccurrence.First ? "第一次，后接宇宙龙炎" : "第二次，后接波动炮")}；{(ArrowMode == ArrowMode.InsideFirst ? "先内侧" : "先外侧")}。");
             var timeline = new SimTimeline();
             var finish = FollowupHit(Occurrence);
-            timeline.At(0, () => scene.Omega.Cast(ActionId.宇宙天箭_读条), "宇宙天箭读条");
+            timeline.At(0, () => Scene.Omega.Cast(ActionId.宇宙天箭_读条), "宇宙天箭读条");
             var nextHelper = 0;
 
             for (var set = 0; set < 2; set++)
@@ -125,19 +117,17 @@ namespace Simulant.Content.U6b.Presets
                     timeline.At(Hit(wave), () => ResolveArrows(index, shots), $"第 {wave + 1} 次天箭判定");
             }
 
-            for (var slot = 0; slot < 8; slot++)
+            foreach (var slot in Enumerable.Range(0, 8))
             {
-                if (slot == SelfSlot)
+                if (slot == Self)
                     continue;
 
-                var actor = scene.Party[slot];
-
                 timeline.AtEach(Route(ArrowMode, Occurrence, slot), move => move.Start,
-                    move => actor.MoveForMechanic(move.Area, Origin + move.Arrival, Origin + finish + 1, urgent: move.Start > 0),
+                    move => Move(slot, move.Area, move.Arrival, finish + 1, urgent: move.Start > 0),
                     _ => $"{Roles[slot]} 天箭走位");
             }
 
-            timeline.At(FollowupCast(Occurrence), () => scene.Omega.Cast(Occurrence == ArrowOccurrence.First ? ActionId.宇宙龙炎_读条 : ActionId.波动炮_读条), "天箭后续读条");
+            timeline.At(FollowupCast(Occurrence), () => Scene.Omega.Cast(Occurrence == ArrowOccurrence.First ? ActionId.宇宙龙炎_读条 : ActionId.波动炮_读条), "天箭后续读条");
 
             if (Occurrence == ArrowOccurrence.Second)
                 timeline.AtEach(Enumerable.Range(0, 2), BeamHit, ResolveBeams, wave => $"第 {wave + 1} 组四人波动炮");
@@ -153,7 +143,7 @@ namespace Simulant.Content.U6b.Presets
             timeline.At(finish + 1, () =>
             {
                 if (_mistakes == 0)
-                    ShowMarker(SelfSlot, "m0489trg_a0c");
+                    ShowMarker(Self, "m0489trg_a0c");
 
                 _host.LogSim($"[宇宙天箭] 流程结束，共 {_mistakes} 项失误，3 秒后回收模拟实体。");
             }, "天箭结果提示");
@@ -165,7 +155,7 @@ namespace Simulant.Content.U6b.Presets
 
         private SimActor PlaceHelper(int index, Vector2 position, float heading)
         {
-            var actor = scene.Helpers[index];
+            var actor = Scene.Helpers[index];
             actor.Pos = position;
             actor.Heading = heading;
             return actor;
@@ -179,7 +169,7 @@ namespace Simulant.Content.U6b.Presets
                 if (_marked.Add(slot))
                     ShowMarker(slot, "m0489trg_b0c");
 
-            var message = FormattableString.Invariant($"[宇宙天箭] {Now:0.000} 秒：") + error.Format(SelfSlot, slot => Roles[slot]);
+            var message = FormattableString.Invariant($"[宇宙天箭] {Now:0.000} 秒：") + error.Format(Self, slot => Roles[slot]);
             _host.LogWarning(message);
 
             try
@@ -196,7 +186,7 @@ namespace Simulant.Content.U6b.Presets
         {
             try
             {
-                VfxManager.ShowLockOn(scene.Party[slot].Address, marker);
+                VfxManager.ShowLockOn(Scene.Party[slot].Address, marker);
             }
             catch (Exception error)
             {
@@ -207,7 +197,7 @@ namespace Simulant.Content.U6b.Presets
 
         private void ResolveArrows(int wave, Shot[] shots)
         {
-            scene.Run(new MechanicGroup(shots.Select((shot, index) => new AreaMechanic($"第 {wave + 1} 次天箭",
+            Scene.Run(new MechanicGroup(shots.Select((shot, index) => new AreaMechanic($"第 {wave + 1} 次天箭",
                 ActionArea.FromAction(shot.Action), shot.Position)
             {
                 Heading = shot.Heading,
@@ -237,7 +227,7 @@ namespace Simulant.Content.U6b.Presets
             Vector2[] actualPositions = null;
             int[] targets = null;
 
-            scene.Run(new MechanicGroup(Enumerable.Range(0, 3).Select(index => new AreaMechanic(index < 2 ? "宇宙龙炎近点死刑" : "宇宙龙炎远点分摊",
+            Scene.Run(new MechanicGroup(Enumerable.Range(0, 3).Select(index => new AreaMechanic(index < 2 ? "宇宙龙炎近点死刑" : "宇宙龙炎远点分摊",
                 index < 2 ? tankArea : stackArea)
             {
                 RequiredPlayers = index < 2 ? 1 : 6,
@@ -251,8 +241,8 @@ namespace Simulant.Content.U6b.Presets
                 Check = members => index < 2
                     ? (targets[index] < 2 && members.All(member => member.Slot < 2) ? null : "死刑必须由双 T 在近点单独引导。")
                     : (targets[index] >= 2 && members.All(member => member.Slot >= 2) ? null : "分摊必须由非坦克在远点引导，由六名非坦克共同承担。"), // 龙炎在被引导者身上播放，必须提供目标，单播施法者动作不会产生完整特效。
-                Visual = result => PlaceHelper(12 + index, scene.Omega.Pos, (float)scene.Omega.Pos.HeadingTo(scene.Party[targets[index]].Pos))
-                        .ExecuteActionEffect(index < 2 ? ActionId.宇宙龙炎_死刑 : ActionId.宇宙龙炎_分摊, scene.Party[targets[index]], hitTargets: result.HitActors),
+                Visual = result => PlaceHelper(12 + index, Scene.Omega.Pos, (float)Scene.Omega.Pos.HeadingTo(Scene.Party[targets[index]].Pos))
+                        .ExecuteActionEffect(index < 2 ? ActionId.宇宙龙炎_死刑 : ActionId.宇宙龙炎_分摊, Scene.Party[targets[index]], hitTargets: result.HitActors),
             }))
             {
                 Name = "宇宙龙炎",
@@ -278,7 +268,7 @@ namespace Simulant.Content.U6b.Presets
                             target
                         }, actual, target, child.Reason)
                                 : MechanicError.Rule($"{Roles[target]} 误引导宇宙龙炎死刑", actual, child.Reason);
-                        Report(error.WithAttribution(offenders, SelfSlot < 2 ? "自身未正确引导近点死刑，或与队友距离不足" : "自身未正确参与远点分摊，或误入近点死刑范围"));
+                        Report(error.WithAttribution(offenders, Self < 2 ? "自身未正确引导近点死刑，或与队友距离不足" : "自身未正确参与远点分摊，或误入近点死刑范围"));
                     }
                 },
             });
@@ -290,7 +280,7 @@ namespace Simulant.Content.U6b.Presets
             var area = ActionArea.FromAction(ActionId.波动炮_分散);
             Vector2[] actualPositions = null;
 
-            scene.Run(new MechanicGroup(targets.Select((target, index) => new AreaMechanic($"第 {wave + 1} 组 {Roles[target]} 的波动炮",
+            Scene.Run(new MechanicGroup(targets.Select((target, index) => new AreaMechanic($"第 {wave + 1} 组 {Roles[target]} 的波动炮",
                 area, Center)
             {
                 HeadingAtResolve = snapshot =>
@@ -301,7 +291,7 @@ namespace Simulant.Content.U6b.Presets
                 RequiredPlayers = 1,
                 FailureSeverity = MechanicFailureSeverity.Warning,
                 Visual = result => PlaceHelper(12 + index, Center,
-                    (float)Center.HeadingTo(scene.Party[target].Pos)).Execute(ActionId.波动炮_分散, result.HitActors),
+                    (float)Center.HeadingTo(Scene.Party[target].Pos)).Execute(ActionId.波动炮_分散, result.HitActors),
             }))
             {
                 Name = $"第 {wave + 1} 组波动炮",
@@ -333,7 +323,7 @@ namespace Simulant.Content.U6b.Presets
             Vector2[] actualPositions = null;
             int[] front = null;
 
-            scene.Run(new AreaMechanic("波动炮八人分摊", area, Center)
+            Scene.Run(new AreaMechanic("波动炮八人分摊", area, Center)
             {
                 RequiredPlayers = 8,
                 FailureSeverity = MechanicFailureSeverity.Warning,
@@ -347,14 +337,14 @@ namespace Simulant.Content.U6b.Presets
                 Check = members => front.All(slot => slot < 2) ? null : "双 T 必须站在分摊队列最前方挡枪。",
                 Visual = result =>
                 {
-                    scene.Omega.FaceNetwork((float)Center.HeadingTo(scene.Party[_chargeTarget].Pos));
-                    scene.Omega.ExecuteActionEffect(ActionId.波动炮_分摊, scene.Party[_chargeTarget], hitTargets: result.HitActors);
+                    Scene.Omega.FaceNetwork((float)Center.HeadingTo(Scene.Party[_chargeTarget].Pos));
+                    Scene.Omega.ExecuteActionEffect(ActionId.波动炮_分摊, Scene.Party[_chargeTarget], hitTargets: result.HitActors);
                 },
                 Failed = result => Report(result.DescribeFailure("波动炮八人分摊", Enumerable.Range(0, 8), _chargeTarget)
                     .WithDetail("最前两人：" + string.Join(" ", front.Select(slot => Roles[slot])))
                     .WithAttribution(FindOffenders(actualPositions, FollowupHit(Occurrence),
                         positions => ValidCharge(positions, _chargeTarget, area)),
-                        SelfSlot < 2 ? "自身未在分摊前排挡枪" : "自身未进入分摊直线，或越过坦克站到前排")),
+                        Self < 2 ? "自身未在分摊前排挡枪" : "自身未进入分摊直线，或越过坦克站到前排")),
             });
         }
 
@@ -398,13 +388,13 @@ namespace Simulant.Content.U6b.Presets
             }
         }
 
-        internal readonly struct Move
+        internal readonly struct RouteStep
         {
             internal readonly double Start, Arrival;
             internal readonly SimPosition Area;
             internal Vector2 Position => Area.Midpoint();
 
-            internal Move(double start, double arrival, SimPosition area)
+            internal RouteStep(double start, double arrival, SimPosition area)
             {
                 Start = start;
                 Arrival = arrival;
@@ -474,18 +464,18 @@ namespace Simulant.Content.U6b.Presets
         internal static SimPosition SafeCell(Vector2 position)
             => SimPosition.AnnularSector(Center, Distance(Center, position), Center.HeadingTo(position), 1.5f, 1.Deg());
 
-        internal static Move[] Route(ArrowMode mode, ArrowOccurrence occurrence, int slot)
+        internal static RouteStep[] Route(ArrowMode mode, ArrowOccurrence occurrence, int slot)
         {
-            var steps = new List<Move>
+            var steps = new List<RouteStep>
             {
-                new Move(0, Hit(0) - 0.05, SafeCell(InitialPosition(occurrence, slot)))
+                new RouteStep(0, Hit(0) - 0.05, SafeCell(InitialPosition(occurrence, slot)))
             };
             var support = slot < 4;
 
             void Add(int wave, float x, float y, int? arriveWave = null)
             {
                 // 判定前进入安全格即可，允许稍后走完格内剩余路程，给原生移动更新留出余量。
-                steps.Add(new Move(Hit(wave - 1) + 0.02, Hit(arriveWave ?? wave) + 0.3,
+                steps.Add(new RouteStep(Hit(wave - 1) + 0.02, Hit(arriveWave ?? wave) + 0.3,
                     SafeCell(Center + new Vector2(x, y).RotateDir(-Quadrant(occurrence, slot), 4))));
             }
 
@@ -512,7 +502,7 @@ namespace Simulant.Content.U6b.Presets
             }
 
             var gather = occurrence == ArrowOccurrence.First ? Hit(6) + 0.05 : Math.Max(BeamHit(1), Hit(6)) + 0.05;
-            steps.Add(new Move(gather, FollowupHit(occurrence) - 0.15, FinalArea(occurrence, slot)));
+            steps.Add(new RouteStep(gather, FollowupHit(occurrence) - 0.15, FinalArea(occurrence, slot)));
             return steps.ToArray();
         }
 
@@ -532,7 +522,7 @@ namespace Simulant.Content.U6b.Presets
         internal static Vector2[] PositionsAt(ArrowMode mode, ArrowOccurrence occurrence, double time)
             => PositionsAt(Enumerable.Range(0, 8).Select(slot => Route(mode, occurrence, slot)).ToArray(), time);
 
-        internal static Vector2[] PositionsAt(Move[][] routes, double time, double delay = 0.1)
+        internal static Vector2[] PositionsAt(RouteStep[][] routes, double time, double delay = 0.1)
         {
             return Enumerable.Range(0, 8).Select(slot =>
             {

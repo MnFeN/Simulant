@@ -29,7 +29,7 @@ namespace Simulant.Content.U7a.Presets
 
         public override PhaseData Phase => Scene.P5;
 
-        protected override void PrepareBosses(Action<SimActor> ready) => scene.PreparePandora(ready);
+        protected override void PrepareBosses(Action<SimActor> ready) => Scene.PreparePandora(ready);
 
         public override string Name => "P5-3 星灵之剑";
         public override string Author => "阿洛";
@@ -38,7 +38,7 @@ namespace Simulant.Content.U7a.Presets
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            RoleOption<Role8>(nameof(PlayerSlot)),
+            Role8Option(),
             U7aExerciseOptions.Direction(nameof(Facing), "潘多拉朝向"),
             new ComboBoxOption<PolarizingOrder>(nameof(Order), "挡枪职能顺序", DefaultOrder, new Map<PolarizingOrder>
             {
@@ -49,11 +49,7 @@ namespace Simulant.Content.U7a.Presets
         };
 
         internal static PolarizingOrder ConfiguredOrder(Configuration configuration)
-        {
-            var saved = configuration?.Presets.Find(preset => preset.Id == typeof(P53星灵之剑).FullName);
-            var value = saved?.Options.Find(option => option.Name == nameof(Order))?.Value;
-            return Enum.TryParse(value, out PolarizingOrder order) && Enum.IsDefined(typeof(PolarizingOrder), order) ? order : DefaultOrder;
-        }
+            => configuration.OptionsFor<P53星灵之剑>().Read(nameof(Order), DefaultOrder);
 
         [SimOption] public ExerciseDirection Facing { get; set; }
         [SimOption] public PolarizingOrder Order { get; set; }
@@ -105,7 +101,7 @@ namespace Simulant.Content.U7a.Presets
             internal Round(U7aPreset preset, double offset, int occurrence, PolarizingOrder order, float? facing = null)
             {
                 _preset = preset;
-                _scene = preset.scene;
+                _scene = preset.Scene;
                 _offset = offset;
                 _occurrence = occurrence;
                 _order = order;

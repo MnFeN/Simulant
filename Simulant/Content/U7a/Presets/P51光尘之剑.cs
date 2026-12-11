@@ -24,7 +24,7 @@ namespace Simulant.Content.U7a.Presets
 
         public override PhaseData Phase => Scene.P5;
 
-        protected override void PrepareBosses(Action<SimActor> ready) => scene.PreparePandora(ready);
+        protected override void PrepareBosses(Action<SimActor> ready) => Scene.PreparePandora(ready);
 
         public override string Name { get; } = "P5-1 光尘之剑";
         public override string Author { get; } = "阿洛";
@@ -34,7 +34,7 @@ namespace Simulant.Content.U7a.Presets
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             new CheckBoxOption(nameof(GenerateSimulatedParty), "生成模拟队友", false),
-            RoleOption<Role8>(nameof(PlayerSlot)),
+            Role8Option(),
             U7aExerciseOptions.Direction4(nameof(CenterDir4), "地火安全点相对于中心的方向"),
             U7aExerciseOptions.Direction4(nameof(FirstLineDir4), "地火第一根线相对于安全点的方向"),
             U7aExerciseOptions.Turn(nameof(RotateDirection), "地火旋转方向"),
@@ -46,7 +46,7 @@ namespace Simulant.Content.U7a.Presets
         [SimOption] internal ExerciseTurn RotateDirection { get; set; }
 
         private Round _round;
-        internal override bool Solo => !GenerateSimulatedParty;
+        internal override bool IsSolo => !GenerateSimulatedParty;
 
         public P51光尘之剑() : base(HelperCount, 9707)
         {
@@ -61,7 +61,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(42, () =>
             {
                 Complete();
-                scene.Pandora.Despawn();
+                Scene.Pandora.Despawn();
             }, "光尘之剑练习结束");
             return timeline;
         }
@@ -119,7 +119,7 @@ namespace Simulant.Content.U7a.Presets
                 Dir4 center, Dir4 firstLine, ExerciseTurn rotation)
             {
                 _preset = preset;
-                _scene = preset.scene;
+                _scene = preset.Scene;
                 _offset = offset;
                 _occurrence = occurrence;
                 var centerDir4 = (int)center;
@@ -155,7 +155,7 @@ namespace Simulant.Content.U7a.Presets
                 _remainingFlares.Clear();
                 for (var index = 0; index < _lines.Length; index++)
                     AddLine(timeline, index);
-                if (!_preset.Solo)
+                if (!_preset.IsSolo)
                     AddPartyMovement(timeline);
 
                 timeline.At(24.90, () =>
@@ -471,10 +471,10 @@ namespace Simulant.Content.U7a.Presets
 
             private void ResolveStacks()
             {
-                if (_preset.Solo)
+                if (_preset.IsSolo)
                     SetStackPositions();
                 var snapshot = PartySnapshot.Capture(_scene.Party);
-                var stackSize = _preset.Solo ? 1 : 4;
+                var stackSize = _preset.IsSolo ? 1 : 4;
                 var stacks = new List<SimMechanic>(2);
                 var targets = SelectStackTargets(snapshot, _preset.Self);
                 for (var side = 0; side < targets.Length; side++)
@@ -494,7 +494,7 @@ namespace Simulant.Content.U7a.Presets
 
                     var member = target.Value;
                     var name = $"双分摊第 {side + 1} 组";
-                    var expected = _preset.Solo ? new[] { _preset.Self } :
+                    var expected = _preset.IsSolo ? new[] { _preset.Self } :
                         Enumerable.Range(0, _scene.Party.Count).Where(slot => (slot & 1) == side).ToArray();
                     stacks.Add(new AreaMechanic(name, _stackArea, location)
                     {

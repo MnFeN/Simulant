@@ -1,5 +1,6 @@
 ﻿using Simulant.Core;
 using Simulant.Core.Environment;
+using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Mechanics;
 using Simulant.Simulation.Options;
 using Simulant.Simulation.Runtime;
@@ -7,7 +8,9 @@ using Simulant.Simulation.Timeline;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Reflection;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Simulation
 {
@@ -189,7 +192,7 @@ namespace Simulant.Simulation
             {
                 if (!dict.TryGetValue(prop.Name, out var option))
                 {
-                    if (prop.GetCustomAttribute<SimOptionAttribute>().Optional)
+                    if (prop.GetCustomAttribute<SimOptionAttribute>().IsOptional)
                         continue;
                     throw new InvalidOperationException($"配置选项 {GetType().Name} 的标记属性 {prop.Name} 在界面中未找到对应选项。");
                 }
@@ -206,7 +209,58 @@ namespace Simulant.Simulation
     public abstract class SimPresetBase<TScene> : SimPresetBase where TScene : SimScene
     {
         /// <summary>本轮练习共享的场景，在加载预设选项前创建。</summary>
-        internal TScene scene { get; private set; }
+        internal TScene Scene { get; private set; }
+
+        // 可考虑：class Role8SimPreset<TScene> : SimPresetBase<TScene>
+        /// <summary>八人队练习选择的职能。预设在 Options 中加入 PlayerSlotOption() 时才显示。</summary>
+        [SimOption(IsOptional = true)]
+        public Role8 PlayerSlot { get; set; } = Role8.MT;
+
+        protected static ComboBoxOption<Role8> Role8Option() => RoleOption<Role8>(nameof(PlayerSlot));
+
+        internal virtual bool IsSolo => false;
+        /// <summary>本机在本轮小队中的下标；八人练习切换单练时，所选职能仍保存在 PlayerSlot。</summary>
+        internal int Self => IsSolo ? 0 : (int)PlayerSlot - 1;
+
+        /// <summary>按所选职能生成八人队，或在单练时借用本机。队员就绪后继续开场。</summary>
+        protected void PrepareParty(Action ready)
+        {
+            if (IsSolo)
+            {
+                Scene.PrepareSoloParty();
+                ready();
+            }
+            else
+                Scene.GeneratePartyMembers((int)PlayerSlot, ready);
+        }
+
+        /// <summary>组队开场时按槽位放置全队，默认朝北，也可朝向指定场地点。</summary>
+        protected void PlaceParty(Func<int, SimPosition> destination, Vector2? faceTowards = null)
+        {
+            if (IsSolo)
+                return;
+            for (var slot = 0; slot < Scene.Party.Count; slot++)
+            {
+                var actor = Scene.Party[slot];
+                actor.Pos = destination(slot).Sample(Random);
+                actor.Heading = faceTowards.HasValue ? (float)actor.Pos.HeadingTo(faceTowards.Value) : πf;
+            }
+        }
+
+        /// <summary>按本轮机制的相对时刻指挥假队员到位和保持站位。</summary>
+        internal void Move(int slot, SimPosition position, double arrive, double hold, bool urgent = false,
+            bool gapClose = false, double northHeading = π)
+        {
+            if (!IsSolo && slot != Self)
+                Scene.Party[slot].MoveForMechanic(position, Origin + arrive, Origin + hold, urgent, northHeading, gapClose);
+        }
+
+        internal void MoveAll(Func<int, SimPosition> destination, double arrive, double hold, bool urgent = false,
+            bool gapClose = false, double northHeading = π)
+        {
+            for (var slot = 0; slot < Scene.Party.Count; slot++)
+                Move(slot, destination(slot), arrive, hold, urgent, gapClose, northHeading);
+        }
 
         /// <summary>有专用场景的副本在每轮开始时创建自己的实例。</summary>
         protected abstract TScene CreateScene(SimEntityManager entities);
@@ -214,13 +268,13 @@ namespace Simulant.Simulation
         internal sealed override void Prepare(SimEntityManager entities)
         {
             _host.LogSim($"正在开始模拟：{_preset.Name}（{_preset.Phase.Name}）");
-            scene = CreateScene(entities);
+            Scene = CreateScene(entities);
             LoadOptionsFrom(_preset.Options);
         }
 
         internal sealed override void Start()
         {
-            scene.EntityManager.Attach(_host.EntityProvider.GetMyself());
+            Scene.EntityManager.Attach(_host.EntityProvider.GetMyself());
             var timeline = new SimTimeline();
             BuildTimeline(timeline);
             // 准备入口从当前时刻开始；网络实体的后续机制由就绪回调排入。
@@ -234,13 +288,13 @@ namespace Simulant.Simulation
             if (mechanic == null)
                 throw new ArgumentNullException(nameof(mechanic));
 
-            return new SimTimeline().At(0, () => scene.Run(mechanic), mechanic.Name);
+            return new SimTimeline().At(0, () => Scene.Run(mechanic), mechanic.Name);
         }
     }
 
     [AttributeUsage(AttributeTargets.Property)]
     public sealed class SimOptionAttribute : Attribute
     {
-        public bool Optional { get; set; }
+        public bool IsOptional { get; set; }
     }
 }

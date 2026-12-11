@@ -21,7 +21,7 @@ namespace Simulant.Content.U7a.Abilities
 
         internal void Add(U7aPreset preset, int index, Vector2 position, float radius, double spawnAt, double fadeAt, double removeAt)
         {
-            var scene = preset.scene;
+            var scene = preset.Scene;
             var timeline = new SimTimeline();
             EventObject puddle = null;
             timeline.At(spawnAt, () =>
@@ -63,7 +63,7 @@ namespace Simulant.Content.U7a.Abilities
                 _watchingIcePuddles = false;
                 return false;
             }
-            var snapshot = PartySnapshot.Capture(preset.scene.Party);
+            var snapshot = PartySnapshot.Capture(preset.Scene.Party);
             foreach (var puddle in _icePuddles.Values)
             {
                 if (preset.Now < puddle.ActiveAt)

@@ -32,7 +32,7 @@ namespace Simulant.Content.U7a.Presets
 
         public override PhaseData Phase => Scene.P2;
         protected override void PrepareBosses(Action<SimActor> ready)
-            => scene.PrepareIceMaiden(Center, (float)_layout.OpeningDir8.Dir8ToRad(), lightForm: true, ready: ready);
+            => Scene.PrepareIceMaiden(Center, (float)_layout.OpeningDir8.Dir8ToRad(), lightForm: true, ready: ready);
 
         public override string Name => "P2-2 镜中奇遇";
         public override string Author => "阿洛";
@@ -41,7 +41,7 @@ namespace Simulant.Content.U7a.Presets
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            RoleOption<Role8>(nameof(PlayerSlot)),
+            Role8Option(),
             U7aExerciseOptions.Direction(nameof(BlueDirection), "白镜方位"),
             new ComboBoxOption<RedMirrorAssignment>(nameof(RedAssignment), "镜子对称时，第二次红镜子分配方式",
                 RedMirrorAssignment.RangedLeft, new Map<RedMirrorAssignment>
@@ -66,10 +66,10 @@ namespace Simulant.Content.U7a.Presets
 
         protected override SimPosition InitialPartyPosition(int slot) => _layout.OpeningParty(slot);
 
-        protected override void SchedulePrelude()
+        protected override void BeforeMainTimeline()
         {
             HoldOpeningTank();
-            ScheduleAtOrNow(-0.82, () => scene.SetTankTarget(scene.Shiva), "冰巫女仇恨及初始形态");
+            ScheduleAtOrNow(-0.82, () => Scene.SetTankTarget(Scene.Shiva), "冰巫女仇恨及初始形态");
             ScheduleAtOrNow(-0.789, () => AttackTopEnmity(ActionId.AA_P2), "冰巫女普攻");
         }
 
@@ -95,7 +95,7 @@ namespace Simulant.Content.U7a.Presets
                 var index = i;
                 var dir8 = directions[i];
                 var position = MirrorLayout.MirrorPosition(dir8);
-                scene.SpawnMechanicActor(17825, 9317, 476, 0xA5743C, position, (float)(dir8 + 4).Dir8ToRad(), actor =>
+                Scene.SpawnMechanicActor(17825, 9317, 476, 0xA5743C, position, (float)(dir8 + 4).Dir8ToRad(), actor =>
                 {
                     _mirrors[index] = actor;
                     actorReady();
@@ -105,8 +105,8 @@ namespace Simulant.Content.U7a.Presets
 
         internal void HoldOpeningTank()
         {
-            var area = _layout.OpeningParty(0).WithPosition(scene.Shiva.Pos);
-            var position = scene.Party[0].Pos;
+            var area = _layout.OpeningParty(0).WithPosition(Scene.Shiva.Pos);
+            var position = Scene.Party[0].Pos;
             Move(0, area.Contains(position) ? (SimPosition)position : area, 0, MirrorsAppear, urgent: true);
         }
 
@@ -115,26 +115,26 @@ namespace Simulant.Content.U7a.Presets
             var timeline = new SimTimeline();
             foreach (var time in new[] { 5.234, 8.264, 17.306, 20.303, 23.311, 26.348, 34.386 })
                 timeline.At(time, () => AttackTopEnmity(ActionId.AA_P2), "冰巫女普攻");
-            timeline.At(0, () => CastFrom(scene.Shiva, ActionId.镜中奇遇, 2.7f), "镜中奇遇读条");
-            timeline.At(2.991, () => scene.Shiva.ExecuteActionEffect(ActionId.镜中奇遇, scene.Shiva, null, null, 1, 2.1f), "镜中奇遇结算");
+            timeline.At(0, () => CastFrom(Scene.Shiva, ActionId.镜中奇遇, 2.7f), "镜中奇遇读条");
+            timeline.At(2.991, () => Scene.Shiva.ExecuteActionEffect(ActionId.镜中奇遇, Scene.Shiva, null, null, 1, 2.1f), "镜中奇遇结算");
             timeline.At(MirrorsAppear, ShowMirrors, "一白两红镜面出现");
             timeline.At(FirstPullStart, StartFirstPull, "镜面出现 2.5 秒后 MT 开始拉怪");
             timeline.At(FirstCast, () =>
             {
-                scene.Shiva.FollowTopEnmity = EnmityFollowMode.Disabled;
-                CastFrom(scene.Shiva, ActionId.镰形回旋踢, 5.7f);
-                var boss = scene.Shiva.Pos;
+                Scene.Shiva.FollowTopEnmity = EnmityFollowMode.Disabled;
+                CastFrom(Scene.Shiva, ActionId.镰形回旋踢, 5.7f);
+                var boss = Scene.Shiva.Pos;
                 foreach (var slot in NearGroup)
                     Move(slot, _layout.BossBait(slot, boss), 15.8, 18.02, urgent: true);
 
-                scene.Yell(scene.Shiva, 8205520, 12809, 18188);
+                Scene.Yell(Scene.Shiva, 8205520, 12809, 18188);
             }, "镰踢读条与喊话");
-            timeline.At(12.124, () => scene.Shiva.ActorControl(ActorControlCategory.SetModelAttributes, 249), "镰踢模型属性");
+            timeline.At(12.124, () => Scene.Shiva.ActorControl(ActorControlCategory.SetModelAttributes, 249), "镰踢模型属性");
             timeline.At(17.107, () =>
             {
-                ShivaActions.Kick(this, scene.Shiva, ActionId.镰形回旋踢, ShivaActions.KickDonut);
-                scene.PlayMapEffect(MapEffectSlot(_layout.NearRed), 0x800, 1);
-                scene.PlayMapEffect(MapEffectSlot(_layout.FarRed), 0x800, 1);
+                ShivaActions.Kick(this, Scene.Shiva, ActionId.镰形回旋踢, ShivaActions.KickDonut);
+                Scene.PlayMapEffect(MapEffectSlot(_layout.NearRed), 0x800, 1);
+                Scene.PlayMapEffect(MapEffectSlot(_layout.FarRed), 0x800, 1);
             }, "首领月环及红镜蓄力");
             timeline.At(17.237, () =>
             {
@@ -142,12 +142,12 @@ namespace Simulant.Content.U7a.Presets
                 CastFrom(_mirrors[1], ActionId.连锁反射镰形回旋踢_红镜, 9.7f);
                 CastFrom(_mirrors[2], ActionId.连锁反射镰形回旋踢_红镜, 9.7f);
             }, "白镜月环与红镜读条");
-            timeline.At(17.807, () => scene.Run(光之海啸.Cones(this, PartySnapshot.Capture(scene.Party), _mirrors[0].Pos, 4, FarGroup)), "白镜四道扇形");
-            timeline.At(17.944, () => scene.Run(光之海啸.Cones(this, PartySnapshot.Capture(scene.Party), scene.Shiva.Pos, 0, NearGroup)), "首领四道扇形");
-            timeline.At(18.476, () => scene.Shiva.ActorControl(ActorControlCategory.SetModelAttributes, 252), "恢复首领模型属性");
+            timeline.At(17.807, () => Scene.Run(光之海啸.Cones(this, PartySnapshot.Capture(Scene.Party), _mirrors[0].Pos, 4, FarGroup)), "白镜四道扇形");
+            timeline.At(17.944, () => Scene.Run(光之海啸.Cones(this, PartySnapshot.Capture(Scene.Party), Scene.Shiva.Pos, 0, NearGroup)), "首领四道扇形");
+            timeline.At(18.476, () => Scene.Shiva.ActorControl(ActorControlCategory.SetModelAttributes, 252), "恢复首领模型属性");
             timeline.At(19.180, () =>
             {
-                scene.PlayMapEffect(MapEffectSlot(_layout.White), 8, 4);
+                Scene.PlayMapEffect(MapEffectSlot(_layout.White), 8, 4);
                 _mirrors[0].SetEnemyListVisibility(false);
             }, "白镜退场");
             timeline.At(19.21, MoveToRedMirrors, "远程转镜，MT 第二次拉怪");
@@ -155,21 +155,21 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(27.148, ResolveRedDonuts, "两面红镜月环同时结算");
             timeline.At(27.825, () =>
             {
-                var snapshot = PartySnapshot.Capture(scene.Party);
-                scene.Run(光之海啸.Cones(this, snapshot, _mirrors[1].Pos, 4, NearGroup).Concat(光之海啸.Cones(this, snapshot, _mirrors[2].Pos, 0, FarGroup)));
+                var snapshot = PartySnapshot.Capture(Scene.Party);
+                Scene.Run(光之海啸.Cones(this, snapshot, _mirrors[1].Pos, 4, NearGroup).Concat(光之海啸.Cones(this, snapshot, _mirrors[2].Pos, 0, FarGroup)));
             }, "两面红镜的八道扇形");
-            timeline.At(RedHold, () => scene.Shiva.FollowTopEnmity = EnmityFollowMode.Disabled, "红镜站位结束，首领停止追仇");
+            timeline.At(RedHold, () => Scene.Shiva.FollowTopEnmity = EnmityFollowMode.Disabled, "红镜站位结束，首领停止追仇");
             timeline.At(29.224, () =>
             {
-                scene.PlayMapEffect(MapEffectSlot(_layout.NearRed), 8, 4);
-                scene.PlayMapEffect(MapEffectSlot(_layout.FarRed), 8, 4);
+                Scene.PlayMapEffect(MapEffectSlot(_layout.NearRed), 8, 4);
+                Scene.PlayMapEffect(MapEffectSlot(_layout.FarRed), 8, 4);
                 _mirrors[1].SetEnemyListVisibility(false);
                 _mirrors[2].SetEnemyListVisibility(false);
             }, "红镜退场");
             强放逐.Add(timeline, this, _layout.Spread, castAt: 28.259, effectAt: 33.265, circlesAt: 33.330, move: MoveForBanish);
             timeline.At(35.2, () =>
             {
-                scene.Shiva.FollowTopEnmity = EnmityFollowMode.Disabled;
+                Scene.Shiva.FollowTopEnmity = EnmityFollowMode.Disabled;
                 Complete();
             }, "镜中奇遇结束");
             return timeline;
@@ -177,34 +177,34 @@ namespace Simulant.Content.U7a.Presets
 
         private void ShowMirrors()
         {
-            scene.PlayMapEffect(MapEffectSlot(_layout.NearRed), 0x200, 0x100);
-            scene.PlayMapEffect(MapEffectSlot(_layout.FarRed), 0x200, 0x100);
-            scene.PlayMapEffect(MapEffectSlot(_layout.White), 2, 1);
+            Scene.PlayMapEffect(MapEffectSlot(_layout.NearRed), 0x200, 0x100);
+            Scene.PlayMapEffect(MapEffectSlot(_layout.FarRed), 0x200, 0x100);
+            Scene.PlayMapEffect(MapEffectSlot(_layout.White), 2, 1);
             foreach (var mirror in _mirrors)
                 mirror.SetEnemyListVisibility(true);
 
-            scene.Shiva.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
+            Scene.Shiva.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
             FollowOtherMelee(FirstCast);
-            Move(0, scene.Party[0].Pos, FirstPullStart, FirstPullStart, urgent: true);
+            Move(0, Scene.Party[0].Pos, FirstPullStart, FirstPullStart, urgent: true);
             foreach (var slot in FarGroup)
                 Move(slot, _layout.WhiteBait(slot), 15.8, 18.02);
         }
 
         private void StartFirstPull()
         {
-            PullTank(_layout.FirstPull, () => scene.Shiva.Pos, FirstCast, FirstCast,
-                () => scene.Shiva.FollowTopEnmity = EnmityFollowMode.Disabled);
+            PullTank(_layout.FirstPull, () => Scene.Shiva.Pos, FirstCast, FirstCast,
+                () => Scene.Shiva.FollowTopEnmity = EnmityFollowMode.Disabled);
         }
 
         private void MoveToRedMirrors()
         {
-            scene.Shiva.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
+            Scene.Shiva.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
             foreach (var slot in FarGroup)
                 Move(slot, _layout.RedBait(slot), RedArrive, RedHold, urgent: true);
 
             FollowOtherMelee(RedBaitMoveBy);
             var tankBait = _layout.RedBait(0);
-            var turnPoint = _layout.SecondPullTurnPoint(scene.Shiva.Pos, tankBait);
+            var turnPoint = _layout.SecondPullTurnPoint(Scene.Shiva.Pos, tankBait);
             PullTank(turnPoint, () => tankBait, RedArrive, RedHold, MoveOtherMeleeToRedBaits);
         }
 
@@ -212,7 +212,7 @@ namespace Simulant.Content.U7a.Presets
         {
             foreach (var slot in NearGroup.Skip(1))
                 if (slot != Self)
-                    scene.Party[slot].FollowForMechanic(() => Spot(scene.Shiva.Pos, 2.5f), Origin + until);
+                    Scene.Party[slot].FollowForMechanic(() => Spot(Scene.Shiva.Pos, 2.5f), Origin + until);
         }
 
         private void MoveOtherMeleeToRedBaits()
@@ -227,7 +227,7 @@ namespace Simulant.Content.U7a.Presets
 
         private void PullTank(SimPosition turnPoint, Func<SimPosition> destination, double arrive, double hold, Action onTurn)
         {
-            var tank = scene.Party[0];
+            var tank = Scene.Party[0];
             if (Self == 0)
             {
                 Poll(0.1, CheckPlayerArrival, "检查本机 MT 是否到达折返点");
@@ -262,12 +262,12 @@ namespace Simulant.Content.U7a.Presets
         }
 
         private void MoveForBanish(double arrive, double hold)
-            => MoveAll(_layout.BanishPositions(强放逐.Partners, scene.Shiva.Pos, scene.Shiva.Entity.HitboxRadius),
+            => MoveAll(_layout.BanishPositions(强放逐.Partners, Scene.Shiva.Pos, Scene.Shiva.Entity.HitboxRadius),
                 arrive, hold, urgent: true);
 
         private void ResolveRedDonuts()
         {
-            scene.Run(_mirrors.Skip(1).Select(actor => HitArea("红镜月环", ShivaActions.KickDonut, actor.Pos, actor.Heading, result =>
+            Scene.Run(_mirrors.Skip(1).Select(actor => HitArea("红镜月环", ShivaActions.KickDonut, actor.Pos, actor.Heading, result =>
                 actor.ExecuteActionEffect(ActionId.连锁反射镰形回旋踢_红镜, actor, result.Heading, result.HitActors, 8, 2.1f), Array.Empty<int>())));
         }
     }

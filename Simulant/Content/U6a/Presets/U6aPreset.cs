@@ -34,9 +34,11 @@ namespace Simulant.Content.U6a.Presets
         public override PhaseData Phase => Scene.P7;
         public override int Level => 90;
 
+        protected const TrinityOrder DefaultBaitOrder = TrinityOrder.MeleeRangedHealers;
+
         protected static ComboBoxOption<TrinityOrder> BaitOrderOption()
             => new ComboBoxOption<TrinityOrder>(nameof(BaitOrder), "三剑一体接刀顺序",
-                TrinityOrder.MeleeRangedHealers, new Map<TrinityOrder>
+                DefaultBaitOrder, new Map<TrinityOrder>
                 {
                     [TrinityOrder.MeleeRangedHealers] = "轮流：D12 - D34 - H12",
                     [TrinityOrder.HealersMeleeRanged] = "轮流：H12 - D12 - D34",
@@ -47,10 +49,8 @@ namespace Simulant.Content.U6a.Presets
         private static readonly Vector2 North = new Vector2(0, -1);
         internal static readonly int[] Slots = Enumerable.Range(0, 8).ToArray();
         protected readonly 三剑一体 Trinity;
-        internal int PlayerIndex => (int)PlayerSlot - 1;
 
-        [SimOption] public Role8 PlayerSlot { get; set; }
-        [SimOption] public TrinityOrder BaitOrder { get; set; }
+        [SimOption(IsOptional = true)] public TrinityOrder BaitOrder { get; set; }
 
         private readonly int _helperCount;
         protected virtual Vector2 InitialBossPosition => Center;
@@ -64,25 +64,21 @@ namespace Simulant.Content.U6a.Presets
 
         protected sealed override void BuildTimeline(SimTimeline timeline)
         {
-            timeline.At(0, () => scene.GeneratePartyMembers((int)PlayerSlot, PrepareEnemies), "准备绝龙诗 P7 小队");
+            timeline.At(0, () => PrepareParty(PrepareEnemies), "准备绝龙诗 P7 小队");
         }
 
         private void PrepareEnemies()
         {
             var ready = WhenActorsReady(_helperCount + 1, 2, Begin, "龙威骑神与演出实体就绪");
             var heading = InitialBossPosition == Center ? π : InitialBossPosition.HeadingTo(Center);
-            scene.PrepareThordan(InitialBossPosition, (float)heading, InitialBossTargetable, ready);
-            scene.SpawnHelpers(_helperCount, new Vector3(Center, 0), ready, Scene.BossName);
+            Scene.PrepareThordan(InitialBossPosition, (float)heading, InitialBossTargetable, ready);
+            Scene.SpawnHelpers(_helperCount, new Vector3(Center, 0), ready, Scene.BossName);
         }
 
         private void Begin()
         {
-            scene.StartThordanCombat();
-            for (var slot = 0; slot < scene.Party.Count; slot++)
-            {
-                scene.Party[slot].Pos = SimPosition.Ellipse(三剑一体.Position(North, slot, -1), 0.3f).Sample(Random);
-                scene.Party[slot].Heading = (float)scene.Party[slot].Pos.HeadingTo(Center);
-            }
+            Scene.StartThordanCombat();
+            PlaceParty(slot => SimPosition.Ellipse(三剑一体.Position(North, slot, -1), 0.3f), Center);
 
             var timeline = BuildExercise();
             BeginTimeline();
@@ -95,7 +91,7 @@ namespace Simulant.Content.U6a.Presets
         {
             timeline.At(at, () =>
             {
-                VfxManager.ShowLockOn(scene.Party[PlayerIndex].Address, "m0489trg_a0c");
+                VfxManager.ShowLockOn(Scene.Party[Self].Address, "m0489trg_a0c");
                 _host.LogSim($"［绝龙诗］{_preset.Name}练习完成。");
             }, "完成练习");
             timeline.At(at + 3, FinishTimeline, "回收绝龙诗 P7 模拟实体");
@@ -115,12 +111,6 @@ namespace Simulant.Content.U6a.Presets
         /// <summary>取得地火和塔共用的八米落点。</summary>
         protected static Vector2 SwordCenter(Vector2 direction) => Center + 8 * direction;
 
-        internal void Move(int slot, Vector2 position, double arrive, double hold, float tolerance = 0.22f, bool urgent = false)
-        {
-            if (slot != PlayerIndex)
-                scene.Party[slot].MoveForMechanic(SimPosition.Ellipse(position, tolerance), Origin + arrive, Origin + hold, urgent);
-        }
-
         internal AreaMechanic Avoid(string name, ActionArea area, Vector2 center, Action<MechanicResult> visual)
             => new AreaMechanic(name, area, center)
             {
@@ -132,12 +122,12 @@ namespace Simulant.Content.U6a.Presets
 
         internal void Report(MechanicError error, MechanicResult result = null)
         {
-            var message = error.Format(PlayerIndex, slot => Roles[slot]);
+            var message = error.Format(Self, slot => Roles[slot]);
             _host.LogWarning(message);
             GameChat.SendEcho(message, playSound: true);
             foreach (var offender in error.Offenders)
-                if (scene.Party[offender].IsActive)
-                    VfxManager.ShowLockOn(scene.Party[offender].Address, "m0489trg_b0c");
+                if (Scene.Party[offender].IsActive)
+                    VfxManager.ShowLockOn(Scene.Party[offender].Address, "m0489trg_b0c");
             if (result != null)
                 result.FailureReported = true;
         }

@@ -18,7 +18,7 @@ namespace Simulant.Content.U7b.Presets
         public override string Name => "P5-1 洪水（四连水波）";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            RoleOption<Role8>(nameof(PlayerSlot))
+            Role8Option()
         };
 
         public P51洪水() : base(7)
@@ -34,7 +34,7 @@ namespace Simulant.Content.U7b.Presets
 
         internal static SimTimeline BuildFlood(U7bPreset preset, double offset)
         {
-            var scene = preset.scene;
+            var scene = preset.Scene;
             var timeline = new SimTimeline();
             const float diagonal = 0.70710678f;
             var rotation = preset.Random.Next(4);

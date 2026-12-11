@@ -17,7 +17,7 @@ namespace Simulant.Content.U7a.Abilities
         internal static void Add(SimTimeline timeline, U7aPreset preset, bool spread, double castAt, double effectAt, double circlesAt,
             Action<double, double> move, double? moveAt = null, int[] partners = null)
         {
-            var scene = preset.scene;
+            var scene = preset.Scene;
             partners = partners ?? Partners;
             var action = spread ? ActionId.强放逐_分散读条 : ActionId.强放逐_分摊读条;
             timeline.At(castAt, () =>

@@ -17,24 +17,23 @@ namespace Simulant.Content.U6a.Presets
     [PhaseSelectionOrder(7.1)]
     internal sealed class P71百京核爆剑 : U6aPreset
     {
+        internal const ExaflareStrategy DefaultFireStrategy = ExaflareStrategy.OneThenMelee;
+
         public override string Name => "P7-1 百京核爆剑（地火）";
         public override string Description => "练习三向地火、钢铁月环、两次接刀。";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            RoleOption<Role8>(nameof(PlayerSlot)),
-            FireStrategyOption(),
-            BaitOrderOption()
-        };
-
-        internal static ComboBoxOption<ExaflareStrategy> FireStrategyOption()
-            => new ComboBoxOption<ExaflareStrategy>(nameof(FireStrategy), "地火解法",
-                ExaflareStrategy.OneThenMelee, new Map<ExaflareStrategy>
+            Role8Option(),
+            new ComboBoxOption<ExaflareStrategy>(nameof(FireStrategy), "地火解法",
+                DefaultFireStrategy, new Map<ExaflareStrategy>
                 {
                     [ExaflareStrategy.OneThenMelee] = "优先一步，备选近战两步",
                     [ExaflareStrategy.OneThenRanged] = "优先一步，备选远程两步",
                     [ExaflareStrategy.MeleeTwo] = "近战两步火",
                     [ExaflareStrategy.RangedTwo] = "远程两步火"
-                });
+                }),
+            BaitOrderOption()
+        };
 
         [SimOption] public ExaflareStrategy FireStrategy { get; set; }
 
@@ -46,8 +45,8 @@ namespace Simulant.Content.U6a.Presets
         {
             const double start = 3;
             var timeline = new SimTimeline();
-            timeline.At(start, () => Play(BuildRound(this, start, 1, scene.MainTankDirection, FireStrategy)), "第 1 轮百京核爆剑");
-            Trinity.Add(timeline, 0, 18.17, 15.75);
+            timeline.At(start, () => Play(BuildRound(this, start, 1, Scene.MainTankDirection, FireStrategy)), "第 1 轮百京核爆剑");
+            Trinity.Add(timeline, BaitOrder, 0, 18.17, 15.75);
             Finish(timeline, 24);
             return timeline;
         }
@@ -164,7 +163,7 @@ namespace Simulant.Content.U6a.Presets
 
         internal static SimTimeline BuildRound(U6aPreset preset, double offset, int occurrence, Vector2 front, ExaflareStrategy strategy)
         {
-            var scene = preset.scene;
+            var scene = preset.Scene;
             var timeline = new SimTimeline();
             var ice = preset.Random.Next(2) == 0;
             var fireDir8 = Enumerable.Range(0, 3).Select(_ => preset.Random.Next(8)).ToArray();
@@ -180,26 +179,19 @@ namespace Simulant.Content.U6a.Presets
                     scene.CastAt(i, ActionId.百京核爆剑_初始地火, blast.Point, blast.Heading, 6.6f);
                 }
             }, name + "本体与三向地火读条");
-            timeline.At(0.95, () =>
-            {
-                foreach (var slot in Slots)
-                    preset.Move(slot, route.Start, offset + 6.68, offset + 7.16, 0.18f);
-            }, name + "准备钢铁或月环并等候地火");
+            timeline.At(0.95, () => preset.MoveAll(_ => SimPosition.Ellipse(route.Start, 0.18f), offset + 6.68, offset + 7.16),
+                name + "准备钢铁或月环并等候地火");
             timeline.At(5.96, () => scene.BossEffect(ActionId.百京核爆剑_读条, front), name + "本体结算");
             阿斯卡隆冰焰.Add(timeline, preset, 0.933, 7.12, ice, front, name);
-            timeline.At(7.18, () =>
-            {
-                foreach (var slot in Slots)
-                    preset.Move(slot, route.Cross, offset + 8.65, offset + (route.Exit.HasValue ? 8.86 : 12.65), 0.16f, urgent: true);
-            }, name + "穿过已结算的地火");
+            timeline.At(7.18, () => preset.MoveAll(_ => SimPosition.Ellipse(route.Cross, 0.16f),
+                offset + 8.65, offset + (route.Exit.HasValue ? 8.86 : 12.65), urgent: true),
+                name + "穿过已结算的地火");
             if (route.Exit.HasValue)
             {
                 var destination = route.Exit.Value;
-                timeline.At(8.9, () =>
-                {
-                    foreach (var slot in Slots)
-                        preset.Move(slot, destination, offset + 10.52, offset + 12.65, 0.16f, urgent: true);
-                }, name + "两步火转移至末次安全区");
+                timeline.At(8.9, () => preset.MoveAll(_ => SimPosition.Ellipse(destination, 0.16f),
+                    offset + 10.52, offset + 12.65, urgent: true),
+                    name + "两步火转移至末次安全区");
             }
 
             for (var wave = 0; wave < volleys.Length; wave++)

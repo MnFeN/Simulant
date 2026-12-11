@@ -18,17 +18,14 @@ namespace Simulant.Content.U7b.Presets
         public override string Name => "P5-4 混沌末世（地火）";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            RoleOption<Role8>(nameof(PlayerSlot)),
-            AuxiliaryLinesOption(),
+            Role8Option(),
+            new CheckBoxOption(nameof(EnableAuxiliaryLines), "开启斜向辅助线", true),
             ExaflareOrderOption(nameof(LeftExaFlareOrder), "左上"),
             ExaflareOrderOption(nameof(RightExaFlareOrder), "右上"),
             new CheckBoxOption(nameof(UseSpreadDummies), "生成模拟小队", true)
         };
 
-        internal static CheckBoxOption AuxiliaryLinesOption()
-            => new CheckBoxOption(nameof(EnableAuxiliaryLines), "开启斜向辅助线", true);
-
-        internal static ComboBoxOption<ExaFlareOrder> ExaflareOrderOption(string property, string direction)
+        private static ComboBoxOption<ExaFlareOrder> ExaflareOrderOption(string property, string direction)
             => new ComboBoxOption<ExaFlareOrder>(property, direction + "三轮地火出现顺序（面向源头）",
                 ExaFlareOrder.Random, new Map<ExaFlareOrder>
                 {
@@ -60,7 +57,7 @@ namespace Simulant.Content.U7b.Presets
         [SimOption] public bool EnableAuxiliaryLines { get; set; }
         [SimOption] public bool UseSpreadDummies { get; set; } = true;
 
-        internal override bool Solo => !UseSpreadDummies;
+        internal override bool IsSolo => !UseSpreadDummies;
 
         public P54混沌末世() : base(12)
         {
@@ -211,7 +208,7 @@ namespace Simulant.Content.U7b.Presets
         internal static SimTimeline BuildRound(U7bPreset preset, double timelineOffset,
             ExaFlareOrder leftOrder, ExaFlareOrder rightOrder, bool enableAuxiliaryLines)
         {
-            var scene = preset.scene;
+            var scene = preset.Scene;
             var timeline = new SimTimeline();
             var blasts = new List<ExaflareBlast>();
             var left = RoundsFor(leftOrder);
@@ -260,9 +257,9 @@ namespace Simulant.Content.U7b.Presets
                 }
             }
 
-            if (!preset.Solo)
+            if (!preset.IsSolo)
             {
-                foreach (var slot in AllSlots.Where(i => i != preset.LocalSlot))
+                foreach (var slot in AllSlots.Where(i => i != preset.Self))
                 {
                     var member = slot;
                     var preferred = Center + PartyOffsets[member];
@@ -290,7 +287,7 @@ namespace Simulant.Content.U7b.Presets
             timeline.At(22.02, () =>
             {
                 var snapshot = PartySnapshot.Capture(scene.Party);
-                scene.Resolve(preset.Slots.Select(slot => preset.Targeted(snapshot, "混沌涡旋／八方分散", ActionId.混沌涡旋_分散, slot, slot, new[] { slot })));
+                scene.Resolve(Enumerable.Range(0, scene.Party.Count).Select(slot => preset.Targeted(snapshot, "混沌涡旋／八方分散", ActionId.混沌涡旋_分散, slot, slot, new[] { slot })));
                 VfxManager.Remove(preset);
             }, "混沌涡旋结算");
             return timeline;

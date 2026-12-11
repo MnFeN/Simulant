@@ -16,7 +16,7 @@ namespace Simulant.Content.U7b.Abilities
 
         internal static void Add(SimTimeline timeline, U7bPreset preset, double[] hits, int tank, bool invulnerableTank = false)
         {
-            var scene = preset.scene;
+            var scene = preset.Scene;
             timeline.At(Math.Max(0, hits[0] - 4), () =>
             {
                 for (var slot = 0; slot < 8; slot++)

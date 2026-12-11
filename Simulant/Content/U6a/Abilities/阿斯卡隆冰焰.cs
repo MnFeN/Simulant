@@ -10,7 +10,7 @@ namespace Simulant.Content.U6a.Abilities
     {
         internal static void Add(SimTimeline timeline, U6aPreset preset, double at, double hit, bool ice, Vector2 front, string name)
         {
-            var scene = preset.scene;
+            var scene = preset.Scene;
             var action = ice ? ActionId.阿斯卡隆之冰 : ActionId.阿斯卡隆之焰;
             var heading = (float)front.Heading();
             timeline.At(at, () => scene.Thordan.SetStatus(StatusId.冰火武器特效, 0, ice ? (ushort)0x12B : (ushort)0x12A, scene.Thordan),

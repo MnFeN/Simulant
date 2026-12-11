@@ -19,7 +19,7 @@ namespace Simulant.Content.U7b.Presets
         public override string Name => "P5-5 遗弃末世（软狂暴）";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            RoleOption<Role8>(nameof(PlayerSlot))
+            Role8Option()
         };
 
         protected override Vector2 InitialPartyPosition(int slot) => Center + new Vector2(0, -12);
@@ -37,7 +37,7 @@ namespace Simulant.Content.U7b.Presets
 
         internal static SimTimeline BuildRound(U7bPreset preset, double offset, bool completePhase)
         {
-            var scene = preset.scene;
+            var scene = preset.Scene;
             var timeline = new SimTimeline();
             // 两处紫圈在结算后变为持续危险区。
             var ground = preset.Random.Next(2) == 0 ? new[]

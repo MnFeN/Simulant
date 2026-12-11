@@ -16,12 +16,20 @@ namespace Simulant.Content.U6a.Presets
     [PhaseSelectionOrder(7.2)]
     internal sealed class P72死亡轮回剑 : U6aPreset
     {
+        internal const AkhMornGroups DefaultTowerGroups = AkhMornGroups.FirstSharedThenSolo;
+
         public override string Name => "P7-2 死亡轮回剑（三塔）";
         public override string Description => "练习钢铁或月环中进入三塔，保持站位分摊连击，之后接两次三剑一体。";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            RoleOption<Role8>(nameof(PlayerSlot)),
-            TowerGroupsOption(),
+            Role8Option(),
+            new ComboBoxOption<AkhMornGroups>(nameof(TowerGroups), "三塔分摊",
+                DefaultTowerGroups, new Map<AkhMornGroups>
+                {
+                    [AkhMornGroups.FirstSharedThenSolo] = "首轮 3/3/2，之后 6/1/1",
+                    [AkhMornGroups.ThreeThreeTwo] = "每轮 3/3/2",
+                    [AkhMornGroups.SixOneOne] = "每轮 6/1/1"
+                }, "3/3/2 由双坦踩蓝塔。6/1/1 由双坦按轮次轮流单踩蓝塔。"),
             new ComboBoxOption<int>(nameof(TowerOccurrence), "死亡轮回剑轮次", 1,
                 new Map<int>
                 {
@@ -31,15 +39,6 @@ namespace Simulant.Content.U6a.Presets
                 }),
             BaitOrderOption()
         };
-
-        internal static ComboBoxOption<AkhMornGroups> TowerGroupsOption()
-            => new ComboBoxOption<AkhMornGroups>(nameof(TowerGroups), "三塔分摊",
-                AkhMornGroups.FirstSharedThenSolo, new Map<AkhMornGroups>
-                {
-                    [AkhMornGroups.FirstSharedThenSolo] = "首轮 3/3/2，之后 6/1/1",
-                    [AkhMornGroups.ThreeThreeTwo] = "每轮 3/3/2",
-                    [AkhMornGroups.SixOneOne] = "每轮 6/1/1"
-                }, "3/3/2 由双坦踩蓝塔。6/1/1 由双坦按轮次轮流单踩蓝塔。");
 
         [SimOption] public AkhMornGroups TowerGroups { get; set; }
         [SimOption] public int TowerOccurrence { get; set; } = 1;
@@ -52,17 +51,17 @@ namespace Simulant.Content.U6a.Presets
         {
             const double start = 3;
             var timeline = new SimTimeline();
-            timeline.At(start, () => Play(BuildRound(this, start, TowerOccurrence, scene.MainTankDirection, TowerGroups)),
+            timeline.At(start, () => Play(BuildRound(this, start, TowerOccurrence, Scene.MainTankDirection, TowerGroups)),
                 $"第 {TowerOccurrence} 轮死亡轮回剑");
             var firstTrinity = 21.49 + (TowerOccurrence - 1) * 1.073;
-            Trinity.Add(timeline, 1 + (TowerOccurrence - 1) * 3, firstTrinity);
+            Trinity.Add(timeline, BaitOrder, 1 + (TowerOccurrence - 1) * 3, firstTrinity);
             Finish(timeline, firstTrinity + 5.81);
             return timeline;
         }
 
         internal static SimTimeline BuildRound(U6aPreset preset, double offset, int occurrence, Vector2 front, AkhMornGroups groups)
         {
-            var scene = preset.scene;
+            var scene = preset.Scene;
             var timeline = new SimTimeline();
             var ice = preset.Random.Next(2) == 0;
             var directions = P7SwordDirections(front);
@@ -91,9 +90,9 @@ namespace Simulant.Content.U6a.Presets
             {
                 for (var i = 0; i < centers.Length; i++)
                 {
-                    var safe = centers[i] + directions[i] * (ice ? -1.35f : 1.35f);
+                    var safe = SimPosition.Ellipse(centers[i] + directions[i] * (ice ? -1.35f : 1.35f), 0.45f);
                     foreach (var slot in assignments[i])
-                        preset.Move(slot, safe, offset + 6.47, offset + 6.75 + count * 1.07, 0.45f);
+                        preset.Move(slot, safe, offset + 6.47, offset + 6.75 + count * 1.07);
                 }
             }, name + "分组进入安全半侧塔");
             timeline.At(5.99, () => scene.BossEffect(ActionId.死亡轮回剑_读条, front), name + "读条结算");
@@ -101,7 +100,7 @@ namespace Simulant.Content.U6a.Presets
             {
                 timeline.At(6.2, () =>
                 {
-                    if (blueTank != preset.PlayerIndex)
+                    if (blueTank != preset.Self)
                         scene.Party[blueTank].UseInvulnerability();
                 }, "假队员蓝塔坦使用无敌");
             }
@@ -122,7 +121,7 @@ namespace Simulant.Content.U6a.Presets
         private static void ResolveTowers(U6aPreset preset, string name, Vector2[] centers, int[][] assignments,
             ActionId[] actions, bool alternate = false)
         {
-            var scene = preset.scene;
+            var scene = preset.Scene;
             // 另一组的蓝塔由刚刚演出钢铁或月环的实体负责。
             var helpers = alternate ? new[] { 5, 4, 3 } : new[] { 0, 1, 2 };
             scene.Resolve(centers.Select((point, index) =>

@@ -20,28 +20,22 @@ namespace Simulant.Content.U7b.Presets
         public override string Name => "P5-3 三星（三色塔）";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            RoleOption<Role8>(nameof(PlayerSlot)),
-            TowerOrderOption(),
-            IdleClockwiseOption()
-        };
-
-        internal static ComboBoxOption<TowerRotation> TowerOrderOption()
-            => new ComboBoxOption<TowerRotation>(nameof(TowerOrder), "火易伤组首轮找塔方式",
+            Role8Option(),
+            new ComboBoxOption<TowerRotation>(nameof(TowerOrder), "火易伤组首轮找塔方式",
                 TowerRotation.Clockwise, new Map<TowerRotation>
                 {
                     [TowerRotation.Clockwise] = "去火塔顺时针方向",
                     [TowerRotation.Counterclockwise] = "去火塔逆时针方向",
                     [TowerRotation.FireLightningIce] = "固定找雷",
                     [TowerRotation.FireIceLightning] = "固定找冰"
-                });
-
-        internal static ComboBoxOption<bool> IdleClockwiseOption()
-            => new ComboBoxOption<bool>(nameof(IdleClockwise), "闲人组踩同色双塔中哪一个",
+                }),
+            new ComboBoxOption<bool>(nameof(IdleClockwise), "闲人组踩同色双塔中哪一个",
                 true, new Map<bool>
                 {
                     [true] = "偏顺时针／面向场外偏右",
                     [false] = "偏逆时针／面向场外偏左"
-                });
+                })
+        };
 
         [SimOption] public TowerRotation TowerOrder { get; set; }
         [SimOption] public bool IdleClockwise { get; set; } = true;
@@ -67,7 +61,7 @@ namespace Simulant.Content.U7b.Presets
 
         internal static SimTimeline BuildRound(U7bPreset preset, double offset, TowerRotation order, bool idleClockwise)
         {
-            var scene = preset.scene;
+            var scene = preset.Scene;
             var timeline = new SimTimeline();
             // 三座同色塔连续排列。三轮各有四塔，每种元素恰好一次出现双塔。
             var colors = new[] { 0, 0, 0, 2, 2, 2, 1, 1, 1 };
