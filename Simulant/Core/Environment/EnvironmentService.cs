@@ -213,18 +213,25 @@ namespace Simulant.Core.Environment
             });
         }
 
-        /// <summary>直接播放场地动画，用于阶段初始化、模拟启停时还原初始状态和调试预览。机制演出使用 PlayMapEffect。</summary>
+        /// <summary>直接播放当前场地动画，成功后同步槽位标记。</summary>
         internal bool PlayMapEffectDirect(uint slot, ushort playTimelineMask, bool logFailure = true)
             => PlayMapEffectDirect(EventFramework.Instance.ContentDirector, slot, playTimelineMask, logFailure);
 
-        internal bool PlayMapEffectDirect(ContentDirector director, uint slot, ushort playTimelineMask, bool logFailure = true)
+        private bool PlayMapEffectDirect(ContentDirector director, uint slot, ushort playTimelineMask, bool logFailure = true)
         {
             // 原生入口直接读取 MapEffects 的槽位，调用前确认槽位已配置。
             var effects = director.IsNull() || slot >= ContentDirector.MapEffectList.Capacity ? default : director.MapEffects;
             var layoutId = !effects.IsNull() && slot < effects.ItemCount.Get() ? (uint)effects.GetItem((int)slot).LayoutId : 0u;
             var success = layoutId != 0 && director.PlayMapEffectTimeline(slot, playTimelineMask);
 
-            if (!success && logFailure)
+            if (success)
+            {
+                // 与原生补播成功后的标记一致，避免旧状态覆盖本次播放，并允许下次收包立即播放。
+                var item = effects.GetItem((int)slot);
+                item.IsTimelinePending.Disable();
+                item.IsTimelineApplied.Enable();
+            }
+            else if (logFailure)
             {
                 var missing = layoutId != 0 && ReadCurrentSharedGroups()?.HasInstance(layoutId) == false;
                 var reason = missing ? $"当前场景未加载对应场地组（布局 ID {layoutId}）" : "播放场地动画失败";
