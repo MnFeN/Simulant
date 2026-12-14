@@ -1,3 +1,5 @@
+using Simulant.Game.FFCS.Client.Game.Character;
+using Simulant.Game.FFCS.Client.Game.Network;
 using Simulant.Game.FFCS.Client.UI.Info;
 using Simulant.Game.FFCS.Client.UI.Misc;
 using System;
@@ -31,11 +33,13 @@ namespace Simulant.Game.FFCS.Client.UI
         internal void EnableChatInput()
             => Ptr.CallVFunc(2, (ushort)2, true);
 
-        internal void HandlePacket(UIModulePacketType type, uint uintParam, IntPtr packet)
-            => Ptr.CallVFunc(125, (int)type, uintParam, packet);
+        /// <summary>通过 UIModule.HandlePacket 通知界面切换区域，按指针传入进图包。</summary>
+        internal void HandleZoneInitPacket(ZoneInitPacket packet)
+            => Ptr.CallVFunc(125, (int)UIModulePacketType.ZoneInit, 0u, RemoteInput.Struct(packet));
 
-        internal void HandlePacket(UIModulePacketType type, uint uintParam, RemoteInput packet)
-            => Ptr.CallVFunc(125, (int)type, uintParam, packet);
+        /// <summary>通过 UIModule.HandlePacket 通知界面切换职业，职业编号由 uintParam 传入，包指针为空。</summary>
+        internal void HandleClassJobChange(Job job)
+            => Ptr.CallVFunc(125, (int)UIModulePacketType.ClassJobChange, (uint)job, IntPtr.Zero);
 
         internal void ToggleUi(UiFlags flags, bool enable, bool disableTransition = true)
             => Ptr.CallVFunc(159, (int)flags, enable, disableTransition);

@@ -481,8 +481,10 @@ namespace Simulant.Core.Zone
             // 原生 ZoneInit 也会通知 UIModule，卫月在此更新当前区域。
             _host.LogVerbose($"UIModule ZoneInit: {territoryId}");
             EnsureWorld(worldVersion);
-            Framework.Instance.UIModule.Ptr.As<UIModuleInterface>().HandlePacket(UIModulePacketType.ZoneInit, 0,
-                RemoteInput.Struct(new ZoneInitPacket { TerritoryTypeId = (ushort)territoryId }));
+            Framework.Instance.UIModule.Ptr.As<UIModuleInterface>().HandleZoneInitPacket(new ZoneInitPacket
+            {
+                TerritoryTypeId = (ushort)territoryId
+            });
         }
 
         private static void ClearOtherCharacters(IntPtr player)

@@ -281,7 +281,7 @@ namespace Simulant.Simulation.Runtime
             {
                 if (_environmentWorld != _host.WorldGeneration)
                     return false;
-                if (effects[slot] is ushort mask && !_host.EnvironmentService.ApplyInitialMapEffect((uint)slot, mask))
+                if (effects[slot] is ushort mask && !_host.EnvironmentService.PlayMapEffectDirect((uint)slot, mask, logFailure: false))
                     throw new InvalidOperationException($"无法应用场地效果（槽位 0x{slot:X2}，动画 0x{mask:X}）。");
             }
             return _environmentWorld == _host.WorldGeneration;

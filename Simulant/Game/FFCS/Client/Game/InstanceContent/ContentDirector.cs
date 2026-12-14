@@ -60,14 +60,14 @@ namespace Simulant.Game.FFCS.Client.Game.InstanceContent
             public MemoryField<ushort> State => Ptr.Field<ushort>(0x08);
             public MemoryField<byte> Flags => Ptr.Field<byte>(0x0A);
 
-            // FFCS 未声明。国服/国际服 7.58。
-            // 从 ContentDirector.PlayMapEffectTimeline 的调用处追到场地更新，
-            // 遍历 MapEffects 时检查 Flags 的 bit 0 并用 State 补播，成功后清除 bit 0 并置此位。
-            // 收包时只有已置此位的槽位立即播放动画，否则只写入 State 等待补播。
-            internal MemoryBitField IsTimelineApplied => Ptr.BitField(0x0A, 1);
-
-            // 即上文的 bit 0：等待场地更新用 State 补播。
+            // FFCS 未声明。国服/国际服 7.58。沿 PlayMapEffectTimeline 的调用处追到场地更新循环。
+            // 表示该槽位是否待补播。后续补播成功后自动清除此位。
             internal MemoryBitField IsTimelinePending => Ptr.BitField(0x0A, 0);
+
+            // FFCS 未声明。国服/国际服 7.58。沿 PlayMapEffectTimeline 的调用处追到 ApplyMapEffect。
+            // 场地更新补播成功时，自动设置此值为 1。
+            // 该位为 0 时，收包逻辑跳过 TimelineIndex 的即时播放。
+            internal MemoryBitField IsTimelineApplied => Ptr.BitField(0x0A, 1);
         }
     }
 }
