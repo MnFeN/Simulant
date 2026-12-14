@@ -14,16 +14,16 @@ namespace Simulant.Core.Firewall
             if (length == ExecuteCommandRequestsLength)
             {
                 var command = slot.Command;
-                if (opcode == executeCommandOpcode && command.Id == CancelCastCommand)
+                if (opcode == executeCommandOpcode && command.Category == ExecuteCommandCategory.CancelCast)
                     return new ActionRequest(opcode, length);
-                if (opcode == executeCommandOpcode && command.Id == StatusOffCommand)
+                if (opcode == executeCommandOpcode && command.Category == ExecuteCommandCategory.StatusOff)
                 {
                     var statusId = command.Param1;
                     var source = command.Param3;
                     return new ActionRequest(opcode, length, statusId, source == 0xE0000000u ? (uint?)null : source);
                 }
 
-                if (command.Id == PetOrderCommand && (opcode == executeCommandOpcode || opcode == executeLocationCommandOpcode))
+                if (command.Category == ExecuteCommandCategory.PetOrder && (opcode == executeCommandOpcode || opcode == executeLocationCommandOpcode))
                 {
                     var hasPosition = opcode == executeLocationCommandOpcode;
                     var target = hasPosition ? (ulong?)null : command.TargetId;

@@ -19,10 +19,6 @@ namespace Simulant.Core.Firewall
 
         /// <summary> ExecuteCommand 和 ExecuteLocationCommand 包的长度。 </summary>
         private const byte ExecuteCommandRequestsLength = IpcHeaderSize + ExecuteCommandBody.Size;
-        // 国服/国际服 7.58。/statusoff 和状态栏取消均通过 StatusManager.ExecuteStatusOff 提交命令 104。
-        private const uint StatusOffCommand = 104;
-        private const uint CancelCastCommand = 105;
-        private const uint PetOrderCommand = 1800;
 
         /// <summary>发包 Hook 的共享内存布局。</summary>
         [StructLayout(LayoutKind.Explicit, Size = Size)]
@@ -211,13 +207,16 @@ namespace Simulant.Core.Firewall
                 GroundActionRequestLength, heartbeatOpcode, "地面技能请求", matches);
             AppendScannedRequestMatch(code, patch, AddressStore.TargetedGroundActionRequestOpcodeLocatePtr,
                 TargetedGroundActionRequestLength, heartbeatOpcode, "带目标地面技能请求", matches);
-            // UseAction 的 PetAction 分支发出命令 1800。回收、跟随和待命的目标构包与 ExecuteCommand 共用 opcode。
+            // UseAction 的 PetAction 分支发出宠物指令。回收、跟随和待命的目标构包与 ExecuteCommand 共用 opcode。
             // 只有地面移动确认后走 ExecuteLocationCommand，因位置参数而使用另一个 opcode。
             _executeCommandOpcode = AppendScannedRequestMatch(code, patch, AddressStore.ExecuteCommandOpcodeLocatePtr,
                 ExecuteCommandRequestsLength, heartbeatOpcode, "取消咏唱、取消状态或宠物指令", matches,
-                CancelCastCommand, StatusOffCommand, PetOrderCommand);
+                ExecuteCommandCategory.CancelCast, 
+                ExecuteCommandCategory.StatusOff, 
+                ExecuteCommandCategory.PetOrder);
             _executeLocationCommandOpcode = AppendScannedRequestMatch(code, patch, AddressStore.ExecuteLocationCommandOpcodeLocatePtr,
-                ExecuteCommandRequestsLength, heartbeatOpcode, "宠物移动指令", matches, PetOrderCommand);
+                ExecuteCommandRequestsLength, heartbeatOpcode, "宠物移动指令", matches, 
+                ExecuteCommandCategory.PetOrder);
             code.AddRange(Patch.ReturnZero);
             _capturesActionRequests = matches.Count != 0;
             if (!_capturesActionRequests)
@@ -303,7 +302,7 @@ namespace Simulant.Core.Firewall
         }
 
         private ushort AppendScannedRequestMatch(List<byte> code, Patch patch, IntPtr instruction,
-            byte length, ushort heartbeatOpcode, string name, List<int> matches, params uint[] commands)
+            byte length, ushort heartbeatOpcode, string name, List<int> matches, params ExecuteCommandCategory[] commands)
         {
             ushort opcode;
             try
@@ -328,7 +327,7 @@ namespace Simulant.Core.Firewall
             return opcode;
         }
 
-        private static void AppendRequestMatch(List<byte> code, ushort opcode, byte length, List<int> matches, uint[] commands)
+        private static void AppendRequestMatch(List<byte> code, ushort opcode, byte length, List<int> matches, ExecuteCommandCategory[] commands)
         {
             // opcode 决定请求族，描述符长度保护读取范围。每个匹配分支跳到同一段队列写入代码。
             code.AddRange(new byte[] { 0x66, 0x81, 0x3A }); // cmp word ptr [rdx],opcode
@@ -341,11 +340,11 @@ namespace Simulant.Core.Firewall
             {
                 var wrongLength = Patch.AppendShortJump(code, 0x75); // jne 下一个请求类型
                 // Hotbar.CancelCast 与 ActionManager.UseAction 的命令构包都把命令号放在首个正文 DWORD。
-                // 比较完整 imm32，覆盖不能用带符号 imm8 表示的宠物命令号 1800。
+                // 比较完整 imm32，覆盖不能用带符号 imm8 表示的宠物命令号。
                 foreach (var command in commands)
                 {
                     code.AddRange(new byte[] { 0x81, 0x7A, 0x20 }); // cmp dword ptr [rdx+20h],imm32
-                    code.AddRange(BitConverter.GetBytes(command));
+                    code.AddRange(BitConverter.GetBytes((uint)command));
                     matches.Add(Patch.AppendShortJump(code, 0x74)); // je 采集
                 }
                 Patch.PatchShortJump(code, wrongLength);

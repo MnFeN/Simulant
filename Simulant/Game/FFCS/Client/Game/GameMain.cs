@@ -30,11 +30,21 @@ namespace Simulant.Game.FFCS.Client.Game
         [SigPattern("E8 * * * * 66 41 89 B7")]
         public static IntPtr ExecuteCommandFuncPtr { get; set; }
 
+        /// <summary>按命令类别提交普通请求。</summary>
+        public static bool ExecuteCommand(ExecuteCommandCategory command,
+            int param1 = 0, int param2 = 0, int param3 = 0, int param4 = 0)
+            => ExecuteCommand(unchecked((int)command), param1, param2, param3, param4);
+
         public static bool ExecuteCommand(int command, int param1 = 0, int param2 = 0, int param3 = 0, int param4 = 0)
             => ExecuteCommandFuncPtr.Call<bool>(command, param1, param2, param3, param4);
 
         [SigPattern("E8 * * * * 49 8D 54 24 ? B9")]
         public static IntPtr ExecuteLocationCommandFuncPtr { get; set; }
+
+        /// <summary>按命令类别提交带原生坐标的请求。</summary>
+        public static bool ExecuteLocationCommand(IntPtr vector3Ptr, ExecuteCommandCategory command,
+            int param1 = 0, int param2 = 0, int param3 = 0, int param4 = 0)
+            => ExecuteLocationCommand(vector3Ptr, unchecked((int)command), param1, param2, param3, param4);
 
         public static bool ExecuteLocationCommand(IntPtr vector3Ptr, int command, int param1 = 0, int param2 = 0, int param3 = 0, int param4 = 0)
             => ExecuteLocationCommandFuncPtr.Call<bool>(command, vector3Ptr, param1, param2, param3, param4);
