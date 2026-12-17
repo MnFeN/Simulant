@@ -48,7 +48,9 @@ namespace Simulant.Simulation.Runtime
         internal void Cast(Character source, ActionRow action, Character target, float duration,
             Vector3? castOrigin, float? castHeading)
         {
-            Record(time =>
+            Record(WriteCast);
+
+            void WriteCast(DateTimeOffset time)
             {
                 var sourcePos = source.Pos3D;
                 var sourceHeading = source.Heading;
@@ -58,7 +60,7 @@ namespace Simulant.Simulation.Runtime
                 var packetPosition = PacketPosition(origin, heading, 3);
                 Write(20, time, $"{Actor(source.Id, source)}|{Skill(action.RowId, action)}|{Actor(target?.Id ?? NoTarget, target)}|{duration:F3}|{Position(sourcePos, sourceHeading)}");
                 Write(263, time, $"{source.Id:X8}|{action.RowId:X4}|{packetPosition}");
-            });
+            }
         }
 
         /// <summary>一次结算共用一个技能序号。15/16 依网络包的目标容量决定，实际命中人数单独记录。</summary>

@@ -68,16 +68,16 @@ namespace Simulant.UI
                     "FFXIV 客户端|ffxiv_dx11.exe",
                     "用于在游戏启动前预扫 EXE 和读取游戏资源。连接时以 FFXIV 解析插件绑定的客户端为准。首次成功连接后会自动保存尚未设置的路径。"),
                 new ComboBoxOption<GameDataLanguage>(nameof(Configuration.GameDataLanguage), "游戏数据语言", _draft.GameDataLanguage,
-                    new Map<GameDataLanguage>
+                    new[]
                     {
-                        [GameDataLanguage.Auto] = "自动",
-                        [GameDataLanguage.CHS]  = "简体中文（国服）",
-                        [GameDataLanguage.EN]   = "英语（国际服）",
-                        [GameDataLanguage.CHT]  = "繁体中文（繁中服）",
-                        [GameDataLanguage.KR]   = "韩语（韩服）",
-                        [GameDataLanguage.JP]   = "日语（国际服）",
-                        [GameDataLanguage.DE]   = "德语（国际服）",
-                        [GameDataLanguage.FR]   = "法语（国际服）"
+                        (GameDataLanguage.Auto, "自动"),
+                        (GameDataLanguage.CHS, "简体中文（国服）"),
+                        (GameDataLanguage.EN, "英语（国际服）"),
+                        (GameDataLanguage.CHT, "繁体中文（繁中服）"),
+                        (GameDataLanguage.KR, "韩语（韩服）"),
+                        (GameDataLanguage.JP, "日语（国际服）"),
+                        (GameDataLanguage.DE, "德语（国际服）"),
+                        (GameDataLanguage.FR, "法语（国际服）")
                     }, "保存后重新加载插件生效。"),
                 new CheckBoxOption(nameof(Configuration.AutoInstallUpdates), "自动安装更新", _draft.AutoInstallUpdates,
                     "开启插件时异步检查更新；发现新版本后自动下载安装，重启 ACT 后生效。"),
@@ -165,31 +165,31 @@ namespace Simulant.UI
                 "防止模拟实体过早到达正确位置，干扰判断机制"),
         };
 
-        private static Map<Keys> CreateGroundTeleportKeys()
+        private static (Keys Value, string Label)[] CreateGroundTeleportKeys()
         {
-            var keys = new Map<Keys>
+            var keys = new List<(Keys Value, string Label)>
             {
-                [Keys.None] = "禁用",
-                [Keys.OemSemicolon] = "分号（;）",
-                [Keys.Oemtilde] = "`",
-                [Keys.OemMinus] = "-",
-                [Keys.Oemplus] = "=",
-                [Keys.OemOpenBrackets] = "[",
-                [Keys.OemCloseBrackets] = "]",
-                [Keys.OemPipe] = "\\",
-                [Keys.OemQuotes] = "'",
-                [Keys.Oemcomma] = ",",
-                [Keys.OemPeriod] = ".",
-                [Keys.OemQuestion] = "/"
+                (Keys.None, "禁用"),
+                (Keys.OemSemicolon, "分号（;）"),
+                (Keys.Oemtilde, "`"),
+                (Keys.OemMinus, "-"),
+                (Keys.Oemplus, "="),
+                (Keys.OemOpenBrackets, "["),
+                (Keys.OemCloseBrackets, "]"),
+                (Keys.OemPipe, "\\"),
+                (Keys.OemQuotes, "'"),
+                (Keys.Oemcomma, ","),
+                (Keys.OemPeriod, "."),
+                (Keys.OemQuestion, "/")
             };
             var converter = new KeysConverter();
-            foreach (Keys key in Enum.GetValues(typeof(Keys)))
+            foreach (var key in Enum.GetValues(typeof(Keys)).Cast<Keys>().Distinct())
             {
                 if (key >= Keys.D0 && key <= Keys.D9 || key >= Keys.A && key <= Keys.Z ||
                     key >= Keys.NumPad0 && key <= Keys.F12)
-                    keys[key] = converter.ConvertToString(key);
+                    keys.Add((key, converter.ConvertToString(key)));
             }
-            return keys;
+            return keys.ToArray();
         }
 
         private void Save(object sender, EventArgs e)

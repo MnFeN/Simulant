@@ -476,7 +476,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             if (!player.IsAlive || !target.IsAlive || player.HP == 0)
                 return;
 
-            var area = ActionArea.FromAction(ActionId.天星棱光治疗);
+            var area = ActionArea.FromAction((uint)ActionId.天星棱光治疗);
             var center = target.Pos;
             var hits = CreateHits(GetPartyInRange(player, area, center));
             if (hits.Length == 0)

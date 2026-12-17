@@ -13,6 +13,7 @@ namespace Simulant.Simulation.Timeline
 
         private readonly SimScheduler _scheduler;
         internal readonly double Seconds;
+        internal double? TimelineOrigin;
         internal readonly long Sequence;
         internal readonly string Name;
         internal readonly bool FinishOnMechanicFailure;

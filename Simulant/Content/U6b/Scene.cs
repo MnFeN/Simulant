@@ -4,7 +4,6 @@ using Simulant.Simulation.Runtime;
 using Simulant.Simulation;
 using System.Linq;
 using System.Numerics;
-using System;
 using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U6b
@@ -60,16 +59,13 @@ namespace Simulant.Content.U6b
         {
         }
 
+        internal const uint HelperNameId = 7695;
         internal SimActor Omega { get; private set; }
 
         internal void StartOmegaCombat()
             => Omega.SetPartyEnmity(100, 90, 30, 30, 50, 50, 50, 50);
 
-        internal void PrepareOmega(Action ready)
-            => SpawnEnemy(15725, 12256, 90, new Vector3(100, 100, 0), πf, actor =>
-            {
-                Omega = actor;
-                ready();
-            });
+        internal void PrepareOmega()
+            => Omega = SpawnEnemy(15725, 12256, 90, new Vector3(100, 100, 0), πf);
     }
 }

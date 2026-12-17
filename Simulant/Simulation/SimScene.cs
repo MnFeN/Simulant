@@ -4,9 +4,8 @@ using Simulant.Core.Entity;
 using Simulant.Core.Environment;
 using Simulant.Game;
 using Simulant.Game.FFCS.Client.Game.UI;
-using Simulant.Simulation.Mechanics;
+using Simulant.Simulation.Checks;
 using Simulant.Simulation.Runtime;
-using Simulant.Simulation.Timeline;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -26,16 +25,15 @@ namespace Simulant.Simulation
         /// <summary>按职能顺序排列的本轮小队，网络队员全部就绪后一次填入。</summary>
         internal List<SimActor> Party => EntityManager.Party;
 
-        internal SimActor[] Helpers { get; private set; } = Array.Empty<SimActor>();
+        /// <summary>锁定当前小队站位，供同一批判定共用。</summary>
+        internal PartySnapshot Snapshot() => PartySnapshot.Capture(Party);
 
-        internal SimActor MT => EntityManager.GetPartyMember(1);
-        internal SimActor ST => EntityManager.GetPartyMember(2);
-        internal SimActor H1 => EntityManager.GetPartyMember(3);
-        internal SimActor H2 => EntityManager.GetPartyMember(4);
-        internal SimActor D1 => EntityManager.GetPartyMember(5);
-        internal SimActor D2 => EntityManager.GetPartyMember(6);
-        internal SimActor D3 => EntityManager.GetPartyMember(7);
-        internal SimActor D4 => EntityManager.GetPartyMember(8);
+        internal SimActor[] Helpers { get; private set; } = Array.Empty<SimActor>();
+        protected int FirstDummy { get; set; }
+        private int _nextDummy;
+
+        internal SimActor MT => Party[0];
+        internal SimActor ST => Party[1];
 
         internal SimScene(PluginHost host, SimEntityManager entities)
         {
@@ -53,6 +51,17 @@ namespace Simulant.Simulation
         }
 
         internal void SetCombatTarget(SimActor target) => EntityManager.SetCombatTarget(target);
+
+        /// <summary>播放首领死亡演出，取消选中和队员攻击目标。</summary>
+        internal void DefeatBoss(SimActor boss)
+        {
+            boss.Entity.SetNetworkVitals(0);
+            boss.ActorControl(ActorControlCategory.DeathAnimation);
+            boss.ActorControl(ActorControlCategory.SetStatus, 2);
+            boss.SetTargetable(false);
+            SetCombatTarget(null);
+        }
+
         internal void StartEnemyListLettersAt(char letter) => EntityManager.EnemyList?.StartLettersAt(letter);
 
         internal EventObject SpawnEObj(EventObjectSpawnSpec spec) => EntityManager.SpawnEObj(spec);
@@ -113,14 +122,9 @@ namespace Simulant.Simulation
         internal void LogNpcYell(uint actor, ushort npcName, ushort npcYell)
             => EntityManager.CombatLog?.NpcYell(actor, npcName, npcYell);
 
-        /// <summary>为模拟中已有的 BattleTalk2 演出生成 10B 行，保留原包文本编号、时长和参数。</summary>
-        internal void LogBattleTalk(uint actor, ushort npcName, ushort text, uint milliseconds,
-            uint a1 = 0, uint a2 = 0, uint a3 = 0, uint a4 = 0)
-            => EntityManager.CombatLog?.BattleTalk(actor, _host.ZoneService.ContentDirectorId, npcName, text, milliseconds, a1, a2, a3, a4);
-
-        /// <summary>按副本提供的基础数据布置敌人，就绪后可直接在角色上设置开场行为。</summary>
-        internal void SpawnEnemy(uint baseId, uint nameId, byte level, Vector3 position, float heading,
-            Action<SimActor> onReady, uint? maxHp = null, bool targetable = true)
+        /// <summary>开场生成敌人，网络角色就绪后返回。</summary>
+        internal SimActor SpawnEnemy(uint baseId, uint nameId, byte level, Vector3 position, float heading,
+            uint? maxHp = null, bool targetable = true)
         {
             var spec = new NetworkNpcSpawnSpec
             {
@@ -133,40 +137,35 @@ namespace Simulant.Simulation
             };
             if (maxHp.HasValue)
                 spec.MaxHealthPoints = maxHp.Value;
-            EntityManager.SpawnNetworkBNpc(spec, onReady);
+            return EntityManager.PrepareNpc(spec);
         }
 
-        /// <summary>生成承载技能演出的不可选中假人，就绪后交给调用者。</summary>
-        internal void Dummy(Vector3 pos, float heading, Action<SimActor> onReady, uint nameId = 0)
-        {
-            // 不可见模型仍承载技能特效；就绪时只关闭选中能力，不关闭游戏绘制。
-            EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec
+        /// <summary>按副本的 BNpcName 生成技能假人。空名实体会被解析插件忽略。</summary>
+        internal SimActor[] SpawnDummies(IEnumerable<Vector3> positions, uint nameId)
+            => EntityManager.PrepareNpcs(positions.Select(position => new NetworkNpcSpawnSpec
             {
                 BNpcBaseId = 9020,
                 BNpcNameId = nameId,
                 Level = 100,
-                Pos = pos,
-                Heading = heading,
+                Pos = position,
                 Targetable = false,
-                EnemyListVisibility = false,
-            }, onReady);
+                EnemyListVisibility = false
+            }).ToArray());
+
+        internal void SpawnHelpers(int count, Vector3 position, uint nameId)
+            => Helpers = SpawnDummies(Enumerable.Repeat(position, count), nameId);
+
+        /// <summary>轮换使用已就绪的假人。预设按重叠的读条和演出数量准备，前面的固定槽位不参与轮换。</summary>
+        internal SimActor NextDummy(Vector2 position, float heading = 0)
+        {
+            var index = FirstDummy + _nextDummy;
+            _nextDummy = (_nextDummy + 1) % (Helpers.Length - FirstDummy);
+            return PlaceHelper(index, position, heading);
         }
 
-        /// <summary>将就绪的技能假人填入对应槽位，每个假人到位后通知一次。</summary>
-        internal void SpawnHelpers(int count, Vector3 position, Action onHelperReady, uint nameId = 0)
-        {
-            var helpers = new SimActor[count];
-            Helpers = helpers;
-            for (var i = 0; i < helpers.Length; i++)
-            {
-                var index = i;
-                Dummy(position, 0, actor =>
-                {
-                    helpers[index] = actor;
-                    onHelperReady();
-                }, nameId);
-            }
-        }
+        /// <summary>在指定槽位读条，显式同步预兆位置和朝向，不等待移动插值。</summary>
+        internal void CastAt(int helper, ActionDef action, Vector2 position, float heading, Vector2? omenPosition = null)
+            => PlaceHelper(helper, position, heading).BeginCast(action, heading, omenPosition: new Vector3(omenPosition ?? position, 0));
 
         /// <summary>辅助施法者的瞬时演出需要同步位置和朝向，使用原生瞬移以免等待移动插值。</summary>
         internal SimActor PlaceHelper(int index, Vector2 position, float heading = 0)
@@ -176,22 +175,29 @@ namespace Simulant.Simulation
             return actor;
         }
 
-        internal void Run(SimMechanic mechanic) => EntityManager.RunMechanic(mechanic);
+        internal void Run(SimCheck check) => EntityManager.RunCheck(check);
 
-        internal void Run(IEnumerable<SimMechanic> mechanics)
+        /// <summary>同批判定共用锁定站位，所有子判定完成后再播放演出。</summary>
+        internal void Run(PartySnapshot snapshot, SimCheck check)
         {
-            var group = mechanics as IReadOnlyList<SimMechanic> ?? mechanics.ToArray();
-            if (group.Count != 0)
-                Run(group.Count == 1 ? group[0] : new MechanicGroup(group));
+            check.LockedSnapshot = snapshot;
+            Run(check);
         }
 
-        /// <summary>每个实体完成准备后调用一次返回的回调，最后一个就绪时执行后续步骤。</summary>
-        internal static Action WhenAllActorsReady(int remaining, Action onAllReady)
-            => () =>
-            {
-                if (--remaining == 0)
-                    onAllReady();
-            };
+        internal void Run(PartySnapshot snapshot, params SimCheck[] checks)
+            => Run(snapshot, (IEnumerable<SimCheck>)checks);
+
+        internal void Run(IEnumerable<SimCheck> checks) => Run(null, checks);
+
+        internal void Run(PartySnapshot snapshot, IEnumerable<SimCheck> checks)
+        {
+            var group = checks as IReadOnlyList<SimCheck> ?? checks.ToArray();
+            if (group.Count == 0)
+                return;
+
+            var check = group.Count == 1 ? group[0] : new CheckGroup(group);
+            Run(snapshot ?? check.LockedSnapshot, check);
+        }
 
         private static readonly AutoRole[] DefaultPartyRoles =
         {
@@ -205,14 +211,10 @@ namespace Simulant.Simulation
             AutoRole.Asc(JobRole.MagicalRanged),
         };
 
-        private bool _preparingParty;
-
-        /// <summary>按职能顺序准备网络玩家，全部就绪后在调度线程继续；自己只借用，不重复生成。</summary>
-        internal void GeneratePartyMembers(int myPartyIdx, Action onReady, IReadOnlyList<AutoRole> partyRoles = null)
+        /// <summary>按职能顺序准备网络玩家，全部就绪后一次登记小队。自己只借用。</summary>
+        internal void GeneratePartyMembers(int myPartyIdx, IReadOnlyList<AutoRole> partyRoles = null)
         {
-            SimTimeline.ValidateAction(onReady, nameof(onReady));
-
-            if (_preparingParty || Party.Count != 0)
+            if (Party.Count != 0)
                 throw new InvalidOperationException("本次模拟已准备小队，不能重复追加队员；请停止并完成清理后重新开始。");
 
             partyRoles = partyRoles ?? DefaultPartyRoles;
@@ -241,32 +243,19 @@ namespace Simulant.Simulation
             var partyNames = partyJobs.Select((job, slot) => SimPartyNames.Get(slot + 1, job, partyJobs.Length)).ToArray();
             var position = myself.Pos3D;
             var heading = myself.Heading;
-            var members = new SimActor[partyJobs.Length];
-            members[myPartyIdx - 1] = EntityManager.Attach(myself);
-            EntityManager.SetTemporaryName(members[myPartyIdx - 1], partyNames[myPartyIdx - 1]);
-            _preparingParty = true;
+            var self = myPartyIdx - 1;
+            var player = EntityManager.Attach(myself);
+            EntityManager.SetTemporaryName(player, partyNames[self]);
 
-            void CompleteParty()
+            if (partyJobs.Length == 1)
             {
-                Party.AddRange(members);
-
-                if (members.Length > 1)
-                    EntityManager.ShowParty(_host.PartyService);
-
-                _preparingParty = false;
-                onReady();
-            }
-
-            if (members.Length == 1)
-            {
-                CompleteParty();
+                Party.Add(player);
                 return;
             }
 
-            var actorReady = WhenAllActorsReady(members.Length - 1, CompleteParty);
             var specs = new NetworkPlayerSpawnSpec[partyJobs.Length];
             for (var i = 0; i < partyJobs.Length; i++)
-                if (i != myPartyIdx - 1)
+                if (i != self)
                     specs[i] = new NetworkPlayerSpawnSpec
                     {
                         Job = partyJobs[i],
@@ -276,15 +265,16 @@ namespace Simulant.Simulation
                         Heading = heading,
                     };
 
-            EntityManager.SpawnNetworkParty(specs, ids =>
+            var members = EntityManager.PrepareNetworkParty(specs, SyncPartyIds);
+            members[self] = player;
+            Party.AddRange(members);
+            EntityManager.ShowParty(_host.PartyService);
+
+            void SyncPartyIds(uint[] ids)
             {
-                ids[myPartyIdx - 1] = myself.Id;
+                ids[self] = myself.Id;
                 TriggernometryPartyVariables.Write(ids, partyNames, partyJobs, myPartyIdx, _host.LogWarning);
-            }, (slot, player) =>
-            {
-                members[slot] = player;
-                actorReady();
-            });
+            }
         }
     }
 

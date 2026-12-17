@@ -1,7 +1,8 @@
 using Simulant.Game;
-using Simulant.Simulation.Mechanics;
+using Simulant.Simulation.Checks;
 using Simulant.Simulation.Runtime;
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using static Simulant.Utils.Maths;
 
@@ -26,46 +27,52 @@ namespace Simulant.Content.U7a.Entities
         }
 
         /// <summary>在原有范围判定中检查水晶，命中时保留原演出并追加击碎和失败处理。</summary>
-        internal AreaMechanic Protect(AreaMechanic mechanic, int target, int self, Action<MechanicError, MechanicResult> report)
+        internal AreaCheck Protect(AreaCheck check, int target, int self, Action<MechanicError, CheckResult> report)
         {
-            var centerAtResolve = mechanic.CenterAtResolve;
-            var check = mechanic.Check;
-            var visual = mechanic.Visual;
-            var failed = mechanic.Failed;
+            var centerAtResolve = check.CenterAtResolve;
+            var rule = check.Rule;
+            var failed = check.Failed;
             var hit = false;
-            mechanic.CenterAtResolve = snapshot =>
+            check.CenterAtResolve = CheckCrystal;
+            check.Rule = IncludeCrystalFailure;
+            check.Visual += BreakIfHit;
+            check.Failed = ReportFailure;
+            return check;
+
+            Vector2 CheckCrystal(PartySnapshot snapshot)
             {
-                var center = centerAtResolve?.Invoke(snapshot) ?? mechanic.Center;
+                var center = centerAtResolve?.Invoke(snapshot) ?? check.Center;
                 var crystalPosition = Pos;
                 var radius = HitboxRadius;
-                hit = !_broken && mechanic.Area.IntersectsCircle(crystalPosition, radius, center, mechanic.Heading);
+                hit = !_broken && check.Area.IntersectsCircle(crystalPosition, radius, center, check.Heading);
                 if (hit)
                 {
-                    mechanic.FailureSeverity = MechanicFailureSeverity.Fatal;
-                    _logHit?.Invoke(FormattableString.Invariant($"{mechanic.Name} 水晶命中判定：技能中心 ({center.X:0.000}, {center.Y:0.000})，水晶 ({crystalPosition.X:0.000}, {crystalPosition.Y:0.000})，水晶半径 {radius:0.000} 米，中心距离 {Distance(center, crystalPosition):0.000} 米。"));
+                    check.FailureSeverity = MechanicFailureSeverity.Fatal;
+                    _logHit?.Invoke(FormattableString.Invariant($"{check.Name} 水晶命中判定：技能中心 ({center.X:0.000}, {center.Y:0.000})，水晶 ({crystalPosition.X:0.000}, {crystalPosition.Y:0.000})，水晶半径 {radius:0.000} 米，中心距离 {Distance(center, crystalPosition):0.000} 米。"));
                 }
                 return center;
-            };
-            mechanic.Check = members =>
+            }
+
+            string IncludeCrystalFailure(IReadOnlyList<PartyMemberSnapshot> members)
             {
-                var reason = check?.Invoke(members);
+                var reason = rule?.Invoke(members);
                 return hit ? (reason == null ? "" : reason + " ") + "点名范围击碎了北侧水晶。" : reason;
-            };
-            mechanic.Visual = result =>
+            }
+
+            void BreakIfHit(CheckResult result)
             {
-                visual?.Invoke(result);
                 if (hit)
                     Break();
-            };
-            mechanic.Failed = result =>
+            }
+
+            void ReportFailure(CheckResult result)
             {
                 if (hit)
-                    report(MechanicError.Rule(mechanic.Name, new[] { target }, result.Reason)
+                    report(MechanicError.Rule(check.Name, new[] { target }, result.Reason)
                         .WithAttribution(target == self ? new[] { self } : Array.Empty<int>(), "自身点名范围击中了北侧水晶"), result);
                 else
                     failed?.Invoke(result);
-            };
-            return mechanic;
+            }
         }
 
         private void Break()

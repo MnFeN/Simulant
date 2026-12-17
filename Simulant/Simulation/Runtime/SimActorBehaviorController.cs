@@ -316,10 +316,10 @@ namespace Simulant.Simulation.Runtime
             var distance = Distance(actor.Pos, _targetPosition) - _targetRadius;
             var moving = actor.IsMoving || MustRun(state, now);
             var step = actions.Loop[state.ActionIndex % actions.Loop.Length];
-            var id = actions.Caster && moving ? actions.MovingAction :
-                actions.Melee && distance > 3 ? actions.DistantAction : step.Id;
+            var skill = actions.Caster && moving ? actions.MovingAction :
+                actions.Melee && distance > 3 ? actions.DistantAction : step;
 
-            if (id == 0 || !GameDataService.Instance.GetSheet<ActionRow>().TryGetRow(id, out var action))
+            if (skill.Id == 0 || !GameDataService.Instance.GetSheet<ActionRow>().TryGetRow(skill.Id, out var action))
                 return;
 
             var range = action.Range >= 0 ? action.Range : actions.Melee ? 3 : 25;
@@ -327,16 +327,16 @@ namespace Simulant.Simulation.Runtime
             if (distance > range)
                 return;
 
-            var castTime = id == step.Id && step.Instant ? 0 : SimActor.CastDuration(action.Cast100ms);
+            var castTime = skill.CastTimeOverride ?? SimActor.CastDuration(action.Cast100ms);
 
             if (castTime > 0 && (moving || !CanWait(state, now, castTime + 0.3)))
             {
                 if (!actions.Caster)
                     return;
 
-                id = actions.MovingAction;
+                skill = actions.MovingAction;
 
-                if (!GameDataService.Instance.GetSheet<ActionRow>().TryGetRow(id, out action) || (action.Cast100ms / 10f) != 0)
+                if (!GameDataService.Instance.GetSheet<ActionRow>().TryGetRow(skill.Id, out action) || (action.Cast100ms / 10f) != 0)
                     return;
 
                 castTime = 0;
@@ -344,15 +344,15 @@ namespace Simulant.Simulation.Runtime
 
             if (castTime > 0)
             {
-                actor.Cast(id, target: _target, castTime: castTime);
-                state.OwnCast = id;
+                actor.Cast(skill, target: _target);
+                state.OwnCast = skill.Id;
             }
             else
-                actor.ExecuteAction(id, _target);
+                actor.Execute(skill, target: _target);
 
             state.NextAction = now + Math.Max(2.5, castTime) + _random.NextDouble() * 0.12;
 
-            if (id == step.Id)
+            if (skill.Id == step.Id)
                 state.ActionIndex = (state.ActionIndex + 1) % actions.Loop.Length;
         }
 

@@ -24,6 +24,8 @@ namespace Simulant.Simulation.Geometry
         private readonly float _secondary;
         private readonly double _halfAngleCosine;
 
+        internal bool CenteredOnTarget => _kind == AreaKind.Circle || _kind == AreaKind.Donut;
+
         private ActionArea(AreaKind kind, float extent, float secondary = 0, double halfAngleCosine = 0)
         {
             _kind = kind;

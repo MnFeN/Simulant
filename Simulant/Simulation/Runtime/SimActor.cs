@@ -41,6 +41,34 @@ namespace Simulant.Simulation.Runtime
         public uint Id => Entity.Id;
         public IntPtr Address => Entity.Address;
 
+        /// <summary>按定义的延迟和持续时间施加状态。延迟期间保留本次目标和来源。</summary>
+        public void SetStatus(StatusDef status, ushort param = 0, SimActor source = null)
+            => status.Apply(Manager.Scheduler, () => SetStatus(status.Id, status.Seconds, param, source));
+
+        /// <summary>保留旧状态到生效时，再移除首条同编号状态并按指定来源重新施加。</summary>
+        public void RefreshStatus(StatusDef status, ushort param = 0, SimActor source = null)
+            => status.Apply(Manager.Scheduler, () => RefreshStatusNow(status, param, source));
+
+        internal void RefreshStatusNow(StatusDef status, ushort param, SimActor source)
+        {
+            RemoveStatus(status.Id);
+            SetStatus(status.Id, status.Seconds, param, source);
+        }
+
+        /// <summary>检查当前模拟会话施加且仍然生效的状态。</summary>
+        public bool HasStatus(StatusDef status)
+            => Manager.TryGetOwnedStatus(this, status.Id, out _, out _);
+
+        /// <summary>读取本次模拟施加的状态层数，状态消失时为零。</summary>
+        public ushort StatusStacks(StatusDef status)
+            => Manager.TryGetOwnedStatus(this, status.Id, out var stacks, out _) ? stacks : (ushort)0;
+
+        public void RemoveStatus(StatusDef status, SimActor source = null) => RemoveStatus(status.Id, source);
+
+        /// <summary>增减层数并按定义刷新持续时间。</summary>
+        public int AdjustStatusStacks(StatusDef status, int delta, SimActor source = null)
+            => AdjustStatusStacks(status.Id, delta, status.Seconds, source);
+
         /// <inheritdoc cref="SetStatus(ushort, float, ushort, SimActor)"/>
         public void SetStatus<TStatusEnum>(TStatusEnum statusId, float seconds, ushort param = 0, SimActor source = null)
             where TStatusEnum : struct, Enum

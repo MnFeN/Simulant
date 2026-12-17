@@ -1,9 +1,10 @@
-using Simulant.Content.U6a.Abilities;
+using Simulant.Content.U6a.ActionDefs;
+using Simulant.Content.U6a.Mechanics;
 using Simulant.Core;
 using Simulant.Core.Environment;
 using Simulant.Simulation;
 using Simulant.Simulation.Geometry;
-using Simulant.Simulation.Mechanics;
+using Simulant.Simulation.Checks;
 using Simulant.Simulation.Options;
 using Simulant.Simulation.Timeline;
 using System;
@@ -24,18 +25,15 @@ namespace Simulant.Content.U6a.Presets
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             Role8Option(),
-            new ComboBoxOption<ExaflareStrategy>(nameof(FireStrategy), "地火解法",
-                DefaultFireStrategy, new Map<ExaflareStrategy>
-                {
-                    [ExaflareStrategy.OneThenMelee] = "优先一步，备选近战两步",
-                    [ExaflareStrategy.OneThenRanged] = "优先一步，备选远程两步",
-                    [ExaflareStrategy.MeleeTwo] = "近战两步火",
-                    [ExaflareStrategy.RangedTwo] = "远程两步火"
-                }),
+            Choice(nameof(FireStrategy), "地火解法", DefaultFireStrategy,
+                (ExaflareStrategy.OneThenMelee, "优先一步，备选近战两步"),
+                (ExaflareStrategy.OneThenRanged, "优先一步，备选远程两步"),
+                (ExaflareStrategy.MeleeTwo, "近战两步火"),
+                (ExaflareStrategy.RangedTwo, "远程两步火")),
             BaitOrderOption()
         };
 
-        [SimOption] public ExaflareStrategy FireStrategy { get; set; }
+        public ExaflareStrategy FireStrategy { get; set; }
 
         public P71百京核爆剑() : base(10)
         {
@@ -43,12 +41,10 @@ namespace Simulant.Content.U6a.Presets
 
         protected override SimTimeline BuildExercise()
         {
-            const double start = 3;
             var timeline = new SimTimeline();
-            timeline.At(start, () => Play(BuildRound(this, start, 1, Scene.MainTankDirection, FireStrategy)), "第 1 轮百京核爆剑");
-            Trinity.Add(timeline, BaitOrder, 0, 18.17, 15.75);
-            Finish(timeline, 24);
-            return timeline;
+            timeline.At(3, () => Play(Build(this, 1, FireStrategy)), "第 1 轮百京核爆剑");
+            timeline.At(15.75, 三剑一体.Build(this, BaitOrder, 0, firstHit: 2.42));
+            return Finish(timeline, 24);
         }
 
         private const float Clearance = 6.26f;
@@ -104,7 +100,8 @@ namespace Simulant.Content.U6a.Presets
                 }
             }
 
-            foreach (var index in priority.Where(index => near ? index != 2 : index == 2))
+            var twoStep = priority.Take(near ? 2 : 1);
+            foreach (var index in twoStep)
             {
                 var point = centers[index];
                 var exit = index == 2 ? Center - 12.72f * front : fireDir8[2] % 2 != 0 ? Center + 1.13f * front :
@@ -122,8 +119,7 @@ namespace Simulant.Content.U6a.Presets
             }
 
             // 靠近判定边界的组合，仍按同一侧的两步思路，在实际安全区内选取落点。
-            var crossCandidates = priority.Where(index => near ? index != 2 : index == 2)
-                .SelectMany(index => Grid(front, right, centers[index], 3, 0.5f))
+            var crossCandidates = twoStep.SelectMany(index => Grid(front, right, centers[index], 3, 0.5f))
                 .Where(point => Safe(point, blasts[1]));
             foreach (var cross in crossCandidates)
             {
@@ -161,9 +157,11 @@ namespace Simulant.Content.U6a.Presets
         private static bool Safe(Vector2 point, IEnumerable<(Vector2 Point, float Heading)> wave)
             => wave.All(blast => Vector2.DistanceSquared(point, blast.Point) > Clearance * Clearance);
 
-        internal static SimTimeline BuildRound(U6aPreset preset, double offset, int occurrence, Vector2 front, ExaflareStrategy strategy)
+        internal static SimTimeline Build(U6aPreset preset, int occurrence, ExaflareStrategy strategy)
         {
             var scene = preset.Scene;
+            var front = scene.MainTankDirection;
+            var heading = (float)front.Heading();
             var timeline = new SimTimeline();
             var ice = preset.Random.Next(2) == 0;
             var fireDir8 = Enumerable.Range(0, 3).Select(_ => preset.Random.Next(8)).ToArray();
@@ -172,60 +170,53 @@ namespace Simulant.Content.U6a.Presets
             var name = $"第 {occurrence} 轮百京核爆剑";
             timeline.At(0, () =>
             {
-                scene.CastBoss(ActionId.百京核爆剑_读条, 5.7f, front);
+                scene.Thordan.BeginCast(Actions.百京核爆剑_读条, heading);
                 for (var i = 0; i < 3; i++)
                 {
                     var blast = volleys[0][i];
-                    scene.CastAt(i, ActionId.百京核爆剑_初始地火, blast.Point, blast.Heading, 6.6f);
+                    scene.CastAt(i, Actions.百京核爆剑_初始地火, blast.Point, blast.Heading);
                 }
             }, name + "本体与三向地火读条");
-            timeline.At(0.95, () => preset.MoveAll(_ => SimPosition.Ellipse(route.Start, 0.18f), offset + 6.68, offset + 7.16),
+            timeline.At(0.95, () => preset.MoveAll(SimPosition.Ellipse(route.Start, 0.18f), 6.68, 7.16),
                 name + "准备钢铁或月环并等候地火");
-            timeline.At(5.96, () => scene.BossEffect(ActionId.百京核爆剑_读条, front), name + "本体结算");
-            阿斯卡隆冰焰.Add(timeline, preset, 0.933, 7.12, ice, front, name);
-            timeline.At(7.18, () => preset.MoveAll(_ => SimPosition.Ellipse(route.Cross, 0.16f),
-                offset + 8.65, offset + (route.Exit.HasValue ? 8.86 : 12.65), urgent: true),
+            timeline.At(5.96, () => scene.Thordan.Execute(Actions.百京核爆剑_读条, heading: heading), name + "本体结算");
+            timeline.At(0, 阿斯卡隆冰焰.Build(preset, 7.12, ice, heading, name));
+            timeline.At(7.18, () => preset.MoveAll(SimPosition.Ellipse(route.Cross, 0.16f),
+                8.65, route.Exit.HasValue ? 8.86 : 12.65, urgent: true),
                 name + "穿过已结算的地火");
             if (route.Exit.HasValue)
             {
                 var destination = route.Exit.Value;
-                timeline.At(8.9, () => preset.MoveAll(_ => SimPosition.Ellipse(destination, 0.16f),
-                    offset + 10.52, offset + 12.65, urgent: true),
+                timeline.At(8.9, () => preset.MoveAll(SimPosition.Ellipse(destination, 0.16f),
+                    10.52, 12.65, urgent: true),
                     name + "两步火转移至末次安全区");
             }
 
             for (var wave = 0; wave < volleys.Length; wave++)
             {
                 var beat = wave;
-                timeline.At(beat == 0 ? 6.90 : 6.94 + beat * 1.87, () =>
-                {
-                    var action = beat == 0 ? ActionId.百京核爆剑_初始地火 : ActionId.百京核爆剑_后续地火;
-                    var area = ActionArea.FromAction(action);
-                    var mechanics = new List<SimMechanic>();
-                    for (var i = 0; i < volleys[beat].Length; i++)
-                    {
-                        var blast = volleys[beat][i];
-                        // 只结算落点距场心 32 米以内的地火。
-                        if (Vector2.DistanceSquared(Center, blast.Point) > 32 * 32)
-                            continue;
-                        var helper = i < 3 ? i : i + 1;
-                        mechanics.Add(preset.Avoid($"{name}／第 {beat + 1} 次地火", area, blast.Point, result =>
-                        {
-                            if (beat == 0)
-                                scene.PointEffect(helper, action, blast.Point, result.HitActors, blast.Heading);
-                            else
-                            {
-                                var caster = scene.PlaceHelper(helper, blast.Point, blast.Heading);
-                                caster.ExecuteActionEffectAt(action, new Vector3(blast.Point, 0), blast.Heading,
-                                    hitTargets: result.HitActors, packetTargetCapacity: 8);
-                            }
-                        }));
-                    }
-                    if (mechanics.Count != 0)
-                        scene.Resolve(mechanics);
-                }, name + $"第 {beat + 1} 次地火结算");
+                var hit = beat == 0 ? 6.90 : 6.94 + beat * 1.87;
+                timeline.At(hit, () => scene.Run(FlareWave(beat)), name + $"第 {beat + 1} 次地火结算");
             }
             return timeline;
+
+            IEnumerable<SimCheck> FlareWave(int beat)
+            {
+                var action = beat == 0 ? Actions.百京核爆剑_初始地火 : Actions.百京核爆剑_后续地火;
+                var label = $"{name}／第 {beat + 1} 次地火";
+                for (var i = 0; i < volleys[beat].Length; i++)
+                {
+                    var blast = volleys[beat][i];
+                    // 只结算落点距场心 32 米以内的地火。
+                    if (Vector2.DistanceSquared(Center, blast.Point) > 32 * 32)
+                        continue;
+                    // 3 号假人留在场中，负责钢铁或月环。
+                    var helper = i < 3 ? i : i + 1;
+                    yield return beat == 0
+                        ? preset.Avoid(label, action, blast.Point, blast.Heading, scene.Helpers[helper])
+                        : preset.AvoidGround(label, action, blast.Point, blast.Heading, scene.PlaceHelper(helper, blast.Point, blast.Heading));
+                }
+            }
         }
     }
 

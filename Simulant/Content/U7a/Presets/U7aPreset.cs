@@ -1,11 +1,9 @@
-using Simulant.Content.U7a.Abilities;
+using Simulant.Content.U7a.StatusDefs;
 using Simulant.Core.Environment;
-using Simulant.Core;
-using Simulant.Game.Data;
 using Simulant.Game.FFCS.Client.Game.UI;
 using Simulant.Game;
 using Simulant.Simulation.Geometry;
-using Simulant.Simulation.Mechanics;
+using Simulant.Simulation.Checks;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
 using Simulant.Simulation;
@@ -24,69 +22,57 @@ namespace Simulant.Content.U7a.Presets
         public sealed override int Level => 100;
         public override WaymarkLayout Waymarks => Scene.Waymarks;
 
-        protected const StatusId DamageDown = StatusId.伤害降低;
         protected const ushort SpiritTakerKnockbackRow = 173;
         protected static Vector2 Center => Scene.Center;
         // 钻石星尘开场、光之失控灰九开场和后段强放逐共用的正八方，按 MT、ST、H1、H2、D1、D2、D3、D4 排列。
         protected static readonly IReadOnlyList<int> P2SpreadDir8 = new[] { 0, 6, 2, 4, 3, 5, 1, 7 };
         private readonly int _helperCount;
         protected override Scene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
-        protected SimActor Boss { get; private set; }
-        protected virtual bool IsP4 => false;
-        protected uint HelperNameId { get; }
-        protected virtual double OpeningAdvance => 0;
+        internal SimActor Boss { get; private set; }
+        protected virtual double SceneReadyDelay => 2;
         protected virtual double OpeningLeadIn => 0;
-        private readonly HashSet<int> _marked = new HashSet<int>();
         private readonly HashSet<MarkerType> _partyMarks = new HashSet<MarkerType>();
         private int _partyMarksWorld;
-        private bool _failedSelf;
         private bool _complete;
 
-        protected U7aPreset(int helperCount = 11, uint helperNameId = 0)
+        protected U7aPreset(int helperCount = 11)
         {
-            HelperNameId = helperNameId;
             _helperCount = helperCount;
         }
 
-        protected sealed override void BuildTimeline(SimTimeline timeline)
+        protected sealed override void OnStart()
         {
             PrepareExercise();
-            timeline.At(0, () => PrepareParty(PrepareScene), "准备模拟小队和场景");
+            PrepareParty();
+            PlaceParty(InitialPartyPosition);
+            Boss = PrepareBosses();
+            Scene.SpawnHelpers(_helperCount, new Vector3(Center, 0), Scene.HelperNameId);
+            PrepareAdditionalActors();
+
+            Play(Scene.Opening.After(SceneReadyDelay, BeginExercise, "场景就绪后开始机制"));
         }
 
         protected virtual void PrepareExercise()
         {
         }
 
-        protected abstract SimTimeline BuildExercise();
         protected virtual SimPosition InitialPartyPosition(int slot) => Spot(Center, 5);
-        protected virtual void PrepareAdditionalActors(Action ready) => ready();
+        protected abstract SimActor PrepareBosses();
+        protected virtual void PrepareAdditionalActors()
+        {
+        }
+
         protected virtual void BeforeMainTimeline()
         {
         }
 
-        private void PrepareScene()
-        {
-            PlaceParty(InitialPartyPosition);
-
-            var actorReady = SimScene.WhenAllActorsReady(_helperCount + 1, () =>
-                PrepareAdditionalActors(() => Scheduler.ScheduleAfter(2, BeginExercise, "场景就绪后开始机制")));
-            PrepareBosses(actor =>
-            {
-                Boss = actor;
-                actorReady();
-            });
-            Scene.SpawnHelpers(_helperCount, new Vector3(Center, 0), actorReady, HelperNameId);
-        }
-
-        /// <summary>准备本段开场的首领。所需实体全部就绪后，将主首领交给 ready。</summary>
-        protected abstract void PrepareBosses(Action<SimActor> ready);
+        protected abstract SimTimeline BuildExercise();
 
         private void BeginExercise()
         {
-            BeginTimeline(OpeningLeadIn - OpeningAdvance);
-            Scene.SetCombatTarget(IsP4 ? Scene.Shiva : Boss);
-            if (IsP4)
+            BeginTimeline(OpeningLeadIn);
+            Scene.SetCombatTarget(Phase == Scene.P4 ? Scene.Shiva : Boss);
+            if (Phase == Scene.P4)
                 Scene.PlayMapEffect(0x2E, 2);
             if (!IsSolo)
                 Poll(0.1, CheckArena, "电网检查");
@@ -94,27 +80,14 @@ namespace Simulant.Content.U7a.Presets
             PlayFromOrigin(BuildExercise());
         }
 
-        protected static SimPosition Spot(Vector2 position, float radius = 0.8f) => SimPosition.Ellipse(position, radius);
+        internal static SimPosition Spot(Vector2 position, float radius = 0.8f) => SimPosition.Ellipse(position, radius);
 
-        protected void Status(int slot, StatusId status, float seconds, ushort param = 0)
-            => Scene.Party[slot].SetStatus(status, seconds, param, Boss);
+        protected void Status(int slot, StatusDef status, ushort param = 0)
+            => Scene.Party[slot].SetStatus(status, param, Boss);
 
-        protected void ClearStatus(int slot, StatusId status) => Scene.Party[slot].RemoveStatus(status);
+        protected void ClearStatus(int slot, StatusDef status) => Scene.Party[slot].RemoveStatus(status);
 
-        protected void Icon(int slot, uint icon) => Scene.Party[slot].ActorControl(ActorControlCategory.TargetIcon, icon, Scene.Party[slot].Id);
-
-        protected void ApplyDelayedDarkWater(int slot, float duration, float markerDuration)
-        {
-            Status(slot, StatusId.延迟咏唱黑暗狂水, duration);
-            // 无名状态的循环特效在最终分摊头标出现前显示延迟水。
-            Status(slot, StatusId.黑暗狂水_头标, markerDuration);
-        }
-
-        protected void ShowDarkWaterStackMarker(int slot)
-        {
-            ClearStatus(slot, StatusId.黑暗狂水_头标);
-            Icon(slot, 184);
-        }
+        internal void Icon(int slot, uint icon) => Scene.Party[slot].ActorControl(ActorControlCategory.TargetIcon, icon, Scene.Party[slot].Id);
 
         protected void MarkPartyMember(int slot, MarkerType markType)
         {
@@ -148,96 +121,42 @@ namespace Simulant.Content.U7a.Presets
                 throw new AggregateException("清除小队头标失败。", failures);
         }
 
-        protected AreaMechanic Avoid(string name, ActionId action, Vector2 center, int? helper = null, ActionArea? area = null, float heading = 0,
-            MechanicFailureSeverity severity = MechanicFailureSeverity.Fatal)
-            => new AreaMechanic(name, area ?? ActionArea.FromAction(action), center)
-            {
-                Heading = heading,
-                MaxPlayers = 0,
-                FailureSeverity = severity,
-                Visual = result =>
-                {
-                    if (helper.HasValue)
-                        Scene.PointEffect(helper.Value, action, center, heading, result.HitActors);
-                    else
-                        Scene.Dummy(new Vector3(center, 0), heading,
-                            actor => actor.ExecuteActionEffectAt(action, new Vector3(center, 0), heading, hitTargets: result.HitActors));
-                },
-                Failed = result => Report(MechanicError.Fixed(name, Array.Empty<int>(), result.Participants.Select(p => p.Slot))
-                    .WithAttribution(result.Participants.Select(p => p.Slot)), result)
-            };
+        /// <summary>按点名者的结算位置核对分工，保留水晶和个人失误判定。</summary>
+        protected AreaCheck Targeted(string name, ActionDef action, int target, int[] expected)
+            => CheckTarget(new AreaCheck(name, action, centerSlot: target).RequireSlots(expected)
+                .FromDummy(Scene, Scene.Party[target]), target, expected);
 
-        protected AreaMechanic DarkWaterStack(string name, int target, IEnumerable<int> expected)
-            => WithStackEffects(黑暗狂水.CreateStack(Scene, name, target, expected),
-                ActionId.黑暗狂水_分摊, target, expected);
-
-        protected AreaMechanic Stack(string name, int target, int minimum, IEnumerable<int> expected, ActionId action)
-            => WithStackEffects(new AreaMechanic(name, ActionArea.FromAction(action), centerSlot: target)
-            {
-                MinPlayers = minimum
-            }, action, target, expected);
-
-        private AreaMechanic WithStackEffects(AreaMechanic stack, ActionId action, int target, IEnumerable<int> expected)
+        /// <summary>按点名分工分析失误并检查水晶，保留判定自身的人数和名单规则。</summary>
+        internal AreaCheck CheckTarget(AreaCheck check, int target, IEnumerable<int> expected, string hint = null)
         {
-            stack.FailureSeverity = MechanicFailureSeverity.Warning;
-            stack.Visual = result =>
-            {
-                Scene.TargetEffect(action, target, result.HitActors);
-                if (action == ActionId.黑暗狂水_分摊 || action == ActionId.黑暗神圣)
-                    死亡刻印.ApplyIfUnderfilled(result, stack.RequiredPlayers ?? stack.MinPlayers.Value, Boss);
-            };
-            stack.Failed = result => Report(result.DescribeFailure(stack.Name, expected, target)
-                .WithAttribution(Responsible(result, expected, target), target == Self ? "可能是自身站歪了" : null), result);
-            return ProtectCrystal(stack, target);
+            check.Failed = result => ReportTargetFailure(check.Name, result, expected, target, hint);
+            return ProtectCrystal(check, target);
         }
 
-        protected AreaMechanic Spread(string name, int target, ActionId action = ActionId.暗炎喷发_结算, bool protectCrystal = true, ActionArea? area = null)
+        /// <summary>以点名者为中心检查分散，结算时播放技能并检查水晶。</summary>
+        protected AreaCheck Spread(string name, int target, ActionDef action)
+            => CheckSpread(new AreaCheck(name, action, centerSlot: target).FromDummy(Scene, Scene.Party[target]), target);
+
+        internal AreaCheck CheckSpread(AreaCheck hit, int target)
         {
-            var mechanic = new AreaMechanic(name, area ?? ActionArea.FromAction(action), centerSlot: target)
-            {
-                MaxPlayers = 1,
-                Visual = result => Scene.TargetEffect(action, target, result.HitActors),
-                Failed = result => Report(result.DescribeFailure(name, new[] { target }, target)
-                    .WithAttribution(Responsible(result, new[] { target }, target), "可能是自身站歪了"), result)
-            };
-            return protectCrystal ? ProtectCrystal(mechanic, target) : mechanic;
+            hit.MaxPlayers = 1;
+            return CheckTarget(hit, target, new[] { target }, "可能是自身站歪了");
         }
 
-        private int[] Responsible(MechanicResult result, IEnumerable<int> expected, int target)
-            => target == Self || expected.Contains(Self) != result.Participants.Any(p => p.Slot == Self)
-                ? new[] { Self } : Array.Empty<int>();
+        private void ReportTargetFailure(string name, CheckResult result, IEnumerable<int> expected, int target, string hint)
+        {
+            var error = result.DescribeFailure(name, expected, target);
+            var responsible = target == Self || error.IsMismatch(Self);
+            ReportSelf(result, error, responsible, hint ?? (target == Self ? "可能是自身站歪了" : null));
+        }
 
-        protected AreaMechanic ProtectCrystal(AreaMechanic mechanic, int target)
-            => Scene.Crystal?.Protect(mechanic, target, Self, Report) ?? mechanic;
+        internal AreaCheck ProtectCrystal(AreaCheck check, int target)
+            => Scene.Crystal?.Protect(check, target, Self, Report) ?? check;
 
-        protected static bool FacingGaze(SimActor actor, Vector2 position, Vector2 source)
-            => ActionArea.Cone(100, 90).Contains(source, position, actor.JudgementHeading);
-
-        protected static Vector2 JumpLanding(SimActor actor, Vector2 target)
+        internal static Vector2 JumpLanding(SimActor actor, Vector2 target)
         {
             actor.Pos.MoveTowards(target, actor.Entity.HitboxRadius, out var landing);
             return landing;
-        }
-
-        protected void ResolveSpiritTaker(SimActor source)
-        {
-            var hit = new 碎灵一击(Scene, Self, Random);
-            var target = hit.Target;
-            var landing = JumpLanding(source, target.Position);
-            var heading = (float)source.Pos.HeadingTo(target.Position);
-            var mechanic = Spread(碎灵一击.Name, target.Slot, ActionId.碎灵一击_结算, protectCrystal: false, area: hit.Area);
-            mechanic.Started = _ =>
-            {
-                source.ActorMove(source.Entity.Pos3D, heading, 0);
-                source.ExecuteActionEffect(ActionId.碎灵一击_结算, target.Actor, heading);
-                Scheduler.ScheduleRelativeToNode(0.716, () =>
-                {
-                    if (source.IsActive)
-                        source.ActorMove(new Vector3(landing, 0), heading, 0);
-                }, "碎灵一击落点同步", finishOnMechanicFailure: true);
-            };
-            mechanic.Visual = hit.KnockbackFrom(target.Position);
-            hit.Resolve(ProtectCrystal(mechanic, target.Slot));
         }
 
         private bool CheckArena()
@@ -254,85 +173,82 @@ namespace Simulant.Content.U7a.Presets
 
         protected override void OnStop() => ClearPartyMarks();
 
-        protected void MarkOffender(int slot)
+        protected override string FormatFailure(MechanicError error) => TimedFailure(_preset.Name, error);
+
+        /// <summary>分工仅用于失败分析，只有自己漏接或多接时标记自己。</summary>
+        protected void ReportSelfMismatch(CheckResult result, string name, IEnumerable<int> expected)
         {
-            _failedSelf |= slot == Self;
-            if (_marked.Add(slot))
-                VfxManager.ShowLockOn(Scene.Party[slot].Address, "m0489trg_b0c");
+            var error = result.DescribeFailure(name, expected);
+            ReportSelf(result, error, error.IsMismatch(Self));
         }
 
-        internal void Report(MechanicError error, MechanicResult result = null)
-        {
-            foreach (var slot in error.Offenders)
-                MarkOffender(slot);
-            var message = FormattableString.Invariant($"[{_preset.Name}] {Now:0.000} 秒：") + error.Format(Self, s => Roles[s]);
-            _host.LogWarning(message);
-            GameChat.SendEcho(message, playSound: true);
-            if (result != null)
-                result.FailureReported = true;
-        }
+        /// <summary>仅在本人应负责时标记自己，保留完整的失败原因。</summary>
+        internal void ReportSelf(CheckResult result, MechanicError error, bool responsible, string hint = null)
+            => Report(error.WithAttribution(responsible ? new[] { Self } : Array.Empty<int>(), hint), result);
 
         protected void Complete()
         {
             _complete = true;
-            if (!_failedSelf)
-                VfxManager.ShowLockOn(Scene.Party[Self].Address, "m0489trg_a0c");
+            var self = Scene.Party[Self];
+            if (!WasMarkedWrong(self))
+                MarkCorrect(self);
             _host.LogSim("本轮机制已结束，可停止或重新开始模拟。");
         }
 
-        internal static void CastFrom(SimActor actor, ActionId action, float duration, float? heading = null, Vector2? ground = null)
-            => actor.Cast(action, target: ground.HasValue ? null : actor, castTime: duration, omenHeading: heading,
-                omenPosition: ground.HasValue ? new Vector3(ground.Value, 0) : (Vector3?)null, executeOnFinish: false);
-
-        protected static void Play(SimActor actor, uint timeline) => actor.ActorControl(ActorControlCategory.PlayActionTimeline, timeline);
-        internal static void Voice(SimActor actor, uint voice) => actor.ActorControl(ActorControlCategory.PlayVoiceLine, voice);
-
-        internal void RefreshStatus(MechanicResult result, StatusId id, float duration, SimActor source, double delay = 0)
+        protected void ApplyDamageDown(ActionResult result, SimActor source = null)
         {
-            void Apply()
-            {
-                foreach (var member in result.Participants)
-                    RefreshStatus(member.Slot, id, duration, source);
-            }
-
-            if (delay > 0)
-                Scheduler.ScheduleRelativeToNode(delay, Apply, "结算机制状态", finishOnMechanicFailure: true);
-            else
-                Apply();
+            foreach (var hit in result.Hits)
+                hit.Actor.RefreshStatus(Statuses.伤害降低, 0xA6, source ?? result.Caster);
         }
 
-        internal void RefreshStatus(int slot, StatusId id, float duration, SimActor source, ushort param = 0)
-        {
-            ClearStatus(slot, id);
-            Scene.Party[slot].SetStatus(id, duration, param, source);
-        }
-
-        protected void ApplyDamageDown(IEnumerable<int> hit, SimActor source)
-        {
-            foreach (var slot in hit)
-                RefreshStatus(slot, DamageDown, 180, source, 0xA6);
-        }
-
-        protected void AttackTopEnmity(ActionId action)
+        protected void AttackTopEnmity(ActionDef action)
         {
             var target = Boss.GetPartyEnmityOrder().FirstOrDefault();
             if (target != null)
-                Boss.ExecuteActionEffect(action, target, null, null, 1, 0.1f);
+                Boss.Execute(action, target);
         }
 
-        internal AreaMechanic HitArea(string name, ActionArea area, Vector2 position, float heading, Action<MechanicResult> visual,
-            int[] expected, MechanicFailureSeverity severity = MechanicFailureSeverity.Warning)
-            => new AreaMechanic(name, area, position)
+        /// <summary>以角色当前的位置和朝向判定躲避，不移动施法者。</summary>
+        protected AreaCheck AvoidFrom(string name, ActionDef action, SimActor caster)
+        {
+            var heading = caster.Heading;
+            return AvoidArea(name, action, caster.Pos, heading, MechanicFailureSeverity.Warning)
+                .From(caster, heading: heading);
+        }
+
+        /// <summary>按指定名单判定固定范围，漏接或多接时提示并继续。</summary>
+        internal AreaCheck AssignedArea(string name, ActionDef action, Vector2 center, int[] expected, float heading = 0)
+            => new AreaCheck(name, action, center)
             {
                 Heading = heading,
-                RequiredPlayers = expected.Length,
-                FailureSeverity = severity,
-                Check = players => AreaMechanic.CheckPartyAssignment(players, expected),
-                Visual = visual,
-                Failed = result => Report(result.DescribeFailure(name, expected)
-                    .WithAttribution(expected.Except(result.Participants.Select(p => p.Slot))
-                        .Concat(result.Participants.Select(p => p.Slot).Except(expected))), result)
-            };
+                FailureSeverity = MechanicFailureSeverity.Warning,
+                Failed = result => ReportAssignment(name, expected, result)
+            }.RequireSlots(expected);
 
+        private void ReportAssignment(string name, int[] expected, CheckResult result)
+        {
+            var error = result.DescribeFailure(name, expected);
+            Report(error.WithAttribution(error.Missing.Concat(error.Extra)), result);
+        }
+
+        /// <summary>在锁定的落点结算地面技能，按同一份站位检查参与者。</summary>
+        internal AreaCheck GroundHit(string name, ActionDef action, Vector2 center, params int[] expected)
+        {
+            var hit = AssignedArea(name, action, center, expected);
+            hit.Visual = result => result.ApplyAt(Scene.NextDummy(center), action, Scene.Ground(center));
+            return hit;
+        }
+
+        /// <summary>按快照朝引导目标锁定方向，最多允许命中一人。</summary>
+        internal AreaCheck Bait(string name, ActionDef action, Vector2 center, PartyMemberSnapshot target)
+        {
+            var heading = (float)center.HeadingTo(target.Position);
+            return new AreaCheck(name, action, center)
+            {
+                Heading = heading,
+                MaxPlayers = 1,
+                Failed = result => ReportTargetFailure(name, result, new[] { target.Slot }, target.Slot, "可能是自身站歪了")
+            }.FromDummy(Scene);
+        }
     }
 }

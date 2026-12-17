@@ -1,9 +1,10 @@
-using Simulant.Content.U7a.Abilities;
+using Simulant.Content.U7a.ActionDefs;
+using Simulant.Content.U7a.Mechanics;
+using Simulant.Content.U7a.StatusDefs;
 using Simulant.Core.Environment;
-using Simulant.Core;
 using Simulant.Game;
 using Simulant.Simulation.Geometry;
-using Simulant.Simulation.Mechanics;
+using Simulant.Simulation.Checks;
 using Simulant.Simulation.Options;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
@@ -53,85 +54,59 @@ namespace Simulant.Content.U7a.Presets
             (38.299, 1800, 3), (112.301, 2400, 3), (124.394, 600, 3), (151.396, 1800, 3),
             (174.999, 300, 3), (177.966, 300, 3), (180.535, 600, 1), (215.300, 600, 3), (242.275, 1800, 3)
         };
-        private (ParadiseTowerRule Rule, ParadiseTowerGroups Groups) _towerAssignment;
-        private PolarizingOrder _polarizingOrder;
         private int? _clearSceneWorld;
         private bool _clearTransitionActive;
 
-        [SimOption(IsOptional = true)] public bool ClearEnding { get; set; } = true;
-        protected override double OpeningLeadIn => Scene.PandoraOpeningStunSeconds + TargetableAfterStun;
+        public bool ClearEnding { get; set; } = true;
+        protected override double OpeningLeadIn => Statuses.击倒.Seconds + TargetableAfterStun;
 
-        public P5完整() : this(P51光尘之剑.HelperCount)
+        public P5完整() : this(光尘之剑.HelperCount)
         {
         }
 
-        protected P5完整(int helperCount) : base(helperCount, 9707)
+        protected P5完整(int helperCount) : base(helperCount)
         {
-        }
-
-        protected override void PrepareExercise()
-        {
-            _towerAssignment = P52复乐园.ConfiguredAssignment(_host.Configuration);
-            _polarizingOrder = P53星灵之剑.ConfiguredOrder(_host.Configuration);
         }
 
         protected override SimPosition InitialPartyPosition(int slot) => Spot(Center + new Vector2(0, 14), 0.5f);
 
-        protected override void PrepareBosses(Action<SimActor> ready)
-            => Scene.PreparePandora(actor =>
-            {
-                Scene.LockPandoraFacing();
-                ready(actor);
-            }, heading: 0, maxHp: PandoraMaxHp, targetable: false);
+        protected override SimActor PrepareBosses()
+        {
+            var pandora = Scene.PreparePandora(heading: 0, maxHp: PandoraMaxHp, targetable: false);
+            Scene.LockPandoraFacing();
+            return pandora;
+        }
 
         protected override void BeforeMainTimeline() => Scene.PreparePandoraParty(Self, openingStun: true);
 
         protected override SimTimeline BuildExercise()
         {
             var timeline = new SimTimeline();
-            timeline.At(0, () =>
-            {
-                Scene.Pandora.SetTargetable(true);
-                Scene.Pandora.FollowTopEnmity = EnmityFollowMode.FacingOnly;
-                HealthTrack.Play(Scene.Pandora, Origin);
-            }, "潘多拉可选中并开始血量回放");
+            timeline.At(0, StartFight, "潘多拉可选中并开始血量回放");
             timeline.AtEach(LimitBreakBonuses, bonus => bonus.At,
                 bonus => Scene.EntityManager.GainLimitBreak(bonus.Units, bonus.Presentation), _ => "极限技槽额外充能");
             timeline.At(1.023, () => Scene.ShowDialogue(Self, 36, Scene.PandoraNameId), "潘多拉开场台词");
-            PandoraAutoAttack.Add(timeline, Scene, 3.159, 3.835);
+            timeline.At(3.159, 潘多拉普攻.Build(Scene));
 
-            FulgentBlade(0, 1);
-            ParadiseRegained(37.149, 1);
-            PolarizingStrikes(66.071, 1);
+            var towers = P52复乐园.ConfiguredAssignment(_host.Configuration);
+            var order = P53星灵之剑.ConfiguredOrder(_host.Configuration);
+            timeline.At(PullLeadIn, 光尘之剑.Build(this, 1));
+            timeline.At(PullLeadIn + 37.149, 复乐园.Build(this, 1, towers));
+            timeline.At(PullLeadIn + 66.071, 星灵之剑.Build(this, 1, order));
             timeline.At(PullLeadIn + 94.969, PandorasBox());
-            FulgentBlade(113.150, 2);
-            ParadiseRegained(154.464, 2);
-            PolarizingStrikes(178.302, 2);
-            FulgentBlade(203.974, 3);
+            timeline.At(PullLeadIn + 113.150, 光尘之剑.Build(this, 2));
+            timeline.At(PullLeadIn + 154.464, 复乐园.Build(this, 2, towers));
+            timeline.At(PullLeadIn + 178.302, 星灵之剑.Build(this, 2, order));
+            timeline.At(PullLeadIn + 203.974, 光尘之剑.Build(this, 3));
             timeline.At(PullLeadIn + 245.343, ParadiseLost());
             return timeline;
+        }
 
-            void FulgentBlade(double start, int occurrence)
-            {
-                var offset = PullLeadIn + start;
-                timeline.At(offset, new P51光尘之剑.Round(this, offset, occurrence,
-                    Dir4.Random.ResolveRandom(Random), Dir4.Random.ResolveRandom(Random),
-                    ExerciseTurn.Random.ResolveRandom(Random)).Build());
-            }
-
-            void ParadiseRegained(double start, int occurrence)
-            {
-                var offset = PullLeadIn + start;
-                timeline.At(offset, new P52复乐园.Round(this, offset, occurrence,
-                    ParadiseTower.Random.ResolveRandom(Random), ExerciseTurn.Random.ResolveRandom(Random),
-                    ParadiseWings.Random.ResolveRandom(Random), _towerAssignment.Rule, _towerAssignment.Groups).Build());
-            }
-
-            void PolarizingStrikes(double start, int occurrence)
-            {
-                var offset = PullLeadIn + start;
-                timeline.At(offset, new P53星灵之剑.Round(this, offset, occurrence, _polarizingOrder).Build());
-            }
+        private void StartFight()
+        {
+            Scene.Pandora.SetTargetable(true);
+            Scene.Pandora.FollowTopEnmity = EnmityFollowMode.FacingOnly;
+            HealthTrack.Play(Scene.Pandora, Origin);
         }
 
         private SimTimeline PandorasBox()
@@ -140,21 +115,23 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(0, () =>
             {
                 Scene.LockPandoraFacing();
-                CastFrom(Scene.Pandora, ActionId.潘多拉魔盒, 11.7f, Scene.PandoraHeading);
+                Scene.Pandora.BeginCast(Actions.潘多拉魔盒, Scene.PandoraHeading);
             }, "潘多拉魔盒读条");
             timeline.At(0.889, () => Scene.ShowDialogue(Self, 34, Scene.PandoraNameId), "潘多拉魔盒起手台词");
             timeline.At(7.930, () => Scene.ShowDialogue(Self, 38, Scene.PandoraNameId), "潘多拉魔盒结算前台词");
             timeline.At(8.222, UseTankLimitBreakIfNeeded, "非坦克玩家由假坦克开启三级极限技");
-            timeline.At(12.017, () =>
-            {
-                Scene.Pandora.ExecuteActionEffect(ActionId.潘多拉魔盒, Scene.Pandora, Scene.PandoraHeading, Scene.Party, 8, 6.1f);
-                if (!Scene.EntityManager.TankLimitBreakActive)
-                    throw new SimMechanicFailedException("潘多拉魔盒", "结算时需要坦克三级极限技减伤。");
-            }, "潘多拉魔盒全屏结算");
+            timeline.At(12.017, ResolveBox, "潘多拉魔盒全屏结算");
             timeline.At(13.960, () => Scene.PlayMapEffect(Memories, 0x10, 8), "场外回忆画面暗下");
             timeline.At(18.12, () => Scene.Pandora.FollowTopEnmity = EnmityFollowMode.FacingOnly, "魔盒演出后恢复一仇转向");
             timeline.At(19.072, () => Scene.PlayMapEffect(Memories, 0x20, 1), "场外回忆画面恢复");
             return timeline;
+
+            void ResolveBox()
+            {
+                Scene.Pandora.Execute(Actions.潘多拉魔盒, heading: Scene.PandoraHeading);
+                if (!Scene.EntityManager.TankLimitBreakActive)
+                    throw new SimMechanicFailedException("潘多拉魔盒", "结算时需要坦克三级极限技减伤。");
+            }
         }
 
         private void UseTankLimitBreakIfNeeded()
@@ -170,31 +147,21 @@ namespace Simulant.Content.U7a.Presets
         protected SimTimeline ParadiseLost()
         {
             const double enrageAt = 21.5;
+            SimActor caster = null;
             var timeline = new SimTimeline();
             timeline.At(0, () => Scene.ShowDialogue(Self, 48, Scene.PandoraNameId), "潘多拉的失乐园台词");
-            timeline.At(0, () =>
-            {
-                Scene.LockPandoraFacing();
-                Scene.PlaceHelper(0, Center, Scene.PandoraHeading).Cast(ActionId.失乐园_预兆, target: Scene.Helpers[0], castTime: 21.2f, executeOnFinish: false);
-                CastFrom(Scene.Pandora, ActionId.失乐园_读条, 11.7f, Scene.PandoraHeading);
-            }, "失乐园本体与辅助施法者读条");
+            timeline.At(0, StartEnrage, "失乐园本体与辅助施法者读条");
             timeline.At(5.429, () => Scene.ShowDialogue(Self, 49, Scene.GaiaNameId), "盖娅的失乐园台词");
             timeline.At(10.501, () => Scene.ShowDialogue(Self, 50, Scene.RyneNameId), "琳的失乐园台词");
-            timeline.At(12.035, () => Scene.Pandora.ExecuteActionEffect(ActionId.失乐园_读条, Scene.Pandora, Scene.PandoraHeading, null, 1, 13.8f), "失乐园本体演出");
+            timeline.At(12.035, () => Scene.Pandora.Execute(Actions.失乐园_读条, heading: Scene.PandoraHeading), "失乐园本体演出");
             timeline.At(12.454, () => Scene.EntityManager.GainLimitBreak(30_000, 5), "失乐园读条中补满极限技槽");
             if (ClearEnding)
             {
                 const double defeatAt = enrageAt - 3;
                 const double completeAt = defeatAt + 1.639;
-                timeline.At(defeatAt, DefeatPandora, "潘多拉倒下");
+                timeline.At(defeatAt, () => DefeatPandora(caster), "潘多拉倒下");
                 timeline.At(defeatAt + 0.048, BeginClearScene, "过本黑屏");
-                timeline.At(defeatAt + 1.069, () =>
-                {
-                    Scene.Pandora.ActorControl(ActorControlCategory.SetRenderVisibility, 0);
-                    Scene.Pandora.ActorControl(ActorControlCategory.PlayActionTimeline, 0x49);
-                    _host.EnvironmentService.SetWeather(Scene.Complete.Weather, 0);
-                    _host.EnvironmentService.SetBgm(Scene.Complete.BGM);
-                }, "隐藏潘多拉并切换过本天气和音乐");
+                timeline.At(defeatAt + 1.069, ShowClearScene, "隐藏潘多拉并切换过本天气和音乐");
                 timeline.At(defeatAt + 1.473, Scene.SpawnClearActors, "北侧出现琳和盖娅");
                 timeline.At(completeAt, () =>
                 {
@@ -208,19 +175,24 @@ namespace Simulant.Content.U7a.Presets
             }
             else
             {
-                timeline.At(enrageAt, () =>
-                {
-                    Scene.Helpers[0].ExecuteActionEffect(ActionId.失乐园_预兆, Scene.Helpers[0], Scene.PandoraHeading, Scene.Party, 8, 2.1f);
-                }, "失乐园狂暴结算");
+                timeline.At(enrageAt, () => caster.Execute(Actions.失乐园_预兆, heading: Scene.PandoraHeading), "失乐园狂暴结算");
                 timeline.At(enrageAt + 2.1, () => throw new SimMechanicFailedException("失乐园狂暴"), "狂暴结束");
             }
             return timeline;
+
+            void StartEnrage()
+            {
+                Scene.LockPandoraFacing();
+                caster = Scene.PlaceHelper(0, Center, Scene.PandoraHeading);
+                caster.BeginCast(Actions.失乐园_预兆);
+                Scene.Pandora.BeginCast(Actions.失乐园_读条, Scene.PandoraHeading);
+            }
         }
 
-        private void DefeatPandora()
+        private void DefeatPandora(SimActor caster)
         {
             Scene.Pandora.StopCasting();
-            Scene.Helpers[0].StopCasting();
+            caster.StopCasting();
             Scene.Pandora.Entity.SetNetworkVitals(0);
             Scene.Pandora.ActorControl(ActorControlCategory.ResetActionTimeline);
             Scene.Pandora.ActorControl(ActorControlCategory.DeathAnimation, 0xFFFF);
@@ -241,6 +213,15 @@ namespace Simulant.Content.U7a.Presets
             Scene.LogDirector(0x40000003);
             Scene.LogDirector(0x40000007);
             Scene.LogDirector(0x40000007, 1);
+        }
+
+        /// <summary>黑屏期间隐藏潘多拉，切换到通关场景的天气和音乐。</summary>
+        private void ShowClearScene()
+        {
+            Scene.Pandora.ActorControl(ActorControlCategory.SetRenderVisibility, 0);
+            Scene.Pandora.PlayTimeline(0x49);
+            _host.EnvironmentService.SetWeather(Scene.Complete.Weather, 0);
+            _host.EnvironmentService.SetBgm(Scene.Complete.BGM);
         }
 
         protected virtual void StartClearTransition() => _host.EnvironmentService.FadeScreen(true, 30);

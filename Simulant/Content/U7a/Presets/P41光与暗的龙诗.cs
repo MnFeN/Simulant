@@ -1,10 +1,9 @@
-using Simulant.Content.U7a.Abilities;
+using Simulant.Content.U7a.ActionDefs;
+using Simulant.Content.U7a.Mechanics;
+using Simulant.Content.U7a.StatusDefs;
 using Simulant.Core.Environment;
-using Simulant.Core;
-using Simulant.Game.Data;
-using Simulant.Game;
 using Simulant.Simulation.Geometry;
-using Simulant.Simulation.Mechanics;
+using Simulant.Simulation.Checks;
 using Simulant.Simulation.Options;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
@@ -68,76 +67,79 @@ namespace Simulant.Content.U7a.Presets
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             Role8Option(),
-            new ComboBoxOption<DarklitSolution>(nameof(Solution), "攻略解法", DarklitSolution.RopeTHMR, new Map<DarklitSolution>
-            {
-                [DarklitSolution.RopeTHMR] = "国服翻绳（MT ST H1 H2 | D1-4）",
-                [DarklitSolution.RopeHTMR] = "日服翻绳（H1 H2 MT ST | D1-4）",
-                [DarklitSolution.RopeHTRM] = "美服翻绳（H1 H2 MT ST | D3 D4 D1 D2）"
-            }),
-            new ComboBoxOption<DiagonalSwap>(nameof(HourglassSwap), "沙漏换位", DiagonalSwap.Anti, new Map<DiagonalSwap>
-            {
-                [DiagonalSwap.Main] = "主斜向（左上↔右下）", [DiagonalSwap.Anti] = "副斜向（右上↔左下）国/日/美服"
-            }),
-            new ComboBoxOption<SideSwap>(nameof(SquareSwap), "方形换位", SideSwap.Left, new Map<SideSwap>
-            {
-                [SideSwap.Left] = "左侧（左上↔左下）国服", [SideSwap.Right] = "右侧（右上↔右下）美/日"
-            }),
-            new ComboBoxOption<SomberDanceBait>(nameof(TankBait), "死刑跳跃引导", SomberDanceBait.MTInvulnerable, new Map<SomberDanceBait>
-            {
-                [SomberDanceBait.MTInvulnerable] = "MT 无敌两次", [SomberDanceBait.STInvulnerable] = "ST 无敌两次",
-                [SomberDanceBait.MTThenST] = "MT → ST", [SomberDanceBait.STThenMT] = "ST → MT"
-            }),
-            new ComboBoxOption<DarklitDebuff>(nameof(Initial), "初始点名", DarklitDebuff.Random, new Map<DarklitDebuff>
-            {
-                [DarklitDebuff.Random] = "全随机", [DarklitDebuff.ChainWater] = "连线 + 水分摊", [DarklitDebuff.Chain] = "连线，无水分摊",
-                [DarklitDebuff.ProteanWater] = "无连线 + 水分摊", [DarklitDebuff.Protean] = "无连线，无水分摊"
-            }),
-            new ComboBoxOption<WingSide>(nameof(Wing), "神圣之翼", WingSide.Random, new Map<WingSide>
-            {
-                [WingSide.Random] = "随机", [WingSide.Left] = "左侧刀（右侧安全）", [WingSide.Right] = "右侧刀（左侧安全）"
-            }),
+            Choice(nameof(Solution), "攻略解法", DarklitSolution.RopeTHMR,
+                (DarklitSolution.RopeTHMR, "国服翻绳（MT ST H1 H2 | D1-4）"),
+                (DarklitSolution.RopeHTMR, "日服翻绳（H1 H2 MT ST | D1-4）"),
+                (DarklitSolution.RopeHTRM, "美服翻绳（H1 H2 MT ST | D3 D4 D1 D2）")),
+            Choice(nameof(HourglassSwap), "沙漏换位", DiagonalSwap.Anti,
+                (DiagonalSwap.Main, "主斜向（左上↔右下）"),
+                (DiagonalSwap.Anti, "副斜向（右上↔左下）国/日/美服")),
+            Choice(nameof(SquareSwap), "方形换位", SideSwap.Left,
+                (SideSwap.Left, "左侧（左上↔左下）国服"),
+                (SideSwap.Right, "右侧（右上↔右下）美/日")),
+            Choice(nameof(TankBait), "死刑跳跃引导", SomberDanceBait.MTInvulnerable,
+                (SomberDanceBait.MTInvulnerable, "MT 无敌两次"),
+                (SomberDanceBait.STInvulnerable, "ST 无敌两次"),
+                (SomberDanceBait.MTThenST, "MT → ST"),
+                (SomberDanceBait.STThenMT, "ST → MT")),
+            Choice(nameof(Initial), "初始点名", DarklitDebuff.Random,
+                (DarklitDebuff.Random, "全随机"),
+                (DarklitDebuff.ChainWater, "连线 + 水分摊"),
+                (DarklitDebuff.Chain, "连线，无水分摊"),
+                (DarklitDebuff.ProteanWater, "无连线 + 水分摊"),
+                (DarklitDebuff.Protean, "无连线，无水分摊")),
+            Choice(nameof(Wing), "神圣之翼", WingSide.Random,
+                (WingSide.Random, "随机"),
+                (WingSide.Left, "左侧刀（右侧安全）"),
+                (WingSide.Right, "右侧刀（左侧安全）")),
             U7aExerciseOptions.FastOpeningOption()
         };
 
-        [SimOption] public DarklitSolution Solution { get; set; }
-        [SimOption] public DiagonalSwap HourglassSwap { get; set; }
-        [SimOption] public SideSwap SquareSwap { get; set; }
-        [SimOption] public SomberDanceBait TankBait { get; set; }
-        [SimOption] public DarklitDebuff Initial { get; set; }
-        [SimOption] public WingSide Wing { get; set; }
-        [SimOption] public bool FastOpening { get; set; }
-        protected override bool IsP4 => true;
-        protected override void PrepareBosses(Action<SimActor> ready) => Scene.PrepareDarklit(ready);
-        protected override double OpeningAdvance => FastOpening ? 3.7 : 0;
-        private int _firstHit = -1;
+        public DarklitSolution Solution { get; set; }
+        public DiagonalSwap HourglassSwap { get; set; }
+        public SideSwap SquareSwap { get; set; }
+        public SomberDanceBait TankBait { get; set; }
+        public DarklitDebuff Initial { get; set; }
+        public WingSide Wing { get; set; }
+        public bool FastOpening { get; set; }
+        protected override SimActor PrepareBosses() => Scene.PrepareDarklit();
+        protected override double OpeningLeadIn => FastOpening ? -3.7 : 0;
         private const int TowerPlayers = 2;
-        private static readonly ActionArea TowerArea = ActionArea.Circle(4);
         private readonly int[] _towerStates = { -1, -1 };
 
         protected override void PrepareExercise() => AssignPositions(Self, Initial, Solution, HourglassSwap,
             SquareSwap, TankBait, Wing, Random);
 
+        private void CastOpening()
+        {
+            Scene.PrepareDarklitTargets();
+            var dark = Actions.光与暗的龙诗_暗;
+            var light = Actions.光与暗的龙诗_光;
+            if (FastOpening)
+            {
+                dark = dark.Duration(1);
+                light = light.Duration(1);
+            }
+            Scene.Oracle.Cast(dark);
+            Scene.Shiva.Cast(light);
+            foreach (var slot in Waters)
+                Icon(slot, 62);
+            MoveAll(InitialPosition, 5.4, 5.8);
+        }
+
         protected override SimTimeline BuildExercise()
         {
             var timeline = new SimTimeline();
-            timeline.At(0, () =>
-            {
-                Scene.PrepareDarklitTargets();
-                Scene.Oracle.Cast(ActionId.光与暗的龙诗_暗, target: Scene.Oracle, castTime: FastOpening ? 1 : 4.7f);
-                Scene.Shiva.Cast(ActionId.光与暗的龙诗_光, target: Scene.Shiva, castTime: FastOpening ? 1 : 4.7f);
-                foreach (var slot in Waters)
-                    Icon(slot, 62);
-                MoveAll(InitialPosition, 5.4, 5.8);
-            }, "光与暗的龙诗双读条");
+            timeline.At(0, CastOpening, "光与暗的龙诗双读条");
             timeline.At(5, () =>
             {
                 foreach (var slot in Waters)
-                    ApplyDelayedDarkWater(slot, 19.1f, 14.015f);
+                    延迟咏唱.ApplyDarkWater(this, slot, 19.1f, 14.015f);
             }, "给予两组延迟水分摊");
             timeline.At(5.79, () =>
             {
                 for (var i = 0; i < 8; i++)
-                    Status(i, StatusId.过量光, 600, 3);
+                    Status(i, Statuses.过量光.Duration(600), 3);
                 Tethers(110);
                 MoveAll(TowerOrBait, 14.9, 17.15);
             }, "光之锁连线、换位与双塔");
@@ -154,42 +156,30 @@ namespace Simulant.Content.U7a.Presets
                 Scene.PlayMapEffect(0x2A, 8);
                 Scene.PlayMapEffect(0x2B, 8);
             }, "双塔场地预兆结束");
-            timeline.At(8.13, () => Scene.Shiva.Cast(ActionId.光之波动_双塔读条, target: Scene.Shiva, castTime: 7.7f), "光之波动读条与双塔预兆");
+            timeline.At(8.13, () => Scene.Shiva.Cast(Actions.光之波动_双塔读条), "光之波动读条与双塔预兆");
             timeline.At(12.76, () => Tethers(111), "转为无尽光之束缚");
             timeline.At(16.2, ResolveTowers, "南北双人塔判定");
-            timeline.At(16.2, () => Scene.Oracle.Cast(ActionId.碎灵一击_读条, executeOnFinish: false), "碎灵一击读条");
+            timeline.At(16.2, 碎灵一击.Build(this));
             timeline.At(17.04, ResolveProteans, "四近点光之波动判定");
             timeline.At(17.15, () => MoveAll(Spread, 19.15, 20.55, true), "后退分散，避开北侧水晶");
             timeline.At(19.015, () =>
             {
                 foreach (var slot in Waters)
-                    ShowDarkWaterStackMarker(slot);
+                    延迟咏唱.ShowWaterMarker(this, slot);
             }, "黑暗狂水分摊标记");
-            timeline.At(19.3, () =>
-            {
-                Scene.Shiva.Cast(WingAction, omenPosition: new Vector3(WingOrigin, 0),
-                    omenHeading: πf, castTime: 4.7f, executeOnFinish: false);
-            }, "希瓦神圣之翼半场刀");
-            timeline.At(19.2, () => Scene.Oracle.ExecuteActionEffect(ActionId.碎灵一击_读条, Scene.Oracle), "碎灵一击读条结束演出");
-            timeline.At(19.47, () => ResolveSpiritTaker(Scene.Oracle), "碎灵一击锁定与跳跃");
+            timeline.At(19.3, () => Scene.Shiva.BeginCastUntargeted(WingAction, new Vector3(WingOrigin, 0), πf), "希瓦神圣之翼半场刀");
             timeline.At(20.55, () =>
             {
-                var safeDistance = Scene.Crystal.HitboxRadius + GameDataService.Instance.GetSheet<Lumina.Excel.Sheets.Action>().GetRow((uint)ActionId.黑暗狂水_分摊).EffectRange;
+                var safeDistance = Scene.Crystal.HitboxRadius + Actions.黑暗狂水_分摊.Row.EffectRange;
                 MoveAll(slot => Stack(slot, Scene.Crystal.Pos, safeDistance), 23.55, 24.3, true);
             }, "穿到安全半场，南北四人分摊");
-            timeline.At(22.35, () => Scene.Oracle.Cast(ActionId.真夜舞蹈_读条, castTime: 4.7f, executeOnFinish: false), "真夜舞蹈读条");
+            timeline.At(22.35, () => Scene.Oracle.CastUntargeted(Actions.真夜舞蹈_读条), "真夜舞蹈读条");
             timeline.At(24.12, () =>
             {
                 foreach (var target in Waters)
-                    Scene.Run(DarkWaterStack(Roles[target] + "的黑暗狂水", target, Group(Quadrants[target])));
+                    Scene.Run(延迟咏唱.DarkWater(this, Roles[target] + "的黑暗狂水", target, Group(Quadrants[target])));
             }, "两组黑暗狂水判定");
-            timeline.At(24.2, () =>
-            {
-                var wing = Avoid("神圣之翼", WingAction, WingOrigin,
-                    area: ActionArea.FromAction(WingAction), heading: πf);
-                wing.Visual = result => Scene.Shiva.ExecuteActionEffect(WingAction, Scene.Shiva, πf, result.HitActors);
-                Scene.Run(wing);
-            }, "半场刀判定");
+            timeline.At(24.2, () => Scene.Run(AvoidGround("神圣之翼", WingAction, WingOrigin, πf, Scene.Shiva)), "半场刀判定");
             timeline.At(24.35, () => MoveAll(FirstBait, 27.25, 27.9, true), "指定坦克引导最远死刑");
             timeline.At(26.3, () =>
             {
@@ -201,12 +191,11 @@ namespace Simulant.Content.U7a.Presets
                 foreach (var slot in Cycle)
                 {
                     Scene.Party[slot].CancelTether();
-                    ClearStatus(slot, StatusId.光之束缚);
+                    ClearStatus(slot, Statuses.光之束缚);
                 }
                 for (var slot = 0; slot < 8; slot++)
-                    ClearStatus(slot, StatusId.过量光);
+                    ClearStatus(slot, Statuses.过量光);
             }, "光之锁解除");
-            timeline.At(27.27, () => Scene.Oracle.ExecuteActionEffect(ActionId.真夜舞蹈_读条, Scene.Oracle), "真夜舞蹈读条结束演出");
             timeline.At(27.78, () => ResolveDance(false), "真夜舞蹈最远死刑");
             timeline.At(31.02, () => ResolveDance(true), "真夜舞蹈最近死刑");
             timeline.At(33, Complete, "完成光与暗的龙诗练习");
@@ -217,10 +206,11 @@ namespace Simulant.Content.U7a.Presets
         {
             if (Now >= 16.1)
                 return false;
-            var snapshot = PartySnapshot.Capture(Scene.Party);
+            var snapshot = Scene.Snapshot();
+            var area = Actions.侵蚀光.Area;
             for (var tower = 0; tower < 2; tower++)
             {
-                var state = snapshot.InArea(TowerArea, Tower(tower)).Count == TowerPlayers ? 0x80 : 0x20;
+                var state = snapshot.InArea(area, Tower(tower)).Count == TowerPlayers ? 0x80 : 0x20;
                 if (_towerStates[tower] != state)
                 {
                     Scene.PlayMapEffect((uint)(0x2A + tower), (ushort)state);
@@ -237,86 +227,77 @@ namespace Simulant.Content.U7a.Presets
                 var slot = Cycle[index];
                 Scene.Party[slot].CancelTether();
                 if (id == 111)
-                    ClearStatus(slot, StatusId.光之锁);
-                Status(slot, id == 110 ? StatusId.光之锁 : StatusId.光之束缚, id == 110 ? 7 : 14.6f);
+                    ClearStatus(slot, Statuses.光之锁);
+                Status(slot, id == 110 ? Statuses.光之锁 : Statuses.光之束缚);
                 Scene.Party[slot].TetherTo(Scene.Party[Cycle[(index + 1) % 4]], id);
             }
         }
 
         private void ResolveTowers()
         {
-            var towers = new List<SimMechanic>();
+            var towers = new List<SimCheck>();
             for (var half = 0; half < 2; half++)
             {
                 var expected = Soakers.Skip(half * TowerPlayers).Take(TowerPlayers).ToArray();
                 var point = Tower(half);
-                var helper = half;
-                towers.Add(new AreaMechanic(half == 0 ? "北侧双人塔" : "南侧双人塔", TowerArea, point)
+                towers.Add(new AreaCheck(half == 0 ? "北侧双人塔" : "南侧双人塔", Actions.侵蚀光, point)
                 {
                     RequiredPlayers = TowerPlayers,
-                    Check = members => members.Any(p => !Cycle.Contains(p.Slot)) ? "无连线玩家不应踩塔。" : null,
-                    Visual = result => Scene.PointEffect(helper, ActionId.侵蚀光, point, hitTargets: result.HitActors),
-                    Failed = result => Report(result.DescribeFailure("双人塔", expected)
-                        .WithAttribution(expected.Contains(Self) != result.Participants.Any(p => p.Slot == Self)
-                            ? new[] { Self } : Array.Empty<int>()), result)
-                });
+                    Rule = members => members.Any(p => !Cycle.Contains(p.Slot)) ? "无连线玩家不应踩塔。" : null,
+                    Failed = result => ReportSelfMismatch(result, "双人塔", expected)
+                }.From(Scene.NextDummy(point)));
             }
             Scene.Run(towers);
         }
 
         private void ResolveProteans()
         {
-            var snapshot = PartySnapshot.Capture(Scene.Party);
-            var mechanics = new List<SimMechanic>();
+            var snapshot = Scene.Snapshot();
+            var checks = new List<SimCheck>();
             foreach (var target in snapshot.Nearest(Center, 4))
             {
-                var heading = (float)Center.HeadingTo(target.Position);
-                var bait = Avoid(Roles[target.Slot] + "引导的光之波动", ActionId.光之波动_引导, Center, target.Slot,
-                    ActionArea.Cone(60, 60), heading);
-                bait.LockedSnapshot = snapshot;
-                bait.MaxPlayers = 1;
-                bait.Check = _ => Cycle.Contains(target.Slot) ? "连线玩家不应引导光之波动。" : null;
-                bait.Failed = result => Report(result.DescribeFailure("光之波动扇形", new[] { target.Slot }, target.Slot)
-                    .WithAttribution(target.Slot == Self || result.Participants.Any(p => p.Slot == Self)
-                        ? new[] { Self } : Array.Empty<int>(), "可能是自身站歪了"), result);
-                mechanics.Add(bait);
+                var bait = Bait(Roles[target.Slot] + "引导的光之波动", Actions.光之波动_引导, Center, target);
+                bait.Rule = _ => Cycle.Contains(target.Slot) ? "连线玩家不应引导光之波动。" : null;
+                checks.Add(bait);
             }
-            Scene.Run(mechanics);
+            Scene.Run(snapshot, checks);
         }
 
         private void ResolveDance(bool second)
         {
-            var snapshot = PartySnapshot.Capture(Scene.Party);
+            var snapshot = Scene.Snapshot();
             var target = second ? snapshot.Nearest(Scene.Oracle.Pos).Value.Slot :
                 snapshot.Members.OrderByDescending(p => Vector2.DistanceSquared(p.Position, Scene.Oracle.Pos)).First().Slot;
             var expected = second ? SecondTank : FirstTank;
             var targetPosition = snapshot.Get(target).Position;
             var landing = JumpLanding(Scene.Oracle, targetPosition);
             var heading = (float)Scene.Oracle.Pos.HeadingTo(targetPosition);
-            var invulnerable = Scene.Party[target].JudgementInvulnerable;
-            var mechanic = Spread(second ? "真夜舞蹈最近死刑" : "真夜舞蹈最远死刑", target,
-                second ? ActionId.真夜舞蹈_最近 : ActionId.真夜舞蹈_最远, false);
-            mechanic.LockedSnapshot = snapshot;
-            mechanic.Check = _ => target != expected ? "未由约定坦克引导跳跃。" :
-                second && target == _firstHit && !invulnerable ? "连续承受两次死刑，需要本职业无敌。" : null;
-            mechanic.Visual = result =>
+            var actor = Scene.Party[target];
+            var repeated = second && actor.HasStatus(Statuses.暗属性耐性大幅降低) && !actor.JudgementInvulnerable;
+            var action = second ? Actions.真夜舞蹈_最近 : Actions.真夜舞蹈_最远;
+            var name = second ? "真夜舞蹈最近死刑" : "真夜舞蹈最远死刑";
+            Scene.Oracle.ActorMove(Scene.Oracle.Pos3D, heading, 0);
+            var check = new AreaCheck(name, action, centerSlot: target)
             {
-                Scene.Oracle.ActorMove(Scene.Oracle.Entity.Pos3D, heading, 0);
-                Scene.Oracle.ExecuteActionEffect(second ? ActionId.真夜舞蹈_最近 : ActionId.真夜舞蹈_最远, Scene.Party[target], heading, result.HitActors);
-                // 真夜舞蹈波及队员时，模拟沿用碎灵一击的击退距离和速度。
-                SimKnockback.Resolve(Scheduler, result.HitActors, KnockbackEffect.RadialFromRow(targetPosition, SpiritTakerKnockbackRow),
-                    movementAt: Scheduler.ElapsedSeconds + 1.05, exclude: Scene.Party[target],
-                    beforeMovement: () => Scene.Oracle.ActorMove(new Vector3(landing, 0), heading, 0), name: "真夜舞蹈落点与击退");
-                Status(target, StatusId.暗属性耐性大幅降低, 10);
-                if (!second)
-                    _firstHit = target;
-            };
-            mechanic.Failed = result => Report(result.DescribeFailure(mechanic.Name, new[] { expected }, target)
-                .WithAttribution(target == Self || expected == Self || result.Participants.Any(p => p.Slot == Self)
-                    ? new[] { Self } : Array.Empty<int>(), "自身引导位置或无敌时机不正确"), result);
-            Scene.Run(ProtectCrystal(mechanic, target));
+                MaxPlayers = 1,
+                Rule = _ => target != expected ? "未由约定坦克引导跳跃。" :
+                    repeated ? "连续承受两次死刑，需要本职业无敌。" : null,
+                Failed = result => ReportSelf(result, result.DescribeFailure(name, new[] { expected }, target),
+                    target == Self || expected == Self || result.Contains(Self), "自身引导位置或无敌时机不正确")
+            }.From(Scene.Oracle, actor, heading);
+            check.Visual += Jump;
+            Scene.Run(snapshot, ProtectCrystal(check, target));
             if (!second)
                 MoveAll(slot => SecondBait(slot, landing), 30.3, 31.2, true);
+
+            void Jump(CheckResult result)
+            {
+                // 真夜舞蹈波及队员时，模拟沿用碎灵一击的击退距离和速度。
+                SimKnockback.Resolve(Scheduler, result.HitActors, KnockbackEffect.RadialFromRow(targetPosition, SpiritTakerKnockbackRow),
+                    movementAt: Scheduler.ElapsedSeconds + 1.05, exclude: actor,
+                    beforeMovement: () => Scene.Oracle.ActorMove(new Vector3(landing, 0), heading, 0), name: "真夜舞蹈落点与击退");
+                Status(target, Statuses.暗属性耐性大幅降低.Duration(10).Delay(0));
+            }
         }
 
         internal int[] Cycle;
@@ -332,7 +313,7 @@ namespace Simulant.Content.U7a.Presets
         internal bool RightSafe;
         internal RopeShape Shape;
         private int[] _lineup;
-        internal ActionId WingAction => RightSafe ? ActionId.神圣之翼_左 : ActionId.神圣之翼_右;
+        internal ActionDef WingAction => RightSafe ? Actions.神圣之翼_左 : Actions.神圣之翼_右;
         // 半场刀读条包中的技能坐标；希瓦本体始终留在场中。
         internal Vector2 WingOrigin => Center + new Vector2(RightSafe ? -20 : 20, 40);
 

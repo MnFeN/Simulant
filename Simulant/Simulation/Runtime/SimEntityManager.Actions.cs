@@ -525,34 +525,38 @@ namespace Simulant.Simulation.Runtime
         }
 
         private SimScheduledAction ScheduleStatusExpiry(OwnedStatus owned, double expiresAt)
-            => _scheduler.Schedule(expiresAt, () =>
-            {
-                lock (_gate)
-                {
-                    if (owned.Expiry == null || owned.ExpiresAt != expiresAt)
-                        return;
+            => _scheduler.Schedule(expiresAt, () => ExpireStatus(owned, expiresAt), "移除到期模拟状态");
 
-                    var actor = owned.Actor;
-                    RemoveOwnedStatus(owned);
-                    RefreshMovementLocks();
-                    if (_acceptingEntities && actor.IsAlive && owned.Source.IsAlive)
-                        RaiseStatusEvent(StatusEvent.Expired, owned);
-                }
-            }, "移除到期模拟状态");
+        private void ExpireStatus(OwnedStatus owned, double expiresAt)
+        {
+            lock (_gate)
+            {
+                if (owned.Expiry == null || owned.ExpiresAt != expiresAt)
+                    return;
+
+                var actor = owned.Actor;
+                RemoveOwnedStatus(owned);
+                RefreshMovementLocks();
+                if (_acceptingEntities && actor.IsAlive && owned.Source.IsAlive)
+                    RaiseStatusEvent(StatusEvent.Expired, owned);
+            }
+        }
 
         /// <summary>按状态自身的间隔安排下一次刻度。先安排下一次，刻度中移除状态时一并取消。</summary>
         private SimScheduledAction ScheduleStatusTick(OwnedStatus owned)
-            => _scheduler.ScheduleAfter(owned.TickInterval, () =>
-            {
-                lock (_gate)
-                {
-                    if (!IsStatusActive(owned))
-                        return;
+            => _scheduler.ScheduleAfter(owned.TickInterval, () => TickStatus(owned), "结算持续状态刻度");
 
-                    owned.IntervalTick = ScheduleStatusTick(owned);
-                    RaiseStatusEvent(StatusEvent.Tick, owned);
-                }
-            }, "结算持续状态刻度");
+        private void TickStatus(OwnedStatus owned)
+        {
+            lock (_gate)
+            {
+                if (!IsStatusActive(owned))
+                    return;
+
+                owned.IntervalTick = ScheduleStatusTick(owned);
+                RaiseStatusEvent(StatusEvent.Tick, owned);
+            }
+        }
 
         private void ForgetStatus(OwnedStatus owned)
         {

@@ -1,9 +1,7 @@
-using Simulant.Core;
-using Simulant.Core.Entity;
+using Simulant.Content.U5a.ActionDefs;
 using Simulant.Core.Environment;
 using Simulant.Simulation;
-using Simulant.Simulation.Geometry;
-using Simulant.Simulation.Mechanics;
+using Simulant.Simulation.Checks;
 using Simulant.Simulation.Options;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
@@ -32,30 +30,16 @@ namespace Simulant.Content.U5a.Presets
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            new ComboBoxOption<JudgmentOrder>(
-                nameof(FlareOrder), "地火刷新模式", JudgmentOrder.Random,
-                new Map<JudgmentOrder>
-                {
-                    [JudgmentOrder.Random] = "随机",
-                    [JudgmentOrder.LeftMiddleRight] = "左 - 中 - 右",
-                    [JudgmentOrder.LeftRightMiddle] = "左 - 右 - 中",
-                    [JudgmentOrder.MiddleLeftRight] = "中 - 左 - 右",
-                    [JudgmentOrder.MiddleRightLeft] = "中 - 右 - 左",
-                    [JudgmentOrder.RightLeftMiddle] = "右 - 左 - 中",
-                    [JudgmentOrder.RightMiddleLeft] = "右 - 中 - 左",
-                }),
+            Choice(nameof(FlareOrder), "地火刷新模式", JudgmentOrder.Random,
+                (JudgmentOrder.Random, "随机"),
+                (JudgmentOrder.LeftMiddleRight, "左 - 中 - 右"),
+                (JudgmentOrder.LeftRightMiddle, "左 - 右 - 中"),
+                (JudgmentOrder.MiddleLeftRight, "中 - 左 - 右"),
+                (JudgmentOrder.MiddleRightLeft, "中 - 右 - 左"),
+                (JudgmentOrder.RightLeftMiddle, "右 - 左 - 中"),
+                (JudgmentOrder.RightMiddleLeft, "右 - 中 - 左")),
         };
 
-        // 北起五行、西起五列，坐标 84～116、间隔 8 米。
-        // 每个字表示该点所属的固定组；第 4 行中间三列依次为左、中、右。
-        private static readonly string[] Layout =
-        {
-            "左右中右左",
-            "中中右左右",
-            "右左左左中",
-            "中左中右右",
-            "左中右中左"
-        };
         private static readonly string[] Orders =
         {
             "左中右",
@@ -65,127 +49,94 @@ namespace Simulant.Content.U5a.Presets
             "右左中",
             "右中左"
         };
-        private bool _hit;
 
-        [SimOption]
         internal JudgmentOrder FlareOrder { get; set; }
 
-        protected override void BuildTimeline(SimTimeline timeline)
+        protected override void OnStart()
         {
-            timeline.At(0, () => Scene.PrepareAlexander(PrepareFlareCasters), "生成完美亚历山大");
-        }
+            var boss = Scene.PrepareAlexander();
+            var timeline = new SimTimeline();
+            timeline.At(0, () => boss.CastUntargeted(Actions.神圣大审判_读条), "神圣大审判读条");
+            timeline.At(6.1, BuildFlares());
 
-        private void PrepareFlareCasters(SimActor boss)
-        {
-            var groups = new Dictionary<char, List<SimActor>>
-            {
-                ['左'] = new List<SimActor>(),
-                ['中'] = new List<SimActor>(),
-                ['右'] = new List<SimActor>(),
-            };
-            // 全部就绪后才开始计时；同组预兆与爆炸复用同一批实体。
-            var actorReady = SimScene.WhenAllActorsReady(25, () => BeginJudgment(boss, groups));
-
-            for (var row = 0; row < 5; row++)
-            {
-                for (var column = 0; column < 5; column++)
-                {
-                    var group = Layout[row][column];
-
-                    Scene.Dummy(new Vector3(84 + 8 * column, 84 + 8 * row, 0), 0, actor =>
-                    {
-                        groups[group].Add(actor);
-                        actorReady();
-                    });
-                }
-            }
-        }
-
-        private void BeginJudgment(SimActor boss, Dictionary<char, List<SimActor>> groups)
-        {
             var myself = Scene.PrepareSoloParty();
             boss.SetPartyEnmity(100);
-            var order = Orders[(int)FlareOrder];
-            var mechanic = new SimTimeline();
-            mechanic.At(0, () => boss.Cast(ActionId.神圣大审判_读条), "神圣大审判读条");
+            // 神圣大审判读条 2.7 秒，结束 3.5 秒后持续朝向玩家，直到株连开始读条。
+            timeline.At(6.2, () => boss.FollowTopEnmity = EnmityFollowMode.FacingOnly, "完美亚历山大开始跟随一仇转向");
 
-            // 首组预兆在读条开始后 6.1 秒，之后间隔 2 秒。
+            timeline.At(14.1, () =>
+            {
+                boss.FollowTopEnmity = EnmityFollowMode.Disabled;
+                boss.Cast(Actions.株连, target: myself);
+            }, "株连分摊读条并锁定面向");
+
+            timeline.At(20, () =>
+            {
+                if (Mistakes == 0)
+                    MarkCorrect(myself);
+
+                _host.LogSim(Mistakes > 0 ? "[神圣大审判] 三组地火结束，本次有地火命中。" : "[神圣大审判] 三组地火全部躲避成功。");
+            }, "神圣大审判结果");
+
+            // 保留最后的技能动画，手动取消仍由会话统一回收实体、预兆和标点。
+            timeline.At(24, FinishTimeline, "回收神圣大审判实体");
+            PlayAfterReady(timeline, 3, "实体就绪后开始神圣大审判");
+        }
+
+        // 北起五行、西起五列。第 4 行中间三点依次对应左、中、右三组。
+        private static readonly string[] Layout =
+        {
+            "左右中右左",
+            "中中右左右",
+            "右左左左中",
+            "中左中右右",
+            "左中右中左"
+        };
+
+        /// <summary>每个落点的预兆与爆炸由同一假人播放，选项只改变三组的顺序。</summary>
+        private SimTimeline BuildFlares()
+        {
+            var timeline = new SimTimeline();
+            var cells = string.Concat(Layout);
+            var columns = Layout[0].Length;
+            var indices = Enumerable.Range(0, cells.Length);
+            var positions = indices.Select(i => new Vector3(84 + 8 * (i % columns), 84 + 8 * (i / columns), 0));
+            var actors = Scene.SpawnDummies(positions, Scene.HelperNameId);
+            var groups = indices.ToLookup(i => cells[i], i => actors[i]);
+            var order = Orders[(int)FlareOrder];
             for (var i = 0; i < order.Length; i++)
             {
                 var group = groups[order[i]];
                 var name = $"第 {i + 1} 组（{order[i]}）地火";
-                var showAt = 6.1 + 2 * i;
-                mechanic.At(showAt, () => group.ForEach(actor => actor.Cast(ActionId.神圣大审判_预兆)), name + "预兆");
-                mechanic.At(showAt + 8, () => ResolveFlares(name, group, myself), name + "爆炸");
+                var showAt = 2 * i;
+                timeline.At(showAt, () =>
+                {
+                    foreach (var actor in group)
+                        actor.CastUntargeted(Actions.神圣大审判_预兆);
+                }, name + "预兆");
+                timeline.At(showAt + 8, () => ResolveFlares(name, group), name + "爆炸");
             }
-
-            // 神圣大审判读条 2.7 秒，结束 3.5 秒后持续朝向玩家，直到株连开始读条。
-            mechanic.At(6.2, () => boss.FollowTopEnmity = EnmityFollowMode.FacingOnly, "完美亚历山大开始跟随一仇转向");
-
-            mechanic.At(14.1, () =>
-            {
-                boss.FollowTopEnmity = EnmityFollowMode.Disabled;
-                boss.Cast(ActionId.株连, target: myself);
-            }, "株连分摊读条并锁定面向");
-
-            mechanic.At(20, () =>
-            {
-                if (!_hit)
-                    ShowResultMarker(myself, "m0489trg_a0c");
-
-                _host.LogSim(_hit ? "[神圣大审判] 三组地火结束，本次有地火命中。" : "[神圣大审判] 三组地火全部躲避成功。");
-            }, "神圣大审判结果");
-
-            // 保留最后的技能动画，手动取消仍由会话统一回收实体、预兆和标点。
-            mechanic.At(24, FinishTimeline, "回收神圣大审判实体");
-            PlayAfterReady(mechanic, 3, "实体就绪后开始神圣大审判");
+            return timeline;
         }
 
-        private void ResolveFlares(string name, List<SimActor> casters, SimActor myself)
+        /// <summary>整组共用判定快照，播放全部爆炸后只报告一次命中。</summary>
+        private void ResolveFlares(string name, IEnumerable<SimActor> casters)
         {
-            var area = ActionArea.FromAction(ActionId.神圣大审判_结算);
-
-            // 同一快照判定整组圆形；先播放全部爆炸，再汇总一次提示，避免重叠圆重复报错。
-            Scene.Run(new MechanicGroup(casters.Select(actor => new AreaMechanic(name, area, actor.Pos)
+            var action = Actions.神圣大审判_结算;
+            var flares = casters.Select(actor => new AreaCheck(name, action, actor.Pos)
             {
                 MaxPlayers = 0,
-                FailureSeverity = MechanicFailureSeverity.Warning,
-                Visual = result => actor.Execute(ActionId.神圣大审判_结算, result.HitActors),
-            }))
+                FailureSeverity = MechanicFailureSeverity.Warning
+            }.Untargeted(actor));
+            Scene.Run(new CheckGroup(flares)
             {
                 Name = name,
-                Failed = result =>
-                {
-                    _hit = true;
-                    ShowResultMarker(myself, "m0489trg_b0c");
-                    var message = "[神圣大审判] " + MechanicError.Fixed(name, Array.Empty<int>(),
-                        result.Children.SelectMany(child => child.Participants).Select(member => member.Slot))
-                        .Format(null, slot => "自身");
-                    _host.LogWarning(message);
-
-                    try
-                    {
-                        GameChat.SendEcho(message, playSound: true);
-                    }
-                    catch (Exception error)
-                    {
-                        _host.LogWarning("[神圣大审判] 默语提示发送失败：" + error.Message);
-                    }
-                },
+                Failed = result => Report(result.DescribeFailure(name, Array.Empty<int>()).WithAttribution(new[] { Self }), result)
             });
         }
 
-        private void ShowResultMarker(SimActor myself, string marker)
-        {
-            try
-            {
-                VfxManager.ShowLockOn(myself.Address, marker);
-            }
-            catch (Exception error)
-            {
-                _host.LogWarning("[神圣大审判] 结果提示特效显示失败：" + error.Message);
-            }
-        }
+        protected override string FormatFailure(MechanicError error) => "[神圣大审判] " + error.Format(null, slot => "自身");
+        protected override void SendFailure(string message, CheckResult result) => WarnWithEcho(message, result);
     }
 
     internal enum JudgmentOrder

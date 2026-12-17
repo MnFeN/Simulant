@@ -1,9 +1,10 @@
-using Simulant.Content.U7a.Abilities;
+using Simulant.Content.U7a.ActionDefs;
+using Simulant.Content.U7a.StatusDefs;
+using Simulant.Content.U7a.Entities;
+using Simulant.Content.U7a.Mechanics;
 using Simulant.Core.Environment;
-using Simulant.Core;
-using Simulant.Game;
 using Simulant.Simulation.Geometry;
-using Simulant.Simulation.Mechanics;
+using Simulant.Simulation.Checks;
 using Simulant.Simulation.Options;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
@@ -37,8 +38,8 @@ namespace Simulant.Content.U7a.Presets
         private readonly IcePuddles _icePuddles = new IcePuddles();
 
         public override PhaseData Phase => Scene.P2;
-        protected override void PrepareBosses(Action<SimActor> ready)
-            => Scene.PrepareIceMaiden(_initialBossPosition, InitialBossHeading, lightForm: true, ready: ready);
+        protected override SimActor PrepareBosses()
+            => Scene.PrepareIceMaiden(_initialBossPosition, InitialBossHeading, lightForm: true);
 
         public override string Name => "P2-3 光之失控";
         public override string Author => "阿洛";
@@ -50,37 +51,32 @@ namespace Simulant.Content.U7a.Presets
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             Role8Option(),
-            new ComboBoxOption<LightRampantStrategy>(nameof(Strategy), "光之暴走解法",
-                LightRampantStrategy.GreyNine, new Map<LightRampantStrategy>
-                {
-                    [LightRampantStrategy.GreyNine] = "斜向六角星　（MMW / 灰九）",
-                    [LightRampantStrategy.Mmw] = "南北向六角星（MMW，THD）"
-                }, hint:
-                    "· 斜向六角星（灰九）\n" +
-                    "　初始正八方站位，以正北为起点，顺时针为 MT、D4、ST、D2、H2、D1、H1、D3\n" +
-                    "　六名连线玩家依次踩 C、1、2、4、3、A\n\n" +
-                    "· 南北向六角星（THD）\n" +
-                    "　初始斜八方站位，以西偏北为起点，顺时针为 MT、ST、H1、H2、D4、D3、D2、D1\n" +
-                    "　六名连线玩家依次踩 1、C、2、4、A、3"),
-            new ComboBoxOption<LightRampantAssignment>(nameof(Assignment), "初始点名",
-                LightRampantAssignment.Random, new Map<LightRampantAssignment>
-                {
-                    [LightRampantAssignment.Random] = "随机",
-                    [LightRampantAssignment.Hammer] = "放光圈",
-                    [LightRampantAssignment.Chain] = "连线"
-                })
+            Choice(nameof(Strategy), "光之暴走解法", LightRampantStrategy.GreyNine,
+                "· 斜向六角星（灰九）\n" +
+                "　初始正八方站位，以正北为起点，顺时针为 MT、D4、ST、D2、H2、D1、H1、D3\n" +
+                "　六名连线玩家依次踩 C、1、2、4、3、A\n\n" +
+                "· 南北向六角星（THD）\n" +
+                "　初始斜八方站位，以西偏北为起点，顺时针为 MT、ST、H1、H2、D4、D3、D2、D1\n" +
+                "　六名连线玩家依次踩 1、C、2、4、A、3",
+                (LightRampantStrategy.GreyNine, "斜向六角星　（MMW / 灰九）"),
+                (LightRampantStrategy.Mmw, "南北向六角星（MMW，THD）")),
+            Choice(nameof(Assignment), "初始点名", LightRampantAssignment.Random,
+                (LightRampantAssignment.Random, "随机"),
+                (LightRampantAssignment.Hammer, "放光圈"),
+                (LightRampantAssignment.Chain, "连线"))
         };
 
         private Vector2 _initialBossPosition;
         private Func<int, SimPosition> _initialPartyPositions;
 
-        [SimOption] public LightRampantStrategy Strategy { get; set; }
-        [SimOption] public LightRampantAssignment Assignment { get; set; }
+        public LightRampantStrategy Strategy { get; set; }
+        public LightRampantAssignment Assignment { get; set; }
         protected override double OpeningLeadIn => 1.19;
 
         private float InitialBossHeading => (float)_initialBossPosition.HeadingTo(Center);
 
-        public P23光之失控() : base(8, 9707)
+        // 末轮八道扇形各用一个假人，过量光叠满五层时每名队员再取一个假人引爆。
+        public P23光之失控() : base(16)
         {
         }
 
@@ -99,18 +95,20 @@ namespace Simulant.Content.U7a.Presets
 
         protected override void BeforeMainTimeline()
         {
-            ScheduleAtOrNow(-1.19, () =>
+            ScheduleAtOrNow(-1.19, HoldOpening, "冰巫女仇恨及放逐站位");
+            // 先播放冰巫女的回场动作，再于读条前 0.542 秒同步落点。
+            ScheduleAtOrNow(-1.182, () => Scene.StartJump(Scene.Shiva, Center, InitialBossHeading), "冰巫女跳回场中");
+            ScheduleAtOrNow(-0.542, () => Scene.FinishJump(Scene.Shiva, Center, InitialBossHeading), "冰巫女回场落地");
+            ScheduleAtOrNow(-0.238, () => AttackTopEnmity(Actions.AutoAttack_P2), "冰巫女普攻");
+
+            void HoldOpening()
             {
                 Scene.SetTankTarget(Scene.Shiva);
                 var hold = Math.Max(0, -Now);
                 for (var slot = 0; slot < Scene.Party.Count; slot++)
                     if (slot != Self)
                         Scene.Party[slot].SuspendBehavior(hold);
-            }, "冰巫女仇恨及放逐站位");
-            // 先播放冰巫女的回场动作，再于读条前 0.542 秒同步落点。
-            ScheduleAtOrNow(-1.182, () => ShivaActions.StartJump(Scene.Shiva, Center, InitialBossHeading), "冰巫女跳回场中");
-            ScheduleAtOrNow(-0.542, () => ShivaActions.FinishJump(Scene.Shiva, Center, InitialBossHeading), "冰巫女回场落地");
-            ScheduleAtOrNow(-0.238, () => AttackTopEnmity(ActionId.AA_P2), "冰巫女普攻");
+            }
         }
 
         protected override void OnStop()
@@ -129,7 +127,6 @@ namespace Simulant.Content.U7a.Presets
         internal const float DefaultOpeningRadius = 6;
         internal const float HammerTolerance = 1;
         internal const float StackTolerance = 1;
-        internal const float PuddleRadius = 6;
         private const float OuterTowerRadius = 16;
         private const float ArenaLimit = 19.95f;
         // 半径六米时离线核算的容差，最近的非邻边仍比最长的邻边多约 0.15 米。
@@ -330,12 +327,12 @@ namespace Simulant.Content.U7a.Presets
             return SimPosition.AnnularSector(origin, 1, dir12.Dir12ToRad(), 1, π / 12);
         }
 
-        internal static SimPosition ArenaArea(Vector2 center, Vector2 position, float tolerance = PositionTolerance)
+        private static SimPosition ArenaArea(Vector2 center, Vector2 position)
         {
-            var limit = ArenaLimit - tolerance;
+            const float limit = ArenaLimit - PositionTolerance;
             if (Vector2.DistanceSquared(center, position) > limit * limit)
                 position = center + Polar(limit, center.HeadingTo(position));
-            return SimPosition.Ellipse(position, tolerance);
+            return SimPosition.Ellipse(position, PositionTolerance);
         }
 
         internal static Vector2 PuddleWaypoint(Vector2 start, Vector2 destination,
@@ -421,9 +418,7 @@ namespace Simulant.Content.U7a.Presets
         private static double PuddleSpawnAt(int wave) => wave == HammerRounds - 1 ? 19.783 : 13.774 + 1.595 * wave;
         private static double PuddleFadeAt(int wave) => 23.537 + 1.545 * wave;
         private static double PuddleRemovalAt(int wave) => 26.548 + 1.599 * wave;
-        private static readonly ActionArea TowerArea = ActionArea.Circle(4);
         private readonly SimActor[] _orbs = new SimActor[6];
-        private readonly int[] _stacks = new int[8];
         private readonly Dictionary<uint, int> _towerCounts = new Dictionary<uint, int>();
         private bool _spread;
         private bool _chainsVisible;
@@ -445,20 +440,19 @@ namespace Simulant.Content.U7a.Presets
         private void AddOpening(SimTimeline timeline)
         {
             foreach (var time in new[] { 7.769, 37.136 })
-                timeline.At(time, () => AttackTopEnmity(ActionId.AA_P2), "冰巫女普攻");
+                timeline.At(time, () => AttackTopEnmity(Actions.AutoAttack_P2), "冰巫女普攻");
             timeline.At(0, () =>
             {
                 Scene.Shiva.ActorMove(Scene.Shiva.Pos3D, πf, 90);
-                CastFrom(Scene.Shiva, ActionId.光之失控, 4.7f, πf);
-                Voice(Scene.Shiva, 8205524);
+                Scene.Shiva.Cast(Actions.光之失控, heading: πf);
+                Scene.Shiva.PlayVoice(8205524);
                 var radius = Scene.Shiva.Entity.HitboxRadius;
                 _openingRadius = radius >= 1.5f && !float.IsInfinity(radius) ? radius : DefaultOpeningRadius;
                 MoveAll(slot => OpeningArea(Center, slot, _openingRadius), 4.7, AssignLightAt, urgent: true);
             }, "光之失控读条及语音");
-            timeline.At(4.971, () => Scene.Shiva.ExecuteActionEffect(ActionId.光之失控, Scene.Shiva, null, Scene.Party, 8, 3.1f), "光之失控全屏伤害");
             timeline.At(AssignLightAt, AssignLight, "连线、光之锤、光之重负与初始层数");
             timeline.At(8.045, OpenOuterTowers, "外圈六塔出现");
-            timeline.At(8.124, () => Play(Scene.Shiva, 4581), "冰巫女隐去");
+            timeline.At(8.124, () => Scene.Shiva.PlayTimeline(4581), "冰巫女隐去");
         }
 
         private void AddHammersAndOuterTowers(SimTimeline timeline)
@@ -491,7 +485,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(24.51, () => MoveAll(slot => OrbArea(slot, true), 26.8, 27.35, urgent: true), "移动至第二批光球的贴边安全区");
             timeline.At(LinksEnd, CancelChains, "诅咒连线消失");
             timeline.At(PuddleRemovalAt(0), () => DeleteOrbs(FirstOrbParity), "回收第一批光球");
-            timeline.At(26.898, () => Play(Scene.Shiva, 7747), "冰巫女重新出现");
+            timeline.At(26.898, () => Scene.Shiva.PlayTimeline(7747), "冰巫女重新出现");
             timeline.At(27.341, () => ResolveOrbs(1 - FirstOrbParity), "第二批光球爆炸");
             timeline.At(27.38, MoveToCenterTower, "按实际层数进中央塔或在外待命");
             timeline.At(PuddleRemovalAt(2), () => DeleteOrbs(1 - FirstOrbParity), "回收第二批光球");
@@ -507,44 +501,42 @@ namespace Simulant.Content.U7a.Presets
             }, "中央四人塔出现");
             timeline.At(30.824, () => Scene.PlayMapEffect(21, 8, 4), "关闭中央塔");
             timeline.At(CenterTowerHit, ResolveCenterTower, "中央四人塔结算");
-            强放逐.Add(timeline, this, _spread, castAt: 29.116, effectAt: 34.093, circlesAt: 34.154,
-                move: MoveForBanish, moveAt: 30.97, partners: LightBanishPartners);
+            const double banishCast = 29.116;
+            const double banishHit = banishCast + 强放逐.HitAt;
+            timeline.At(banishCast, 强放逐.Build(this, _spread, LightBanishPartners));
+            timeline.At(30.97, () => MoveForBanish(banishHit - 0.3, banishHit + 0.2), "移动到放逐站位");
         }
 
         private void AddFinalWaves(SimTimeline timeline)
         {
-            timeline.At(35.0, () => MoveAll(slot => Spot(Center + BanishOffset(slot, true), PositionTolerance), 40, 43.3), "八方分散准备光之波动");
+            timeline.At(35.0, () => MoveAll(slot => Spot(Center + SpreadOffset(slot), PositionTolerance), 40, 43.3), "八方分散准备光之波动");
             timeline.At(37.13, () => Scene.Shiva.SetTargetable(true), "冰巫女恢复可选中");
-            timeline.At(37.223, () => CastFrom(Scene.Shiva, ActionId.光之海啸_读条, 4.7f), "光之波动读条");
-            timeline.At(42.208, () => Scene.Shiva.ExecuteActionEffect(ActionId.光之海啸_读条, Scene.Shiva, null, null, 1, 3.1f), "光之海啸读条结算");
-            timeline.At(43.119, () =>
-                Scene.Run(光之海啸.Cones(this, PartySnapshot.Capture(Scene.Party), Center, 0, PartySlots, ActionId.光之海啸_失控扇形, GrantStacks)),
-                "最后八道光之波动及光层");
+            timeline.At(37.223, () => Scene.Shiva.Cast(Actions.光之海啸_读条), "光之波动读条");
+            timeline.At(43.119, () => 光之海啸.Resolve(this, Actions.光之海啸_失控扇形, GrantStacks, (Center, PartySlots)), "最后八道光之波动及光层");
             timeline.At(44.5, () =>
             {
                 for (var slot = 0; slot < 8; slot++)
-                    ClearStatus(slot, StatusId.过量光);
+                    ClearStatus(slot, Statuses.过量光);
             }, "光之失控结束");
         }
 
         private void AssignLight()
         {
-            var snapshot = PartySnapshot.Capture(Scene.Party);
+            var snapshot = Scene.Snapshot();
             var error = AssignOpening(snapshot, Center, Random, Self, Assignment);
-            Array.Copy(InitialStacks, _stacks, _stacks.Length);
             _chainsVisible = true;
             _chainWorld = _host.WorldGeneration;
             for (var i = 0; i < Chain.Length; i++)
             {
                 var slot = Chain[i];
                 Scene.Party[slot].TetherTo(Scene.Party[Chain[(i + 1) % Chain.Length]], 110);
-                Status(slot, StatusId.无尽光之锁, 10);
+                Status(slot, Statuses.无尽光之锁);
             }
             for (var slot = 0; slot < 8; slot++)
-                if (_stacks[slot] != 0)
-                    Status(slot, StatusId.过量光, 36, (ushort)_stacks[slot]);
+                if (InitialStacks[slot] != 0)
+                    Status(slot, Statuses.过量光, (ushort)InitialStacks[slot]);
             foreach (var target in Weights)
-                Status(target, StatusId.强光之兆, 16);
+                Status(target, Statuses.强光之兆);
             foreach (var slot in Baits)
                 Icon(slot, 375);
 
@@ -553,34 +545,21 @@ namespace Simulant.Content.U7a.Presets
             if (deviation.HasValue)
             {
                 var (degrees, metres) = deviation.Value;
-                SendOpeningMessage(FormattableString.Invariant(
+                WarnWithEcho(FormattableString.Invariant(
                     $"自身初始站位不准确：\n角度偏差 {degrees:0}°，距目标圈 {metres:0.0} m"));
-                MarkOffender(self);
+                MarkWrong(Scene.Party[self]);
             }
             if (error.HasValue)
             {
                 // 先发完重排后的头标和连线，再进入现有的两秒失败保留。
                 var (slot, other, previous, next) = error.Value;
                 var reason = $"{Roles[slot]}与{Roles[other]}的距离小于{Roles[slot]}与八方邻近者{Roles[previous]}和{Roles[next]}的距离";
-                SendOpeningMessage("初始站位处理错误：\n" + reason);
+                WarnWithEcho("初始站位处理错误：\n" + reason);
                 throw new SimMechanicFailedException("初始站位处理错误", reason, alreadyReported: true);
             }
             for (var side = 0; side < 2; side++)
                 Move(Baits[side], HammerArea(side, 0), 12.2, HammerAt(0), urgent: true);
             Poll(0.15, WatchChains, "检查永恒光连线距离");
-        }
-
-        private void SendOpeningMessage(string message)
-        {
-            _host.LogWarning(message);
-            try
-            {
-                GameChat.SendEcho(message, playSound: true);
-            }
-            catch (Exception error)
-            {
-                _host.LogWarning("初始站位的聊天提示发送失败：" + error.Message);
-            }
         }
 
         private static uint TowerMap(int tower) => (uint)(9 + (tower + 5) % 6);
@@ -602,11 +581,14 @@ namespace Simulant.Content.U7a.Presets
 
         private void WatchTower(uint map, Vector2 position, double until)
         {
-            Poll(0.12, () =>
+            var area = Actions.侵蚀光.Area;
+            Poll(0.12, UpdateCount, "刷新塔内人数");
+
+            bool UpdateCount()
             {
                 if (Now >= until)
                     return false;
-                var count = Math.Min(4, PartySnapshot.Capture(Scene.Party).InArea(TowerArea, position).Count);
+                var count = Math.Min(4, Scene.Snapshot().InArea(area, position).Count);
                 if (_towerCounts.TryGetValue(map, out var previous) ? count != previous : count > 0)
                 {
                     var low = count == 0 ? 1 : 1 << (count * 2 + 2);
@@ -614,41 +596,36 @@ namespace Simulant.Content.U7a.Presets
                 }
                 _towerCounts[map] = count;
                 return true;
-            }, "刷新塔内人数");
+            }
         }
 
         private void ResolveHammer(int wave)
         {
-            var snapshot = PartySnapshot.Capture(Scene.Party);
+            var snapshot = Scene.Snapshot();
             var name = $"第 {wave + 1} 轮光锤引导";
-            var area = ActionArea.Circle(PuddleRadius);
-            Scene.Run(Baits.Select((slot, side) =>
-            {
-                var position = snapshot.Get(slot).Position;
-                return new AreaMechanic(name, area, position)
-                {
-                    LockedSnapshot = snapshot,
-                    FailureSeverity = MechanicFailureSeverity.Warning,
-                    // 两个圈半径相同，只需从一侧检查两名放圈者是否互相命中。
-                    Check = members => side == 0 && members.Any(member => member.Slot == Baits[1])
-                        ? "两名光锤点名玩家站得过近，互相吃到了对方的圈。" : null,
-                    Failed = result => Report(MechanicError.Rule(name, Baits, result.Reason), result),
-                    Visual = result =>
-                    {
-                        var helper = Scene.PlaceHelper(side + 6, position);
-                        helper.ExecuteActionEffect(ActionId.光流侵蚀, Scene.Party[slot], 0, result.HitActors, 8, 1.6f);
-                        RefreshStatus(result, StatusId.魔法受伤加重, 0.956f, helper);
-                        _icePuddles.Add(this, wave * 2 + side, position, PuddleRadius,
-                            PuddleSpawnAt(wave), PuddleFadeAt(wave), PuddleRemovalAt(wave));
-                    }
-                };
-            }));
+            Scene.Run(snapshot, Baits.Select(Hammer));
             for (var side = 0; side < 2; side++)
             {
                 var last = wave == HammerRounds - 1;
                 var position = last ? OrbArea(Baits[side], false) : HammerArea(side, wave + 1);
                 var next = last ? PowerfulLightAt : HammerAt(wave + 1);
                 Move(Baits[side], position, next - 0.1, last ? 24.49 : next, urgent: true);
+            }
+
+            AreaCheck Hammer(int slot, int side)
+            {
+                var position = snapshot.Get(slot).Position;
+                var check = new AreaCheck(name, Actions.光流侵蚀, position)
+                {
+                    FailureSeverity = MechanicFailureSeverity.Warning,
+                    // 两个圈半径相同，只需从一侧检查两名放圈者是否互相命中。
+                    Rule = members => side == 0 && members.Any(member => member.Slot == Baits[1])
+                        ? "两名光锤点名玩家站得过近，互相吃到了对方的圈。" : null,
+                    Failed = result => Report(MechanicError.Rule(name, Baits, result.Reason), result)
+                }.From(Scene.NextDummy(position), Scene.Party[slot], 0);
+                check.Visual += _ => _icePuddles.Add(this, wave * 2 + side, position,
+                    PuddleSpawnAt(wave), PuddleFadeAt(wave), PuddleRemovalAt(wave));
+                return check;
             }
         }
 
@@ -659,8 +636,8 @@ namespace Simulant.Content.U7a.Presets
             for (var i = 0; i < Chain.Length; i++)
             {
                 var slot = Chain[i];
-                ClearStatus(slot, StatusId.无尽光之锁);
-                Status(slot, StatusId.无尽光之束缚, 9);
+                ClearStatus(slot, Statuses.无尽光之锁);
+                Status(slot, Statuses.无尽光之束缚);
                 Scene.Party[slot].TetherTo(Scene.Party[Chain[(i + 1) % Chain.Length]], 111);
             }
         }
@@ -669,7 +646,7 @@ namespace Simulant.Content.U7a.Presets
         {
             if (Now >= LinksEnd || !_chainsVisible)
                 return false;
-            var snapshot = PartySnapshot.Capture(Scene.Party);
+            var snapshot = Scene.Snapshot();
             for (var i = 0; i < Chain.Length; i++)
             {
                 var first = Chain[i];
@@ -678,8 +655,8 @@ namespace Simulant.Content.U7a.Presets
                 if (!dead && (Now < CurseAt || Vector2.DistanceSquared(snapshot.Get(first).Position, snapshot.Get(second).Position)
                     >= ChainBreakDistance * ChainBreakDistance))
                     continue;
-                Scene.GroundEffect(6, ActionId.光之束缚, snapshot.Get(first).Position, Scene.Party);
-                ApplyDamageDown(PartySlots, Scene.Helpers[6]);
+                var point = snapshot.Get(first).Position;
+                ApplyDamageDown(Scene.NextDummy(point).ExecuteAt(Actions.光之束缚, Scene.Ground(point), snapshot: snapshot));
                 CancelChains();
                 Report(MechanicError.Rule("无尽光连线", new[] { first, second },
                     dead ? "连线玩家倒下，触发光之束缚。" : "两名相连玩家距离过近，触发光之束缚。"));
@@ -696,8 +673,8 @@ namespace Simulant.Content.U7a.Presets
             {
                 if (Scene.Party[slot].IsActive)
                     Scene.Party[slot].CancelTether();
-                ClearStatus(slot, StatusId.无尽光之锁);
-                ClearStatus(slot, StatusId.无尽光之束缚);
+                ClearStatus(slot, Statuses.无尽光之锁);
+                ClearStatus(slot, Statuses.无尽光之束缚);
             }
             _chainsVisible = false;
         }
@@ -705,7 +682,7 @@ namespace Simulant.Content.U7a.Presets
         private void ResolveOuterTowers()
         {
             Scene.Run(Enumerable.Range(0, 6).Select(tower =>
-                ResolveTower(tower, TowerPosition(tower), new[] { TowerPlayers[tower] })));
+                ResolveTower(TowerPosition(tower), new[] { TowerPlayers[tower] })));
             var hitAt = Origin + PowerfulLightAt;
             for (var tower = 0; tower < 6; tower++)
             {
@@ -721,42 +698,38 @@ namespace Simulant.Content.U7a.Presets
             }
         }
 
-        private AreaMechanic ResolveTower(int helperIndex, Vector2 center, int[] expected)
-            => HitArea(expected.Length == 1 ? "外圈光塔" : "中央四人塔", TowerArea, center, 0, result =>
-            {
-                Scene.GroundEffect(helperIndex, ActionId.侵蚀光, center, result.HitActors);
-                if (result.Participants.Count < expected.Length)
-                {
-                    Scene.GroundEffect(helperIndex, ActionId.曝露光, center, Scene.Party);
-                    ApplyDamageDown(PartySlots, Scene.Helpers[helperIndex]);
-                }
-                GrantStacks(result, Scene.Helpers[helperIndex]);
-            }, expected);
+        private AreaCheck ResolveTower(Vector2 center, int[] expected)
+        {
+            var name = expected.Length == 1 ? "外圈光塔" : "中央四人塔";
+            var helper = Scene.NextDummy(center);
+            var point = Scene.Ground(center);
+            var tower = AssignedArea(name, Actions.侵蚀光, center, expected).AtGround(helper, point);
+            tower.Visual += ResolveLight;
+            return tower;
 
-        private void GrantStacks(MechanicResult result, SimActor source)
+            void ResolveLight(CheckResult result)
+            {
+                if (result.Participants.Count < expected.Length)
+                    ApplyDamageDown(helper.ExecuteAt(Actions.曝露光, point, snapshot: result.Snapshot));
+                GrantStacks(result, helper);
+            }
+        }
+
+        private void GrantStacks(CheckResult result, SimActor source)
         {
             foreach (var player in result.Participants)
             {
-                if (_stacks[player.Slot] >= 5)
+                if (player.Actor.StatusStacks(Statuses.过量光) >= 5)
                     continue;
-                var stacks = ++_stacks[player.Slot];
-                RefreshStatus(player.Slot, StatusId.过量光, 36, source, (ushort)stacks);
-                if (stacks == 5)
+                if (player.Actor.AdjustStatusStacks(Statuses.过量光, 1, source) == 5)
                     ResolveLightsteep(player, source);
             }
         }
 
         private void ResolveLightsteep(PartyMemberSnapshot player, SimActor source)
         {
-            var snapshot = PartySnapshot.Capture(Scene.Party);
-            var hits = snapshot.InArea(ActionArea.FromAction(ActionId.过量光), player.Position);
-            // 在层数增加的同刻将辅助施法者移到玩家脚下，随后以该玩家为主目标结算。
-            Scene.Dummy(new Vector3(player.Position, 0), 0, actor =>
-            {
-                actor.ExecuteActionEffect(ActionId.过量光, player.Actor, 0, hits.Select(hit => hit.Actor), 8, 2.1f);
-                actor.Despawn(2.1, "回收过量光辅助施法者");
-            }, HelperNameId);
-            ApplyDamageDown(hits.Select(hit => hit.Slot), source);
+            var result = Scene.NextDummy(player.Position).Execute(Actions.过量光, player.Actor, 0);
+            ApplyDamageDown(result, source);
             Report(MechanicError.Rule("过量光", new[] { player.Slot }, "过量光叠到五层，以该玩家为中心爆炸。"));
         }
 
@@ -767,23 +740,27 @@ namespace Simulant.Content.U7a.Presets
 
         private void ResolvePowerfulLight()
         {
-            var snapshot = PartySnapshot.Capture(Scene.Party);
-            Scene.Run(Weights.Select(slot =>
+            var snapshot = Scene.Snapshot();
+            Scene.Run(snapshot, Weights.Select(Stack));
+
+            AreaCheck Stack(int slot)
             {
                 var side = Side(slot);
                 var position = snapshot.Get(slot).Position;
                 var expected = Enumerable.Range(0, 8).Where(player => Side(player) == side).ToArray();
-                var mechanic = HitArea("光之重负四人分摊", ActionArea.Circle(5), position, 0, result =>
+                var helper = Scene.NextDummy(position);
+                var check = AssignedArea("光之重负四人分摊", Actions.光爆, position, expected)
+                    .From(helper, Scene.Party[slot], 0);
+                check.Visual += ResolveWeight;
+                return check;
+
+                void ResolveWeight(CheckResult result)
                 {
-                    var helper = Scene.PlaceHelper(side + 6, position);
-                    helper.ExecuteActionEffect(ActionId.光爆, Scene.Party[slot], 0, result.HitActors, 8, 2.1f);
                     死亡刻印.ApplyIfUnderfilled(result, 4, Scene.Shiva);
-                    ClearStatus(slot, StatusId.强光之兆);
+                    ClearStatus(slot, Statuses.强光之兆);
                     GrantStacks(result, helper);
-                }, expected);
-                mechanic.LockedSnapshot = snapshot;
-                return (SimMechanic)mechanic;
-            }));
+                }
+            }
         }
 
         private void SpawnOrbs(int parity)
@@ -799,17 +776,16 @@ namespace Simulant.Content.U7a.Presets
         private void CastOrbs(int parity)
         {
             for (var tower = parity; tower < 6; tower += 2)
-                CastFrom(_orbs[tower], ActionId.爆炸_光球, 4.7f);
+                _orbs[tower].BeginCast(Actions.爆炸_光球);
         }
 
         private void ResolveOrbs(int parity)
         {
-            Scene.Run(Enumerable.Range(0, 6).Where(tower => tower % 2 == parity).Select(tower =>
-            {
-                var orb = _orbs[tower];
-                return HitArea("光球爆炸", ActionArea.Circle(11), TowerPosition(tower), 0, result =>
-                    orb.ExecuteActionEffect(ActionId.爆炸_光球, orb, 0, result.HitActors, 8, 2.1f), Array.Empty<int>());
-            }));
+            var hits = new List<AreaCheck>();
+            for (var tower = parity; tower < 6; tower += 2)
+                hits.Add(AvoidArea("光球爆炸", Actions.爆炸_光球, TowerPosition(tower), 0, MechanicFailureSeverity.Warning)
+                    .From(_orbs[tower], heading: 0));
+            Scene.Run(hits);
         }
 
         private void DeleteOrbs(int parity)
@@ -822,8 +798,8 @@ namespace Simulant.Content.U7a.Presets
         {
             foreach (var slot in PartySlots)
             {
-                var offset = _stacks[slot] == 2
-                    ? BanishOffset(slot, true) * 0.17f
+                var offset = Scene.Party[slot].StatusStacks(Statuses.过量光) == 2
+                    ? SpreadOffset(slot) * 0.17f
                     : new Vector2(Side(slot) == 0 ? -6.2f : 6.2f, (slot % 4 - 1.5f) * 0.8f);
                 var position = Spot(Center + Rotate(offset), PositionTolerance);
                 MoveAvoidingPuddles(slot, position, CenterTowerHit + 0.04);
@@ -837,30 +813,29 @@ namespace Simulant.Content.U7a.Presets
 
             var actor = Scene.Party[slot];
             var destination = area.Sample(Random) - Center;
-            actor.FollowForMechanic(() =>
+            actor.FollowForMechanic(NextWaypoint, Origin + until);
+
+            SimPosition NextWaypoint()
             {
                 var now = Now;
                 var circles = _icePuddles.Active(now)
-                    .Select(puddle => (puddle.Center - Center, puddle.Radius + 0.15f)).ToArray();
+                    .Select(position => (position - Center, IcePuddles.Radius + 0.15f)).ToArray();
 
                 return Center + PuddleWaypoint(actor.Pos - Center, destination, circles);
-            }, Origin + until);
+            }
         }
 
-        private static Vector2 BanishOffset(int slot, bool spread)
-            => PolarDir8(spread ? 9.5f : 8, P2SpreadDir8[slot]);
+        private static Vector2 SpreadOffset(int slot) => PolarDir8(9.5f, P2SpreadDir8[slot]);
 
-        private void MoveForBanish(double arrive, double hold)
+        private void MoveForBanish(double arrive, double hold) => MoveAll(BanishArea, arrive, hold, urgent: true);
+
+        private SimPosition BanishArea(int slot)
         {
-            MoveAll(slot =>
-            {
-                var target = _spread || slot < 4 ? slot : LightBanishPartners[slot];
-                var offset = BanishOffset(target, _spread);
-                // 八人各有两米浮动，分散的相邻取样区域之间仍须留够五米。
-                return Spot(Center + (_spread ? offset * (12 / 9.5f) : offset), PositionTolerance);
-            }, arrive, hold, urgent: true);
+            var target = _spread || slot < 4 ? slot : LightBanishPartners[slot];
+            // 八人各有两米浮动，分散的相邻取样区域之间仍须留够五米。
+            return Spot(Center + PolarDir8(_spread ? 12 : 8, P2SpreadDir8[target]), PositionTolerance);
         }
 
-        private void ResolveCenterTower() => Scene.Run(ResolveTower(7, Center, CenterPlayers));
+        private void ResolveCenterTower() => Scene.Run(ResolveTower(Center, CenterPlayers));
     }
 }

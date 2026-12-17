@@ -523,7 +523,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 action == ActionId.不死鸟召唤 ? ActionId.赤焰 : ActionId.光芒;
             var petId = action == ActionId.龙神召唤 ? (byte)10 : action == ActionId.不死鸟召唤 ? (byte)14 : (byte)46;
             const double duration = 15;
-            ReplacePet(player, baseId, nameId, petId, pet =>
+            ReplacePet(player, baseId, nameId, petId, Start亚灵神, duration, next);
+
+            void Start亚灵神(SimActor pet)
             {
                 if (action == ActionId.不死鸟召唤)
                     Entities.Scheduler.Schedule(resolvedAt + 1.034, () => Apply不死鸟之翼(player, pet), "不死鸟发动不死鸟之翼");
@@ -543,7 +545,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         ResolvePetAttack(pet, enemy, auto, WeaponAttackType);
                     }, "亚灵神自动攻击");
                 }
-            }, duration, next);
+            }
         }
 
         private static void Queue迸发(SimActor pet, Character target, ActionId action, double time)
@@ -582,7 +584,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 }, "召回宝石兽");
             }
 
-            SpawnActionPet(player, baseId, nameId, petId, pet =>
+            SpawnActionPet(player, baseId, nameId, petId, RegisterPet, displayFlags: petId == 宝石兽PetSheetId ? 0x40028u : 0x4002Bu);
+
+            void RegisterPet(SimActor pet)
             {
                 if (sequence != _summonSequence)
                 {
@@ -598,7 +602,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         pet.Entity.ActorControl(ActorControlCategory.PlayEntranceTimeline, a1: 1, a2: 142);
                 }, "播放召唤兽入场动画");
                 onReady?.Invoke(pet);
-            }, displayFlags: petId == 宝石兽PetSheetId ? 0x40028u : 0x4002Bu);
+            }
         }
 
         private void Resolve守护之光(Character player, SimActor carbuncle)

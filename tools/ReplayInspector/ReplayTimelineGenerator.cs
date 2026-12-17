@@ -13,6 +13,7 @@ namespace Simulant.Replay
         private readonly Dictionary<int, ReplayEntity> _entities;
         private readonly ReplayTimelineDocument _document;
         private readonly TextWriter _writer;
+        private readonly Dictionary<string, (uint Id, int? Capacity)> _actions = new Dictionary<string, (uint, int?)>();
         private readonly List<string> _nodes = new List<string>();
         internal readonly Dictionary<string, int> Pending = new Dictionary<string, int>();
         internal int NodeCount { get; private set; }
@@ -50,6 +51,7 @@ namespace Simulant.Replay
             _writer.WriteLine("using Simulant.Core.Entity;");
             _writer.WriteLine("using Simulant.Game;");
             _writer.WriteLine("using Simulant.Game.FFCS.Client.Game.Network;");
+            _writer.WriteLine("using Simulant.Simulation.Checks;");
             _writer.WriteLine("using Simulant.Simulation.Runtime;");
             _writer.WriteLine("using Simulant.Simulation.Timeline;");
             _writer.WriteLine("using System;");
@@ -60,6 +62,13 @@ namespace Simulant.Replay
             _writer.WriteLine("{");
             _writer.WriteLine("    internal sealed class ReplayTimelineDraft");
             _writer.WriteLine("    {");
+            foreach (var action in _actions)
+            {
+                var (id, capacity) = action.Value;
+                var argument = capacity.HasValue ? $", targetCapacity: {capacity}" : string.Empty;
+                _writer.WriteLine($"        private static readonly ActionDef {action.Key} = new ActionDef({Hex(id)}{argument}, targeting: ActionTargeting.Party);");
+            }
+            _writer.WriteLine();
             _writer.WriteLine("        private readonly SimEntityManager _entities;");
             _writer.WriteLine("        private readonly Func<int, SimActor> _partyMember;");
             _writer.WriteLine("        private readonly Action<uint, ushort, ushort> _mapEffect;");
@@ -177,19 +186,23 @@ namespace Simulant.Replay
                 case "SetPosition":
                     return entity.Kind == "Npc" && pos != null && heading != null ? $"{actor}?.ActorSetPos({pos}, {heading})" : null;
                 case "Cast":
-                    return entity.Kind == "Npc" && e.ActionType == 1 && e.ActionId.HasValue &&
-                        e.ActionId == e.SpellId && pos != null && heading != null && e.CastTime.HasValue && e.OmenDelay.HasValue
-                        ? $"{actor}?.Cast({Hex(e.ActionId.Value)}, {Float(e.OmenDelay.Value)}, {target}, omenPosition: {pos}, omenHeading: {heading}, castTime: {Float(e.CastTime.Value)}, executeOnFinish: false)" : null;
+                    if (entity.Kind != "Npc" || e.ActionType != 1 || !e.ActionId.HasValue || e.ActionId != e.SpellId ||
+                        pos == null || heading == null || !e.CastTime.HasValue || !e.OmenDelay.HasValue)
+                        return null;
+                    var cast = e.Target.HasValue ? "BeginCast" : "BeginCastUntargeted";
+                    var targetArg = e.Target.HasValue ? $", target: {target}" : string.Empty;
+                    return $"{actor}?.{cast}({Skill(e)}.Duration({Float(e.CastTime.Value)}){targetArg}, omenPosition: {pos}, heading: {heading}, omenDelay: {Float(e.OmenDelay.Value)})";
+
                 case "CancelCast":
                     return entity.Kind == "Npc" ? $"{actor}?.StopCasting()" : null;
                 case "ActionEffect":
                     if (entity.Kind != "Npc" || e.ActionType != 1 || e.ActionId != e.SpellId || !e.ActionId.HasValue || heading == null)
                         return null;
-                    var hitTargets = HitTargetsArgument(e.Targets);
-                    var packetCapacity = e.PacketTargetCapacity.HasValue ? $", packetTargetCapacity: {e.PacketTargetCapacity.Value}" : string.Empty;
-                    return !e.Target.HasValue && pos != null
-                        ? $"{actor}?.ExecuteActionEffectAt({Hex(e.ActionId.Value)}, {pos}, {heading}, {Float(e.AnimationLock ?? 0f)}{hitTargets}{packetCapacity})"
-                        : $"{actor}?.ExecuteActionEffect({Hex(e.ActionId.Value)}, {target}, {heading}{hitTargets}{packetCapacity})";
+                    var snapshot = RecordedHits(e.Targets);
+                    if (e.Target.HasValue)
+                        return $"{actor}?.Execute({Skill(e)}, {target}, {heading}, snapshot: {snapshot})";
+                    return pos == null ? null : $"{actor}?.ExecuteAt({Skill(e)}, {pos}, {heading}, snapshot: {snapshot})";
+
                 case "StatusSet":
                     return e.Status?.Source != null && e.Status.Seconds > 0 && ReplayPosition.Finite(e.Status.Seconds)
                         ? $"SetStatus({id}, {e.Status.Id}, {Float(e.Status.Seconds)}, {e.Status.Param}, {e.Status.Source})" : null;
@@ -227,15 +240,29 @@ namespace Simulant.Replay
             }
         }
 
-        private static string HitTargetsArgument(ReplayActionTarget[] targets)
+        // 读条和结算共用定义。只有同一技能出现不同容量的结算包时才分开登记。
+        private string Skill(ReplayEvent e)
         {
-            if (targets == null)
-                return string.Empty;
+            var id = e.ActionId.Value;
+            var name = $"Skill{id:X}";
+            if (_actions.TryGetValue(name, out var known) && known.Capacity.HasValue)
+            {
+                if (!e.PacketTargetCapacity.HasValue || e.PacketTargetCapacity == known.Capacity)
+                    return name;
+                name += "_" + e.PacketTargetCapacity;
+            }
+            _actions[name] = (id, e.PacketTargetCapacity);
+            return name;
+        }
 
-            var actors = targets.Where(target => target?.Actor != null).Select(target => $"Actor({target.Actor.Value})").ToArray();
+        // 底稿重放包中记录的名单，不能用重放时的站位重新选择目标。
+        private static string RecordedHits(ReplayActionTarget[] targets)
+        {
+            var actors = (targets ?? Array.Empty<ReplayActionTarget>()).Where(target => target?.Actor != null)
+                .Select(target => $"Actor({target.Actor.Value})").ToArray();
             return actors.Length == 0
-                ? ", hitTargets: Array.Empty<SimActor>()"
-                : $", hitTargets: new[] {{ {string.Join(", ", actors)} }}";
+                ? "PartySnapshot.Empty"
+                : $"PartySnapshot.Capture(new[] {{ {string.Join(", ", actors)} }})";
         }
 
         private static string PresentationCategory(string kind)

@@ -334,8 +334,9 @@ namespace Simulant.Simulation.Runtime
                 var player = _limitBreakPlayer;
                 _lastLimitBreakAction = action.RowId;
                 player.ActorControl(ActorControlCategory.LimitBreakStart, action.RowId, source == player ? 0u : 1u);
-                source.Cast(action.RowId, target: target, castTime: duration, omenPosition: action.TargetArea ? (Vector3?)point : null,
-                    omenHeading: facing, executeOnFinish: false);
+                source.BeginCast(new ActionDef(action.RowId).Duration(duration), facing, target,
+                    omenPosition: action.TargetArea ? (Vector3?)point : null);
+
                 _scheduler.ScheduleRelativeToNode(duration + 0.3,
                     () => FinishLimitBreak(source, target, action, level, point, facing, hostile), "模拟极限技结算");
             }

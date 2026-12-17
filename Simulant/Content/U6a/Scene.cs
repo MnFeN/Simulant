@@ -2,11 +2,8 @@ using Simulant.Core.Environment;
 using Simulant.Core;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation;
-using Simulant.Simulation.Mechanics;
-using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using System;
 using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U6a
@@ -23,18 +20,16 @@ namespace Simulant.Content.U6a
         {
         }
 
+        internal const uint HelperNameId = 3642;
         internal const uint BossName = 11319;
         internal const uint BossMaxHp = 12_178_508;
         internal SimActor Thordan { get; private set; }
 
-        internal void PrepareThordan(Vector2 position, float heading, bool targetable, Action ready)
+        internal void PrepareThordan(Vector2 position, float heading, bool targetable)
         {
-            SpawnEnemy(12616, BossName, 90, new Vector3(position, 0), heading, actor =>
-            {
-                Thordan = actor;
-                actor.FollowTopEnmity = EnmityFollowMode.FacingOnly;
-                ready();
-            }, maxHp: BossMaxHp, targetable: targetable);
+            Thordan = SpawnEnemy(12616, BossName, 90, new Vector3(position, 0), heading,
+                maxHp: BossMaxHp, targetable: targetable);
+            Thordan.FollowTopEnmity = EnmityFollowMode.FacingOnly;
         }
 
         internal void StartThordanCombat()
@@ -50,27 +45,5 @@ namespace Simulant.Content.U6a
                 return direction.LengthSquared() < 0.01f ? UnitVector(Thordan.Heading) : Vector2.Normalize(direction);
             }
         }
-
-        internal void CastBoss(ActionId action, float duration, Vector2 front)
-            => Thordan.Cast(action, target: Thordan, castTime: duration, omenHeading: (float)front.Heading(), executeOnFinish: false);
-
-        internal void CastAt(int helper, ActionId action, Vector2 point, float heading, float seconds)
-        {
-            var actor = PlaceHelper(helper, point, heading);
-            actor.Cast(action, target: actor, omenPosition: new Vector3(point, 0), omenHeading: heading,
-                castTime: seconds, executeOnFinish: false);
-        }
-
-        internal void PointEffect(int helper, ActionId action, Vector2 point, IEnumerable<SimActor> actors, float heading = 0)
-        {
-            var source = PlaceHelper(helper, point, heading);
-            source.ExecuteActionEffect(action, source, heading, actors, 8);
-        }
-
-        internal void BossEffect(ActionId action, Vector2? castDirection = null)
-            => Thordan.ExecuteActionEffect(action, Thordan, castDirection.HasValue ? (float)castDirection.Value.Heading() : (float?)null);
-
-        internal void Resolve(IEnumerable<SimMechanic> group)
-            => Run(new MechanicGroup(group) { Name = "绝龙诗 P7" });
     }
 }

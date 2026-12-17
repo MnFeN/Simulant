@@ -1,8 +1,8 @@
-using Simulant.Content.U7b.Abilities;
+using Simulant.Content.U7b.ActionDefs;
+using Simulant.Content.U7b.Mechanics;
 using Simulant.Core;
 using Simulant.Core.Environment;
 using Simulant.Simulation;
-using Simulant.Game;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Options;
 using Simulant.Simulation.Timeline;
@@ -47,48 +47,35 @@ namespace Simulant.Content.U7b.Presets
             timeline.At(0, () => HealthTrack.Play(Scene.Kefka, Origin), "开始回放本体血量");
 
             // 时间轴以本体可选中为零点。
-            BuildUltima(timeline, 3.13);
-            魔击.Add(timeline, this, new[] { 13.08, 16.25, 19.37 }, 0);
-            const double flood = 19.69;
-            timeline.At(flood, P51洪水.BuildFlood(this, flood));
-            AddOrchestra(32.87, 0);
-            魔击.Add(timeline, this, new[] { 50.07, 53.20 }, 1, invulnerableTank: true);
-            const double towers = 54.63;
-            timeline.At(towers, P53三星.BuildRound(this, towers, towerOrder, idleClockwise));
-            BuildUltima(timeline, 85.09);
-            魔击.Add(timeline, this, new[] { 95.02, 98.18 }, 1);
-            const double exaflares = 99.61;
-            timeline.At(exaflares, P54混沌末世.BuildRound(this, exaflares, leftOrder, rightOrder, auxiliaryLines));
-            AddOrchestra(124.93, 1);
-            魔击.Add(timeline, this, new[] { 142.09, 145.22, 148.35 }, 0, invulnerableTank: true);
-            const double forsaken = 149.68;
-            timeline.At(forsaken, P55遗弃末世.BuildRound(this, forsaken, completePhase: true));
-            timeline.At(194.25, () => Scene.CastKefka(ActionId.遗弃末点, 25.7f), "遗弃末点读条");
+            timeline.At(3.13, BuildUltima());
+            timeline.At(9.08, 魔击.Build(this, new[] { 4.00, 7.17, 10.29 }, 0));
+            timeline.At(19.69, P51洪水.Build(this));
+            timeline.At(32.87, P52癫狂交响曲.Build(this, spread, 0));
+            timeline.At(46.07, 魔击.Build(this, new[] { 4.00, 7.13 }, 1, invulnerableTank: true));
+            timeline.At(54.63, P53三星.Build(this, towerOrder, idleClockwise));
+            timeline.At(85.09, BuildUltima());
+            timeline.At(91.02, 魔击.Build(this, new[] { 4.00, 7.16 }, 1));
+            timeline.At(99.61, P54混沌末世.Build(this, leftOrder, rightOrder, auxiliaryLines));
+            timeline.At(124.93, P52癫狂交响曲.Build(this, spread, 1));
+            timeline.At(138.09, 魔击.Build(this, new[] { 4.00, 7.13, 10.26 }, 0, invulnerableTank: true));
+            timeline.At(149.68, P55遗弃末世.Build(this, completePhase: true));
+            timeline.At(194.25, () => Scene.Kefka.BeginCast(Actions.遗弃末点), "遗弃末点读条");
             timeline.At(212.913, () =>
             {
                 Scene.Kefka.StopCasting();
-                Scene.Kefka.Entity.SetNetworkVitals(0);
-                Scene.Kefka.ActorControl(ActorControlCategory.DeathAnimation);
-                Scene.Kefka.ActorControl(ActorControlCategory.SetStatus, 2);
-                Scene.Kefka.SetTargetable(false);
-                Scene.SetCombatTarget(null);
+                Scene.DefeatBoss(Scene.Kefka);
             }, "完成阶段，凯夫卡倒下");
-            Finish(timeline, 214.3);
-            return timeline;
-
-            void AddOrchestra(double offset, int opener)
-                => timeline.At(offset, P52癫狂交响曲.BuildRound(this, offset, spread, opener));
+            return Finish(timeline, 214.3);
         }
 
-        private void BuildUltima(SimTimeline timeline, double start)
+        private SimTimeline BuildUltima()
         {
-            timeline.At(start, () => Scene.CastKefka(ActionId.连续究极_读条, 3.7f), "连续究极读条");
-            timeline.At(start + 3.98, () => Scene.PlayKefkaEffect(ActionId.连续究极_读条), "连续究极起手");
-            timeline.Repeat(start + 5.1, 0.7, 4, hit =>
-            {
-                var caster = Scene.PlaceHelper(hit, Center, Scene.Kefka.Heading);
-                caster.ExecuteActionEffect(ActionId.连续究极_结算, caster, hitTargets: Scene.Party, packetTargetCapacity: 8);
-            }, "连续究极结算");
+            var timeline = new SimTimeline();
+            timeline.At(0, () => Scene.Kefka.BeginCast(Actions.连续究极_读条), "连续究极读条");
+            timeline.At(3.98, () => Scene.Kefka.Execute(Actions.连续究极_读条), "连续究极起手");
+            timeline.Repeat(5.1, 0.7, 4, _ => Scene.NextDummy(Center, Scene.Kefka.Heading)
+                .Execute(Actions.连续究极_结算), "连续究极结算");
+            return timeline;
         }
     }
 }

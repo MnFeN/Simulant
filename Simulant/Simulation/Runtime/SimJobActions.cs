@@ -1,3 +1,4 @@
+using System;
 using Simulant.Game.FFCS.Client.Game.Character;
 using System.Collections.Generic;
 
@@ -6,34 +7,31 @@ namespace Simulant.Simulation.Runtime
     /// <summary>只用于演出的简短循环，不模拟职业资源、连击条件或实际伤害。编号取自项目内 Action 表。</summary>
     internal sealed class SimJobActions
     {
-        /// <summary>循环中的一次演出；Instant 可跳过技能表的读条，不需要模拟对应增益。</summary>
-        internal readonly struct Step
+        public readonly bool Melee;
+        public readonly ActionDef[] Loop;
+        public readonly ActionDef MovingAction;
+        public readonly ActionDef DistantAction;
+        public readonly ActionDef? GapCloser;
+        public bool Caster => MovingAction.Id != 0;
+
+        private SimJobActions(bool melee, uint movingAction, uint distantAction, uint gapCloser, params uint[] loop)
+            : this(melee, movingAction, distantAction, gapCloser, Array.ConvertAll(loop, Attack))
         {
-            public readonly uint Id;
-            public readonly bool Instant;
-
-            public Step(uint id, bool instant = false)
-            {
-                Id = id;
-                Instant = instant;
-            }
-
-            public static implicit operator Step(uint id) => new Step(id);
         }
 
-        public readonly bool Melee;
-        public readonly Step[] Loop;
-        public readonly uint MovingAction;
-        public readonly uint DistantAction;
-        public readonly uint GapCloser;
-        public bool Caster => MovingAction != 0;
+        private static ActionDef Attack(uint id) => new ActionDef(id, targeting: ActionTargeting.Single);
 
-        private SimJobActions(bool melee, uint movingAction, uint distantAction, uint gapCloser, params Step[] loop)
+        private static ActionDef Instant(uint id) => new ActionDef(id, targeting: ActionTargeting.Single)
+        {
+            CastTime = 0
+        };
+
+        private SimJobActions(bool melee, uint movingAction, uint distantAction, uint gapCloser, params ActionDef[] loop)
         {
             Melee = melee;
-            MovingAction = movingAction;
-            DistantAction = distantAction;
-            GapCloser = gapCloser;
+            MovingAction = Attack(movingAction);
+            DistantAction = Attack(distantAction);
+            GapCloser = gapCloser == 0 ? (ActionDef?)null : new ActionDef(gapCloser, targeting: ActionTargeting.None);
             Loop = loop;
         }
 
@@ -58,8 +56,9 @@ namespace Simulant.Simulation.Runtime
             [Job.SGE] = new SimJobActions(false, 24314, 0, 0, 24312), // 注药 III／均衡注药 III
             [Job.BLM] = new SimJobActions(false, 7420, 0, 0, 3577, 3577, 3577, 3576), // 炽炎、冰澈／霹雷
             [Job.SMN] = new SimJobActions(false, 7426, 0, 0, 3579), // 毁荡／毁绝
+            // 激荡交替接瞬发赤暴雷、赤暴风，移动时飞刺。
             [Job.RDM] = new SimJobActions(false, 7517, 0, 0,
-                37004, new Step(25855, instant: true), 37004, new Step(25856, instant: true)), // 激荡交替接瞬发赤暴雷、赤暴风；移动时飞刺
+                Attack(37004), Instant(25855), Attack(37004), Instant(25856)),
             [Job.PCT] = new SimJobActions(false, 34662, 0, 0, 34650, 34651, 34652), // 火炎之红、疾风之绿、流水之蓝／神圣之白
             [Job.BLU] = new SimJobActions(false, 11423, 0, 0, 18308), // 音爆／投掷沙丁鱼
         };

@@ -1,5 +1,4 @@
 using Simulant.Core.Environment;
-using Simulant.Core;
 using Simulant.Game.FFCS.Client.Network;
 using Simulant.Simulation.Options;
 using Simulant.Simulation.Timeline;
@@ -27,9 +26,10 @@ namespace Simulant.Content.U7a.Presets
         private const byte ClearEventType = 0x0D;
         private uint _clearEventId;
 
-        [SimOption] public bool UseNativeClearEvent { get; set; }
+        public bool UseNativeClearEvent { get; set; }
 
-        public P5收尾测试() : base(1)
+        // 失乐园只用专用读条假人，不生成轮换假人。
+        public P5收尾测试() : base(Scene.PandoraFirstDummy)
         {
         }
 

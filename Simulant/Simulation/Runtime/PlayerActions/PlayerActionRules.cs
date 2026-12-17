@@ -581,7 +581,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         private static void AdvanceCooldown(uint actionId, float seconds, int charges)
         {
             var connection = GameInterop.Connection;
-            connection.RunInFrame(() =>
+            connection.RunInFrame(UpdateCooldown);
+
+            void UpdateCooldown()
             {
                 var manager = ActionManager.Instance;
                 var group = manager.GetRecastGroup((int)ActionType.Action, actionId);
@@ -599,7 +601,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     seconds += recast.Total / Math.Max(1, (int)ActionManager.GetMaxCharges(trackedAction, 0)) * charges;
                 if (seconds > 0)
                     manager.SetCooldown(ActionType.Action, trackedAction, Math.Min(recast.Total, recast.Elapsed + seconds), recast.Total);
-            });
+            }
         }
 
         internal static bool HasCombo<TActionEnum>(TActionEnum prerequisite) where TActionEnum : struct, Enum
@@ -746,7 +748,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     origin = pet.Pos;
                 var delta = target.Pos - pet.Pos;
                 var facing = (float)delta.Heading();
-                var area = ActionArea.FromAction(action, pet.Entity.HitboxRadius);
+                var area = ActionArea.FromAction(actionId, pet.Entity.HitboxRadius);
                 targets = targets.Concat(GetAreaEnemies(area, origin, facing).Where(enemy => enemy.Identity != target.Identity));
             }
 

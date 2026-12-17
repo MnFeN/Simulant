@@ -1,7 +1,8 @@
 ﻿using Simulant.Core;
+using Simulant.Core.Entity;
 using Simulant.Core.Environment;
 using Simulant.Simulation.Geometry;
-using Simulant.Simulation.Mechanics;
+using Simulant.Simulation.Checks;
 using Simulant.Simulation.Options;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
@@ -29,10 +30,7 @@ namespace Simulant.Simulation
     /// <summary>练习的场地、选项和时间轴入口。每轮使用独立实例执行，界面实例保留选项。</summary>
     public abstract class SimPresetBase
     {
-        public abstract int TerritoryId
-        {
-            get;
-        } // to-do：这个和 Preset 的 Attribute 重复了
+        public abstract int TerritoryId { get; }
         public abstract string Name { get; }
         public abstract string Author { get; }
         public abstract DateTime LastUpdated { get; }
@@ -51,16 +49,22 @@ namespace Simulant.Simulation
         /// <summary>按零基小队下标取得八人队的职能简称。</summary>
         internal static IReadOnlyList<string> Roles => SimPartyNames.Names8;
 
+        /// <summary>按列出顺序显示选项，配置保存对应的值。</summary>
+        internal static ComboBoxOption<T> Choice<T>(string property, string label, T defaultValue,
+            params (T Value, string Label)[] options)
+            => new ComboBoxOption<T>(property, label, defaultValue, options);
+
+        internal static ComboBoxOption<T> Choice<T>(string property, string label, T defaultValue, string hint,
+            params (T Value, string Label)[] options)
+            => new ComboBoxOption<T>(property, label, defaultValue, options, hint);
+
         /// <summary>按职能顺序生成下拉选项，默认选中第一项。可指定本机制允许的位置，例如仅 MT、ST。</summary>
         protected static ComboBoxOption<T> RoleOption<T>(string propertyName, string label = "自身职能", params T[] roles)
             where T : struct, Enum
         {
             if (roles.Length == 0)
                 roles = (T[])Enum.GetValues(typeof(T));
-            var options = new Map<T>();
-            foreach (var role in roles)
-                options[role] = role.ToString();
-            return new ComboBoxOption<T>(propertyName, label, roles[0], options);
+            return Choice(propertyName, label, roles[0], roles.Select(role => (role, role.ToString())).ToArray());
         }
 
         /// <summary>开始模拟时应用到本机角色的等级。</summary>
@@ -116,9 +120,9 @@ namespace Simulant.Simulation
             }
         }
 
-        /// <summary>在调度线程上定义准备节点；网络实体就绪后再排入机制时间轴。时间单位为秒，节点应为短同步动作。</summary>
-        protected virtual void BuildTimeline(SimTimeline timeline)
-            => throw new NotSupportedException("本预设没有定义时间轴。");
+        /// <summary>在调度线程上同步准备本轮实体，就绪后再安排机制时间轴。</summary>
+        protected virtual void OnStart()
+            => throw new NotSupportedException("本预设没有定义开场流程。");
 
         protected virtual void OnStop()
         {
@@ -144,13 +148,18 @@ namespace Simulant.Simulation
 
         private double _timelineStartedAt;
         internal double Origin { get; private set; }
-        internal double Now => Scheduler.ElapsedSeconds - Origin;
+        /// <summary>整轮练习的经过时间，用于比较跨机制的时间戳。</summary>
+        internal double Elapsed => Scheduler.ElapsedSeconds - Origin;
+        internal double TimelineOrigin => Scheduler.CurrentTimelineOrigin ?? Origin;
+        /// <summary>当前机制子轴的经过时间，与 Move 的到达时刻共用一个起点。</summary>
+        internal double Now => Scheduler.ElapsedSeconds - TimelineOrigin;
 
         /// <summary>记录实体就绪后的实际起点；快进和开场准备通过偏移量共用这个零点。</summary>
         protected void BeginTimeline(double offset = 0)
         {
             _timelineStartedAt = Scheduler.ElapsedSeconds;
             Origin = _timelineStartedAt + offset;
+            Scheduler.CurrentTimelineOrigin = Origin;
         }
 
         /// <summary>按本轮零点排入节点；快进跳过的时段在实际开场时按原顺序处理。</summary>
@@ -169,39 +178,23 @@ namespace Simulant.Simulation
         protected void PlayAfterReady(SimTimeline timeline, double delaySeconds, string name)
             => Scheduler.ScheduleAfter(delaySeconds, () => Play(timeline), name);
 
-        /// <summary>全部实体就绪后先应用开场状态，再从该时刻等待入场演出。</summary>
-        protected Action WhenActorsReady(int count, double delaySeconds, Action begin, string name, Action onAllReady = null)
-            => SimScene.WhenAllActorsReady(count, () =>
-            {
-                onAllReady?.Invoke();
-                Scheduler.ScheduleAfter(delaySeconds, begin, name);
-            });
-
-        internal void LoadOptionsFrom(IEnumerable<SimOptionBase> options)
+        /// <summary>只加载本预设列出的选项。按属性顺序解析随机值，调整界面顺序不改变抽签结果。</summary>
+        internal void LoadOptions()
         {
-            // 传入的所有 UI 选项构建为字典，过滤掉非 SimOption<T> 子类（没有 PropertyName）
-            var dict = (options ?? Enumerable.Empty<SimOptionBase>())
-                .Where(o => !string.IsNullOrEmpty(o.PropertyName))
-                .ToDictionary(o => o.PropertyName);
-
-            var simOptionProps = GetType()
-                .GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-                .Where(p => p.GetCustomAttribute<SimOptionAttribute>() != null);
-
-            foreach (var prop in simOptionProps)
+            var options = (_preset.Options ?? Enumerable.Empty<SimOptionBase>())
+                .Where(option => !string.IsNullOrEmpty(option.PropertyName))
+                .ToDictionary(option => option.PropertyName);
+            foreach (var property in GetType().GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
             {
-                if (!dict.TryGetValue(prop.Name, out var option))
-                {
-                    if (prop.GetCustomAttribute<SimOptionAttribute>().IsOptional)
-                        continue;
-                    throw new InvalidOperationException($"配置选项 {GetType().Name} 的标记属性 {prop.Name} 在界面中未找到对应选项。");
-                }
-
-                option.ApplyTo(this, Random);
-
-                var optionValue = prop.GetValue(this);
-                _host.LogSim(FormattableString.Invariant($"应用当前模拟选项：{prop.Name} = {optionValue}"));
+                if (!options.TryGetValue(property.Name, out var option))
+                    continue;
+                option.ApplyValue(this, property, Random);
+                options.Remove(property.Name);
+                _host.LogSim(FormattableString.Invariant($"应用当前模拟选项：{property.Name} = {property.GetValue(this)}"));
             }
+
+            if (options.Count != 0)
+                throw new InvalidOperationException($"{GetType().Name} 未定义选项对应的属性：{string.Join("、", options.Keys)}。");
         }
     }
 
@@ -211,9 +204,7 @@ namespace Simulant.Simulation
         /// <summary>本轮练习共享的场景，在加载预设选项前创建。</summary>
         internal TScene Scene { get; private set; }
 
-        // 可考虑：class Role8SimPreset<TScene> : SimPresetBase<TScene>
-        /// <summary>八人队练习选择的职能。预设在 Options 中加入 PlayerSlotOption() 时才显示。</summary>
-        [SimOption(IsOptional = true)]
+        /// <summary>八人队练习选择的职能。预设在 Options 中加入 Role8Option() 时才显示。</summary>
         public Role8 PlayerSlot { get; set; } = Role8.MT;
 
         protected static ComboBoxOption<Role8> Role8Option() => RoleOption<Role8>(nameof(PlayerSlot));
@@ -222,16 +213,13 @@ namespace Simulant.Simulation
         /// <summary>本机在本轮小队中的下标；八人练习切换单练时，所选职能仍保存在 PlayerSlot。</summary>
         internal int Self => IsSolo ? 0 : (int)PlayerSlot - 1;
 
-        /// <summary>按所选职能生成八人队，或在单练时借用本机。队员就绪后继续开场。</summary>
-        protected void PrepareParty(Action ready)
+        /// <summary>按所选职能生成八人队，单练时只借用本机。</summary>
+        protected void PrepareParty()
         {
             if (IsSolo)
-            {
                 Scene.PrepareSoloParty();
-                ready();
-            }
             else
-                Scene.GeneratePartyMembers((int)PlayerSlot, ready);
+                Scene.GeneratePartyMembers((int)PlayerSlot);
         }
 
         /// <summary>组队开场时按槽位放置全队，默认朝北，也可朝向指定场地点。</summary>
@@ -251,15 +239,143 @@ namespace Simulant.Simulation
         internal void Move(int slot, SimPosition position, double arrive, double hold, bool urgent = false,
             bool gapClose = false, double northHeading = π)
         {
-            if (!IsSolo && slot != Self)
-                Scene.Party[slot].MoveForMechanic(position, Origin + arrive, Origin + hold, urgent, northHeading, gapClose);
+            if (IsSolo || slot == Self)
+                return;
+
+            var origin = TimelineOrigin;
+            Scene.Party[slot].MoveForMechanic(position, origin + arrive, origin + hold, urgent, northHeading, gapClose);
         }
+
+        internal void MoveAll(SimPosition destination, double arrive, double hold, bool urgent = false,
+            bool gapClose = false, double northHeading = π)
+            => MoveAll(_ => destination, arrive, hold, urgent, gapClose, northHeading);
+
+        internal void MoveAll(IReadOnlyList<SimPosition> destinations, double arrive, double hold, bool urgent = false,
+            bool gapClose = false, double northHeading = π)
+            => MoveAll(slot => destinations[slot], arrive, hold, urgent, gapClose, northHeading);
 
         internal void MoveAll(Func<int, SimPosition> destination, double arrive, double hold, bool urgent = false,
             bool gapClose = false, double northHeading = π)
         {
             for (var slot = 0; slot < Scene.Party.Count; slot++)
                 Move(slot, destination(slot), arrive, hold, urgent, gapClose, northHeading);
+        }
+
+        /// <summary>判定全员躲避。指定施法者时将它移到范围起点，否则轮换假人。</summary>
+        internal AreaCheck Avoid(string name, ActionDef action, Vector2 center, float heading = 0,
+            SimActor caster = null, MechanicFailureSeverity severity = MechanicFailureSeverity.Fatal)
+        {
+            var check = AvoidArea(name, action, center, heading, severity);
+            if (caster == null)
+                return check.FromDummy(Scene);
+            check.Visual = result => result.ApplyFrom(caster, action, center, heading);
+            return check;
+        }
+
+        /// <summary>判定全员躲避地面技能，保留指定施法者的位置。</summary>
+        internal AreaCheck AvoidGround(string name, ActionDef action, Vector2 center, float heading = 0,
+            SimActor caster = null, MechanicFailureSeverity severity = MechanicFailureSeverity.Fatal)
+        {
+            var check = AvoidArea(name, action, center, heading, severity);
+            check.Visual = result => result.ApplyAt(caster ?? Scene.NextDummy(center, heading), action, new Vector3(center, 0), heading);
+            return check;
+        }
+
+        /// <summary>创建全员躲避判定，施法点和判定中心不同时另行指定演出。</summary>
+        internal AreaCheck AvoidArea(string name, ActionDef action, Vector2 center, float heading, MechanicFailureSeverity severity)
+            => new AreaCheck(name, action, center)
+            {
+                Heading = heading,
+                MaxPlayers = 0,
+                FailureSeverity = severity,
+                Failed = result => Report(result.DescribeFailure(name, Array.Empty<int>())
+                    .WithAttribution(result.Participants.Select(member => member.Slot)), result)
+            };
+
+        private readonly HashSet<EntityIdentity> _markedWrong = new HashSet<EntityIdentity>();
+        protected int Mistakes { get; private set; }
+        protected int MarkedCount => _markedWrong.Count;
+
+        /// <summary>每次失误都计数，只有机制明确归责的角色才画叉。</summary>
+        protected string RecordMistake(MechanicError error)
+        {
+            Mistakes++;
+            foreach (var slot in error.Offenders)
+                MarkWrong(Scene.Party[slot]);
+            return FormatFailure(error);
+        }
+
+        protected virtual string FormatFailure(MechanicError error)
+            => error.Format(Self, slot => Roles[IsSolo ? (int)PlayerSlot - 1 : slot]);
+
+        protected string TimedFailure(string name, MechanicError error)
+            => FormattableString.Invariant($"[{name}] {Elapsed:0.000} 秒：") + error.Format(Self, slot => Roles[slot]);
+
+        /// <summary>中断机制，由会话统一发送完整报告，避免先后发出两次提示。</summary>
+        internal void Fail(MechanicError error)
+            => throw new SimMechanicFailedException(RecordMistake(error));
+
+        /// <summary>立即报告失误，由判定的失败等级决定是否继续。</summary>
+        internal void Report(MechanicError error, CheckResult result = null)
+            => SendFailure(RecordMistake(error), result);
+
+        protected virtual void SendFailure(string message, CheckResult result)
+        {
+            _host.LogWarning(message);
+            SendEcho(message, result);
+        }
+
+        private static void SendEcho(string message, CheckResult result)
+        {
+            GameChat.SendEcho(message, playSound: true);
+            if (result != null)
+                result.FailureReported = true;
+        }
+
+        /// <summary>聊天不可用时保留日志，继续后续机制。</summary>
+        protected void WarnWithEcho(string message, CheckResult result = null)
+        {
+            _host.LogWarning(message);
+            try
+            {
+                SendEcho(message, result);
+            }
+            catch (Exception ex)
+            {
+                _host.LogWarning($"[{Name}] 默语提示发送失败：" + ex.Message);
+            }
+        }
+
+        /// <summary>在指定实体头顶显示对号。</summary>
+        protected void MarkCorrect(SimActor actor)
+        {
+            if (actor?.IsActive == true)
+                ShowMarker(actor, "m0489trg_a0c");
+        }
+
+        protected void MarkCorrect(uint entityId) => MarkCorrect(Scene.EntityManager.FindActor(entityId));
+
+        /// <summary>在指定实体头顶显示错号，同一轮练习中每个实体只标记一次。</summary>
+        protected void MarkWrong(SimActor actor)
+        {
+            if (actor?.IsActive == true && _markedWrong.Add(actor.Entity.Identity))
+                ShowMarker(actor, "m0489trg_b0c");
+        }
+
+        protected void MarkWrong(uint entityId) => MarkWrong(Scene.EntityManager.FindActor(entityId));
+
+        protected bool WasMarkedWrong(SimActor actor) => _markedWrong.Contains(actor.Entity.Identity);
+
+        private void ShowMarker(SimActor actor, string marker)
+        {
+            try
+            {
+                VfxManager.ShowLockOn(actor.Address, marker);
+            }
+            catch (Exception ex)
+            {
+                _host.LogWarning($"[{Name}] 结果提示特效显示失败：" + ex.Message);
+            }
         }
 
         /// <summary>有专用场景的副本在每轮开始时创建自己的实例。</summary>
@@ -269,32 +385,14 @@ namespace Simulant.Simulation
         {
             _host.LogSim($"正在开始模拟：{_preset.Name}（{_preset.Phase.Name}）");
             Scene = CreateScene(entities);
-            LoadOptionsFrom(_preset.Options);
+            LoadOptions();
         }
 
         internal sealed override void Start()
         {
             Scene.EntityManager.Attach(_host.EntityProvider.GetMyself());
-            var timeline = new SimTimeline();
-            BuildTimeline(timeline);
-            // 准备入口从当前时刻开始；网络实体的后续机制由就绪回调排入。
-            Scheduler.ScheduleAfter(0, () => Play(timeline), "开始时间轴");
+            OnStart();
             _host.LogSim("模拟已开始。");
         }
-
-        /// <summary>把一次机制接入子时间轴；开始、判定和清理由当前会话管理。</summary>
-        protected SimTimeline Mechanic(SimMechanic mechanic)
-        {
-            if (mechanic == null)
-                throw new ArgumentNullException(nameof(mechanic));
-
-            return new SimTimeline().At(0, () => Scene.Run(mechanic), mechanic.Name);
-        }
-    }
-
-    [AttributeUsage(AttributeTargets.Property)]
-    public sealed class SimOptionAttribute : Attribute
-    {
-        public bool IsOptional { get; set; }
     }
 }

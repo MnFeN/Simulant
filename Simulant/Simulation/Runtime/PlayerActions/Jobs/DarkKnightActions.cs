@@ -418,7 +418,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         private void Schedule掠影Attack(SimActor pet, Character player, ActionId action, double delay, byte falloff = 0)
         {
-            Entities.Scheduler.ScheduleAfter(delay, () =>
+            Entities.Scheduler.ScheduleAfter(delay, ResolveAttack, "结算英雄的掠影");
+
+            void ResolveAttack()
             {
                 var enemy = IsEnemy(_lastEnemy) ? _lastEnemy : GetAreaEnemies(ActionArea.Circle(25), player.Pos)
                     .OrderBy(candidate => Vector2.DistanceSquared(candidate.Pos, player.Pos)).FirstOrDefault();
@@ -429,7 +431,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 }
                 else
                     ResolvePetAttack(pet, enemy, action, WeaponAttackType, falloff);
-            }, "结算英雄的掠影");
+            }
         }
     }
 }

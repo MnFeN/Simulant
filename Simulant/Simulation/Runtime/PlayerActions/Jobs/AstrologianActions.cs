@@ -531,7 +531,17 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 // 地星到期后延迟 139 毫秒结算伤害和治疗。
                 onExpire: star => Detonate地星(player, star, true, star.ExpiresAt + 0.139));
             // 在地面落点生成地星宠物，用于显示地星。
-            SpawnActionPet(player, 7245, 6565, StarPetId, pet =>
+            SpawnActionPet(player, 7245, 6565, StarPetId, AttachStar, displayFlags: 0x40008, position: field.Position);
+            entities.Scheduler.ScheduleAfter(10, () =>
+            {
+                if (entities.TryGetGroundEffect(player, ActionId.地星, out var current) && ReferenceEquals(field, current))
+                {
+                    RemoveStatus(player, StatusId.地星主宰);
+                    ApplyStatus(player, StatusId.巨星主宰, 10);
+                }
+            }, "强化地星");
+
+            void AttachStar(SimActor pet)
             {
                 if (!entities.TryGetGroundEffect(player, ActionId.地星, out var current) || !ReferenceEquals(field, current))
                 {
@@ -542,15 +552,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 field.Visual = pet.Entity;
                 // 星体爆轰的 Action.SecondaryCostType = 40 检查本机 PetInfo。
                 entities.RegisterPlayerPet(player, pet, StarPetId);
-            }, displayFlags: 0x40008, position: field.Position);
-            entities.Scheduler.ScheduleAfter(10, () =>
-            {
-                if (entities.TryGetGroundEffect(player, ActionId.地星, out var current) && ReferenceEquals(field, current))
-                {
-                    RemoveStatus(player, StatusId.地星主宰);
-                    ApplyStatus(player, StatusId.巨星主宰, 10);
-                }
-            }, "强化地星");
+            }
         }
 
         private static void Detonate地星(Character player, SimEntityManager.GroundEffect star, bool empowered, double resolvedAt)
@@ -565,7 +567,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             if (visual == null)
                 return;
 
-            entities.Scheduler.Schedule(resolvedAt, () =>
+            entities.Scheduler.Schedule(resolvedAt, ResolveExplosion, "结算地星爆炸");
+
+            void ResolveExplosion()
             {
                 if (!visual.IsAlive)
                     return;
@@ -579,7 +583,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     (uint)action, WeaponAttackType);
                 entities.ResolvePetAction(entities.Attach(visual), action, visual, hits);
                 entities.Scheduler.ScheduleAfter(0.6, () => entities.Delete(visual), "回收地星");
-            }, "结算地星爆炸");
+            }
         }
 
         private uint Get小宇宙Healing(Character member)

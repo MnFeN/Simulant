@@ -3,7 +3,6 @@ using Simulant.Game.FFCS.Client.Game.Network;
 using Simulant.Game.FFCS.Client.Network;
 using Simulant.Game.FFCS.Client.UI;
 using System;
-using System.Collections.Generic;
 using System.Numerics;
 
 namespace Simulant.Simulation.Runtime
@@ -12,43 +11,6 @@ namespace Simulant.Simulation.Runtime
     {
         internal SimCombatLog CombatLog { get; set; }
         internal Func<uint, Core.Entity.Character> FindLogActor { get; set; }
-
-        public void ExecuteActionEffect<TActionEnum>(TActionEnum actionId, SimActor target, float? heading = null,
-            IEnumerable<SimActor> hitTargets = null, int? packetTargetCapacity = null)
-            where TActionEnum : struct, Enum
-            => ExecuteActionEffect(Convert.ToUInt32(actionId), target, heading, hitTargets, packetTargetCapacity);
-
-        /// <summary>播放原生技能。hitTargets 是机制判定的结算目标，packetTargetCapacity 是实战结算包的目标容量。</summary>
-        public void ExecuteActionEffect(uint actionId, SimActor target, float? heading = null,
-            IEnumerable<SimActor> hitTargets = null, int? packetTargetCapacity = null)
-            => ExecuteActionEffect(actionId, target, heading, hitTargets, packetTargetCapacity, 0);
-
-        internal void ExecuteActionEffect<TActionEnum>(TActionEnum actionId, SimActor target, float? heading,
-            IEnumerable<SimActor> hitTargets, int? packetTargetCapacity, float animationLock)
-            where TActionEnum : struct, Enum
-            => ExecuteActionEffect(Convert.ToUInt32(actionId), target, heading, hitTargets, packetTargetCapacity,
-                animationLock);
-
-        internal void ExecuteActionEffect(uint actionId, SimActor target, float? heading,
-            IEnumerable<SimActor> hitTargets, int? packetTargetCapacity, float animationLock)
-        {
-            Entity.ExecuteActionEffect(actionId, target?.Entity, heading, animationLock);
-            CombatLog?.Ability(Entity, actionId, target?.Entity, null, heading, animationLock, hitTargets, packetTargetCapacity);
-        }
-
-        public void ExecuteActionEffectAt<TActionEnum>(TActionEnum actionId, Vector3 position, float heading,
-            float animationLock = 0, IEnumerable<SimActor> hitTargets = null, int? packetTargetCapacity = null)
-            where TActionEnum : struct, Enum
-            => ExecuteActionEffectAt(Convert.ToUInt32(actionId), position, heading, animationLock, hitTargets,
-                packetTargetCapacity);
-
-        /// <summary>播放指定落点的技能。如果机制已判定命中名单，传入 hitTargets 以生成逐目标日志。</summary>
-        public void ExecuteActionEffectAt(uint actionId, Vector3 position, float heading, float animationLock = 0,
-            IEnumerable<SimActor> hitTargets = null, int? packetTargetCapacity = null)
-        {
-            Entity.ExecuteActionEffectAt(actionId, position, heading, animationLock);
-            CombatLog?.Ability(Entity, actionId, null, position, heading, animationLock, hitTargets, packetTargetCapacity);
-        }
 
         public void ActorMove(Vector3 position, float heading, byte speed = 20, ActorMoveFlags flags = ActorMoveFlags.None)
         {
@@ -64,6 +26,11 @@ namespace Simulant.Simulation.Runtime
 
         public void SetTargetable(bool targetable)
             => ActorControl(ActorControlCategory.Targetable, targetable ? 1u : 0u);
+
+        /// <summary>播放角色动作时间轴。</summary>
+        public void PlayTimeline(uint timeline) => ActorControl(ActorControlCategory.PlayActionTimeline, timeline);
+
+        public void PlayVoice(uint voice) => ActorControl(ActorControlCategory.PlayVoiceLine, voice);
 
         /// <summary>向目标显示连线，默认使用第一个连线槽和常用线宽。</summary>
         public void TetherTo(SimActor target, uint tetherId, uint slot = 0, uint width = 15)

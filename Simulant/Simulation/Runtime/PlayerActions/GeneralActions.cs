@@ -311,7 +311,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 return;
 
             // 营救结算后延迟启动目标的吸引位移。
-            actor.Manager.Scheduler.ScheduleAfter(0.5, () =>
+            actor.Manager.Scheduler.ScheduleAfter(0.5, ApplyPull, "营救移动");
+
+            void ApplyPull()
             {
                 if (!actor.IsActive || actor.IsKnockbackImmune)
                     return;
@@ -324,7 +326,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 distance = Math.Min(distance, row.MaxDistance);
                 if (distance > 0)
                     actor.ApplyKnockback((float)delta.Heading(), null, distance, distance / row.Speed);
-            }, "营救移动");
+            }
         }
 
         private static void UseEnmityAction(Character player, ActionRequest request, bool is挑衅)

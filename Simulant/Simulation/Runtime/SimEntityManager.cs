@@ -49,11 +49,7 @@ namespace Simulant.Simulation.Runtime
 
         internal SimCombatLog CombatLog { get; set; }
 
-        internal Character FindLogActor(uint id)
-        {
-            lock (_gate)
-                return _actors.Values.FirstOrDefault(actor => actor.Id == id && actor.IsActive)?.Entity;
-        }
+        internal Character FindLogActor(uint id) => FindActor(id)?.Entity;
 
         internal List<SimActor> Party { get; } = new List<SimActor>();
 
@@ -63,7 +59,7 @@ namespace Simulant.Simulation.Runtime
             get
             {
                 lock (_gate)
-                    return _isClearing || _movementLockPlayer != null || _limitBreakPlayer != null || _owned.Count != 0 || _playerPet.HasValue || _networkSpawns.Count != 0 || _groundEffects.Count != 0 || _statuses.Count != 0 || _mechanics.Count != 0 || _names.Count != 0 ||
+                    return _isClearing || _movementLockPlayer != null || _limitBreakPlayer != null || _owned.Count != 0 || _playerPet.HasValue || _networkSpawns.Count != 0 || _groundEffects.Count != 0 || _statuses.Count != 0 || _checks.Count != 0 || _names.Count != 0 ||
                         _spawner.HasPendingCreationCleanup || _movement?.HasPendingCleanup == true ||
                         _partyService?.IsOwnedBy(this) == true || _combatPlayerToRestore != null || EnemyList?.HasPendingCleanup == true;
             }
@@ -106,8 +102,8 @@ namespace Simulant.Simulation.Runtime
                     if (_names.Count != 0)
                         throw new InvalidOperationException("上次模拟的玩家名字尚未恢复，请先重试停止。");
 
-                    if (_mechanics.Count != 0)
-                        throw new InvalidOperationException("上次模拟的机制尚未清理，请先重试停止。");
+                    if (_checks.Count != 0)
+                        throw new InvalidOperationException("上次模拟的判定尚未清理，请先重试停止。");
 
                     if (_actors.Count != 0 || _owned.Count != 0 || _networkSpawns.Count != 0 || _groundEffects.Count != 0)
                         throw new InvalidOperationException("更换调度器前必须清理本次模拟。");
@@ -287,19 +283,20 @@ namespace Simulant.Simulation.Runtime
             if (_partyEnmityPoll != null)
                 return;
 
-            _partyEnmityPoll = _scheduler.ScheduleAfter(0.25, () =>
+            _partyEnmityPoll = _scheduler.ScheduleAfter(0.25, RefreshPartyEnmity, "检查模拟目标的仇恨显示");
+        }
+
+        private void RefreshPartyEnmity()
+        {
+            lock (_gate)
             {
-                lock (_gate)
-                {
-                    _partyEnmityPoll = null;
+                _partyEnmityPoll = null;
+                if (!_acceptingEntities || _isClearing || _partyService?.IsOwnedBy(this) != true)
+                    return;
 
-                    if (!_acceptingEntities || _isClearing || _partyService?.IsOwnedBy(this) != true)
-                        return;
-
-                    _partyService.RefreshEnmity(this);
-                    SchedulePartyEnmity();
-                }
-            }, "检查模拟目标的仇恨显示");
+                _partyService.RefreshEnmity(this);
+                SchedulePartyEnmity();
+            }
         }
 
         /// <summary>设置本会话生成的敌人是否入列。目标可选中状态仍由原生实体控制。</summary>
@@ -328,38 +325,40 @@ namespace Simulant.Simulation.Runtime
             if (_enemyListPoll != null || (_enemyEntries.Count == 0 && !EnemyList.HasPendingCleanup))
                 return;
 
-            _enemyListPoll = _scheduler.ScheduleAfter(0.25, () =>
+            _enemyListPoll = _scheduler.ScheduleAfter(0.25, RefreshEnemyList, "同步模拟敌对列表");
+        }
+
+        private void RefreshEnemyList()
+        {
+            lock (_gate)
             {
-                lock (_gate)
+                _enemyListPoll = null;
+                if (!_acceptingEntities || _isClearing)
+                    return;
+
+                var self = _actors.Values.FirstOrDefault(actor => actor.Entity.Identity.Slot == 0 && actor.IsActive);
+                if (self != null)
                 {
-                    _enemyListPoll = null;
-                    if (!_acceptingEntities || _isClearing)
-                        return;
-
-                    var self = _actors.Values.FirstOrDefault(actor => actor.Entity.Identity.Slot == 0 && actor.IsActive);
-                    if (self != null)
+                    var enemies = new List<(uint EntityId, byte Enmity)>();
+                    foreach (var entry in _enemyEntries)
                     {
-                        var enemies = new List<(uint EntityId, byte Enmity)>();
-                        foreach (var entry in _enemyEntries)
-                        {
-                            var actor = entry.Actor;
-                            if (!actor.IsActive || actor.Entity.HP == 0)
-                                continue;
+                        var actor = entry.Actor;
+                        if (!actor.IsActive || actor.Entity.HP == 0)
+                            continue;
 
-                            // 原生 HUD 独立判断可选中状态与行的亮度。辅助施法者的读条也不会使其入列。
-                            if (entry.Visible == false || (entry.Visible == null && !actor.Entity.IsTargetable))
-                                continue;
+                        // 原生 HUD 独立判断可选中状态与行的亮度。辅助施法者的读条也不会使其入列。
+                        if (entry.Visible == false || (entry.Visible == null && !actor.Entity.IsTargetable))
+                            continue;
 
-                            entry.Visible = true;
-                            enemies.Add((actor.Id, entry.Enmity));
-                        }
-
-                        EnemyList.Refresh(self.Id, enemies);
+                        entry.Visible = true;
+                        enemies.Add((actor.Id, entry.Enmity));
                     }
 
-                    ScheduleEnemyList();
+                    EnemyList.Refresh(self.Id, enemies);
                 }
-            }, "同步模拟敌对列表");
+
+                ScheduleEnemyList();
+            }
         }
 
         public SimActor SpawnPlayer(Job job)
@@ -430,6 +429,13 @@ namespace Simulant.Simulation.Runtime
             }
         }
 
+        /// <summary>按实体编号查找当前会话仍有效的角色，包括小队外的角色。</summary>
+        internal SimActor FindActor(uint id)
+        {
+            lock (_gate)
+                return _actors.Values.FirstOrDefault(actor => actor.Id == id && actor.IsActive);
+        }
+
         internal SimActor FindActor(Character entity)
         {
             lock (_gate)
@@ -473,8 +479,8 @@ namespace Simulant.Simulation.Runtime
                 if (!_actors.TryGetValue(actor.Entity.Identity, out var current) || !ReferenceEquals(current, actor))
                     return;
 
-                if (!_isClearing && _mechanics.Any(mechanic => mechanic.HasFailedCleanup))
-                    throw new InvalidOperationException("仍有机制尚未清理，不能提前解除角色关联，请重试停止模拟。");
+                if (!_isClearing && _checks.Any(check => check.HasFailedCleanup))
+                    throw new InvalidOperationException("仍有判定尚未清理，不能提前解除角色关联，请重试停止模拟。");
 
                 ClearStatuses(actor.Entity);
                 RestoreNames(actor.Entity);
@@ -516,8 +522,8 @@ namespace Simulant.Simulation.Runtime
                 if (!_owned.Contains(entity))
                     return;
 
-                if (!_isClearing && _mechanics.Any(mechanic => mechanic.HasFailedCleanup))
-                    throw new InvalidOperationException("仍有机制尚未清理，不能提前回收实体，请重试停止模拟。");
+                if (!_isClearing && _checks.Any(check => check.HasFailedCleanup))
+                    throw new InvalidOperationException("仍有判定尚未清理，不能提前回收实体，请重试停止模拟。");
 
                 ClearPlayerPet(entity.Identity);
                 ClearStatuses(entity);
@@ -551,8 +557,8 @@ namespace Simulant.Simulation.Runtime
                 if (_isClearing)
                     return;
 
-                if (_mechanics.Any(mechanic => mechanic.IsCleaning))
-                    throw new InvalidOperationException("不能在机制清理回调中再次清理整个会话；请在回调返回后停止。");
+                if (_checks.Any(check => check.IsCleaning))
+                    throw new InvalidOperationException("不能在判定清理回调中再次清理整个会话；请在回调返回后停止。");
 
                 networkSpawns = _networkSpawns.ToArray();
                 actors = _actors.Values.ToArray();
@@ -594,8 +600,8 @@ namespace Simulant.Simulation.Runtime
                         lock (_gate)
                             _networkSpawns.Remove(pending);
 
-                // 机制清理闭包仍可能读取小队和角色；失败时保留整批资源供下一次停止重试。
-                if (!TryCleanup(ClearMechanics))
+                // 判定清理时仍可能读取小队和角色，失败时保留整批资源供下一次停止重试。
+                if (!TryCleanup(ClearChecks))
                 {
                     foreach (var actor in actors)
                     {
@@ -674,14 +680,6 @@ namespace Simulant.Simulation.Runtime
         {
             if (!_acceptingEntities)
                 throw new InvalidOperationException("尚未开始模拟，或模拟已停止。");
-        }
-
-        internal SimActor GetPartyMember(int partyIndex)
-        {
-            if (partyIndex < 1 || partyIndex > Party.Count)
-                throw new ArgumentOutOfRangeException(nameof(partyIndex), $"小队成员索引必须在范围内（1-{Party.Count}）。");
-
-            return Party[partyIndex - 1];
         }
     }
 }

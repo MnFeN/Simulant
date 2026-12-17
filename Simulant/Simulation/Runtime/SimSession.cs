@@ -2,7 +2,7 @@ using Simulant.ACT;
 using Simulant.Core;
 using Simulant.Core.Entity;
 using Simulant.Core.Environment;
-using Simulant.Simulation.Mechanics;
+using Simulant.Simulation.Checks;
 using Simulant.Simulation.Timeline;
 using System;
 using System.Collections.Generic;
@@ -131,12 +131,11 @@ namespace Simulant.Simulation.Runtime
                         GameMarkers.PlaceWaymarks(waymarks);
                     }
 
-                    _scheduler.Schedule(0, _run.Start, "初始化模拟");
                     _directorId = _host.ZoneService?.ContentDirectorId ?? 0;
                     _host.PlayerActions.BeginSimulation(_entityManager, checked((byte)_preset.Level));
                     _host.PlayerActions.ResetCooldowns();
                     _roundStarted = true;
-                    _scheduler.Start();
+                    _scheduler.Start(_run.Start);
                 }
                 catch
                 {

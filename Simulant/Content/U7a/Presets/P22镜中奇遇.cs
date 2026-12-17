@@ -1,9 +1,10 @@
-using Simulant.Content.U7a.Abilities;
+using Simulant.Content.U7a.ActionDefs;
+using Simulant.Content.U7a.Mechanics;
 using Simulant.Core.Environment;
 using Simulant.Core;
 using Simulant.Game;
 using Simulant.Simulation.Geometry;
-using Simulant.Simulation.Mechanics;
+using Simulant.Simulation.Checks;
 using Simulant.Simulation.Options;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
@@ -31,8 +32,8 @@ namespace Simulant.Content.U7a.Presets
         private static readonly int[] FarGroup = { 2, 3, 6, 7 };
 
         public override PhaseData Phase => Scene.P2;
-        protected override void PrepareBosses(Action<SimActor> ready)
-            => Scene.PrepareIceMaiden(Center, (float)_layout.OpeningDir8.Dir8ToRad(), lightForm: true, ready: ready);
+        protected override SimActor PrepareBosses()
+            => Scene.PrepareIceMaiden(Center, (float)_layout.OpeningDir8.Dir8ToRad(), lightForm: true);
 
         public override string Name => "P2-2 镜中奇遇";
         public override string Author => "阿洛";
@@ -43,21 +44,19 @@ namespace Simulant.Content.U7a.Presets
         {
             Role8Option(),
             U7aExerciseOptions.Direction(nameof(BlueDirection), "白镜方位"),
-            new ComboBoxOption<RedMirrorAssignment>(nameof(RedAssignment), "镜子对称时，第二次红镜子分配方式",
-                RedMirrorAssignment.RangedLeft, new Map<RedMirrorAssignment>
-                {
-                    [RedMirrorAssignment.RangedLeft] = "[国] 面朝红镜子远左近右",
-                    [RedMirrorAssignment.RangedRight] = "面朝红镜子远右近左",
-                    [RedMirrorAssignment.Clockwise] = "原地顺时针找红镜子",
-                    [RedMirrorAssignment.Counterclockwise] = "原地逆时针找红镜子"
-                }, "不对称时，两组各去离首轮站位近的红镜。")
+            Choice(nameof(RedAssignment), "镜子对称时，第二次红镜子分配方式", RedMirrorAssignment.RangedLeft,
+                "不对称时，两组各去离首轮站位近的红镜。",
+                (RedMirrorAssignment.RangedLeft, "[国] 面朝红镜子远左近右"),
+                (RedMirrorAssignment.RangedRight, "面朝红镜子远右近左"),
+                (RedMirrorAssignment.Clockwise, "原地顺时针找红镜子"),
+                (RedMirrorAssignment.Counterclockwise, "原地逆时针找红镜子"))
         };
 
-        [SimOption] public ExerciseDirection BlueDirection { get; set; }
-        [SimOption] public RedMirrorAssignment RedAssignment { get; set; }
+        public ExerciseDirection BlueDirection { get; set; }
+        public RedMirrorAssignment RedAssignment { get; set; }
         protected override double OpeningLeadIn => 0.82;
 
-        public P22镜中奇遇() : base(8, 9707)
+        public P22镜中奇遇() : base(8)
         {
         }
 
@@ -70,7 +69,7 @@ namespace Simulant.Content.U7a.Presets
         {
             HoldOpeningTank();
             ScheduleAtOrNow(-0.82, () => Scene.SetTankTarget(Scene.Shiva), "冰巫女仇恨及初始形态");
-            ScheduleAtOrNow(-0.789, () => AttackTopEnmity(ActionId.AA_P2), "冰巫女普攻");
+            ScheduleAtOrNow(-0.789, () => AttackTopEnmity(Actions.AutoAttack_P2), "冰巫女普攻");
         }
 
         private const double MirrorsAppear = 5.082;
@@ -79,28 +78,18 @@ namespace Simulant.Content.U7a.Presets
         private const double RedArrive = 26.7;
         private const double RedHold = 27.9;
         private const double RedBaitMoveBy = 25.1;
-        private readonly SimActor[] _mirrors = new SimActor[3];
+        private SimActor[] _mirrors;
         private bool _redMeleeBaitsStarted;
 
         private MirrorLayout _layout;
 
         private static uint MapEffectSlot(int dir8) => (uint)(Mod(-dir8, 8) + 1);
 
-        protected override void PrepareAdditionalActors(Action ready)
+        protected override void PrepareAdditionalActors()
         {
             var directions = new[] { _layout.White, _layout.NearRed, _layout.FarRed };
-            var actorReady = SimScene.WhenAllActorsReady(directions.Length, ready);
-            for (var i = 0; i < directions.Length; i++)
-            {
-                var index = i;
-                var dir8 = directions[i];
-                var position = MirrorLayout.MirrorPosition(dir8);
-                Scene.SpawnMechanicActor(17825, 9317, 476, 0xA5743C, position, (float)(dir8 + 4).Dir8ToRad(), actor =>
-                {
-                    _mirrors[index] = actor;
-                    actorReady();
-                });
-            }
+            _mirrors = Scene.EntityManager.PrepareNpcs(directions.Select(dir8 => Scene.MechanicSpec(
+                17825, 9317, 476, 0xA5743C, MirrorLayout.MirrorPosition(dir8), (float)(dir8 + 4).Dir8ToRad())).ToArray());
         }
 
         internal void HoldOpeningTank()
@@ -114,15 +103,14 @@ namespace Simulant.Content.U7a.Presets
         {
             var timeline = new SimTimeline();
             foreach (var time in new[] { 5.234, 8.264, 17.306, 20.303, 23.311, 26.348, 34.386 })
-                timeline.At(time, () => AttackTopEnmity(ActionId.AA_P2), "冰巫女普攻");
-            timeline.At(0, () => CastFrom(Scene.Shiva, ActionId.镜中奇遇, 2.7f), "镜中奇遇读条");
-            timeline.At(2.991, () => Scene.Shiva.ExecuteActionEffect(ActionId.镜中奇遇, Scene.Shiva, null, null, 1, 2.1f), "镜中奇遇结算");
+                timeline.At(time, () => AttackTopEnmity(Actions.AutoAttack_P2), "冰巫女普攻");
+            timeline.At(0, () => Scene.Shiva.Cast(Actions.镜中奇遇), "镜中奇遇读条");
             timeline.At(MirrorsAppear, ShowMirrors, "一白两红镜面出现");
             timeline.At(FirstPullStart, StartFirstPull, "镜面出现 2.5 秒后 MT 开始拉怪");
             timeline.At(FirstCast, () =>
             {
                 Scene.Shiva.FollowTopEnmity = EnmityFollowMode.Disabled;
-                CastFrom(Scene.Shiva, ActionId.镰形回旋踢, 5.7f);
+                Scene.Shiva.BeginCast(Actions.镰形回旋踢);
                 var boss = Scene.Shiva.Pos;
                 foreach (var slot in NearGroup)
                     Move(slot, _layout.BossBait(slot, boss), 15.8, 18.02, urgent: true);
@@ -132,18 +120,18 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(12.124, () => Scene.Shiva.ActorControl(ActorControlCategory.SetModelAttributes, 249), "镰踢模型属性");
             timeline.At(17.107, () =>
             {
-                ShivaActions.Kick(this, Scene.Shiva, ActionId.镰形回旋踢, ShivaActions.KickDonut);
+                Scene.Run(AvoidFrom("镰踢月环", Actions.镰形回旋踢, Scene.Shiva));
                 Scene.PlayMapEffect(MapEffectSlot(_layout.NearRed), 0x800, 1);
                 Scene.PlayMapEffect(MapEffectSlot(_layout.FarRed), 0x800, 1);
             }, "首领月环及红镜蓄力");
             timeline.At(17.237, () =>
             {
-                ShivaActions.Kick(this, _mirrors[0], ActionId.连锁反射镰形回旋踢_白镜, ShivaActions.KickDonut);
-                CastFrom(_mirrors[1], ActionId.连锁反射镰形回旋踢_红镜, 9.7f);
-                CastFrom(_mirrors[2], ActionId.连锁反射镰形回旋踢_红镜, 9.7f);
+                Scene.Run(AvoidFrom("镰踢月环", Actions.连锁反射镰形回旋踢_白镜, _mirrors[0]));
+                _mirrors[1].BeginCast(Actions.连锁反射镰形回旋踢_红镜);
+                _mirrors[2].BeginCast(Actions.连锁反射镰形回旋踢_红镜);
             }, "白镜月环与红镜读条");
-            timeline.At(17.807, () => Scene.Run(光之海啸.Cones(this, PartySnapshot.Capture(Scene.Party), _mirrors[0].Pos, 4, FarGroup)), "白镜四道扇形");
-            timeline.At(17.944, () => Scene.Run(光之海啸.Cones(this, PartySnapshot.Capture(Scene.Party), Scene.Shiva.Pos, 0, NearGroup)), "首领四道扇形");
+            timeline.At(17.807, () => 光之海啸.Resolve(this, (_mirrors[0].Pos, FarGroup)), "白镜四道扇形");
+            timeline.At(17.944, () => 光之海啸.Resolve(this, (Scene.Shiva.Pos, NearGroup)), "首领四道扇形");
             timeline.At(18.476, () => Scene.Shiva.ActorControl(ActorControlCategory.SetModelAttributes, 252), "恢复首领模型属性");
             timeline.At(19.180, () =>
             {
@@ -152,12 +140,10 @@ namespace Simulant.Content.U7a.Presets
             }, "白镜退场");
             timeline.At(19.21, MoveToRedMirrors, "远程转镜，MT 第二次拉怪");
             timeline.At(RedBaitMoveBy, MoveOtherMeleeToRedBaits, "近战组最迟开始红镜分散");
-            timeline.At(27.148, ResolveRedDonuts, "两面红镜月环同时结算");
-            timeline.At(27.825, () =>
-            {
-                var snapshot = PartySnapshot.Capture(Scene.Party);
-                Scene.Run(光之海啸.Cones(this, snapshot, _mirrors[1].Pos, 4, NearGroup).Concat(光之海啸.Cones(this, snapshot, _mirrors[2].Pos, 0, FarGroup)));
-            }, "两面红镜的八道扇形");
+            timeline.At(27.148, () => Scene.Run(_mirrors.Skip(1).Select(actor =>
+                AvoidFrom("红镜月环", Actions.连锁反射镰形回旋踢_红镜, actor))), "两面红镜月环同时结算");
+            timeline.At(27.825, () => 光之海啸.Resolve(this,
+                (_mirrors[1].Pos, NearGroup), (_mirrors[2].Pos, FarGroup)), "两面红镜的八道扇形");
             timeline.At(RedHold, () => Scene.Shiva.FollowTopEnmity = EnmityFollowMode.Disabled, "红镜站位结束，首领停止追仇");
             timeline.At(29.224, () =>
             {
@@ -166,7 +152,10 @@ namespace Simulant.Content.U7a.Presets
                 _mirrors[1].SetEnemyListVisibility(false);
                 _mirrors[2].SetEnemyListVisibility(false);
             }, "红镜退场");
-            强放逐.Add(timeline, this, _layout.Spread, castAt: 28.259, effectAt: 33.265, circlesAt: 33.330, move: MoveForBanish);
+            const double banishCast = 28.259;
+            const double banishHit = banishCast + 强放逐.HitAt;
+            timeline.At(banishCast, 强放逐.Build(this, _layout.Spread, 强放逐.Partners));
+            timeline.At(banishCast, () => MoveForBanish(banishHit - 0.3, banishHit + 0.2), "移动到放逐站位");
             timeline.At(35.2, () =>
             {
                 Scene.Shiva.FollowTopEnmity = EnmityFollowMode.Disabled;
@@ -235,12 +224,14 @@ namespace Simulant.Content.U7a.Presets
             }
 
             var sampledTurnPoint = turnPoint.Sample(Random);
-            tank.MoveNetworkTo(sampledTurnPoint, speedParam: 60, onArrived: () =>
+            tank.MoveNetworkTo(sampledTurnPoint, speedParam: 60, onArrived: Turn);
+
+            void Turn()
             {
                 if (Now >= hold)
                     return;
 
-                onTurn?.Invoke();
+                onTurn();
                 var standingPosition = destination();
 
                 // 折返点就是最终站位时保持已到达的落点，避免再次抽点。
@@ -248,7 +239,7 @@ namespace Simulant.Content.U7a.Presets
                     standingPosition = sampledTurnPoint;
 
                 Move(0, standingPosition, arrive, hold, urgent: true);
-            });
+            }
 
             bool CheckPlayerArrival()
             {
@@ -256,7 +247,7 @@ namespace Simulant.Content.U7a.Presets
                     return false;
                 if (!turnPoint.Contains(tank.Pos))
                     return true;
-                onTurn?.Invoke();
+                onTurn();
                 return false;
             }
         }
@@ -264,12 +255,6 @@ namespace Simulant.Content.U7a.Presets
         private void MoveForBanish(double arrive, double hold)
             => MoveAll(_layout.BanishPositions(强放逐.Partners, Scene.Shiva.Pos, Scene.Shiva.Entity.HitboxRadius),
                 arrive, hold, urgent: true);
-
-        private void ResolveRedDonuts()
-        {
-            Scene.Run(_mirrors.Skip(1).Select(actor => HitArea("红镜月环", ShivaActions.KickDonut, actor.Pos, actor.Heading, result =>
-                actor.ExecuteActionEffect(ActionId.连锁反射镰形回旋踢_红镜, actor, result.Heading, result.HitActors, 8, 2.1f), Array.Empty<int>())));
-        }
     }
 
     /// <summary>镜中奇遇的镜面布局，同时提供光之失控开场沿用的上一轮站位。</summary>

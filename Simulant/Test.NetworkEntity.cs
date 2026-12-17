@@ -75,7 +75,7 @@ namespace Simulant
                 CheckEntityTest(run, actor.Entity.IsTargetable, "移动结束后仍可选中");
                 CheckEntityTest(run, AngleBetween(actor.Heading, moveHeading) < 0.02, "ActorMove 的朝向生效");
                 LogEntityTest(run, FormattableString.Invariant($"ActorMove 在 {run.Scheduler.ElapsedSeconds - moveStartedAt:0.000} 秒后到达；接下来读条，预兆延迟 0.5 秒。"));
-                actor.Cast(EntityTestActionId, omenDelay: 0.5f);
+                actor.CastUntargeted(new ActionDef(EntityTestActionId), omenDelay: 0.5f);
                 CheckEntityTest(run, actor.Entity.CastingActionId == EntityTestActionId, "原生 ActorCast 写入读条状态");
 
                 run.Scheduler.ScheduleAfter(castTime + 0.5, () =>

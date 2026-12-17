@@ -1,10 +1,11 @@
+using Simulant.Content.U7b.ActionDefs;
 using Simulant.Core;
 using Simulant.Core.Environment;
 using Simulant.Game;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation;
-using Simulant.Simulation.Mechanics;
+using Simulant.Simulation.Checks;
 using Simulant.Simulation.Timeline;
 using System;
 using System.Collections.Generic;
@@ -29,13 +30,9 @@ namespace Simulant.Content.U7b.Presets
         }
 
         protected override SimTimeline BuildExercise()
-        {
-            var timeline = BuildRound(this, 0, completePhase: false);
-            Finish(timeline, 43);
-            return timeline;
-        }
+            => Finish(Build(this), 43);
 
-        internal static SimTimeline BuildRound(U7bPreset preset, double offset, bool completePhase)
+        internal static SimTimeline Build(U7bPreset preset, bool completePhase = false)
         {
             var scene = preset.Scene;
             var timeline = new SimTimeline();
@@ -55,26 +52,26 @@ namespace Simulant.Content.U7b.Presets
             };
             var stackTargets = AllSlots.OrderBy(_ => preset.Random.Next()).Take(4).ToArray();
             var holes = new List<Vector2>();
-            var holeArea = ActionArea.FromAction(ActionId.遗弃末地);
-            var orangeArea = ActionArea.FromAction(ActionId.遗弃末世_橙圈);
+            var holeArea = Actions.遗弃末地.Area;
             // 紫色读条预兆半径是 8 米。读条结束后，持续的黑洞根据场地陷落边缘判定。
             var persistentHole = ActionArea.Circle(5);
             const double holeCheckStart = 15.75;
             const double holeCheckInterval = 0.15;
             var holeChecks = completePhase ? 317 : 180;
             // 队员留在当前集合区，直到下一轮更新站位或黑洞判定结束。
-            var holdUntil = offset + holeCheckStart + holeChecks * holeCheckInterval;
+            var holdUntil = holeCheckStart + holeChecks * holeCheckInterval;
 
             timeline.At(0, () =>
             {
-                scene.CastKefka(ActionId.遗弃末世_读条, 9.7f);
+                scene.Kefka.BeginCast(Actions.遗弃末世_读条);
                 scene.PlaceHelper(3, Center, scene.Kefka.Heading);
-                preset.MoveParty(Center + new Vector2(0, -12), offset + 9.55, offset + 10.05);
+                preset.MoveParty(Center + new Vector2(0, -12), 9.55, 10.05);
             }, "遗弃末世读条与集合");
-            timeline.At(9.99, () => scene.PlayKefkaEffect(ActionId.遗弃末世_读条, scene.Party), "遗弃末世首次全屏");
+            timeline.At(9.99, () => scene.Kefka.Execute(Actions.遗弃末世_读条), "遗弃末世首次全屏");
             for (var i = 0; i < ground.Length; i++)
             {
                 var round = i;
+                var name = $"遗弃末世第 {round + 1} 轮";
                 var pattern = ground[i];
                 var first = Center + pattern.First;
                 var second = Center + pattern.Second;
@@ -86,25 +83,16 @@ namespace Simulant.Content.U7b.Presets
                 timeline.At(appear - 0.06, () =>
                 {
                     scene.Party[target].ActorControl(ActorControlCategory.TargetIcon, 0xA1, scene.Party[target].Id);
-                    preset.MoveParty(safe, offset + hit - 0.2, holdUntil, 0.35f, urgent: true);
-                }, $"遗弃末世第 {round + 1} 轮分摊点名");
+                    preset.MoveParty(safe, hit - 0.2, holdUntil, 0.35f, urgent: true);
+                }, name + "分摊点名");
                 timeline.At(appear, () =>
                 {
-                    scene.CastAt(0, ActionId.遗弃末地, first, 0, 4.7f);
-                    scene.CastAt(1, ActionId.遗弃末地, second, 0, 4.7f);
-                    scene.CastAt(2, ActionId.遗弃末世_橙圈, orange, 0, 4.7f);
-                }, $"遗弃末世第 {round + 1} 轮地面预兆");
+                    scene.CastAt(0, Actions.遗弃末地, first, 0);
+                    scene.CastAt(1, Actions.遗弃末地, second, 0);
+                    scene.CastAt(2, Actions.遗弃末世_橙圈, orange, 0);
+                }, name + "地面预兆");
                 timeline.At(appear + 1.92, () => scene.PlayMapEffect((uint)(0x1D + round), 0x20, 0x10), "瓦砾之塔变色");
-                timeline.At(hit + 0.01, () =>
-                {
-                    scene.Resolve(new[]
-                    {
-                        preset.Ground($"遗弃末世第 {round + 1} 轮／遗弃末地（紫圈）", ActionId.遗弃末地, 0, first, area: holeArea),
-                        preset.Ground($"遗弃末世第 {round + 1} 轮／遗弃末地（紫圈）", ActionId.遗弃末地, 1, second, area: holeArea),
-                        preset.Ground($"遗弃末世第 {round + 1} 轮／橙圈", ActionId.遗弃末世_橙圈, 2, orange, area: orangeArea),
-                        preset.Targeted(PartySnapshot.Capture(scene.Party), $"遗弃末世第 {round + 1} 轮／遗弃末狱（分摊）", ActionId.遗弃末狱, 3, target, AllSlots)
-                    });
-                }, $"遗弃末世第 {round + 1} 轮地面与分摊结算");
+                timeline.At(hit + 0.01, ResolveGround, name + "地面与分摊结算");
                 timeline.At(hit + 0.60, () =>
                 {
                     scene.PlayMapEffect(pattern.FirstSlot, 0x20, 0x10);
@@ -113,18 +101,21 @@ namespace Simulant.Content.U7b.Presets
                     holes.Add(second);
                 }, "紫圈变为黑洞");
                 if (round < 3)
-                    timeline.At(hit + 3.1, () => scene.PlayKefkaEffect(ActionId.遗弃末世_追加全屏, scene.Party), "遗弃末世追加全屏");
+                    timeline.At(hit + 3.1, () => scene.Kefka.Execute(Actions.遗弃末世_追加全屏), "遗弃末世追加全屏");
+
+                void ResolveGround()
+                {
+                    scene.Run(new[]
+                    {
+                        preset.Avoid(name + "／遗弃末地（紫圈）", Actions.遗弃末地, first, caster: scene.Helpers[0]),
+                        preset.Avoid(name + "／遗弃末地（紫圈）", Actions.遗弃末地, second, caster: scene.Helpers[1]),
+                        preset.Avoid(name + "／橙圈", Actions.遗弃末世_橙圈, orange, caster: scene.Helpers[2]),
+                        preset.Targeted(name + "／遗弃末狱（分摊）",
+                            Actions.遗弃末狱, target, AllSlots, caster: scene.Helpers[3])
+                    });
+                }
             }
-            timeline.Repeat(holeCheckStart, holeCheckInterval, holeChecks, _ =>
-            {
-                var snapshot = PartySnapshot.Capture(scene.Party);
-                var fallen = snapshot.Members.Where(member => holes.Any(hole =>
-                    (hole == Center ? holeArea : persistentHole).Contains(member.Position, hole, 0))).Select(member => member.Slot).ToArray();
-                if (fallen.Length == 0)
-                    return;
-                preset.Report(MechanicError.Rule("遗弃末世／黑洞", fallen, "角色进入已形成的黑洞。").WithAttribution(fallen));
-                throw new SimMechanicFailedException("遗弃末世／黑洞", null, true);
-            }, "检查持续黑洞");
+            timeline.Repeat(holeCheckStart, holeCheckInterval, holeChecks, CheckHoles, "检查持续黑洞");
             if (completePhase)
             {
                 timeline.At(45.47, () =>
@@ -135,6 +126,15 @@ namespace Simulant.Content.U7b.Presets
                 }, "软狂暴瓦砾之塔切换至最终演出");
             }
             return timeline;
+
+            void CheckHoles(int _)
+            {
+                var snapshot = scene.Snapshot();
+                var fallen = snapshot.Members.Where(member => holes.Any(hole =>
+                    (hole == Center ? holeArea : persistentHole).Contains(member.Position, hole, 0))).Select(member => member.Slot).ToArray();
+                if (fallen.Length > 0)
+                    preset.Fail(MechanicError.Rule("遗弃末世／黑洞", fallen, "角色进入已形成的黑洞。").WithAttribution(fallen));
+            }
         }
     }
 }

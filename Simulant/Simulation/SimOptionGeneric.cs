@@ -35,30 +35,15 @@ namespace Simulant.Simulation
         internal override void RestoreValue(string value)
             => SetValue((T)TypeDescriptor.GetConverter(typeof(T)).ConvertFromInvariantString(value));
 
-        internal override void ApplyTo(object target, Random random = null)
+        internal override void ApplyValue(object target, PropertyInfo property, Random random)
         {
-            if (target == null)
-                throw new ArgumentNullException(nameof(target));
-
-            if (string.IsNullOrEmpty(PropertyName))
-                return;
-
-            var property = target.GetType().GetProperty(PropertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-                ?? throw new InvalidOperationException($"Property '{PropertyName}' was not found on {target.GetType().FullName}.");
-
             if (!property.CanWrite)
-                throw new InvalidOperationException($"Property '{PropertyName}' on {target.GetType().FullName} is not writable.");
-
+                throw new InvalidOperationException($"选项属性 {PropertyName} 不可写。");
             if (property.PropertyType != typeof(T))
-                throw new InvalidOperationException($"Option type mismatch: Option type = SimOption<{typeof(T).Name}>, {PropertyName} type = {property.PropertyType.Name}.");
+                throw new InvalidOperationException($"选项 {PropertyName} 的类型 {typeof(T).Name} 与属性类型 {property.PropertyType.Name} 不符。");
 
             var value = GetValue();
-
-            if (typeof(T).IsEnum)
-                value = value.ResolveRandom(random);
-
-            property.SetValue(target, value, null);
+            property.SetValue(target, typeof(T).IsEnum ? value.ResolveRandom(random) : value);
         }
     }
-
 }

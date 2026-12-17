@@ -1,4 +1,5 @@
-﻿using Simulant.Core;
+﻿using Simulant.Simulation.Runtime;
+using Simulant.Core;
 using Simulant.Core.Entity;
 using Simulant.Core.Environment;
 using Simulant.Game;
@@ -194,7 +195,7 @@ namespace Simulant
                 Pos = me.Pos3D,
                 Heading = me.Heading,
                 Targetable = false
-            }, bnpc => bnpc.Execute(actionId));
+            }, bnpc => bnpc.ExecuteUntargeted(new ActionDef(actionId)));
         }
 
         private void EntityCastTest(uint baseId, uint actionId)
@@ -211,7 +212,7 @@ namespace Simulant
                 Targetable = false
             }, bnpc =>
             {
-                bnpc.Cast(actionId);
+                bnpc.CastUntargeted(new ActionDef(actionId));
                 _host.LogVerbose($"CastInfo @ {bnpc.Entity.Native.CastInfo.Ptr.Hex()}");
                 _host.LogVerbose($"VFunc #81 Ret @ {bnpc.Entity.Native.Ptr.CallVFunc<IntPtr>(81).Hex()}");
             });

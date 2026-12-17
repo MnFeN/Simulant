@@ -3,7 +3,6 @@ using Simulant.Core;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation;
 using System.Numerics;
-using System;
 using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U5a
@@ -86,7 +85,9 @@ namespace Simulant.Content.U5a
         {
         }
 
-        internal void PrepareAlexander(Action<SimActor> ready)
-            => SpawnEnemy(11349, 9042, 80, new Vector3(100, 100, 0), πf, ready);
+        internal const uint HelperNameId = 9220;
+
+        internal SimActor PrepareAlexander()
+            => SpawnEnemy(11349, 9042, 80, new Vector3(100, 100, 0), πf);
     }
 }

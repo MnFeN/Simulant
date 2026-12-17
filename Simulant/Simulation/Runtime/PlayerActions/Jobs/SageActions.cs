@@ -464,7 +464,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             if (!player.IsAlive || player.HP == 0)
                 return;
 
-            var area = ActionArea.FromAction(ActionId.魂灵风息_治疗);
+            var area = ActionArea.FromAction((uint)ActionId.魂灵风息_治疗);
             var center = player.Pos;
             var party = CreateHits(GetPartyInRange(player, area, center));
             foreach (var hit in party)

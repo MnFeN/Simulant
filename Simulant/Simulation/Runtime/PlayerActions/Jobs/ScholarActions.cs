@@ -258,7 +258,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.埋伏之毒:
                     if (!TryGetEnemy(player, request, out target) || !RequireStatus(player, request, StatusId.埋伏之毒预备))
                         return false;
-                    var area = ActionArea.FromAction(action);
+                    var area = ActionArea.FromAction((uint)action);
                     var poisonOrigin = target.Pos;
                     hits = CreateHits(GetAreaEnemies(area, poisonOrigin), poisonOrigin);
                     main.AddHits(hits);
@@ -620,7 +620,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         private void Resolve仙女技能(Character player, SimActor pet, ActionId real, bool seraph)
         {
-            var area = ActionArea.FromAction(real);
+            var area = ActionArea.FromAction((uint)real);
             var packet = ActionEffects.FromPet(pet, real, player);
             packet.AnimationTarget = pet.Entity;
             foreach (var (target, _) in CreateHits(GetPartyInRange(player, area, pet.Pos, pet.Heading)))
@@ -678,7 +678,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             var actionId = (uint)ActionId.异想的融光;
             var delay = GetActionStatusDelay(actionId, (ushort)StatusId.异想的融光) ?? default(StatusDelayInfo);
             var timing = Entities.ResolveStatusTiming(actionId, delay, pet.Entity.Native.ModelContainer.ModelCharaId);
-            _pending契约 = Entities.Scheduler.ScheduleAfter(timing.InitDelay, () =>
+            _pending契约 = Entities.Scheduler.ScheduleAfter(timing.InitDelay, Apply融光, "施加异想的融光");
+
+            void Apply融光()
             {
                 _pending契约 = null;
                 if (!pet.IsActive || !memberActor.IsActive || target.HP == 0)
@@ -690,7 +692,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 // 融光在目标和小仙女身上同时生效，共用目标状态的延迟。
                 ApplyStatus(pet.Entity, StatusId.异想的融光_宠物, 0, param: 300, source: player);
                 ApplyStatus(target, StatusId.异想的融光, 0, source: player);
-            }, "施加异想的融光");
+            }
         }
 
         private void End异想的融光(Character player)

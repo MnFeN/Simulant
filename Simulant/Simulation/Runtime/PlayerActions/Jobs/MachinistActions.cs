@@ -432,7 +432,10 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             gauge.TimerActive.Set((byte)(gauge.TimerActive.Get() | SummonTimer));
             _超档 = false;
             var petId = queen ? (byte)18 : (byte)8;
-            SpawnActionPet(player, queen ? 10490u : 3256u, queen ? 8230u : 3666u, petId, pet =>
+            SpawnActionPet(player, queen ? 10490u : 3256u, queen ? 8230u : 3666u, petId, StartPetAttacks);
+            return true;
+
+            void StartPetAttacks(SimActor pet)
             {
                 _人偶 = pet;
                 Entities.RegisterPlayerPet(player, pet, petId);
@@ -447,7 +450,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 for (var time = firstAttack; time < duration; time += interval)
                 {
                     var initial = time == firstAttack;
-                    Entities.Scheduler.ScheduleAfter(time, () =>
+                    Entities.Scheduler.ScheduleAfter(time, ResolveAttack, "机工士召唤物攻击");
+
+                    void ResolveAttack()
                     {
                         if (!ReferenceEquals(_人偶, pet))
                             return;
@@ -458,11 +463,10 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         if (queen && initial && Distance(pet.Pos, enemy.Pos) > 5)
                             attack = ActionId.滚轮冲;
                         ResolvePetAttack(pet, enemy, attack, WeaponAttackType);
-                    }, "机工士召唤物攻击");
+                    }
                 }
                 Entities.Scheduler.ScheduleAfter(duration, () => FinishPet(player, pet, queen), "机工士召唤物终结");
-            });
-            return true;
+            }
         }
 
         private void FinishPet(Character player, SimActor pet, bool queen)
