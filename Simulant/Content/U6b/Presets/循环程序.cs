@@ -203,6 +203,7 @@ namespace Simulant.Content.U6b.Presets
             foreach (var tower in _towerObjects)
             {
                 var lit = snapshot.AnyInArea(Actions.清除记忆污染.Area, TowerSpots[tower.Key]);
+                var lit = snapshot.InArea(Actions.清除记忆污染.Area, TowerSpots[tower.Key]).Any(HasLooper);
                 if (lit ? _litTowers.Add(tower.Key) : _litTowers.Remove(tower.Key))
                     tower.Value[0].SetSharedTimelineState((ushort)(lit ? 0x10 : 0x8));
             }
@@ -266,7 +267,7 @@ namespace Simulant.Content.U6b.Presets
                 Scene.RemoveEObj(obj);
             _towerObjects.Remove(tower);
 
-            Scene.Run(snapshot, new AreaCheck(name, Actions.清除记忆污染, TowerSpots[tower])
+            Scene.Run(new PartySnapshot(snapshot.Members.Where(HasLooper)), new AreaCheck(name, Actions.清除记忆污染, TowerSpots[tower])
             {
                 FailureSeverity = MechanicFailureSeverity.Warning,
                 Rule = members => AreaCheck.CheckPartyAssignment(members, expected),
@@ -329,6 +330,9 @@ namespace Simulant.Content.U6b.Presets
         private static int LineNumber(int round) => (round + 2) % 4;
         private int Rank(int slot) => Array.IndexOf(_pairs[_number[slot]], slot);
         private Vector2 Position(int slot) => Scene.Party[slot].Pos;
+
+        /// <summary>塔只认身上还有循环程序的人，踩过塔的人站进去不会点亮，不算踩塔，也不会挨打。</summary>
+        private static bool HasLooper(PartyMemberSnapshot member) => member.Actor.HasStatus(Statuses.循环程序);
 
         /// <summary>本轮的标准站位。闲人有两处可站，取离 from 较近的一处。</summary>
         private Vector2 Spot(int slot, int round, Vector2 from)
