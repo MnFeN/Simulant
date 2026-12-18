@@ -10,6 +10,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using static Simulant.Content.U6b.Scene;
 using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U6b.Presets
@@ -194,7 +195,7 @@ namespace Simulant.Content.U6b.Presets
         }
 
         private int[] FindOffenders(Vector2[] actualPositions, double time, Func<Vector2[], bool> valid)
-            => FindOffenders(actualPositions, PositionsAt(ArrowMode, Occurrence, time), valid);
+            => Scene.FindOffenders(actualPositions, PositionsAt(ArrowMode, Occurrence, time), valid);
 
         private static Vector2[] Positions(PartySnapshot snapshot)
             => Enumerable.Range(0, 8).Select(slot => snapshot.Get(slot).Position).ToArray();
@@ -334,9 +335,6 @@ namespace Simulant.Content.U6b.Presets
             };
         }
 
-        internal static int[] Hits(Vector2[] positions, ActionArea area, Vector2 center, float heading = 0)
-            => Enumerable.Range(0, 8).Where(slot => area.Contains(positions[slot], center, heading)).ToArray();
-
         internal static float TargetHeading(Vector2[] positions, int target)
             => (float)Center.HeadingTo(positions[target]);
 
@@ -367,28 +365,6 @@ namespace Simulant.Content.U6b.Presets
         {
             var heading = TargetHeading(positions, target);
             return Hits(positions, area, Center, heading).Length == 8 && ChargeFront(positions, heading).All(slot => slot < 2);
-        }
-
-        /// <summary>逐人代入实际位置，只有其位置单独破坏技能安全条件时才画叉；多人共同偏移不强行归责。</summary>
-        internal static int[] FindOffenders(Vector2[] actual, Vector2[] reference, Func<Vector2[], bool> valid)
-        {
-            if (!valid(reference))
-                return Array.Empty<int>();
-
-            var offenders = new List<int>();
-            var trial = (Vector2[])reference.Clone();
-
-            for (var slot = 0; slot < 8; slot++)
-            {
-                trial[slot] = actual[slot];
-
-                if (!valid(trial))
-                    offenders.Add(slot);
-
-                trial[slot] = reference[slot];
-            }
-
-            return offenders.ToArray();
         }
 
         private static int Quadrant(ArrowOccurrence occurrence, int slot)
