@@ -202,7 +202,6 @@ namespace Simulant.Content.U6b.Presets
             var snapshot = Scene.Snapshot();
             foreach (var tower in _towerObjects)
             {
-                var lit = snapshot.AnyInArea(Actions.清除记忆污染.Area, TowerSpots[tower.Key]);
                 var lit = snapshot.InArea(Actions.清除记忆污染.Area, TowerSpots[tower.Key]).Any(HasLooper);
                 if (lit ? _litTowers.Add(tower.Key) : _litTowers.Remove(tower.Key))
                     tower.Value[0].SetSharedTimelineState((ushort)(lit ? 0x10 : 0x8));
