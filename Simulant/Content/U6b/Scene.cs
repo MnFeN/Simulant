@@ -65,6 +65,9 @@ namespace Simulant.Content.U6b
         internal void StartOmegaCombat()
             => Omega.SetPartyEnmity(100, 90, 30, 30, 50, 50, 50, 50);
 
+        internal void PrepareP1Omega()
+            => Omega = SpawnEnemy(15708, 7695, 90, new Vector3(100, 100, 0), πf);
+
         internal void PrepareOmega()
             => Omega = SpawnEnemy(15725, 12256, 90, new Vector3(100, 100, 0), πf);
     }
