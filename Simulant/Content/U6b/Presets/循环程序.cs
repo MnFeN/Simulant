@@ -330,7 +330,7 @@ namespace Simulant.Content.U6b.Presets
         private int Rank(int slot) => Array.IndexOf(_pairs[_number[slot]], slot);
         private Vector2 Position(int slot) => Scene.Party[slot].Pos;
 
-        /// <summary>塔只认身上还有循环程序的人，踩过塔的人站进去不会点亮，不算踩塔，也不会挨打。</summary>
+        /// <summary>塔只认身上还有循环程序的人。</summary>
         private static bool HasLooper(PartyMemberSnapshot member) => member.Actor.HasStatus(Statuses.循环程序);
 
         /// <summary>本轮的标准站位。闲人有两处可站，取离 from 较近的一处。</summary>
@@ -402,7 +402,6 @@ namespace Simulant.Content.U6b.Presets
             inner = Math.Min(inner, Distance(from, Center) - 0.1f);
             var goals = ends.Any(end => NearTether(to, end)) ? Beside(to, Distance(to, Center)) : new[] { to };
 
-            // 绕行点取各线端外侧两点（不出场地）和场中外圈每 30° 一点。
             var detours = ends.SelectMany(end => Beside(end, Math.Min(19, Distance(end, Center) + Clearance + 1)))
                 .Concat(Enumerable.Range(0, 12).Select(i => Center + Polar(inner + Clearance, i * 30.Deg())));
             var left = goals.Select(point => (Point: point, Cost: 0d))
