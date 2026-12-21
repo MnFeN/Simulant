@@ -616,7 +616,10 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
         internal static void ApplyStatus<TStatusEnum>(Character target, TStatusEnum status, float seconds,
             ushort param = 0, Character source = null) where TStatusEnum : struct, Enum
-            => Entities.Attach(target).SetStatus(status, seconds, param, source == null ? null : Entities.Attach(source));
+        {
+            var actor = Entities.Attach(target);
+            actor.SetStatus(status, seconds, param, source == null ? actor : Entities.Attach(source));
+        }
 
         /// <summary>直接施加可被伤害击破的护盾状态，用于护盾破碎后的续盾。</summary>
         internal static void ApplyShield<TStatusEnum>(Character target, TStatusEnum status, float seconds,
@@ -625,7 +628,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
         internal static bool TryGetStatus<TStatusEnum>(Character target, TStatusEnum status,
             out (ushort Param, float RemainingTime) snapshot, Character source = null) where TStatusEnum : struct, Enum
-            => target.TryGetStatus(Convert.ToUInt16(status), out snapshot, source);
+            => target.TryGetStatus(Convert.ToUInt16(status), out snapshot, (source ?? target).Id);
 
         internal static bool HasStatus<TStatusEnum>(Character player, TStatusEnum status)
             where TStatusEnum : struct, Enum

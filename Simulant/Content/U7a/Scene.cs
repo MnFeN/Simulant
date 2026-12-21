@@ -170,7 +170,7 @@ namespace Simulant.Content.U7a
             }
             Shiva = EntityManager.PrepareNpc(spec);
             if (lightForm)
-                Shiva.SetStatus(Statuses.武器状态, LightShivaTransformation);
+                Shiva.SetStatus(Statuses.武器状态, LightShivaTransformation, Shiva);
             return Shiva;
         }
 

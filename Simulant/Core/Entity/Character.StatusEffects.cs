@@ -10,9 +10,8 @@ namespace Simulant.Core.Entity
     public sealed partial class Character
     {
         /// <summary>在同一帧查找并写入状态。已有同编号、同来源的状态时刷新。</summary>
-        internal void SetStatus(ushort statusId, float seconds, ushort param, Character source = null)
+        internal void SetStatus(ushort statusId, float seconds, ushort param, uint sourceId)
         {
-            var sourceId = (source ?? this).Id;
             var matches = false;
             GameInterop.Connection.RunInFrame(() =>
             {
@@ -38,9 +37,8 @@ namespace Simulant.Core.Entity
         }
 
         /// <summary>从同一份状态表快照读取指定状态的参数和剩余时间。</summary>
-        internal bool TryGetStatus(ushort statusId, out (ushort Param, float RemainingTime) status, Character source = null)
+        internal bool TryGetStatus(ushort statusId, out (ushort Param, float RemainingTime) status, uint sourceId)
         {
-            var sourceId = (source ?? this).Id;
             var table = Native.StatusManager.ReadStatusTable();
             for (var offset = 0; offset < table.Length; offset += StatusManager.StatusSize)
             {

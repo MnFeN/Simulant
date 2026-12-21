@@ -162,9 +162,14 @@ namespace Simulant.Simulation.Runtime
         {
             Record(time =>
             {
-                var name = GameDataService.Instance.GetSheet<StatusRow>().TryGetRow(id, out var status)
-                    ? TextField(status.Name.ExtractText()) : FormattableString.Invariant($"Unknown_{id:X}");
-                Write(adding ? 26 : 30, time, $"{id:X2}|{name}|{duration:F2}|{Actor(source.Id, source)}|{Actor(target.Id, target)}|{param:X2}|{target.MaxHP}|{(source.IsAlive ? source.MaxHP : 0)}");
+                var name = GameDataService.Instance.GetSheet<StatusRow>().GetRowOrDefault(id)?.Name.ExtractText();
+                if (string.IsNullOrEmpty(name))
+                    name = FormattableString.Invariant($"Unknown_{id:X}");
+
+                // 解析插件将常驻状态的添加时长记为 9999 秒，移除时仍为 0 秒。
+                var seconds = adding && duration == 0 ? 9999 : duration;
+                var sourceHp = source == null ? (uint?)null : source.IsAlive ? source.MaxHP : 0;
+                Write(adding ? 26 : 30, time, $"{id:X2}|{TextField(name)}|{seconds:F2}|{Actor(source?.Id ?? NoTarget, source)}|{Actor(target.Id, target)}|{param:X2}|{target.MaxHP}|{sourceHp}");
             });
         }
 

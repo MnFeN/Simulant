@@ -25,7 +25,6 @@ namespace Simulant.Content.U7a.Mechanics
             return new SimTimeline()
                 .At(0, Mark, "沙漏旋转方向与读条")
                 .At(0.13, Cast, "沙漏罪熔毁读条")
-                .At(HitAt - 0.1, Clear, "移除沙漏旋转方向标记")
                 .At(HitAt, LockLasers, "锁定最近玩家并引导激光")
                 .Repeat(HitAt + 2.1, 1.067, 9, Rotate, "旋转激光判定");
 
@@ -42,13 +41,6 @@ namespace Simulant.Content.U7a.Mechanics
             {
                 foreach (var dir8 in directions)
                     hourglasses[dir8].Cast(Actions.罪熔毁_读条);
-            }
-
-            void Clear()
-            {
-                // 2970 是常驻旋转标记，需要主动移除。
-                foreach (var dir8 in directions)
-                    hourglasses[dir8].RemoveStatus(Statuses.沙漏_旋转);
             }
 
             void LockLasers()

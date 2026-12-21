@@ -21,7 +21,10 @@ namespace Simulant.Content.U7a.StatusDefs
 
         internal static readonly StatusDef 延迟咏唱黑暗神圣 = new StatusDef(2454);
 
-        internal static readonly StatusDef 沙漏_旋转 = new StatusDef(2970);
+        internal static readonly StatusDef 沙漏_旋转 = new StatusDef(2970)
+        {
+            Seconds = 4
+        };
 
         internal static readonly StatusDef 回返 = new StatusDef(2452);
 

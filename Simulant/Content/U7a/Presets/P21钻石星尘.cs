@@ -440,8 +440,8 @@ namespace Simulant.Content.U7a.Presets
             shiva.ActorControl(ActorControlCategory.SetModelAttributes, Scene.LightShivaModelAttributes);
             shiva.ActorControl(ActorControlCategory.StanceChange, 44);
             shiva.ActorControl(ActorControlCategory.GainEffect, Statuses.武器状态.Id, Scene.LightShivaTransformation);
-            _reflection.SetStatus(Statuses.武器状态, iceTransformation);
-            shiva.SetStatus(Statuses.武器状态, Scene.LightShivaTransformation);
+            _reflection.SetStatus(Statuses.武器状态, iceTransformation, _reflection);
+            shiva.SetStatus(Statuses.武器状态, Scene.LightShivaTransformation, shiva);
         }
 
         private void FaceAway()

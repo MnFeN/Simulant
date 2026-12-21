@@ -137,8 +137,8 @@ namespace Simulant
             {
                 first.Entity.SetNetworkVitals(2500);
                 second.Entity.SetNetworkVitals(5000);
-                first.SetStatus(PartyTestRegen, 30);
-                second.SetStatus(PartyTestWeakness, 30);
+                first.SetStatus(PartyTestRegen, 30, source: first);
+                second.SetStatus(PartyTestWeakness, 30, source: second);
                 LogEntityTest(run, "第一阶段：测试骑士降至 25% 血并获得“再生”，测试白魔降至 50% 血并获得“衰弱”。请观察小队血条和状态图标。");
                 CheckPartyTestVitals(run, first, second, 2500, 5000, PartyTestRegen, PartyTestWeakness,
                     "首次血量和状态已写入模拟玩家");
@@ -150,7 +150,7 @@ namespace Simulant
                 second.Entity.SetNetworkVitals(2000);
                 first.RemoveStatus(PartyTestRegen);
                 second.RemoveStatus(PartyTestWeakness);
-                second.SetStatus(PartyTestRegen, 30);
+                second.SetStatus(PartyTestRegen, 30, source: second);
                 SetPartyTestBossTarget(boss, second);
                 run.Entities.SetPartyEnmity(boss, 10, 40, 100, 90, 80, 70, 60, 50);
                 LogEntityTest(run, "第二阶段：测试骑士改为 75% 血且移除状态，测试白魔改为 20% 血并换成“再生”；测试白魔的仇恨变为 100，测试骑士变为 40。");

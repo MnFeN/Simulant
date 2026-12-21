@@ -41,7 +41,7 @@ namespace Simulant.Simulation.Runtime
         public uint Id => Entity.Id;
         public IntPtr Address => Entity.Address;
 
-        /// <summary>按定义的延迟和持续时间施加状态。延迟期间保留本次目标和来源。</summary>
+        /// <summary>按定义的延迟和持续时间施加状态。省略来源表示无来源，自身施加时显式传入自身。</summary>
         public void SetStatus(StatusDef status, ushort param = 0, SimActor source = null)
             => status.Apply(Manager.Scheduler, () => SetStatus(status.Id, status.Seconds, param, source));
 
@@ -77,7 +77,7 @@ namespace Simulant.Simulation.Runtime
         /// <summary>
         /// 施加或刷新本会话的状态。同编号、同来源时，覆盖已有状态的时长和参数。
         /// 同编号状态需要同时存在并独立计时时，通过 <paramref name="source"/> 分别指定各自的施加者。
-        /// 省略来源时由自身施加，<paramref name="seconds"/> 为 0 时常驻。
+        /// 省略来源时写入 E0000000，自身施加时显式传入自身。<paramref name="seconds"/> 为 0 时常驻。
         /// 对层数型状态，<paramref name="param"/> 是写入后的层数。
         /// </summary>
         public void SetStatus(ushort statusId, float seconds, ushort param = 0, SimActor source = null)
@@ -91,7 +91,7 @@ namespace Simulant.Simulation.Runtime
         /// <summary>
         /// 按 <paramref name="delta"/> 增减单份机制状态的层数，返回新层数。
         /// 首次加层会施加状态，减至零时移除。传入时长会刷新计时。
-        /// 省略时长或来源时沿用已有状态的值。首次施加时默认常驻且由自身施加。
+        /// 省略时长或来源时沿用已有状态的值。首次施加时默认常驻且无来源。
         /// </summary>
         public int AdjustStatusStacks(ushort statusId, int delta, float? seconds = null, SimActor source = null)
             => Manager.AdjustStatusStacks(this, statusId, delta, seconds, source);
