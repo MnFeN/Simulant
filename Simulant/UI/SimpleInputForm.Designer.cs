@@ -32,7 +32,6 @@
             this.btnCancel = new ButtonEx();
             this.btnOk = new ButtonEx();
             this.txtInput = new TextBoxEx();
-            this.backgroundWorker1 = new System.ComponentModel.BackgroundWorker();
             this.lblDesc = new System.Windows.Forms.Label();
             this.tableMain.SuspendLayout();
             this.SuspendLayout();
@@ -140,7 +139,6 @@
         private System.Windows.Forms.TableLayoutPanel tableMain;
         private ButtonEx btnCancel;
         private ButtonEx btnOk;
-        private System.ComponentModel.BackgroundWorker backgroundWorker1;
         private TextBoxEx txtInput;
         private System.Windows.Forms.Label lblDesc;
     }

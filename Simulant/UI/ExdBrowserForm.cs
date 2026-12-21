@@ -37,9 +37,6 @@ namespace Simulant.UI
             Padding = new Padding(Font.Height / 2);
             var area = Screen.FromPoint(Cursor.Position).WorkingArea;
             ClientSize = new Size(area.Width * 3 / 4, area.Height * 3 / 4);
-            MinimumSize = SizeFromClientSize(new Size(panelSearch.PreferredSize.Width * 4 / 3 + Padding.Horizontal,
-                panelSearch.PreferredSize.Height + panelNavigation.PreferredSize.Height + Font.Height * 12 + Padding.Vertical));
-
 
             if (StartPosition == FormStartPosition.CenterScreen)
                 CenterToScreen();
@@ -181,6 +178,17 @@ namespace Simulant.UI
         {
             if (!_token.IsCancellationRequested)
                 lblStatus.Text = "读取游戏表失败：" + error.Message;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                CancelPendingWork();
+                components?.Dispose();
+            }
+
+            base.Dispose(disposing);
         }
 
         private void CancelPendingWork()

@@ -1,7 +1,6 @@
 using Simulant.Core.Entity;
 using Simulant.Game.FFCS.Client.Game.Character;
 using System;
-using System.Drawing;
 using System.Windows.Forms;
 
 namespace Simulant.UI
@@ -64,8 +63,7 @@ namespace Simulant.UI
         private readonly NumericTextBoxEx _level = new NumericTextBoxEx
         {
             Minimum = 1,
-            Maximum = 255,
-            Width = 90
+            Maximum = 255
         };
         private readonly TextBox _name = new TextBoxEx
         {
@@ -77,11 +75,7 @@ namespace Simulant.UI
             Checked = true,
             AutoSize = true
         };
-        private readonly Label _equipmentHint = new Label
-        {
-            AutoSize = true,
-            MaximumSize = new Size(420, 0)
-        };
+        private readonly Label _equipmentHint = new Label { AutoSize = true };
 
         internal NetworkPlayerForm(Job initialJob, byte initialLevel, NetworkPlayerSpawnSpec previous)
         {
@@ -103,7 +97,7 @@ namespace Simulant.UI
                 ColumnCount = 2
             };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 330));
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             var introduction = new Label
             {
                 Text = "角色将在你面前生成并保留，直到手动清理或退出模拟。\n外貌和饰品复制自身，装备可选择职业套装。",
@@ -112,6 +106,7 @@ namespace Simulant.UI
             };
             layout.Controls.Add(introduction, 0, 0);
             layout.SetColumnSpan(introduction, 2);
+            _level.Width = LogicalToDeviceUnits(90);
             AddField(layout, 1, "职业", _job);
             AddField(layout, 2, "等级", _level);
             AddField(layout, 3, "名字", _name);

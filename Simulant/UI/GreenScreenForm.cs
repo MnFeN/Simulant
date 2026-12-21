@@ -27,8 +27,8 @@ namespace Simulant.UI
             Icon = PluginWindowIcon;
             StartPosition = FormStartPosition.CenterScreen;
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(520, 475);
-            MinimumSize = new Size(370, 315);
+            ClientSize = LogicalToDeviceUnits(new Size(520, 475));
+            MinimumSize = LogicalToDeviceUnits(new Size(370, 315));
             Padding = new Padding(14);
             TopMost = true;
 
@@ -105,7 +105,12 @@ namespace Simulant.UI
 
         private void AddColor(TableLayoutPanel grid, Func<Vector3> get, Action<Vector3> set)
         {
-            var preview = new Panel { Anchor = AnchorStyles.Left | AnchorStyles.Right, Height = 22, Margin = new Padding(0, 3, 8, 3) };
+            var preview = new Panel
+            {
+                Anchor = AnchorStyles.Left | AnchorStyles.Right,
+                Height = LogicalToDeviceUnits(22),
+                Margin = new Padding(0, 3, 8, 3)
+            };
             var choose = MakeButton("选色");
             var rgb = get();
             void UpdatePreview()

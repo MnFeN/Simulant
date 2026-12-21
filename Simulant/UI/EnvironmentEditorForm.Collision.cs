@@ -10,9 +10,12 @@ namespace Simulant.UI
 {
     internal sealed partial class EnvironmentEditorForm
     {
-        private readonly DataGridViewEx _collisions = ConfigureGrid(new DataGridViewEx(), 32);
+        private readonly DataGridViewEx _collisions = ConfigureGrid(new DataGridViewEx(), 1.8);
         private readonly LabelEx _collisionStatus = MakeLabel("点击扫描，双击结果行开关碰撞。", LabelTone.Muted);
-        private readonly ButtonEx _collisionScan = new ButtonEx { Text = "扫描", Width = 80 };
+        private readonly ButtonEx _collisionScan = new ButtonEx
+        {
+            Text = "扫描", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink
+        };
         private readonly CollisionInspector _collisionInspector;
         private readonly CancellationTokenSource _collisionLifetime = new CancellationTokenSource();
         private readonly TabPageEx _collisionTab;
@@ -22,17 +25,14 @@ namespace Simulant.UI
         private TabPageEx BuildCollisionTab()
         {
             _collisions.ScrollBars = ScrollBars.Both;
-            _collisions.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.AllCells;
-            _collisions.Columns.Add(MakeColumn("状态", 64));
-            _collisions.Columns.Add(MakeColumn("距离（m）", 76));
-            _collisions.Columns.Add(MakeColumn("碰撞类型", 94));
-            _collisions.Columns.Add(MakeColumn("材质", 104));
-            _collisions.Columns.Add(MakeColumn("Layout ID", 128));
-            _collisions.Columns.Add(MakeColumn("布局类型", 101));
-            _collisions.Columns.Add(MakeColumn("图层", 68));
-            var path = MakeColumn("资源路径", 0);
-            path.MinimumWidth = 180;
-            _collisions.Columns.Add(path);
+            _collisions.Columns.Add(MakeColumn("状态"));
+            _collisions.Columns.Add(MakeColumn("距离（m）"));
+            _collisions.Columns.Add(MakeColumn("碰撞类型"));
+            _collisions.Columns.Add(MakeColumn("材质"));
+            _collisions.Columns.Add(MakeColumn("Layout ID"));
+            _collisions.Columns.Add(MakeColumn("布局类型"));
+            _collisions.Columns.Add(MakeColumn("图层"));
+            _collisions.Columns.Add(MakeColumn("资源路径", DataGridViewAutoSizeColumnMode.Fill));
             _collisionScan.Click += (_, __) => ScanCollisions();
             _collisions.CellDoubleClick += (_, e) => ToggleCollision(e.RowIndex);
 
@@ -41,8 +41,9 @@ namespace Simulant.UI
             var warning = MakeLabel("关闭碰撞体会导致穿墙，请谨慎使用。", LabelTone.Small);
             warning.ForeColor = WorkbenchTheme.Yellow;
             warning.AutoEllipsis = false;
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
+            warning.AutoSize = true;
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             layout.Controls.Add(warning, 0, 0);
             layout.Controls.Add(MakeBar(_collisionStatus, _collisionScan), 0, 1);

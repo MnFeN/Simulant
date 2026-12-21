@@ -34,6 +34,11 @@ namespace Simulant.UI
             InitializeComponent();
             Icon = PluginWindowIcon;
             chkKeepOnTop.CheckedChanged += (_, __) => TopMost = chkKeepOnTop.Checked;
+            gridActions.SetColumnWidthSamples(
+                (col0, "00000"), (col1, "DDDD"), (col2, ""),
+                (col3, "000.0 s"), (col4, "右矩形至 (16)"), (col5, "00.0"), (col6, "000"),
+                (col7, "系统2 (11)"), (col8, "斩击 (1)"), (col9, "火 (1)"),
+                (col10, ""), (col11, ""));
             ScrollBarTheme.Attach(panelShapes);
         }
 
@@ -49,15 +54,9 @@ namespace Simulant.UI
                 return;
 
             Padding = new Padding(Font.Height / 2);
+            panelShapes.Padding = new Padding(0, 0, SystemInformation.VerticalScrollBarWidth, 0);
             var area = Screen.FromPoint(Cursor.Position).WorkingArea;
             ClientSize = new System.Drawing.Size(area.Width * 3 / 4, area.Height * 3 / 4);
-            MinimumSize = SizeFromClientSize(new System.Drawing.Size(
-                Math.Max(panelTop.PreferredSize.Width, panelFilters.PreferredSize.Width) + Padding.Horizontal,
-                panelTop.PreferredSize.Height + panelFilters.PreferredSize.Height + panelShapes.PreferredSize.Height / 2
-                + chkPreviewOnly.PreferredSize.Height + chkPreviewOnly.Margin.Vertical
-                + chkPlayerOnly.PreferredSize.Height + chkPlayerOnly.Margin.Vertical
-                + Padding.Vertical + panelTop.Margin.Vertical + panelFilters.Margin.Vertical));
-
 
             // 等自动缩放和布局完成后，再按最终尺寸居中。
             if (StartPosition == FormStartPosition.CenterScreen)
@@ -65,29 +64,6 @@ namespace Simulant.UI
         }
 
         private CheckBox[] ShapeChecks => panelShapes.Controls.OfType<CheckBox>().Where(control => control != chkShapeAll).ToArray();
-
-        private void panelShapes_Layout(object sender, LayoutEventArgs e)
-        {
-            var checks = panelShapes.Controls.Cast<Control>().ToArray();
-            var height = checks.Sum(check => check.PreferredSize.Height + check.Margin.Vertical);
-            // 仅在需要纵向滚动时留出滚动条宽度，避免选项被挤出横向滚动条。
-            var width = height > panelShapes.Height
-                ? checks.Max(check => check.PreferredSize.Width + check.Margin.Horizontal) + SystemInformation.VerticalScrollBarWidth
-                : 0;
-            var minimum = new System.Drawing.Size(width, 0);
-
-            if (panelShapes.MinimumSize == minimum)
-                return;
-
-            panelShapes.MinimumSize = minimum;
-
-            if (IsHandleCreated)
-                BeginInvoke((MethodInvoker)(() =>
-                {
-                    if (!IsDisposed)
-                        layoutMain.PerformLayout();
-                }));
-        }
 
         private async void ActionListForm_Shown(object sender, EventArgs e)
         {
@@ -459,6 +435,17 @@ namespace Simulant.UI
             lblResult.Text = message + "：" + error.Message;
             toolTip.SetToolTip(lblResult, lblResult.Text);
             _host?.LogError(message + "：" + error.Message);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                CancelPendingWork();
+                components?.Dispose();
+            }
+
+            base.Dispose(disposing);
         }
 
         private void CancelPendingWork()

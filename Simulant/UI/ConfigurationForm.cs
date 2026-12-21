@@ -137,9 +137,8 @@ namespace Simulant.UI
                 // 按实际字体测量路径和两个选项页，切换标签时保持窗口大小。
                 foreach (var path in _miscOptions.OfType<FilePathOption>())
                     path.FitPathWidth();
-                foreach (var combo in miscTable.Controls.OfType<ComboBox>())
-                    combo.Width = combo.Items.Cast<object>().Max(item => TextRenderer.MeasureText(combo.GetItemText(item), combo.Font).Width)
-                        + SystemInformation.VerticalScrollBarWidth + combo.Font.Height;
+                foreach (var combo in miscTable.Controls.OfType<ComboBoxEx>())
+                    combo.Width = combo.PreferredFieldWidth;
                 var pages = tabs.TabPages.Cast<TabPage>()
                     .Select(page => page.Controls[0].GetPreferredSize(Size.Empty) + page.Padding.Size).ToArray();
                 var tabFrame = tabs.Size - tabs.DisplayRectangle.Size;

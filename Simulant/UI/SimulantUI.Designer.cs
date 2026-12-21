@@ -252,7 +252,6 @@ namespace Simulant.UI
             this.sidebarCard.Dock = DockStyle.Fill;
             this.sidebarCard.Margin = Padding.Empty;
             this.sidebarCard.Padding = new Padding(16);
-            this.sidebarCard.MinimumSize = new Size(0, 312);
             this.sidebarCard.Name = "sidebarCard";
             this.sidebarCard.Controls.Add(this.sidebar);
             //
@@ -406,8 +405,7 @@ namespace Simulant.UI
             this.cbxPhase.Dock = DockStyle.Fill;
             this.cbxPhase.Margin = Padding.Empty;
             this.cbxPhase.DropDownStyle = ComboBoxStyle.DropDownList;
-            this.cbxPhase.DropDownHeight = 450;
-            this.cbxPhase.IntegralHeight = false;
+            this.cbxPhase.MaxDropDownItems = 17;
             this.cbxPhase.FormattingEnabled = true;
             this.cbxPhase.TabIndex = 2;
             this.cbxPhase.Name = "cbxPhase";
@@ -467,7 +465,7 @@ namespace Simulant.UI
             this.spawnPicker.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 46F));
             this.spawnPicker.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             this.spawnPicker.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 50F));
-            this.spawnPicker.RowStyles.Add(new RowStyle(SizeType.Absolute, 33F));
+            this.spawnPicker.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             this.spawnPicker.Controls.Add(this.lblSpawnPoint, 0, 0);
             this.spawnPicker.Controls.Add(this.cbxSpawnPoint, 1, 0);
             this.spawnPicker.Controls.Add(this.btnMoveToSpawnPoint, 2, 0);
@@ -477,6 +475,7 @@ namespace Simulant.UI
             //
             this.lblSpawnPoint.Name = "lblSpawnPoint";
             this.lblSpawnPoint.Text = "出生点";
+            this.lblSpawnPoint.AutoSize = true;
             this.lblSpawnPoint.Dock = DockStyle.Fill;
             this.lblSpawnPoint.Margin = Padding.Empty;
             this.lblSpawnPoint.TextAlign = ContentAlignment.MiddleLeft;
@@ -489,14 +488,15 @@ namespace Simulant.UI
             this.cbxSpawnPoint.Dock = DockStyle.Fill;
             this.cbxSpawnPoint.Margin = Padding.Empty;
             this.cbxSpawnPoint.DropDownStyle = ComboBoxStyle.DropDownList;
-            this.cbxSpawnPoint.DropDownHeight = 300;
-            this.cbxSpawnPoint.IntegralHeight = false;
+            this.cbxSpawnPoint.MaxDropDownItems = 11;
             this.cbxSpawnPoint.FormattingEnabled = true;
             //
             // btnMoveToSpawnPoint
             //
             this.btnMoveToSpawnPoint.Name = "btnMoveToSpawnPoint";
             this.btnMoveToSpawnPoint.Text = "前往";
+            this.btnMoveToSpawnPoint.AutoSize = true;
+            this.btnMoveToSpawnPoint.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             this.btnMoveToSpawnPoint.Dock = DockStyle.Fill;
             this.btnMoveToSpawnPoint.Margin = new Padding(5, 0, 0, 0);
             this.btnMoveToSpawnPoint.TabIndex = 1;

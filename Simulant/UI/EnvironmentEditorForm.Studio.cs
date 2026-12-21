@@ -374,9 +374,9 @@ namespace Simulant.UI
                 number.MinimumSize = new Size(width + number.LogicalToDeviceUnits(9), 0);
                 number.Width = number.MinimumSize.Width;
             }
+            number.HandleCreated += (_, __) => FitInput();
             number.FontChanged += (_, __) => FitInput();
             number.DpiChangedAfterParent += (_, __) => FitInput();
-            FitInput();
             return number;
         }
 
@@ -392,7 +392,7 @@ namespace Simulant.UI
                 AutoSize = false,
                 TickStyle = TickStyle.None,
                 Margin = new Padding(0, 3, 3, 3),
-                Size = new Size(LogicalToDeviceUnits(76), LogicalToDeviceUnits(25)),
+                Size = new Size(76, 25),
                 Minimum = ToSlider(number.Minimum),
                 Maximum = ToSlider(number.Maximum),
                 SmallChange = logarithmic ? 10 : 1,

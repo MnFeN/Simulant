@@ -89,13 +89,20 @@ namespace Simulant.UI
 
         public override Size GetPreferredSize(Size proposedSize)
         {
+            if (Style == CheckBoxStyle.Switch && string.IsNullOrEmpty(Text))
+                return LogicalToDeviceUnits(new Size(38, 23));
+
             var size = base.GetPreferredSize(proposedSize);
-            if (Style == CheckBoxStyle.Switch && !string.IsNullOrEmpty(Text))
-                size.Width = Math.Max(size.Width, SwitchTextLeft + TextRenderer.MeasureText(Text, Font).Width + 4);
-            else if (Style == CheckBoxStyle.Chip)
-                size.Width = Math.Max(size.Width, TextRenderer.MeasureText(Text, Font).Width + ChipTextPadding);
-            else if (Style == CheckBoxStyle.CheckBox && !string.IsNullOrEmpty(Text))
-                size.Width = Math.Max(size.Width, CheckTextLeft + TextRenderer.MeasureText(Text, Font).Width + 4);
+            if (Style == CheckBoxStyle.ToggleButton)
+                return size;
+
+            var text = TextRenderer.MeasureText(Text, Font);
+            var inset = Style == CheckBoxStyle.Switch ? SwitchTextLeft + 4 :
+                Style == CheckBoxStyle.Chip ? ChipTextPadding : CheckTextLeft + 4;
+            size.Width = Math.Max(size.Width, LogicalToDeviceUnits(inset) + text.Width);
+            size.Height = Math.Max(size.Height, text.Height);
+            if (Style == CheckBoxStyle.Switch)
+                size.Height = Math.Max(size.Height, LogicalToDeviceUnits(25));
             return size;
         }
 
@@ -149,15 +156,17 @@ namespace Simulant.UI
             PaintTrack(graphics, bounds, 7, active, border);
             using (var mark = new SolidBrush(active ? accent : WorkbenchTheme.Dim))
             {
-                var y = (Height - 5) / 2F;
+                var x = LogicalToDeviceUnits(8);
+                var side = LogicalToDeviceUnits(5);
                 if (CheckState == CheckState.Indeterminate)
-                    graphics.FillRectangle(mark, 8, y + 2, 5, 2);
+                    graphics.FillRectangle(mark, x, Height / 2F - LogicalToDeviceUnits(1), side, LogicalToDeviceUnits(2));
                 else
-                    graphics.FillEllipse(mark, 8, y, 5, 5);
+                    graphics.FillEllipse(mark, x, (Height - side) / 2F, side, side);
             }
 
             var ink = Enabled ? (UseAccentText ? active ? accent : WorkbenchTheme.Muted : ForeColor) : WorkbenchTheme.Dim;
-            PaintText(graphics, new Rectangle(ChipTextLeft, 0, Math.Max(0, Width - ChipTextPadding), Height), ink);
+            PaintText(graphics, new Rectangle(LogicalToDeviceUnits(ChipTextLeft), 0,
+                Math.Max(0, Width - LogicalToDeviceUnits(ChipTextPadding)), Height), ink);
         }
 
         private void PaintToggleButton(Graphics graphics, Color border)
@@ -187,22 +196,26 @@ namespace Simulant.UI
 
         private void PaintSwitch(Graphics graphics, bool active, Color accent, Color border)
         {
-            var height = Math.Min(Height - 3, 22);
-            var track = new RectangleF(0.5F, (Height - height) / 2F, Math.Min(37, Width - 1), height);
+            var height = Math.Min(Height - 3, LogicalToDeviceUnits(22));
+            var track = new RectangleF(0.5F, (Height - height) / 2F, Math.Min(LogicalToDeviceUnits(37), Width - 1), height);
             PaintTrack(graphics, track, height / 2, active, border);
-            var dot = Math.Max(1, height - 8);
+            var gap = LogicalToDeviceUnits(4);
+            var dot = Math.Max(1, height - 2 * gap);
             using (var thumb = new SolidBrush(active ? accent : WorkbenchTheme.Dim))
-                graphics.FillEllipse(thumb, active ? track.Right - dot - 4 : track.Left + 4,
+                graphics.FillEllipse(thumb, active ? track.Right - dot - gap : track.Left + gap,
                     track.Top + (height - dot) / 2, dot, dot);
 
             if (!string.IsNullOrEmpty(Text))
-                PaintText(graphics, new Rectangle(SwitchTextLeft, 0, Math.Max(0, Width - SwitchTextLeft), Height),
+            {
+                var left = LogicalToDeviceUnits(SwitchTextLeft);
+                PaintText(graphics, new Rectangle(left, 0, Math.Max(0, Width - left), Height),
                     Enabled ? ForeColor : WorkbenchTheme.Dim);
+            }
         }
 
         private void PaintCheck(Graphics graphics, bool active, Color accent, Color border)
         {
-            var side = Math.Min(14, Height - 2);
+            var side = Math.Min(LogicalToDeviceUnits(14), Height - 2);
             var right = CheckAlign == ContentAlignment.TopRight || CheckAlign == ContentAlignment.MiddleRight ||
                 CheckAlign == ContentAlignment.BottomRight;
             var box = new RectangleF(right ? Width - side - 1 : 1, (Height - side) / 2F, side, side);
@@ -225,7 +238,8 @@ namespace Simulant.UI
                         });
                 }
 
-            PaintText(graphics, new Rectangle(right ? 0 : side + 4, 0, Math.Max(0, Width - side - 4), Height),
+            var inset = LogicalToDeviceUnits(CheckTextLeft);
+            PaintText(graphics, new Rectangle(right ? 0 : inset, 0, Math.Max(0, Width - inset), Height),
                 Enabled ? ForeColor : WorkbenchTheme.Dim);
         }
 
@@ -243,7 +257,7 @@ namespace Simulant.UI
         private void PaintText(Graphics graphics, Rectangle bounds, Color color)
         {
             TextRenderer.DrawText(graphics, Text, Font, bounds, color,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis |
+                TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis |
                 (UseMnemonic ? (ShowKeyboardCues ? TextFormatFlags.Default : TextFormatFlags.HidePrefix) : TextFormatFlags.NoPrefix));
         }
     }

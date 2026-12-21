@@ -9,6 +9,20 @@ namespace Simulant.UI
     {
         private ScrollBarTheme _listScrollBar;
 
+        private int TextWidth
+        {
+            get
+            {
+                var width = 0;
+                foreach (var item in Items)
+                    width = Math.Max(width, TextRenderer.MeasureText(GetItemText(item).TrimStart(), Font,
+                        Size.Empty, TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Width);
+                return width;
+            }
+        }
+
+        internal int PreferredFieldWidth => TextWidth + LogicalToDeviceUnits(30);
+
         public ComboBoxEx()
         {
             BackColor = WorkbenchTheme.Field;
@@ -37,6 +51,7 @@ namespace Simulant.UI
             if (_listScrollBar == null || _listScrollBar.Handle == IntPtr.Zero)
                 _listScrollBar = ScrollBarTheme.AttachComboList(Handle);
 
+            DropDownWidth = Math.Max(Width, TextWidth + LogicalToDeviceUnits(16) + SystemInformation.VerticalScrollBarWidth + 2);
             base.OnDropDown(e);
         }
 
@@ -52,6 +67,12 @@ namespace Simulant.UI
             UpdateItemHeight();
         }
 
+        protected override void OnDpiChangedAfterParent(EventArgs e)
+        {
+            base.OnDpiChangedAfterParent(e);
+            UpdateItemHeight();
+        }
+
         public override Size GetPreferredSize(Size proposedSize)
         {
             var size = base.GetPreferredSize(proposedSize);
@@ -64,7 +85,7 @@ namespace Simulant.UI
         private void UpdateItemHeight()
         {
             if (DrawMode == DrawMode.OwnerDrawFixed)
-                ItemHeight = TextRenderer.MeasureText("国", Font).Height + 6;
+                ItemHeight = TextRenderer.MeasureText("国", Font).Height + LogicalToDeviceUnits(6);
         }
 
         protected override void OnDrawItem(DrawItemEventArgs e)
@@ -77,7 +98,7 @@ namespace Simulant.UI
             if (e.Index >= 0 && e.Index < Items.Count)
             {
                 var bounds = e.Bounds;
-                bounds.Inflate(-8, 0);
+                bounds.Inflate(-LogicalToDeviceUnits(8), 0);
                 TextRenderer.DrawText(e.Graphics, GetItemText(Items[e.Index]).TrimStart(), Font, bounds,
                     Enabled ? ForeColor : WorkbenchTheme.Dim, TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
                     TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
@@ -105,14 +126,20 @@ namespace Simulant.UI
             {
                 e.Graphics.FillPath(fill, path);
                 e.Graphics.DrawPath(outline, path);
-                var x = Width - 13;
+                var x = Width - LogicalToDeviceUnits(13);
                 var y = Height / 2F;
-                e.Graphics.DrawLines(arrow, new[] { new PointF(x - 3.5F, y - 1.5F),
-                    new PointF(x, y + 2F), new PointF(x + 3.5F, y - 1.5F) });
+                var half = LogicalToDeviceUnits(7) / 2F;
+                e.Graphics.DrawLines(arrow, new[]
+                {
+                    new PointF(x - half, y - half / 2),
+                    new PointF(x, y + half / 2),
+                    new PointF(x + half, y - half / 2)
+                });
             }
 
             TextRenderer.DrawText(e.Graphics, GetItemText(SelectedItem).TrimStart(), Font,
-                new Rectangle(9, 0, Math.Max(0, Width - 30), Height), Enabled ? ForeColor : WorkbenchTheme.Dim,
+                new Rectangle(LogicalToDeviceUnits(9), 0, Math.Max(0, Width - LogicalToDeviceUnits(30)), Height),
+                Enabled ? ForeColor : WorkbenchTheme.Dim,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
 

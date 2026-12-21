@@ -196,6 +196,7 @@ namespace Simulant.UI
                     Dock = DockStyle.Fill,
                     BackColor = dialog.BackColor,
                     ForeColor = dialog.ForeColor,
+                    HorizontalScrollbar = true,
                     IntegralHeight = false
                 };
                 var play = new ButtonEx { Text = "预览", AutoSize = true, DialogResult = DialogResult.OK, Anchor = AnchorStyles.Right };

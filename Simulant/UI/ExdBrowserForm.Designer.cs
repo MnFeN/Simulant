@@ -4,17 +4,6 @@ namespace Simulant.UI
     {
         private System.ComponentModel.IContainer components = null;
 
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing)
-            {
-                CancelPendingWork();
-                components?.Dispose();
-            }
-
-            base.Dispose(disposing);
-        }
-
         #region 窗体设计器生成的代码
         private void InitializeComponent()
         {

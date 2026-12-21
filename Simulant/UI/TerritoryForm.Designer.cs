@@ -112,7 +112,6 @@
             this.dgvTerritory.ReadOnly = true;
             this.dgvTerritory.RowHeadersVisible = false;
             this.dgvTerritory.RowHeadersWidth = 51;
-            this.dgvTerritory.RowTemplate.Height = 27;
             this.dgvTerritory.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect;
             this.dgvTerritory.Size = new System.Drawing.Size(1053, 763);
             this.dgvTerritory.TabIndex = 0;
@@ -125,8 +124,6 @@
             //
             // colId
             //
-            this.colId.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
-            this.colId.FillWeight = 30F;
             this.colId.HeaderText = "ID";
             this.colId.MinimumWidth = 6;
             this.colId.Name = "colId";
@@ -183,6 +180,7 @@
             // chkPresetOnly
             //
             this.chkPresetOnly.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.chkPresetOnly.AutoSize = true;
             this.chkPresetOnly.Location = new System.Drawing.Point(766, 8);
             this.chkPresetOnly.Name = "chkPresetOnly";
             this.chkPresetOnly.Size = new System.Drawing.Size(180, 30);

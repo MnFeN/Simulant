@@ -78,8 +78,6 @@ namespace Simulant.UI
                     cbxSpawnPoint.Items.Clear();
                     cbxSpawnPoint.Items.AddRange(points);
                     cbxSpawnPoint.SelectedIndex = 0;
-                    cbxSpawnPoint.DropDownWidth = Math.Max(cbxSpawnPoint.Width,
-                        points.Max(point => TextRenderer.MeasureText(point.ToString(), cbxSpawnPoint.Font).Width) + 52);
                 }
                 finally
                 {
