@@ -83,8 +83,13 @@ namespace Simulant.Content.U7a.Mechanics
                 for (var trail = Math.Max(0, beat - 2); trail <= beat; trail++)
                 {
                     var dir8 = Mod(firstDir8 - turn * trail, 8);
-                    scene.PlayEObjAnimation(lights[dir8], 4, animation);
-                    scene.PlayEObjAnimation(lights[(dir8 + 4) % 8], 4, animation);
+                    // 从第二拍起，上一拍推进到的那对光点在同一拍内连续播放两次。
+                    var repeats = trail == beat - 1 ? 2 : 1;
+                    for (var i = 0; i < repeats; i++)
+                    {
+                        scene.PlayEObjAnimation(lights[dir8], 4, animation);
+                        scene.PlayEObjAnimation(lights[(dir8 + 4) % 8], 4, animation);
+                    }
                 }
             }
         }
