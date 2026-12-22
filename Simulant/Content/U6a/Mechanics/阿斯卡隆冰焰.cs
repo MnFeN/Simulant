@@ -16,7 +16,7 @@ namespace Simulant.Content.U6a.Mechanics
                 "龙威骑神武器亮起冰火特效");
             timeline.At(hit - 0.04, () => scene.ThordanP7.RemoveStatus(Statuses.冰火武器特效), "移除武器冰火特效");
             var label = name + (ice ? "／阿斯卡隆之冰（月环）" : "／阿斯卡隆之焰（钢铁）");
-            timeline.At(hit, () => scene.Run(preset.Avoid(label, action, U6aPreset.Center, heading, scene.Helpers[3])), "钢铁或月环结算");
+            timeline.At(hit, () => scene.Run(preset.Avoid(label, action, U6aPreset.Center, heading)), "钢铁或月环结算");
             return timeline;
         }
     }

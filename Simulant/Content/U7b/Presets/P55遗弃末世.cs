@@ -62,11 +62,12 @@ namespace Simulant.Content.U7b.Presets
             var holeChecks = completePhase ? 317 : 180;
             // 队员留在当前集合区，直到下一轮更新站位或黑洞判定结束。
             var holdUntil = holeCheckStart + holeChecks * holeCheckInterval;
+            float stackHeading = 0;
 
             timeline.At(0, () =>
             {
                 scene.Kefka.BeginCast(Actions.遗弃末世_读条);
-                scene.PlaceHelper(3, Center, scene.Kefka.Heading);
+                stackHeading = scene.Kefka.Heading;
                 preset.MoveParty(Center + new Vector2(0, -12), 9.55, 10.05);
             }, "遗弃末世读条与集合");
             timeline.At(9.99, () => scene.Kefka.Execute(Actions.遗弃末世_读条), "遗弃末世首次全屏");
@@ -89,9 +90,9 @@ namespace Simulant.Content.U7b.Presets
                 }, name + "分摊点名");
                 timeline.At(appear, () =>
                 {
-                    scene.CastAt(0, Actions.遗弃末地, first, 0);
-                    scene.CastAt(1, Actions.遗弃末地, second, 0);
-                    scene.CastAt(2, Actions.遗弃末世_橙圈, orange, 0);
+                    scene.NextDummy(first).BeginCast(Actions.遗弃末地);
+                    scene.NextDummy(second).BeginCast(Actions.遗弃末地);
+                    scene.NextDummy(orange).BeginCast(Actions.遗弃末世_橙圈);
                 }, name + "地面预兆");
                 timeline.At(appear + 1.92, () => scene.PlayMapEffect((uint)(0x1D + round), 0x20, 0x10), "瓦砾之塔变色");
                 timeline.At(hit + 0.01, ResolveGround, name + "地面与分摊结算");
@@ -109,11 +110,11 @@ namespace Simulant.Content.U7b.Presets
                 {
                     scene.Run(new[]
                     {
-                        preset.Avoid(name + "／遗弃末地（紫圈）", Actions.遗弃末地, first, caster: scene.Helpers[0]),
-                        preset.Avoid(name + "／遗弃末地（紫圈）", Actions.遗弃末地, second, caster: scene.Helpers[1]),
-                        preset.Avoid(name + "／橙圈", Actions.遗弃末世_橙圈, orange, caster: scene.Helpers[2]),
+                        preset.Avoid(name + "／遗弃末地（紫圈）", Actions.遗弃末地, first),
+                        preset.Avoid(name + "／遗弃末地（紫圈）", Actions.遗弃末地, second),
+                        preset.Avoid(name + "／橙圈", Actions.遗弃末世_橙圈, orange),
                         preset.Targeted(name + "／遗弃末狱（分摊）",
-                            Actions.遗弃末狱, target, AllSlots, caster: scene.Helpers[3])
+                            Actions.遗弃末狱, target, AllSlots, heading: stackHeading)
                     });
                 }
             }

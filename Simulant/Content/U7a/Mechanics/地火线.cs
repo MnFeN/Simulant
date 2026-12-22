@@ -62,7 +62,7 @@ namespace Simulant.Content.U7a.Mechanics
             }
         }
 
-        /// <summary>从线条发光开始，光、暗两侧各由一名假人推进。</summary>
+        /// <summary>从线条发光开始，光、暗两侧分别读条并逐段推进。</summary>
         internal SimTimeline Build(U7aPreset preset)
         {
             var scene = preset.Scene;
@@ -71,25 +71,17 @@ namespace Simulant.Content.U7a.Mechanics
             timeline.At(ArrowsAt, () => scene.PlayEObjAnimation(Object, 4, 8), "地火双向箭头");
             timeline.At(Lead + RemoveAfterFirstHit, () => scene.RemoveEObj(Object), "地火线消失");
 
-            foreach (var segments in Segments.GroupBy(segment => segment.Side))
+            foreach (var segment in Segments)
             {
-                var side = segments.Key;
-                var facing = segments.First().Heading;
-                // 同一个假人从读条一直用到最后一段推进。
-                SimActor caster = null;
-                timeline.At(0, () => caster = scene.NextDummy(Position, facing), "放置地火假人");
-                timeline.At(CastAt, () => caster.BeginCast(FirstHits[side], facing), "地火光暗预兆");
+                var first = segment.At == 0;
+                var action = first ? FirstHits[segment.Side] : Steps[segment.Side];
+                var name = first ? "地火首段" : "地火推进";
+                if (first)
+                    timeline.At(CastAt, () => scene.NextDummy(segment.Position, segment.Heading).BeginCast(action), "地火光暗预兆");
+                timeline.At(Lead + segment.At, Hit, name);
 
-                foreach (var segment in segments)
-                {
-                    var first = segment.At == 0;
-                    var action = first ? FirstHits[side] : Steps[side];
-                    var name = first ? "地火首段" : "地火推进";
-                    timeline.At(Lead + segment.At, Hit, name);
-
-                    void Hit() => scene.Run(preset.Avoid(name, action, segment.Position, facing, caster,
-                        MechanicFailureSeverity.Warning));
-                }
+                void Hit() => scene.Run(preset.Avoid(name, action, segment.Position, segment.Heading,
+                    severity: MechanicFailureSeverity.Warning));
             }
             return timeline;
         }

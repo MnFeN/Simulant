@@ -121,7 +121,10 @@ namespace Simulant.Content.U7a.Presets
             {
                 for (var slot = 0; slot < 8; slot++)
                     if (Orders[slot] != 0)
-                        Scene.TargetEffect(Actions.黑暗狂水_点名, slot);
+                    {
+                        var member = Scene.Party[slot];
+                        Scene.NextDummy(member.Pos).Execute(Actions.黑暗狂水_点名, member);
+                    }
             }, "延迟水点名演出");
             timeline.At(5.54, AssignWater, "赋予三组延迟水分摊");
             timeline.At(10.52, () => ShowWater(0), "延迟水分摊标记");

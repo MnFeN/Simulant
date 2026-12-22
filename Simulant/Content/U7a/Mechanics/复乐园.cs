@@ -181,17 +181,15 @@ namespace Simulant.Content.U7a.Mechanics
         private void AddTowerResolution(SimTimeline timeline, int wave, double hide, double hit)
         {
             var tower = TowerCenter(wave);
-            SimActor caster = null;
             timeline.At(hide, () =>
             {
                 _towerCounts[wave] = -1;
-                caster = Scene.NextDummy(tower, (float)tower.HeadingTo(Center));
                 Scene.PlayMapEffect(TowerMapSlot(wave), 8, 4);
             }, $"第 {wave + 1} 塔结束预兆");
-            timeline.At(hit, () => ResolveTower(wave, tower, caster), $"第 {wave + 1} 塔结算");
+            timeline.At(hit, () => ResolveTower(wave, tower), $"第 {wave + 1} 塔结算");
         }
 
-        private void ResolveTower(int wave, Vector2 point, SimActor caster)
+        private void ResolveTower(int wave, Vector2 point)
         {
             var name = $"第 {wave + 1} 座双人塔";
             var expected = TowerPair(wave);
@@ -208,6 +206,7 @@ namespace Simulant.Content.U7a.Mechanics
             void ExplodeTower(CheckResult result)
             {
                 var heading = (float)point.HeadingTo(Center);
+                var caster = Scene.NextDummy(point, heading);
                 if (result.Participants.Count < 2)
                 {
                     caster.Execute(Actions.大爆炸, heading: heading, snapshot: result.Snapshot);
@@ -298,14 +297,13 @@ namespace Simulant.Content.U7a.Mechanics
             var dark = Dark(wave);
             var action = dark ? Actions.光与暗的孤翼_近连线 : Actions.光与暗的孤翼_远连线;
             var name = $"第 {wave + 1} 翼{(dark ? "最近" : "最远")}连线死刑";
-            var helper = Scene.NextDummy(Center, _openingHeading);
             var check = new AreaCheck(name, action, snapshot.Get(actual).Position)
             {
                 FailureSeverity = MechanicFailureSeverity.Warning,
                 MaxPlayers = 1,
                 Rule = CheckTether,
                 Failed = ReportTether
-            }.From(helper, Scene.Party[actual], _openingHeading);
+            }.FromDummy(Scene, Scene.Party[actual], Center, _openingHeading);
             Scene.Run(snapshot, check);
 
             string CheckTether(IReadOnlyList<PartyMemberSnapshot> members)

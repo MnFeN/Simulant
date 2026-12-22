@@ -102,7 +102,7 @@ namespace Simulant.Content.U7a.Presets
         public ParadiseTowerRule TowerRule { get; set; }
         public ParadiseTowerGroups TowerGroups { get; set; }
 
-        protected override int HelperCount => Scene.PandoraFirstDummy + 4;
+        protected override int HelperCount => 4;
 
         protected override SimPosition InitialPartyPosition(int slot)
             => Spot(Center + new Vector2((slot & 1) == 0 ? -1.5f : 1.5f, slot < 2 ? -8 : 5), 0.8f);

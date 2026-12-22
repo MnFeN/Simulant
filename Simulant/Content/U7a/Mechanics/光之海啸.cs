@@ -27,12 +27,16 @@ namespace Simulant.Content.U7a.Mechanics
                 {
                     var heading = (float)source.HeadingTo(target.Position);
                     var slots = expected.Contains(target.Slot) ? new[] { target.Slot } : Array.Empty<int>();
-                    var caster = scene.NextDummy(source, heading);
-                    var cone = preset.AssignedArea("光之海啸扇形", action, source, slots, heading)
-                        .From(caster, heading: heading);
-                    if (onHit != null)
-                        cone.Visual += result => onHit(result, caster);
+                    var cone = preset.AssignedArea("光之海啸扇形", action, source, slots, heading);
+                    cone.Visual = ResolveCone;
                     cones.Add(cone);
+
+                    void ResolveCone(CheckResult result)
+                    {
+                        var caster = scene.NextDummy(source, heading);
+                        result.Apply(caster, action, heading: heading);
+                        onHit?.Invoke(result, caster);
+                    }
                 }
             scene.Run(snapshot, cones);
         }

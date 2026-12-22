@@ -34,7 +34,7 @@ namespace Simulant.Content.U7a.Mechanics
         private Scene Scene => _preset.Scene;
         private readonly PolarizingOrder _order;
         private float? _facing;
-        private readonly (SimActor Caster, int? Target, float Heading)[] _beams = new (SimActor, int?, float)[2];
+        private readonly (int? Target, float Heading)[] _beams = new (int?, float)[2];
 
         internal 星灵之剑(U7aPreset preset, PolarizingOrder order, float? facing)
         {
@@ -87,32 +87,21 @@ namespace Simulant.Content.U7a.Mechanics
         {
             var action = round == 0 ? Actions.星灵之剑_首轮 : Actions.星灵之剑_后续;
             timeline.At(BossCastAt(round), () => Scene.Pandora.BeginCast(action, Scene.PandoraHeading), $"第 {round + 1} 轮星灵之剑读条");
-            timeline.At(BossHitAt(round), () => PrepareBeams(action), $"第 {round + 1} 轮星灵之剑结算");
+            timeline.At(BossHitAt(round), () => Scene.Pandora.Execute(action, heading: Scene.PandoraHeading),
+                $"第 {round + 1} 轮星灵之剑结算");
             timeline.At(BeamCastAt(round), CastBeams, $"第 {round + 1} 轮光暗分摊锁定及读条");
             timeline.At(BeamHitAt(round), () => ResolveBeams(round), $"第 {round + 1} 轮光暗分摊结算");
             timeline.At(AftershockAt(round), () => ResolveAftershocks(round), $"第 {round + 1} 轮光暗无目标余波");
         }
 
-        /// <summary>本体结算时按当前站位预置两侧假人，直到余波结束都使用同一对施法者。</summary>
-        private void PrepareBeams(ActionDef action)
-        {
-            Scene.Pandora.Execute(action, heading: Scene.PandoraHeading);
-            var snapshot = Scene.Snapshot();
-            for (var side = 0; side < Beams.Length; side++)
-                _beams[side].Caster = Scene.NextDummy(Center, SelectBeam(snapshot, side).Heading);
-        }
-
-        /// <summary>直线开始读条时重新选取本侧最近队员，锁定挡枪者和余波朝向。</summary>
+        /// <summary>直线开始读条时选取本侧最近队员，锁定挡枪者和余波朝向。</summary>
         private void CastBeams()
         {
             var snapshot = Scene.Snapshot();
             for (var side = 0; side < Beams.Length; side++)
             {
-                var (target, heading) = SelectBeam(snapshot, side);
-                var caster = _beams[side].Caster;
-                _beams[side] = (caster, target, heading);
-                caster.ActorSetPos(new Vector3(Center, 0), heading);
-                caster.BeginCast(Beams[side], heading);
+                _beams[side] = SelectBeam(snapshot, side);
+                Scene.NextDummy(Center, _beams[side].Heading).BeginCast(Beams[side]);
             }
         }
 
@@ -129,32 +118,27 @@ namespace Simulant.Content.U7a.Mechanics
         private void ResolveBeams(int round)
         {
             var snapshot = Scene.Snapshot();
-            var light = BeamHit(0);
-            var dark = BeamHit(1);
-            var overlap = light.Hits.Select(m => m.Slot).Intersect(dark.Hits.Select(m => m.Slot)).ToArray();
+            var light = snapshot.InArea(Beams[0].Area, Center, _beams[0].Heading);
+            var dark = snapshot.InArea(Beams[1].Area, Center, _beams[1].Heading);
+            var overlap = light.Select(m => m.Slot).Intersect(dark.Select(m => m.Slot)).ToArray();
             Scene.Run(snapshot, BeamStack(round, 0, light, overlap), BeamStack(round, 1, dark, overlap));
             var aftershock = AftershockAt(round);
             _preset.MoveAll(Dodge, aftershock - 0.25, aftershock, true);
-
-            ActionResult BeamHit(int side)
-            {
-                var (caster, _, heading) = _beams[side];
-                return caster.LockHit(Beams[side], Center, heading, snapshot);
-            }
         }
 
         /// <summary>按命中时的站位校验分摊，只有实际被击中的挡枪者获得对应耐性降低。</summary>
-        private AreaCheck BeamStack(int round, int side, ActionResult hit, int[] overlap)
+        private AreaCheck BeamStack(int round, int side, IReadOnlyList<PartyMemberSnapshot> hits, int[] overlap)
         {
             var name = $"第 {round + 1} 轮{Colors[side]}之波涛";
             var front = Front(round, side);
-            var target = _beams[side].Target;
+            var (target, heading) = _beams[side];
             var expected = Enumerable.Range(0, 8).Where(slot => Side(round, slot) == side).ToArray();
-            var blocked = hit.Hits.Where(member => member.Actor.HasStatus(ResistanceDown[side]))
+            var blocked = hits.Where(member => member.Actor.HasStatus(ResistanceDown[side]))
                 .Select(member => member.Slot).ToArray();
 
-            return new AreaCheck(name, hit)
+            return new AreaCheck(name, Beams[side], Center)
             {
+                Heading = heading,
                 RequiredPlayers = 4,
                 FailureSeverity = MechanicFailureSeverity.Warning,
                 Rule = CheckStack,
@@ -173,9 +157,10 @@ namespace Simulant.Content.U7a.Mechanics
 
             void HitStack(CheckResult result)
             {
-                hit.Apply();
+                var caster = Scene.NextDummy(Center, heading);
+                result.Apply(caster, Beams[side], heading: heading);
                 if (target.HasValue && result.Contains(target.Value))
-                    Scene.Party[target.Value].SetStatus(ResistanceDown[side], source: hit.Caster);
+                    Scene.Party[target.Value].SetStatus(ResistanceDown[side], source: caster);
             }
 
             void ReportStack(CheckResult result)
@@ -199,8 +184,8 @@ namespace Simulant.Content.U7a.Mechanics
             AreaCheck Aftershock(int side)
             {
                 var name = $"第 {round + 1} 轮{Colors[side]}之波涛余波";
-                var (caster, _, heading) = _beams[side];
-                return _preset.Avoid(name, Aftershocks[side], Center, heading, caster, MechanicFailureSeverity.Warning);
+                return _preset.Avoid(name, Aftershocks[side], Center, _beams[side].Heading,
+                    severity: MechanicFailureSeverity.Warning);
             }
         }
 

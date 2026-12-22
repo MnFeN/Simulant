@@ -57,7 +57,8 @@ namespace Simulant.Content.U7b.Presets
 
         internal override bool IsSolo => !UseSpreadDummies;
 
-        protected override int HelperCount => 12;
+        // 地火读条 3.7 秒内，两组预兆和十对地火结算共取用 24 次。
+        protected override int HelperCount => 24;
 
         protected override SimTimeline BuildExercise()
         {
@@ -227,11 +228,10 @@ namespace Simulant.Content.U7b.Presets
                 var lineA = LineStart(pair.First, isLeft);
                 var lineB = LineStart(pair.Second, isLeft);
                 var at = WaveInterval * wave;
-                var helper = wave * 2;
                 timeline.At(at, () =>
                 {
-                    scene.CastAt(helper, Actions.混沌末世_地火预兆, lineA, heading);
-                    scene.CastAt(helper + 1, Actions.混沌末世_地火预兆, lineB, heading);
+                    scene.NextDummy(lineA, heading).BeginCast(Actions.混沌末世_地火预兆);
+                    scene.NextDummy(lineB, heading).BeginCast(Actions.混沌末世_地火预兆);
                 }, $"第 {wave + 1} 组地火预兆");
                 for (var j = 0; j < 7; j++)
                 {
@@ -241,8 +241,6 @@ namespace Simulant.Content.U7b.Presets
                     var originB = lineB + step * offset;
                     var action = step == 0 ? Actions.混沌末世_地火预兆 : Actions.混沌末世_地火;
                     var effectHeading = step == 0 ? heading : 0;
-                    // 最后一组地火的后四跳留在原地，八个施法者接混沌涡旋。
-                    var source = wave == 5 && step >= 3 ? (step - 3) * 2 : helper;
                     blasts.Add(new ExaflareBlast(time, originA));
                     blasts.Add(new ExaflareBlast(time, originB));
                     var label = $"地火第 {wave + 1} 组第 {step + 1} 次";
@@ -252,8 +250,8 @@ namespace Simulant.Content.U7b.Presets
                     {
                         scene.Run(new[]
                         {
-                            preset.Avoid($"{label}（{pair.First} 列）", action, originA, effectHeading, scene.Helpers[source]),
-                            preset.Avoid($"{label}（{pair.Second} 列）", action, originB, effectHeading, scene.Helpers[source + 1])
+                            preset.Avoid($"{label}（{pair.First} 列）", action, originA, effectHeading),
+                            preset.Avoid($"{label}（{pair.Second} 列）", action, originB, effectHeading)
                         });
                     }
                 }
@@ -287,8 +285,10 @@ namespace Simulant.Content.U7b.Presets
             timeline.At(21.12, () => scene.Kefka.Execute(Actions.混沌涡旋_读条), "混沌涡旋起手");
             timeline.At(22.02, () =>
             {
-                scene.Run(Enumerable.Range(0, scene.Party.Count).Select(slot =>
-                    preset.Targeted("混沌涡旋／八方分散", Actions.混沌涡旋_分散, slot, caster: scene.Helpers[slot])));
+                // 分散从最后一组地火的后四跳共八处落点发出。
+                var origins = blasts.Skip(blasts.Count - 8).Take(scene.Party.Count);
+                scene.Run(origins.Select((blast, slot) =>
+                    preset.Targeted("混沌涡旋／八方分散", Actions.混沌涡旋_分散, slot, origin: blast.Position, heading: 0)));
                 VfxManager.Remove(preset);
             }, "混沌涡旋结算");
             return timeline;

@@ -121,9 +121,9 @@ namespace Simulant.Content.U7b.Presets
                 timeline.At(hit, () => scene.Run(active.Select(CreateTower)), $"第 {round + 1} 轮三星踩塔");
                 if (round != 1)
                     timeline.At(hit + 0.18, () => scene.Run(preset.Avoid(inner ? "龙卷（月环）" : "地震（钢铁）",
-                        catastrophe, Center, πf, scene.Helpers[5])), inner ? "龙卷结算" : "地震结算");
+                        catastrophe, Center, πf)), inner ? "龙卷结算" : "地震结算");
 
-                AreaCheck CreateTower(int tower, int helper)
+                AreaCheck CreateTower(int tower)
                 {
                     var element = Elements[colors[tower]];
                     var expected = AllSlots.Where(slot => AssignedTower(slot) == tower).ToArray();
@@ -135,7 +135,7 @@ namespace Simulant.Content.U7b.Presets
 
                     void PlayTower(CheckResult result)
                     {
-                        var actor = scene.PlaceHelper(helper, positions[tower]);
+                        var actor = scene.NextDummy(positions[tower]);
                         if (result.Participants.Count == 0)
                             actor.Execute(element.Miss, snapshot: result.Snapshot);
                         else

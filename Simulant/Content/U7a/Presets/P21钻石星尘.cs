@@ -42,8 +42,9 @@ namespace Simulant.Content.U7a.Presets
 
         protected override double OpeningLeadIn => -SouthernJumpAt;
 
-        // 从第二批冰柱读条到结算，两批冰柱共取用 6 个假人，扇形和冰石各取用 4 个，冰针取用 12 个。
-        protected override int HelperCount => 26;
+        // 第三批冰柱从读条到结算，冰柱共读条 2 次、结算 8 次，
+        // 期间还有 4 次冰石、12 次冰针读条和 12 次冰针结算，以及 2 次罪神圣。
+        protected override int HelperCount => 40;
 
         protected override void PrepareExercise()
             => AssignPositions(Random.Next(2) == 0, Random.Next(2) == 0,
@@ -58,7 +59,8 @@ namespace Simulant.Content.U7a.Presets
                 Scene.ShivaP2.SetModelState(Npcs.希瓦战斗姿态);
                 Scene.SetTankTarget(Scene.ShivaP2);
             }, "冰巫女仇恨及初始形态");
-            ScheduleAtOrNow(SouthernJumpAt, () => Scene.StartJump(Scene.ShivaP2, SouthernLanding, 0), "冰巫女跳向南侧");
+            ScheduleAtOrNow(SouthernJumpAt, () => Scene.ShivaP2.ExecuteAt(Actions.跳跃_光, Scene.Ground(SouthernLanding)),
+                "冰巫女跳向南侧");
             ScheduleAtOrNow(-0.567, () => Scene.FinishJump(Scene.ShivaP2, SouthernLanding, 0), "冰巫女在南侧落地");
             ScheduleAtOrNow(-0.455, () => AttackTopEnmity(Actions.AutoAttack_P2), "冰巫女普攻");
         }
@@ -317,7 +319,8 @@ namespace Simulant.Content.U7a.Presets
         {
             timeline.At(21.74, () => MoveAll(slot => KnockbackArea(Center, slot % 2), 25.24, KnockbackStartsAt, urgent: true),
                 "两队就位等待天降一击");
-            timeline.At(22.432, () => Scene.StartJump(_reflection, ReflectionPoint, (float)Reflection.Dir8ToRad()), "镜像跳向场边");
+            timeline.At(22.432, () => _reflection.ExecuteAt(Actions.跳跃_光, Scene.Ground(ReflectionPoint),
+                (float)Reflection.Dir8ToRad()), "镜像跳向场边");
             timeline.At(23.138, () => _reflection.ActorSetPos(new Vector3(ReflectionPoint, 0), ReflectionHeading), "镜像跳跃落地");
             timeline.At(23.361, () => Scene.ShivaP2.ActorSetPos(new Vector3(Center, 0), 0), "本体回到场中");
             timeline.At(21.288, 冰花.Build(this, Marked));
@@ -378,17 +381,11 @@ namespace Simulant.Content.U7a.Presets
                 {
                     var dir8 = IcicleDirections[first + i];
                     var center = Center + PolarDir8(16, dir8);
-                    var caster = Scene.NextDummy(center, (float)(dir8 + 4).Dir8ToRad());
-                    caster.BeginCastUntargeted(Actions.冰柱冲击, new Vector3(center, 0));
+                    Scene.NextDummy(center, (float)(dir8 + 4).Dir8ToRad())
+                        .BeginCastUntargeted(Actions.冰柱冲击, new Vector3(center, 0));
                     var hit = AvoidArea("冰柱冲击", Actions.冰柱冲击, center, 0, MechanicFailureSeverity.Warning);
-                    hit.Visual = Resolve;
+                    hit.Visual = result => result.ApplyAt(Scene.NextDummy(center), Actions.冰柱冲击, Scene.Ground(center));
                     icicles[i] = hit;
-
-                    void Resolve(CheckResult result)
-                    {
-                        caster.ActorSetPos(new Vector3(center, 0), 0);
-                        result.ApplyAt(caster, Actions.冰柱冲击, Scene.Ground(center));
-                    }
                 }
             }
         }
@@ -453,21 +450,21 @@ namespace Simulant.Content.U7a.Presets
         private void ArmorEffects()
         {
             Scene.NextDummy(ReflectionPoint, ReflectionHeading).Execute(Actions.冰霜护甲, heading: ReflectionHeading);
-            var look = Scene.NextDummy(GazePoint, GazeHeading);
-            var result = look.Execute(Actions.闪光护甲);
-            if (result.Hits.Count == 0)
+            var gaze = Scene.NextDummy(GazePoint, GazeHeading).Execute(Actions.闪光护甲);
+            var hits = gaze.Hits;
+            if (hits.Count == 0)
                 return;
-            Scheduler.ScheduleRelativeToNode(0.237, Stun, "闪光护甲施加眩晕和伤害降低", finishOnMechanicFailure: true);
-            Report(MechanicError.Rule("闪光护甲", result.Hits.Select(player => player.Slot), "结算时面朝了闪光护甲。"));
+            var stun = Statuses.眩晕.Duration(10).Delay(0.237);
+            foreach (var player in hits)
+                player.Actor.RefreshStatus(stun, source: gaze.Caster);
+            ApplyDamageDown(gaze, delay: stun.DelaySeconds);
+            Scheduler.ScheduleRelativeToNode(stun.DelaySeconds, Stun, "闪光护甲眩晕期间暂停行动", finishOnMechanicFailure: true);
+            Report(MechanicError.Rule("闪光护甲", hits.Select(player => player.Slot), "结算时面朝了闪光护甲。"));
 
             void Stun()
             {
-                foreach (var player in result.Hits)
-                {
-                    player.Actor.RefreshStatus(Statuses.眩晕.Duration(10), source: look);
-                    player.Actor.SuspendBehavior(10);
-                }
-                ApplyDamageDown(result);
+                foreach (var player in hits)
+                    player.Actor.SuspendBehavior(stun.Seconds);
             }
         }
 

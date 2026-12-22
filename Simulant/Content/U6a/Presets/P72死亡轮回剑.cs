@@ -51,6 +51,7 @@ namespace Simulant.Content.U6a.Presets
             var ice = preset.Random.Next(2) == 0;
             var directions = P7SwordDirections(UnitVector(heading));
             var centers = directions.Select(SwordCenter).ToArray();
+            preset.SwordOrigins = centers.Select(point => (point, 0f)).ToArray();
             var soloTank = mode == BackTower.Shared ? (int?)null : mode == BackTower.MT ? 0 : 1;
             var assignments = soloTank.HasValue ? new[]
             {
@@ -69,7 +70,7 @@ namespace Simulant.Content.U6a.Presets
                 scene.ThordanP7.SuspendBehavior(HitAt(count - 1));
                 scene.ThordanP7.BeginCast(Actions.死亡轮回剑_读条, heading);
                 for (var i = 0; i < centers.Length; i++)
-                    scene.CastAt(i, casts[i], centers[i], 0, omenDelay: TowerOmenDelays[i]);
+                    scene.NextDummy(centers[i]).BeginCast(casts[i], omenDelay: TowerOmenDelays[i]);
             }, name + "本体与三塔读条");
             timeline.At(0.94, () =>
             {
@@ -94,21 +95,19 @@ namespace Simulant.Content.U6a.Presets
                 var swing = pulse == count - 1 ? Actions.死亡轮回剑_最后一击 : Actions.死亡轮回剑_挥剑;
                 timeline.At(HitAt(pulse) - 0.80, () => scene.ThordanP7.Execute(swing, heading: heading), name + "连续挥剑");
                 timeline.At(HitAt(pulse), () => ResolveTowers(preset, $"{name}／第 {pulse + 1} 击", centers, assignments,
-                    followups, alternate: pulse % 2 == 0), name + "连续分摊");
+                    followups), name + "连续分摊");
             }
             return timeline;
         }
 
         private static void ResolveTowers(U6aPreset preset, string name, Vector2[] centers, int[][] assignments,
-            ActionDef[] actions, bool alternate = false)
+            ActionDef[] actions)
         {
             var scene = preset.Scene;
             scene.Run(centers.Select(CreateTower));
 
             AreaCheck CreateTower(Vector2 point, int index)
             {
-                // 两组三塔按 0、1、2 和 5、4、3 轮换，后一组的后塔由钢铁或月环的施法者负责。
-                var caster = scene.Helpers[alternate ? 5 - index : index];
                 var expected = assignments[index];
                 var label = name + (index == 0 ? "／左塔" : index == 1 ? "／右塔" : "／后塔");
                 var tower = new AreaCheck(label, actions[index], point)
@@ -134,9 +133,9 @@ namespace Simulant.Content.U6a.Presets
 
                 void PlayTower(CheckResult result)
                 {
-                    result.ApplyFrom(caster, actions[index], point, 0);
+                    result.Apply(scene.NextDummy(point), actions[index]);
                     if (result.Participants.Count == 0)
-                        preset.Scheduler.ScheduleRelativeToNode(1.1, () => caster.ExecuteFrom(Actions.死亡轮回剑_漏塔, point, 0),
+                        preset.Scheduler.ScheduleRelativeToNode(1.1, () => scene.NextDummy(point).Execute(Actions.死亡轮回剑_漏塔),
                             label + "漏塔爆炸", finishOnMechanicFailure: true);
                 }
             }

@@ -1,11 +1,9 @@
 using Simulant.Content.U7b.ActionDefs;
-using Simulant.Core;
 using Simulant.Core.Environment;
 using Simulant.Simulation;
 using Simulant.Simulation.Checks;
-using Simulant.Simulation.Options;
+using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Timeline;
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -22,7 +20,8 @@ namespace Simulant.Content.U7b.Presets
             Role8Option()
         };
 
-        protected override int HelperCount => 7;
+        // 两组水波起读期间还会显示上一组的两条预兆。
+        protected override int HelperCount => 6;
 
         protected override SimTimeline BuildExercise()
         {
@@ -35,36 +34,33 @@ namespace Simulant.Content.U7b.Presets
         {
             var scene = preset.Scene;
             var timeline = new SimTimeline();
-            const float diagonal = 0.70710678f;
-            var rotation = preset.Random.Next(4);
-            var handedness = preset.Random.Next(2) == 0 ? 1 : -1;
-            var normalA = (new Vector2(diagonal, -diagonal) * handedness).RotateDir(-rotation, 4);
-            var normalB = (new Vector2(diagonal, diagonal) * handedness).RotateDir(-rotation, 4);
-            if (handedness < 0)
-                (normalA, normalB) = (normalB, normalA);
-
+            // 随机选中间的正点和旋向。例如中点为北、顺时针时，依次走西、北、东。
+            var middleDir4 = -preset.Random.Next(4);
+            var turn = preset.Random.Next(2) == 0 ? -1 : 1;
+            var first = Step(middleDir4 - turn);
+            var middle = Step(middleDir4);
+            var last = Step(middleDir4 + turn);
             var stacks = AllSlots.OrderBy(_ => preset.Random.Next()).Take(4).ToArray();
-            var first = Center - 5 * (normalA + normalB);
-            var middle = first + 10 * normalA;
-            var last = middle + 10 * normalB;
             timeline.At(0, () =>
             {
                 scene.Kefka.BeginCast(Actions.洪水_读条);
                 scene.PlayKefkaVoice(19494, 8206499);
-                preset.MoveParty(first, 5.75, 9.25, 0.35f);
+                preset.MoveAll(first, 5.75, 9.25);
             }, "洪水读条与四连水波起跑");
             timeline.At(4.98, () => scene.Kefka.Execute(Actions.洪水_读条), "洪水本体结算");
 
             for (var wave = 0; wave < 4; wave++)
             {
-                var normal = wave % 2 == 0 ? normalA : normalB;
-                if (wave >= 2)
-                    normal = -normal;
+                // 内侧水波从中间正点沿走位旋向偏 45° 开始，每组再转 90°。外侧在对面。
+                var innerDir8 = middleDir4 * 2 + turn * (1 + wave * 2);
+                var normal = PolarDir8(1, innerDir8);
+                // 水波垂直于两条矩形的中心连线，统一从北侧边缘朝南侧释放。
                 var forward = normal.RotateDir(-1, 4);
                 if (forward.Y < 0)
                     forward = -forward;
                 var heading = (float)forward.Heading();
-                var positions = new[] { Center + 5 * normal, Center - 15 * normal };
+                var inner = Center + 5 * normal;
+                var outer = Center - 15 * normal;
                 // 施法者在中段，读条落点和判定矩形从后缘起算。
                 var startOffset = forward * 20;
 
@@ -73,40 +69,34 @@ namespace Simulant.Content.U7b.Presets
                 var target = stacks[wave];
                 var omen = 0.1 + wave * 1.01;
                 var hit = 6.10 + wave * 1.02;
-                // 第四组预兆复用第一组的两名施法者。
-                var helper = wave % 3 * 2;
                 timeline.At(omen, () =>
                 {
-                    for (var i = 0; i < positions.Length; i++)
-                        scene.CastAt(helper + i, Actions.洪水_水波预兆, positions[i], heading, omenPosition: positions[i] - startOffset);
+                    CastWave(inner);
+                    CastWave(outer);
                 }, name + "预兆");
                 timeline.At(omen + 1.47, () =>
                 {
-                    for (var i = 0; i < positions.Length; i++)
-                        scene.Helpers[helper + i].Execute(Actions.洪水_水波预兆, heading: heading);
+                    scene.NextDummy(inner, heading).Execute(Actions.洪水_水波预兆, heading: heading);
+                    scene.NextDummy(outer, heading).Execute(Actions.洪水_水波预兆, heading: heading);
                 }, name + "显示");
-                timeline.At(hit - 0.09, ResolveStack, stack + "分摊");
-                timeline.At(hit, () => scene.Run(new[] { Wave(0, "内侧"), Wave(1, "外侧") }), name + "结算");
+                timeline.At(hit - 0.09, () => scene.Run(preset.Targeted(stack, Actions.混沌洪水_分摊, target, AllSlots)), stack + "分摊");
+                timeline.At(hit, () => scene.Run(new[] { Wave(inner, "内侧"), Wave(outer, "外侧") }), name + "结算");
 
-                void ResolveStack()
-                {
-                    var caster = scene.PlaceHelper(6, Center, scene.Kefka.Heading);
-                    scene.Run(preset.Targeted(stack, Actions.混沌洪水_分摊, target, AllSlots, caster: caster));
-                }
+                void CastWave(Vector2 position)
+                    => scene.NextDummy(position, heading).BeginCast(Actions.洪水_水波预兆, heading: heading,
+                        omenPosition: new Vector3(position - startOffset, 0));
 
-                AreaCheck Wave(int index, string side)
-                {
-                    var position = positions[index];
-                    var label = $"{name}（{side}）";
-                    var caster = scene.PlaceHelper(helper + index, position, heading);
-                    return preset.AvoidArea(label, Actions.洪水_水波, position - startOffset, heading, MechanicFailureSeverity.Warning)
-                        .From(caster, heading: heading);
-                }
+                AreaCheck Wave(Vector2 position, string side)
+                    => preset.AvoidArea($"{name}（{side}）", Actions.洪水_水波, position - startOffset, heading,
+                        MechanicFailureSeverity.Warning).FromDummy(scene, position: position);
             }
 
-            timeline.At(6.23, () => preset.MoveParty(middle, 7.91, 9.25, 0.32f, urgent: true), "穿过第一组水波");
-            timeline.At(7.25, () => preset.MoveParty(last, 8.96, 9.35, 0.32f, urgent: true), "穿过第二组水波");
+            timeline.At(6.23, () => preset.MoveAll(middle, 7.91, 9.25, urgent: true), "穿过第一组水波");
+            timeline.At(7.25, () => preset.MoveAll(last, 8.96, 9.35, urgent: true), "穿过第二组水波");
             return timeline;
         }
+
+        private static SimPosition Step(int dir4)
+            => SimPosition.AnnularSector(Center + PolarDir4(0.5, dir4), 1.5f, dir4.Dir4ToRad(), 1.5f, π / 4);
     }
 }

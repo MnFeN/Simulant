@@ -20,9 +20,6 @@ namespace Simulant.Content.U7a.Mechanics
     /// <summary>光尘之剑从六条地火线开始，以死亡轮回两组分摊结束。</summary>
     internal sealed class 光尘之剑
     {
-        // 首组地火从发光到最后一次推进最长 21.455 秒，期间六条线和四次双坦普攻共用 20 个假人。
-        internal const int HelperCount = Scene.PandoraFirstDummy + 22;
-
         private const float PocketTolerance = 0.9f;
         private const float SectorCenterOffset = 0.35f;
         private const float StackTolerance = 1.25f;
@@ -386,10 +383,9 @@ namespace Simulant.Content.U7a.Mechanics
             {
                 var location = target?.Position ?? _stackPositions[side];
                 var heading = (float)_stackCastOrigin.HeadingTo(location);
-                var helper = Scene.NextDummy(Center, heading);
                 if (!target.HasValue)
                 {
-                    helper.Execute(Stacks[side], heading: heading, snapshot: PartySnapshot.Empty);
+                    Scene.NextDummy(Center, heading).Execute(Stacks[side], heading: heading, snapshot: PartySnapshot.Empty);
                     return;
                 }
 
@@ -402,7 +398,7 @@ namespace Simulant.Content.U7a.Mechanics
                     FailureSeverity = MechanicFailureSeverity.Warning
                 }.RequireSlots(expected)
                     .ReportTo(_preset, member.Slot)
-                    .From(helper, member.Actor, heading));
+                    .FromDummy(Scene, member.Actor, Center, heading));
             }
         }
 

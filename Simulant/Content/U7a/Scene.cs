@@ -1,12 +1,10 @@
-﻿using Simulant.Content.U7a.ActionDefs;
-using Simulant.Content.U7a.EntityDefs;
+﻿using Simulant.Content.U7a.EntityDefs;
 using Simulant.Content.U7a.StatusDefs;
 using Simulant.Game;
 using Simulant.Content.U7a.Entities;
 using Simulant.Core;
 using Simulant.Core.Entity;
 using Simulant.Simulation;
-using Simulant.Simulation.Checks;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
 using System;
@@ -181,7 +179,6 @@ namespace Simulant.Content.U7a
             if (!full)
                 definition.MaxHp = NetworkNpcSpawnSpec.DefaultMaxHp;
             Pandora = SpawnEnemy(definition, Center, full ? 0 : πf);
-            FirstDummy = PandoraFirstDummy;
             if (full)
                 Pandora.SetTargetable(false);
             Pandora.SetPartyEnmity(Party.Count == 1 ? new[] { 100 } : new[] { 100, 32, 2, 2, 4, 4, 3, 3 });
@@ -193,8 +190,11 @@ namespace Simulant.Content.U7a
         internal void PreparePandoraParty(int playerSlot, bool openingStun)
         {
             if (openingStun)
+            {
+                var source = NextDummy(Center);
                 foreach (var actor in Party)
-                    actor.SetStatus(Statuses.击倒, 3783, Helpers[0]);
+                    actor.SetStatus(Statuses.击倒, 3783, source);
+            }
             EntityManager.ShowLimitBreakGauge(Party[playerSlot], 3, 30000);
             if (openingStun)
                 EntityManager.Scheduler.ScheduleAfter(Statuses.击倒.Seconds,
@@ -205,19 +205,7 @@ namespace Simulant.Content.U7a
         internal void SetTankTarget(SimActor boss)
             => boss.SetPartyEnmity(100, 85, 20, 20, 25, 25, 25, 25);
 
-        // 潘多拉的 0 号助手专供开场击倒和失乐园长读条。其他阶段从 0 号开始轮换。
-        internal const int PandoraFirstDummy = 1;
-
         internal static Vector3 Ground(Vector2 point) => new Vector3(point, -0.0153f);
-
-        internal void TargetEffect(ActionDef action, int target, PartySnapshot snapshot = null)
-        {
-            var member = Party[target];
-            NextDummy(member.Pos).Execute(action, member, snapshot: snapshot);
-        }
-
-        internal static void StartJump(SimActor actor, Vector2 destination, float heading)
-            => actor.ExecuteAt(Actions.跳跃_光, Ground(destination), heading);
 
         internal static void FinishJump(SimActor actor, Vector2 destination, float heading)
         {

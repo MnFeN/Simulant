@@ -30,7 +30,7 @@ namespace Simulant.Content.U7b.Presets
             (159.848, 15378014), (169.907, 12673618), (179.863, 10638384), (189.957, 8433627),
             (199.983, 5684175), (209.957, 1466491), (212.818, 10116));
 
-        protected override int HelperCount => 12;
+        protected override int HelperCount => 24;
 
         protected override SimTimeline BuildExercise()
         {
@@ -59,11 +59,7 @@ namespace Simulant.Content.U7b.Presets
             timeline.At(138.09, 魔击.Build(this, new[] { 4.00, 7.13, 10.26 }, 0, invulnerableTank: true));
             timeline.At(149.68, P55遗弃末世.Build(this, completePhase: true));
             timeline.At(194.25, () => Scene.Kefka.BeginCast(Actions.遗弃末点), "遗弃末点读条");
-            timeline.At(212.913, () =>
-            {
-                Scene.Kefka.StopCasting();
-                Scene.DefeatBoss(Scene.Kefka);
-            }, "完成阶段，凯夫卡倒下");
+            timeline.At(212.913, () => Scene.DefeatBoss(Scene.Kefka), "完成阶段，凯夫卡倒下");
             timeline.At(214.3, Complete, "凯夫卡战斗结束");
             return timeline;
         }

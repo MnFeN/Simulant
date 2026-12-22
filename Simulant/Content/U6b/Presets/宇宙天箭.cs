@@ -46,7 +46,8 @@ namespace Simulant.Content.U6b.Presets
 
         internal ArrowOccurrence Occurrence { get; set; }
 
-        // 六条宽直线各用两个假人读条，每轮最多再有八条窄直线。
+        // 两组宽直线共取用 12 次木人，第二组 7.7 秒读条结束前还会结算第一组的 2 或 4 条宽直线。
+        // 后续每轮最多 8 条直线。
         protected override int HelperCount => 20;
         private int[] _beamOrder;
         private int _chargeTarget;
@@ -118,15 +119,16 @@ namespace Simulant.Content.U6b.Presets
                 var action = tank ? Actions.宇宙龙炎_死刑 : Actions.宇宙龙炎_分摊;
                 // 龙炎的完整特效需要指定引导者为目标。
                 var target = Scene.Party[slot];
-                var actor = Scene.NextDummy(Scene.Omega.Pos, (float)Scene.Omega.Pos.HeadingTo(target.Pos));
                 return new AreaCheck(tank ? "宇宙龙炎近点死刑" : "宇宙龙炎远点分摊", action, centerSlot: slot)
                 {
                     RequiredPlayers = tank ? 1 : 6,
                     FailureSeverity = MechanicFailureSeverity.Warning,
+                    Visual = result => result.Apply(Scene.NextDummy(Scene.Omega.Pos, (float)Scene.Omega.Pos.HeadingTo(target.Pos)),
+                        action, target),
                     Rule = members => tank
                         ? (slot < 2 && members.All(member => member.Slot < 2) ? null : "死刑必须由双 T 在近点单独引导。")
                         : (slot >= 2 && members.All(member => member.Slot >= 2) ? null : "分摊必须由非坦克在远点引导，由六名非坦克共同承担。")
-                }.From(actor, target);
+                };
             }
 
             void ReportFailures(CheckResult result)
@@ -164,13 +166,13 @@ namespace Simulant.Content.U6b.Presets
 
             AreaCheck CreateBeam(int target)
             {
-                var caster = Scene.NextDummy(Center, (float)Center.HeadingTo(Scene.Party[target].Pos));
                 return new AreaCheck($"第 {wave + 1} 组 {Roles[target]} 的波动炮", action, Center)
                 {
                     Heading = TargetHeading(actualPositions, target),
                     RequiredPlayers = 1,
-                    FailureSeverity = MechanicFailureSeverity.Warning
-                }.Untargeted(caster);
+                    FailureSeverity = MechanicFailureSeverity.Warning,
+                    Visual = result => result.ApplyUntargeted(Scene.NextDummy(Center, (float)Center.HeadingTo(Scene.Party[target].Pos)), action)
+                };
             }
 
             void ReportFailures(CheckResult result)

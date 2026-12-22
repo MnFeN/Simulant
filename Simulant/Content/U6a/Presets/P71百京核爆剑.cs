@@ -24,9 +24,7 @@ namespace Simulant.Content.U6a.Presets
         };
 
         // 九路地火和三剑一体首刀的三个施法者可能同时占用。
-        internal const int ExaflareHelperCount = 12;
-
-        protected override int HelperCount => ExaflareHelperCount;
+        protected override int HelperCount => 12;
 
         protected override SimTimeline BuildExercise()
         {
@@ -53,7 +51,7 @@ namespace Simulant.Content.U6a.Presets
                     {
                         var heading = Heading(fireDir8[source] + (ray - 1) * 2);
                         var movement = Polar(7 * step, heading);
-                        // 初始施法者沿左转 90° 的地火前进，另外两路由独立实体接手。
+                        // 先结算三处左转 90° 的地火，再按起点结算右转和直行两路。
                         var index = ray == 2 ? source : centers.Length + source * 2 + ray;
                         blasts[index] = (centers[source] + movement, (float)heading);
                     }
@@ -63,17 +61,7 @@ namespace Simulant.Content.U6a.Presets
             return results;
         }
 
-        // 3 号假人负责钢铁或月环。其余九路中，距场心超过 32 米的落点不再结算。
-        private static int FireHelper(int ray) => ray < 3 ? ray : ray + 1;
-
         private static bool InRange(Vector2 point) => Vector2.DistanceSquared(Center, point) <= 32 * 32;
-
-        internal static int[] FirstBladeHelpers((Vector2 Point, float Heading)[] fifthWave)
-        {
-            // 首刀夹在第五、六波之间，先取空闲的后、右、左施法者，再按顺序补齐。
-            var busy = Enumerable.Range(0, fifthWave.Length).Where(i => InRange(fifthWave[i].Point)).Select(FireHelper);
-            return Enumerable.Range(0, ExaflareHelperCount).Select(i => i < 3 ? 2 - i : i).Except(busy).Take(3).ToArray();
-        }
 
         internal static (SimPosition Start, SimPosition Cross, SimPosition Exit)[] Routes(Vector2 front, int rearDir8, bool ice)
         {
@@ -111,16 +99,15 @@ namespace Simulant.Content.U6a.Presets
             var ice = preset.Random.Next(2) == 0;
             var fireDir8 = Enumerable.Range(0, 3).Select(_ => preset.Random.Next(8)).ToArray();
             var volleys = Blasts(front, fireDir8);
+            // 第四波的三路左转地火都在场中 32 米内，取这三个落点作为接刀演出的代表位置。
+            preset.SwordOrigins = volleys[3].Take(3).ToArray();
             var routes = Routes(front, fireDir8[2], ice);
             var name = $"第 {group / 3 + 1} 轮百京核爆剑";
             timeline.At(0, () =>
             {
                 scene.ThordanP7.BeginCast(Actions.百京核爆剑_读条, heading);
-                for (var i = 0; i < 3; i++)
-                {
-                    var blast = volleys[0][i];
-                    scene.CastAt(i, Actions.百京核爆剑_初始地火, blast.Point, blast.Heading);
-                }
+                foreach (var blast in volleys[0])
+                    scene.NextDummy(blast.Point, blast.Heading).BeginCast(Actions.百京核爆剑_初始地火);
             }, name + "本体与三向地火读条");
             timeline.At(0.95, () => preset.MoveAll(slot => routes[slot].Start, 6.68, 7.18),
                 name + "准备钢铁或月环并等候地火");
@@ -140,7 +127,7 @@ namespace Simulant.Content.U6a.Presets
 
             // 同刻先结算地火，再按当前仇恨移动。
             timeline.At(HitAt(2), () => 三剑一体.MoveInside(preset, group, front, HitAt(3)), name + "双坦和近战进入目标圈");
-            timeline.At(HitAt(3), 三剑一体.Build(preset, group, firstHit - HitAt(3), front, FirstBladeHelpers(volleys[4])));
+            timeline.At(HitAt(3), 三剑一体.Build(preset, group, firstHit - HitAt(3), heading));
             return timeline;
 
             double HitAt(int beat) => beat == 0 ? 6.90 : 6.94 + beat * 1.87;
@@ -149,15 +136,13 @@ namespace Simulant.Content.U6a.Presets
             {
                 var action = beat == 0 ? Actions.百京核爆剑_初始地火 : Actions.百京核爆剑_后续地火;
                 var label = $"{name}／第 {beat + 1} 次地火";
-                for (var i = 0; i < volleys[beat].Length; i++)
+                foreach (var blast in volleys[beat])
                 {
-                    var blast = volleys[beat][i];
                     if (!InRange(blast.Point))
                         continue;
-                    var helper = FireHelper(i);
                     yield return beat == 0
-                        ? preset.Avoid(label, action, blast.Point, blast.Heading, scene.Helpers[helper])
-                        : preset.AvoidGround(label, action, blast.Point, blast.Heading, scene.PlaceHelper(helper, blast.Point, blast.Heading));
+                        ? preset.Avoid(label, action, blast.Point, blast.Heading)
+                        : preset.AvoidGround(label, action, blast.Point, blast.Heading);
                 }
             }
         }

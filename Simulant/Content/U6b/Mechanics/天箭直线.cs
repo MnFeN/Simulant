@@ -44,27 +44,24 @@ namespace Simulant.Content.U6b.Mechanics
                 var lines = new List<AreaCheck>();
                 foreach (var shot in Wave(mode, wave))
                 {
-                    var line = new AreaCheck(name, shot.Action, shot.Position)
+                    lines.Add(new AreaCheck(name, shot.Action, shot.Position)
                     {
                         Heading = shot.Heading,
                         MaxPlayers = 0,
-                        FailureSeverity = MechanicFailureSeverity.Warning
-                    };
-                    lines.Add(line);
+                        FailureSeverity = MechanicFailureSeverity.Warning,
+                        Visual = result => result.ApplyUntargeted(scene.NextDummy(result.Center, result.Heading), shot.Action)
+                    });
                     if (shot.Action.Id == Actions.宇宙天箭_首段.Id)
                     {
-                        // 宽直线由原施法者在本轮判定时结算，独立的预兆只播放演出。
+                        // 宽直线与预兆分别读条，伤害在本轮统一判定。
                         timeline.At(wave * Interval, () =>
                         {
-                            var caster = scene.NextDummy(shot.Position, shot.Heading);
-                            line.Untargeted(caster);
-                            caster.BeginCastUntargeted(shot.Action, heading: shot.Heading);
+                            scene.NextDummy(shot.Position, shot.Heading)
+                                .BeginCastUntargeted(shot.Action, heading: shot.Heading);
                             scene.NextDummy(shot.Position, shot.Heading)
                                 .CastUntargeted(Actions.宇宙天箭_预兆, heading: shot.Heading);
                         }, "天箭宽直条预兆");
                     }
-                    else
-                        line.Visual = result => result.ApplyUntargeted(scene.NextDummy(shot.Position, shot.Heading), shot.Action);
                 }
                 if (lines.Count == 0)
                     continue;

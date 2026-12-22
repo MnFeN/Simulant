@@ -37,7 +37,8 @@ namespace Simulant.Content.U7a.Presets
 
         internal override bool IsSolo => !GenerateSimulatedParty;
 
-        protected override int HelperCount => 光尘之剑.HelperCount;
+        // 第三组地火从读条到首段结算，本组读条和结算各 4 次，前两组最多结算 20 段，另有两次双坦普攻。
+        protected override int HelperCount => 32;
 
         protected override SimTimeline BuildExercise()
         {

@@ -12,6 +12,7 @@ namespace Simulant.Replay
         private const int NodesPerMethod = 160;
         private readonly Dictionary<int, ReplayEntity> _entities;
         private readonly ReplayTimelineDocument _document;
+        private readonly Dictionary<int, ReplayEvent> _dummyPositions = new Dictionary<int, ReplayEvent>();
         private readonly TextWriter _writer;
         private readonly Dictionary<string, (uint Id, int? Capacity)> _actions = new Dictionary<string, (uint, int?)>();
         private readonly List<string> _nodes = new List<string>();
@@ -41,16 +42,25 @@ namespace Simulant.Replay
                 }
                 else if (statement.Length != 0)
                 {
-                    _nodes.Add($"timeline.At({time}, () => {statement}, \"{e.Kind} #{e.Record}\");");
+                    var space = statement[0] == '\r' ? "" : " ";
+                    _nodes.Add($"timeline.At({time}, () =>{space}{statement}, \"{e.Kind} #{e.Record}\");");
                     NodeCount++;
                 }
             }
 
             _writer.WriteLine("// 回放时间轴底稿。接入时提供小队对应关系，复核点名、命中与随机逻辑。");
             _writer.WriteLine($"// 区域 {_document.TerritoryId}，窗口 {_document.StartMs}–{_document.EndMs} ms。");
+            var usesDummies = _entities.Values.Any(IsDummy);
+            if (usesDummies)
+            {
+                _writer.WriteLine("// 木人按顺序循环取用。预设按各次读条期间的最大取用次数声明 HelperCount，计入读条本身和期间所有瞬发演出。");
+                _writer.WriteLine("// 木人只在单个节点中使用，读条保留原时长，取消读条等需要原实体的事件标为待核对。");
+            }
             _writer.WriteLine("using Simulant.Core.Entity;");
             _writer.WriteLine("using Simulant.Game;");
             _writer.WriteLine("using Simulant.Game.FFCS.Client.Game.Network;");
+            if (usesDummies)
+                _writer.WriteLine("using Simulant.Simulation;");
             _writer.WriteLine("using Simulant.Simulation.Checks;");
             _writer.WriteLine("using Simulant.Simulation.Runtime;");
             _writer.WriteLine("using Simulant.Simulation.Timeline;");
@@ -69,6 +79,8 @@ namespace Simulant.Replay
                 _writer.WriteLine($"        private static readonly ActionDef {action.Key} = new ActionDef({Hex(id)}{argument}, targeting: ActionTargeting.Party);");
             }
             _writer.WriteLine();
+            if (usesDummies)
+                _writer.WriteLine("        private readonly SimScene _scene;");
             _writer.WriteLine("        private readonly SimEntityManager _entities;");
             _writer.WriteLine("        private readonly Func<int, SimActor> _partyMember;");
             _writer.WriteLine("        private readonly Action<uint, ushort, ushort> _mapEffect;");
@@ -76,10 +88,17 @@ namespace Simulant.Replay
             _writer.WriteLine("        private readonly Dictionary<int, SimActor> _actors = new Dictionary<int, SimActor>();");
             _writer.WriteLine("        private readonly Dictionary<int, EventObject> _objects = new Dictionary<int, EventObject>();");
             _writer.WriteLine();
-            _writer.WriteLine("        internal ReplayTimelineDraft(SimEntityManager entities, Func<int, SimActor> partyMember,");
+            var context = usesDummies ? "SimScene scene" : "SimEntityManager entities";
+            _writer.WriteLine($"        internal ReplayTimelineDraft({context}, Func<int, SimActor> partyMember,");
             _writer.WriteLine("            Action<uint, ushort, ushort> mapEffect, Action<byte, float> weather)");
             _writer.WriteLine("        {");
-            _writer.WriteLine("            _entities = entities;");
+            if (usesDummies)
+            {
+                _writer.WriteLine("            _scene = scene;");
+                _writer.WriteLine("            _entities = scene.EntityManager;");
+            }
+            else
+                _writer.WriteLine("            _entities = entities;");
             _writer.WriteLine("            _partyMember = partyMember;");
             _writer.WriteLine("            _mapEffect = mapEffect;");
             _writer.WriteLine("            _weather = weather;");
@@ -99,9 +118,9 @@ namespace Simulant.Replay
             _writer.WriteLine("            _objects.Remove(id);");
             _writer.WriteLine("        }");
             _writer.WriteLine();
-            _writer.WriteLine("        private void SetStatus(int target, ushort id, float seconds, ushort param, int source)");
+            _writer.WriteLine("        private static void SetStatus(SimActor actor, ushort id, float seconds, ushort param, SimActor caster)");
             _writer.WriteLine("        {");
-            _writer.WriteLine("            if (Actor(target) is SimActor actor && Actor(source) is SimActor caster)");
+            _writer.WriteLine("            if (actor != null && caster != null)");
             _writer.WriteLine("                actor.SetStatus(id, seconds, param, caster);");
             _writer.WriteLine("        }");
             _writer.WriteLine();
@@ -155,10 +174,71 @@ namespace Simulant.Replay
 
             if (!e.Actor.HasValue || !_entities.TryGetValue(e.Actor.Value, out var entity))
                 return null;
+            if (IsDummy(entity))
+            {
+                switch (e.Kind)
+                {
+                    case "Spawn":
+                    case "SetPosition":
+                    case "Move":
+                        // 只在生成时跟踪施法者位置。读条坐标和无目标结算的落点不改变木人的站位。
+                        if (e.Position?.IsFinite != true || !e.Heading.HasValue)
+                            return null;
+                        _dummyPositions.TryGetValue(entity.Id, out var previous);
+                        _dummyPositions[entity.Id] = e;
+                        if (e.Kind != "Move")
+                            return string.Empty;
+                        return previous != null && e.Speed.HasValue
+                            ? $"_scene.NextDummy({Position(previous.Position)}, {Float(previous.Heading.Value)}).ActorMove({Position(e.Position)}, {Float(e.Heading.Value)}, {e.Speed}, (ActorMoveFlags){Hex(e.MoveFlags.GetValueOrDefault())})"
+                            : null;
+                    case "Despawn":
+                        _dummyPositions.Remove(entity.Id);
+                        return string.Empty;
+                    case "CancelCast":
+                    case "TetherCancel":
+                    case "StatusRemove":
+                        return null;
+                }
+            }
+
+            // 同一动作可能以施法木人自身为目标或命中者，只在该节点内共用一次取用结果。
+            var dummies = new Dictionary<int, string>();
+            string Reference(int id)
+            {
+                if (!_entities.TryGetValue(id, out var referenced) || !IsDummy(referenced))
+                    return $"Actor({id})";
+                if (!dummies.TryGetValue(id, out var name))
+                {
+                    name = "dummy" + (dummies.Count + 1);
+                    dummies.Add(id, name);
+                }
+                return name;
+            }
+
+            var statement = ActorStatement(e, entity, Reference);
+            if (statement == null || dummies.Count == 0)
+                return statement;
+
+            var lines = new List<string> { "", "            {" };
+            foreach (var dummy in dummies)
+            {
+                if (!_dummyPositions.TryGetValue(dummy.Key, out var transform))
+                    return null;
+                var facing = dummy.Key == entity.Id ? e.Heading ?? transform.Heading.Value : transform.Heading.Value;
+                lines.Add($"                var {dummy.Value} = _scene.NextDummy({Position(transform.Position)}, {Float(facing)});");
+            }
+            lines.Add("                " + statement + ";");
+            lines.Add("            }");
+            return string.Join("\r\n", lines);
+        }
+
+        private static bool IsDummy(ReplayEntity entity) => entity.Kind == "Npc" && entity.BaseId == 9020;
+
+        private string ActorStatement(ReplayEvent e, ReplayEntity entity, Func<int, string> reference)
+        {
             var id = entity.Id;
-            var actor = $"Actor({id})";
-            var nativeEntity = $"Entity({id})";
-            var target = e.Target.HasValue ? $"Actor({e.Target.Value})" : "null";
+            var actor = reference(id);
+            var nativeEntity = IsDummy(entity) ? actor + ".Entity" : $"Entity({id})";
             var pos = e.Position?.IsFinite == true ? Position(e.Position) : null;
             var heading = e.Heading.HasValue ? Float(e.Heading.Value) : null;
 
@@ -190,7 +270,7 @@ namespace Simulant.Replay
                         pos == null || heading == null || !e.CastTime.HasValue || !e.OmenDelay.HasValue)
                         return null;
                     var cast = e.Target.HasValue ? "BeginCast" : "BeginCastUntargeted";
-                    var targetArg = e.Target.HasValue ? $", target: {target}" : string.Empty;
+                    var targetArg = e.Target.HasValue ? $", target: {reference(e.Target.Value)}" : string.Empty;
                     return $"{actor}?.{cast}({Skill(e)}.Duration({Float(e.CastTime.Value)}){targetArg}, omenPosition: {pos}, heading: {heading}, omenDelay: {Float(e.OmenDelay.Value)})";
 
                 case "CancelCast":
@@ -198,14 +278,14 @@ namespace Simulant.Replay
                 case "ActionEffect":
                     if (entity.Kind != "Npc" || e.ActionType != 1 || e.ActionId != e.SpellId || !e.ActionId.HasValue || heading == null)
                         return null;
-                    var snapshot = RecordedHits(e.Targets);
+                    var snapshot = RecordedHits(e.Targets, reference);
                     if (e.Target.HasValue)
-                        return $"{actor}?.Execute({Skill(e)}, {target}, {heading}, snapshot: {snapshot})";
+                        return $"{actor}?.Execute({Skill(e)}, {reference(e.Target.Value)}, {heading}, snapshot: {snapshot})";
                     return pos == null ? null : $"{actor}?.ExecuteAt({Skill(e)}, {pos}, {heading}, snapshot: {snapshot})";
 
                 case "StatusSet":
                     return e.Status?.Source != null && e.Status.Seconds > 0 && ReplayPosition.Finite(e.Status.Seconds)
-                        ? $"SetStatus({id}, {e.Status.Id}, {Float(e.Status.Seconds)}, {e.Status.Param}, {e.Status.Source})" : null;
+                        ? $"SetStatus({actor}, {e.Status.Id}, {Float(e.Status.Seconds)}, {e.Status.Param}, {reference(e.Status.Source.Value)})" : null;
                 case "StatusRemove":
                     return e.Status?.Source != null && e.Status.Seconds > 0 ? $"RemoveStatus({id}, {e.Status.Id})" : null;
                 case "PlayTimeline":
@@ -222,10 +302,10 @@ namespace Simulant.Replay
                         ? $"({nativeEntity} as EventObject)?.SetSharedTimelineState({Hex(e.Values[0])})" : null;
                 case "HeadMarker":
                     return e.Target.HasValue && e.Values?.Length >= 1
-                        ? $"{actor}?.ActorControl(ActorControlCategory.TargetIcon, {Hex(e.Values[0])}, {target}?.Id ?? 0xE0000000u)" : null;
+                        ? $"{actor}?.ActorControl(ActorControlCategory.TargetIcon, {Hex(e.Values[0])}, {reference(e.Target.Value)}?.Id ?? 0xE0000000u)" : null;
                 case "Tether":
                     return e.Target.HasValue && e.Values?.Length >= 3
-                        ? $"{actor}?.ActorControl(ActorControlCategory.Tether, {e.Values[0]}u, {e.Values[1]}u, {target}?.Id ?? 0xE0000000u, {e.Values[2]}u)" : null;
+                        ? $"{actor}?.ActorControl(ActorControlCategory.Tether, {e.Values[0]}u, {e.Values[1]}u, {reference(e.Target.Value)}?.Id ?? 0xE0000000u, {e.Values[2]}u)" : null;
                 case "TetherCancel":
                     return e.Values?.Length >= 2 ? $"{actor}?.CancelTether({e.Values[0]}u, {e.Values[1]}u)" : null;
                 case "PositionVfx":
@@ -256,10 +336,10 @@ namespace Simulant.Replay
         }
 
         // 底稿重放包中记录的名单，不能用重放时的站位重新选择目标。
-        private static string RecordedHits(ReplayActionTarget[] targets)
+        private static string RecordedHits(ReplayActionTarget[] targets, Func<int, string> reference)
         {
             var actors = (targets ?? Array.Empty<ReplayActionTarget>()).Where(target => target?.Actor != null)
-                .Select(target => $"Actor({target.Actor.Value})").ToArray();
+                .Select(target => reference(target.Actor.Value)).ToArray();
             return actors.Length == 0
                 ? "PartySnapshot.Empty"
                 : $"PartySnapshot.Capture(new[] {{ {string.Join(", ", actors)} }})";

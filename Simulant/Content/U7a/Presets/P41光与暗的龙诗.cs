@@ -246,7 +246,7 @@ namespace Simulant.Content.U7a.Presets
                     RequiredPlayers = TowerPlayers,
                     Rule = members => members.Any(p => !Cycle.Contains(p.Slot)) ? "无连线玩家不应踩塔。" : null,
                     Failed = result => ReportSelfMismatch(result, "双人塔", expected)
-                }.From(Scene.NextDummy(point)));
+                }.FromDummy(Scene));
             }
             Scene.Run(towers);
         }

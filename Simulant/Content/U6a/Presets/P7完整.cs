@@ -57,7 +57,7 @@ namespace Simulant.Content.U6a.Presets
         private static readonly Vector2 InitialBossPosition = Center + new Vector2(0, -12);
 
         protected override (int MT, int ST) InitialTankEnmity => (99, 100);
-        protected override int HelperCount => P71百京核爆剑.ExaflareHelperCount;
+        protected override int HelperCount => 12;
 
         // 以异史终结为零点，两条转场动作同时起播。
         private const double TransitionStart = -24.738;
@@ -86,11 +86,8 @@ namespace Simulant.Content.U6a.Presets
                 PlayTransition(previous, alphinaud, estinien, leftEye, rightEye);
             }
             ScheduleAtOrNow(-1.166, () => SetBgm(1), "异史终结前音乐停止");
-            ScheduleAtOrNow(-0.101, PositionCaster, "异史终结施法者就位");
             ScheduleAtOrNow(6.192, previous.Despawn, "骑神托尔丹退场");
         }
-
-        private void PositionCaster() => Scene.Helpers[2].ActorSetPos(new Vector3(InitialBossPosition, 0), 0);
 
         private void PlayTransition(SimActor previous, SimActor alphinaud, SimActor estinien, SimActor leftEye, SimActor rightEye)
         {
@@ -115,11 +112,10 @@ namespace Simulant.Content.U6a.Presets
                 SetWeather(Scene.P6转场.Weather, 3);
                 alphinaud.SetModelState(Npcs.阿尔菲诺受冲击);
                 estinien.SetModelState(Npcs.埃斯蒂尼安受冲击);
-                PositionCaster();
             }, "冲击波前切换转场天气");
             ScheduleAtOrNow(-15.729, () =>
             {
-                Scene.Helpers[2].Execute(Actions.冲击波);
+                Scene.NextDummy(InitialBossPosition).Execute(Actions.冲击波);
                 estinien.PlayTimeline(0x290C);
                 alphinaud.PlayTimeline(0x22FC);
             }, "冲击波");
@@ -194,7 +190,7 @@ namespace Simulant.Content.U6a.Presets
             if (!PlayEnrage)
                 timeline.At(0, () => HpTrack.Play(Scene.ThordanP7, Origin), "开始回放本体血量");
 
-            timeline.At(0, () => Scene.Helpers[2].Execute(Actions.异史终结), "异史终结");
+            timeline.At(0, () => Scene.NextDummy(InitialBossPosition).Execute(Actions.异史终结), "异史终结");
             // 0x11DD 在第 820 帧隐去本体，第 860 帧继续播放碎屏特效。回中时保留动作自身的显隐。
             timeline.At(4.939, () => Scene.ThordanP7.ActorSetPos(new Vector3(Center, 0), 0), "龙威骑神托尔丹回中");
             timeline.At(5.991, () => Scene.EntityManager.CombatLog?.BattleTalk(0, _host.ZoneService.ContentDirectorId,
@@ -269,17 +265,8 @@ namespace Simulant.Content.U6a.Presets
             timeline.At(enrage, () => Play(BuildEnrage()), "无尽顿悟剑");
             if (PlayEnrage)
                 return timeline;
-            timeline.At(222.722, () =>
-            {
-                Scene.ThordanP7.StopCasting();
-                Scene.DefeatBoss(Scene.ThordanP7);
-            }, "击败龙威骑神托尔丹");
-            timeline.At(222.775, () =>
-            {
-                for (var i = 0; i < 3; i++)
-                    Scene.Helpers[i].StopCasting();
-                Scene.LogDutyComplete();
-            }, "取消无尽顿悟剑三塔并记录过本");
+            timeline.At(222.722, () => Scene.DefeatBoss(Scene.ThordanP7), "击败龙威骑神托尔丹");
+            timeline.At(222.775, Scene.LogDutyComplete, "记录过本");
             timeline.At(222.821, () => SetEnvironment(Scene.Complete, 2), "切换至过本场景");
             const double completeAt = 224;
             timeline.At(completeAt, Complete, "完成练习");
@@ -304,7 +291,7 @@ namespace Simulant.Content.U6a.Presets
             {
                 Scene.ThordanP7.BeginCast(Actions.无尽顿悟剑_读条, heading);
                 for (var i = 0; i < 3; i++)
-                    Scene.CastAt(i, actions[i], centers[i], 0, omenDelay: TowerOmenDelays[i]);
+                    Scene.NextDummy(centers[i]).BeginCast(actions[i], omenDelay: TowerOmenDelays[i]);
             }, "无尽顿悟剑读条");
             if (!PlayEnrage)
                 return timeline;
@@ -369,7 +356,7 @@ namespace Simulant.Content.U6a.Presets
 
             bool HitEnrageTower(PartySnapshot snapshot, int tower, ActionDef action)
             {
-                var result = Scene.Helpers[tower].ExecuteFrom(action, centers[tower], 0, snapshot: snapshot);
+                var result = Scene.NextDummy(centers[tower]).Execute(action, snapshot: snapshot);
                 spent.UnionWith(result.HitActors.Where(actor => !actor.JudgementInvulnerable));
                 return result.Hits.Count != 0;
             }

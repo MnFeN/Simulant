@@ -28,8 +28,7 @@ namespace Simulant.Content.U7a.Presets
 
         public bool UseNativeClearEvent { get; set; }
 
-        // 失乐园只用专用读条假人，不生成轮换假人。
-        protected override int HelperCount => Scene.PandoraFirstDummy;
+        protected override int HelperCount => 1;
 
         protected override double OpeningLeadIn => 0;
 

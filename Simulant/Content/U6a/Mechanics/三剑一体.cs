@@ -68,7 +68,7 @@ namespace Simulant.Content.U6a.Mechanics
         }
 
         internal static SimTimeline Build(U6aPreset preset, int group, double firstHit = Lead,
-            Vector2? exaflareFront = null, int[] firstHelpers = null)
+            float? exaflareHeading = null)
         {
             var scene = preset.Scene;
             var timeline = new SimTimeline();
@@ -83,8 +83,8 @@ namespace Simulant.Content.U6a.Mechanics
                 var pulse = i;
                 var at = firstHit + i * SecondHitDelay;
                 timeline.At(at - 1.07, () => scene.ThordanP7.Execute(Actions.三剑一体_起手), name + "起手");
-                var helpers = pulse == 0 && firstHelpers != null ? firstHelpers : new[] { 2, 1, 0 };
-                timeline.At(at, () => ResolveTrinity(preset, $"{name}／第 {pulse + 1} 刀", firstBait + pulse, helpers), name + "结算");
+                timeline.At(at, () => ResolveTrinity(preset, $"{name}／第 {pulse + 1} 刀", firstBait + pulse,
+                    pulse == 0 ? exaflareHeading : null), name + "结算");
             }
             return timeline;
 
@@ -95,14 +95,14 @@ namespace Simulant.Content.U6a.Mechanics
 
             void PositionBaits()
             {
-                front = exaflareFront ?? UnitVector(scene.ThordanP7.Heading);
+                front = UnitVector(exaflareHeading ?? scene.ThordanP7.Heading);
                 tanks = scene.EnmitySlots();
                 PositionTanks(firstHit - 0.12);
                 foreach (var slot in U6aPreset.AllSlots)
                 {
                     if (slot == tanks.First || slot == tanks.Second)
                         continue;
-                    if (exaflareFront.HasValue && slot != firstBait && !IsMelee(slot))
+                    if (exaflareHeading.HasValue && slot != firstBait && !IsMelee(slot))
                         continue;
                     var hold = slot == firstBait || slot == firstBait + 1 ? firstHit + 0.12 : firstHit + 4.18;
                     preset.Move(slot, slot == firstBait ? Bait() : Outside(slot), firstHit - 0.12, hold, urgent: true);
@@ -130,7 +130,7 @@ namespace Simulant.Content.U6a.Mechanics
             }
         }
 
-        private static void ResolveTrinity(U6aPreset preset, string name, int expectedBait, int[] helpers)
+        private static void ResolveTrinity(U6aPreset preset, string name, int expectedBait, float? centerHeading)
         {
             var scene = preset.Scene;
             var snapshot = scene.Snapshot();
@@ -169,7 +169,10 @@ namespace Simulant.Content.U6a.Mechanics
 
                 void PlayHit(CheckResult result)
                 {
-                    var actor = scene.Helpers[helpers[index]];
+                    // 暗刀、光刀和最近引导依次从后、右、左三剑的位置发出。地火后的首刀由场中发出最近引导。
+                    var (point, heading) = index == 2 && centerHeading.HasValue
+                        ? (Center, centerHeading.Value) : preset.SwordOrigins[2 - index];
+                    var actor = scene.NextDummy(point, heading);
                     result.Apply(actor, actions[index], scene.Party[target]);
                     foreach (var hit in result.Participants)
                     {

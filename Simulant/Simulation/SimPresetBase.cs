@@ -239,7 +239,7 @@ namespace Simulant.Simulation
         /// <summary>本轮练习共享的场景，在加载预设选项前创建。</summary>
         internal TScene Scene { get; private set; }
 
-        /// <summary>本轮同时需要的演出助手数量，包含预留给固定机制的槽位。</summary>
+        /// <summary>副本需要声明的假实体的数量。需要确保足够假实体轮换使用。</summary>
         protected virtual int HelperCount => 0;
 
         /// <summary>八人队练习选择的职能。预设在 Options 中加入 Role8Option() 时才显示。</summary>

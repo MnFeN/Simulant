@@ -51,7 +51,8 @@ namespace Simulant.Content.U5a.Presets
         };
 
         internal JudgmentOrder FlareOrder { get; set; }
-        protected override int HelperCount => Layout.Length * Layout[0].Length;
+        // 每组最多 9 个预兆，1.5 秒后自动结算。三组落点全部轮换一遍才开始播放爆炸。
+        protected override int HelperCount => 25;
 
         protected override void OnStart()
         {
@@ -85,13 +86,14 @@ namespace Simulant.Content.U5a.Presets
             "左中右中左"
         };
 
-        /// <summary>每个落点的预兆与爆炸由同一假人播放，选项只改变三组的顺序。</summary>
+        /// <summary>预兆和爆炸共用同一组落点，选项只改变三组的顺序。</summary>
         private SimTimeline BuildFlares()
         {
             var timeline = new SimTimeline();
             var cells = string.Concat(Layout);
             var columns = Layout[0].Length;
-            var groups = Enumerable.Range(0, cells.Length).ToLookup(i => cells[i]);
+            var groups = Enumerable.Range(0, cells.Length).ToLookup(i => cells[i],
+                i => new Vector2(84 + 8 * (i % columns), 84 + 8 * (i / columns)));
             var order = Orders[(int)FlareOrder];
             for (var i = 0; i < order.Length; i++)
             {
@@ -100,11 +102,8 @@ namespace Simulant.Content.U5a.Presets
                 var showAt = 2 * i;
                 timeline.At(showAt, () =>
                 {
-                    foreach (var index in group)
-                    {
-                        var position = new Vector2(84 + 8 * (index % columns), 84 + 8 * (index / columns));
-                        Scene.PlaceHelper(index, position).CastUntargeted(Actions.神圣大审判_预兆);
-                    }
+                    foreach (var position in group)
+                        Scene.NextDummy(position).CastUntargeted(Actions.神圣大审判_预兆);
                 }, name + "预兆");
                 timeline.At(showAt + 8, () => ResolveFlares(name, group), name + "爆炸");
             }
@@ -112,14 +111,15 @@ namespace Simulant.Content.U5a.Presets
         }
 
         /// <summary>整组共用判定快照，播放全部爆炸后只报告一次命中。</summary>
-        private void ResolveFlares(string name, IEnumerable<int> indices)
+        private void ResolveFlares(string name, IEnumerable<Vector2> positions)
         {
             var action = Actions.神圣大审判_结算;
-            var flares = indices.Select(i => Scene.Helpers[i]).Select(actor => new AreaCheck(name, action, actor.Pos)
+            var flares = positions.Select(position => new AreaCheck(name, action, position)
             {
                 MaxPlayers = 0,
-                FailureSeverity = MechanicFailureSeverity.Warning
-            }.Untargeted(actor));
+                FailureSeverity = MechanicFailureSeverity.Warning,
+                Visual = result => result.ApplyUntargeted(Scene.NextDummy(result.Center), action)
+            });
             Scene.Run(new CheckGroup(flares)
             {
                 Name = name,

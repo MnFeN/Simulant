@@ -49,7 +49,7 @@ namespace Simulant.Content.U7a.Presets
 
         private float Heading => (float)Facing.DirToRad(8);
 
-        protected override int HelperCount => Scene.PandoraFirstDummy + 8;
+        protected override int HelperCount => 8;
 
         protected override SimPosition InitialPartyPosition(int slot) => 星灵之剑.InitialPosition(slot, Heading);
 

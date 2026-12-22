@@ -327,8 +327,9 @@ namespace Simulant.Content.U7a.Presets
                 RequiredPlayers = 1,
                 Rule = members => slot != expected ? "该龙头应由 " + Roles[expected] + " 接触。" : null,
                 Failed = ReportExplosion,
-                Succeeded = ResolveContact
-            }.Untargeted(Scene.NextDummy(center));
+                Succeeded = ResolveContact,
+                Visual = result => result.ApplyUntargeted(Scene.NextDummy(center), Actions.圣龙气息)
+            };
             Scene.Run(ProtectCrystal(explosion, slot));
 
             void ReportExplosion(CheckResult result)
@@ -707,8 +708,8 @@ namespace Simulant.Content.U7a.Presets
                 timeline.At(68.018 + hit * 1.1, () =>
                 {
                     var snapshot = Scene.Snapshot();
-                    Scene.TargetEffect(Actions.死亡轮回_光结算, 0, snapshot: snapshot);
-                    Scene.TargetEffect(Actions.死亡轮回_暗结算, 1, snapshot: snapshot);
+                    Scene.NextDummy(Scene.MT.Pos).Execute(Actions.死亡轮回_光结算, Scene.MT, snapshot: snapshot);
+                    Scene.NextDummy(Scene.ST.Pos).Execute(Actions.死亡轮回_暗结算, Scene.ST, snapshot: snapshot);
                 }, $"死亡轮回第 {hit + 1} 次演出");
 
             timeline.At(71.418, () =>
@@ -718,7 +719,7 @@ namespace Simulant.Content.U7a.Presets
                 MoveAll(MornAfah, 75.8, 79);
             }, "无尽顿悟双读条与八人集合");
 
-            timeline.At(78.318, () => Scene.TargetEffect(Actions.无尽顿悟_光结算, 0), "无尽顿悟演出");
+            timeline.At(78.318, () => Scene.NextDummy(Scene.MT.Pos).Execute(Actions.无尽顿悟_光结算, Scene.MT), "无尽顿悟演出");
         }
 
         private void AddJump(SimTimeline timeline, SimActor actor, double start, double landing,

@@ -59,7 +59,7 @@ namespace Simulant.Content.U7a.Presets
         public bool ClearEnding { get; set; } = true;
         protected override double OpeningLeadIn => Statuses.击倒.Seconds + TargetableAfterStun;
 
-        protected override int HelperCount => 光尘之剑.HelperCount;
+        protected override int HelperCount => 32;
 
         protected override SimPosition InitialPartyPosition(int slot) => Spot(Center + new Vector2(0, 14), 0.5f);
 
@@ -140,7 +140,6 @@ namespace Simulant.Content.U7a.Presets
         protected SimTimeline ParadiseLost()
         {
             const double enrageAt = 21.5;
-            SimActor caster = null;
             var timeline = new SimTimeline();
             timeline.At(0, () => Scene.ShowDialogue(Self, 48, Npcs.潘多拉), "潘多拉的失乐园台词");
             timeline.At(0, StartEnrage, "失乐园本体与辅助施法者读条");
@@ -152,7 +151,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 const double defeatAt = enrageAt - 3;
                 const double completeAt = defeatAt + 1.639;
-                timeline.At(defeatAt, () => DefeatPandora(caster), "潘多拉倒下");
+                timeline.At(defeatAt, DefeatPandora, "潘多拉倒下");
                 timeline.At(defeatAt + 0.048, BeginClearScene, "过本黑屏");
                 timeline.At(defeatAt + 1.069, ShowClearScene, "隐藏潘多拉并切换过本天气和音乐");
                 timeline.At(defeatAt + 1.473, Scene.SpawnClearActors, "北侧出现琳和盖娅");
@@ -168,7 +167,8 @@ namespace Simulant.Content.U7a.Presets
             }
             else
             {
-                timeline.At(enrageAt, () => caster.Execute(Actions.失乐园_预兆, heading: Scene.PandoraHeading), "失乐园狂暴结算");
+                timeline.At(enrageAt, () => Scene.NextDummy(Center, Scene.PandoraHeading)
+                    .Execute(Actions.失乐园_预兆, heading: Scene.PandoraHeading), "失乐园狂暴结算");
                 timeline.At(enrageAt + 2.1, () => throw new SimMechanicFailedException("失乐园狂暴"), "狂暴结束");
             }
             return timeline;
@@ -176,16 +176,13 @@ namespace Simulant.Content.U7a.Presets
             void StartEnrage()
             {
                 Scene.LockPandoraFacing();
-                caster = Scene.PlaceHelper(0, Center, Scene.PandoraHeading);
-                caster.BeginCast(Actions.失乐园_预兆);
+                Scene.NextDummy(Center, Scene.PandoraHeading).BeginCast(Actions.失乐园_预兆);
                 Scene.Pandora.BeginCast(Actions.失乐园_读条, Scene.PandoraHeading);
             }
         }
 
-        private void DefeatPandora(SimActor caster)
+        private void DefeatPandora()
         {
-            Scene.Pandora.StopCasting();
-            caster.StopCasting();
             Scene.DefeatBoss(Scene.Pandora, deathAnimation: 0xFFFF, resetTimeline: true);
             for (uint slot = 0x30; slot <= 0x35; slot++)
                 Scene.PlayMapEffect(slot, 4, 4);

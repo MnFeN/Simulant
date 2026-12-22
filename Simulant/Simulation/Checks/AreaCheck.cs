@@ -90,11 +90,15 @@ namespace Simulant.Simulation.Checks
             return this;
         }
 
-        /// <summary>结算时在实际判定中心取用轮换假人，按判定朝向施放技能。</summary>
-        internal AreaCheck FromDummy(SimScene scene, SimActor target = null)
+        /// <summary>播放演出时取用木人，默认使用判定中心和朝向。施法点与判定起点不同时可单独指定。</summary>
+        internal AreaCheck FromDummy(SimScene scene, SimActor target = null, Vector2? position = null, float? heading = null)
         {
             var action = Action;
-            Visual = result => result.Apply(scene.NextDummy(result.Center, result.Heading), action, target, result.Heading);
+            Visual = result =>
+            {
+                var facing = heading ?? result.Heading;
+                result.Apply(scene.NextDummy(position ?? result.Center, facing), action, target, facing);
+            };
             return this;
         }
 

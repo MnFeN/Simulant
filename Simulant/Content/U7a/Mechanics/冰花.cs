@@ -46,10 +46,8 @@ namespace Simulant.Content.U7a.Mechanics
 
             void Cast(Vector2 position, ActionDef action, float heading = 0)
             {
-                var caster = scene.NextDummy(position, heading);
-                caster.BeginCast(action);
-                needles.Add(preset.AvoidArea("冰针", action, position, heading, MechanicFailureSeverity.Warning)
-                    .From(caster, heading: heading));
+                scene.NextDummy(position, heading).BeginCast(action);
+                needles.Add(preset.Avoid("冰针", action, position, heading, severity: MechanicFailureSeverity.Warning));
             }
         }
     }

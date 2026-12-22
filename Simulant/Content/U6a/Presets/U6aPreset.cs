@@ -32,6 +32,9 @@ namespace Simulant.Content.U6a.Presets
         internal static readonly Vector2 Center = new Vector2(100, 100);
         private static readonly Vector2 North = new Vector2(0, -1);
 
+        // 按本轮左前、右前、后方三剑的顺序记录演出起点和朝向。
+        internal (Vector2 Point, float Heading)[] SwordOrigins { get; set; }
+
         public Role8 FirstBait { get; set; }
         internal virtual int BaitSlot(int group) => (int)FirstBait - 1;
 

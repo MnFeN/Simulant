@@ -96,7 +96,8 @@ namespace Simulant.Content.U7a.Presets
         {
             ScheduleAtOrNow(-1.19, HoldOpening, "冰巫女仇恨及放逐站位");
             // 先播放冰巫女的回场动作，再于读条前 0.542 秒同步落点。
-            ScheduleAtOrNow(-1.182, () => Scene.StartJump(Scene.ShivaP2, Center, InitialBossHeading), "冰巫女跳回场中");
+            ScheduleAtOrNow(-1.182, () => Scene.ShivaP2.ExecuteAt(Actions.跳跃_光, Scene.Ground(Center), InitialBossHeading),
+                "冰巫女跳回场中");
             ScheduleAtOrNow(-0.542, () => Scene.FinishJump(Scene.ShivaP2, Center, InitialBossHeading), "冰巫女回场落地");
             ScheduleAtOrNow(-0.238, () => AttackTopEnmity(Actions.AutoAttack_P2), "冰巫女普攻");
 
@@ -616,7 +617,7 @@ namespace Simulant.Content.U7a.Presets
                     Rule = members => side == 0 && members.Any(member => member.Slot == Baits[1])
                         ? "两名光锤点名玩家站得过近，互相吃到了对方的圈。" : null,
                     Failed = result => Report(MechanicError.Rule(name, Baits, result.Reason), result)
-                }.From(Scene.NextDummy(position), Scene.Party[slot], 0);
+                }.FromDummy(Scene, Scene.Party[slot]);
                 check.Visual += _ => _icePuddles.Add(this, wave * 2 + side, position,
                     PuddleSpawnAt(wave), PuddleFadeAt(wave), PuddleRemovalAt(wave));
                 return check;
@@ -695,17 +696,18 @@ namespace Simulant.Content.U7a.Presets
         private AreaCheck ResolveTower(Vector2 center, int[] expected)
         {
             var name = expected.Length == 1 ? "外圈光塔" : "中央四人塔";
-            var helper = Scene.NextDummy(center);
             var point = Scene.Ground(center);
-            var tower = AssignedArea(name, Actions.侵蚀光, center, expected).AtGround(helper, point);
-            tower.Visual += ResolveLight;
+            var tower = AssignedArea(name, Actions.侵蚀光, center, expected);
+            tower.Visual = ResolveLight;
             return tower;
 
             void ResolveLight(CheckResult result)
             {
+                var source = Scene.NextDummy(center);
+                result.ApplyAt(source, Actions.侵蚀光, point);
                 if (result.Participants.Count < expected.Length)
-                    ApplyDamageDown(helper.ExecuteAt(Actions.曝露光, point, snapshot: result.Snapshot));
-                GrantStacks(result, helper);
+                    ApplyDamageDown(Scene.NextDummy(center).ExecuteAt(Actions.曝露光, point, snapshot: result.Snapshot));
+                GrantStacks(result, source);
             }
         }
 
@@ -742,17 +744,17 @@ namespace Simulant.Content.U7a.Presets
                 var side = Side(slot);
                 var position = snapshot.Get(slot).Position;
                 var expected = Enumerable.Range(0, 8).Where(player => Side(player) == side).ToArray();
-                var helper = Scene.NextDummy(position);
-                var check = AssignedArea("光之重负四人分摊", Actions.光爆, position, expected)
-                    .From(helper, Scene.Party[slot], 0);
-                check.Visual += ResolveWeight;
+                var check = AssignedArea("光之重负四人分摊", Actions.光爆, position, expected);
+                check.Visual = ResolveWeight;
                 return check;
 
                 void ResolveWeight(CheckResult result)
                 {
+                    var source = Scene.NextDummy(position);
+                    result.Apply(source, Actions.光爆, Scene.Party[slot], 0);
                     死亡刻印.ApplyIfUnderfilled(result, 4, Scene.ShivaP2);
                     ClearStatus(slot, Statuses.强光之兆);
-                    GrantStacks(result, helper);
+                    GrantStacks(result, source);
                 }
             }
         }

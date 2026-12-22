@@ -171,10 +171,10 @@ namespace Simulant.Content.U7a.Presets
         internal void ReportSelf(CheckResult result, MechanicError error, bool responsible, string hint = null)
             => Report(error.WithAttribution(responsible ? new[] { Self } : Array.Empty<int>(), hint), result);
 
-        protected void ApplyDamageDown(ActionResult result, SimActor source = null)
+        protected void ApplyDamageDown(ActionResult result, SimActor source = null, double delay = 0)
         {
             foreach (var hit in result.Hits)
-                hit.Actor.RefreshStatus(Statuses.伤害降低, 0xA6, source ?? result.Caster);
+                hit.Actor.RefreshStatus(Statuses.伤害降低.Delay(delay), 0xA6, source ?? result.Caster);
         }
 
         protected void AttackTopEnmity(ActionDef action)

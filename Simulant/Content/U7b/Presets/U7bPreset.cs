@@ -58,14 +58,14 @@ namespace Simulant.Content.U7b.Presets
 
         /// <summary>按点名目标的位置结算。可选成员在范围内时也计入分工名单。</summary>
         internal AreaCheck Targeted(string name, ActionDef action, int target, int[] expected = null,
-            int[] optional = null, SimActor caster = null)
+            int[] optional = null, Vector2? origin = null, float? heading = null)
         {
             expected = expected ?? new[] { target };
             return new AreaCheck(name, action, centerSlot: target)
             {
                 Rule = players => AreaCheck.CheckPartyAssignment(players, Expected(players)),
                 Failed = result => Report(result.DescribeFailure(name, Expected(result.Participants), target), result)
-            }.From(caster ?? Scene.NextDummy(Center, Scene.Kefka.Heading), Scene.Party[target]);
+            }.FromDummy(Scene, Scene.Party[target], origin ?? Center, heading ?? Scene.Kefka.Heading);
 
             IEnumerable<int> Expected(IReadOnlyList<PartyMemberSnapshot> players)
                 => optional == null ? expected : expected.Union(players.Select(player => player.Slot).Intersect(optional));

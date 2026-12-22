@@ -5,6 +5,7 @@ using Simulant.Simulation;
 using Simulant.Simulation.Timeline;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using static Simulant.Utils.Maths;
 
@@ -44,6 +45,7 @@ namespace Simulant.Content.U6a.Presets
             var ice = preset.Random.Next(2) == 0;
             var turn = preset.Random.Next(2) == 0 ? -1 : 1;
             var directions = P7SwordDirections(UnitVector(heading));
+            preset.SwordOrigins = directions.Select(direction => (Center + direction * 14, 0f)).ToArray();
             var first = preset.Random.Next(directions.Length);
             var name = $"第 {occurrence} 轮十亿核爆剑";
             var (maxHp, minimumRatio) = preset.Self < 2 ? (TankHp, 0.45) : (NonTankHp, 1.0);
@@ -56,15 +58,15 @@ namespace Simulant.Content.U6a.Presets
             for (var i = 0; i < 3; i++)
             {
                 var round = i;
-                var helper = Mod(first + round * turn, directions.Length);
-                var direction = directions[helper];
-                var impact = Center + direction * 14;
+                var sword = Mod(first + round * turn, directions.Length);
+                var direction = directions[sword];
+                var impact = preset.SwordOrigins[sword].Point;
                 var cast = actions[round];
                 var hit = 8.99 + round * 4;
                 var moveStart = round == 0 ? 0.95 : hit - (round == 1 ? 3.7 : 3.85);
                 var safe = preset.SwordSector(-direction, round == 0 && ice, 20.Deg());
                 var hold = round == 2 ? prepareTrinity : hit + 0.22;
-                timeline.At(0, () => scene.CastAt(helper, cast, impact, 0, omenDelay: omenDelays[round]),
+                timeline.At(0, () => scene.NextDummy(impact).BeginCast(cast, omenDelay: omenDelays[round]),
                     name + $"第 {round + 1} 颗核爆读条");
                 timeline.At(moveStart, () => preset.MoveAll(safe, hit - 0.15, hold, urgent: round != 0),
                     name + $"远离第 {round + 1} 颗核爆");
@@ -74,7 +76,7 @@ namespace Simulant.Content.U6a.Presets
 
                 void ResolveFlare()
                 {
-                    var result = scene.Helpers[helper].ExecuteFrom(cast, impact, 0);
+                    var result = scene.NextDummy(impact).Execute(cast);
                     var distance = Vector2.Distance(result.Snapshot.Get(preset.Self).Position, impact);
                     // 21 米外伤害固定，向内每约 2.37 米增加一份最低伤害（数据源：宝宝椅触发器）。
                     var damage = (int)Math.Round(maxHp * minimumRatio * (1 + Math.Max(0, 21 - distance) / 2.37));

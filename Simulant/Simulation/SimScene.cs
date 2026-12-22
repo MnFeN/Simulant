@@ -35,8 +35,7 @@ namespace Simulant.Simulation
             EnemyListVisibility = false
         };
 
-        internal SimActor[] Helpers { get; private set; } = Array.Empty<SimActor>();
-        protected int FirstDummy { get; set; }
+        private SimActor[] _dummies = Array.Empty<SimActor>();
         private int _nextDummy;
 
         internal SimActor MT => Party[0];
@@ -59,9 +58,13 @@ namespace Simulant.Simulation
 
         internal void SetCombatTarget(SimActor target) => EntityManager.SetCombatTarget(target);
 
-        /// <summary>播放首领死亡演出，取消选中和队员攻击目标。</summary>
+        /// <summary>取消首领和所有木人的读条及待执行的自动结算，再播放死亡演出并清除攻击目标。</summary>
         internal void DefeatBoss(SimActor boss, uint deathAnimation = 0, bool resetTimeline = false)
         {
+            boss.StopCasting();
+            foreach (var dummy in _dummies)
+                dummy.StopCasting();
+
             boss.Entity.SetNetworkVitals(0);
             if (resetTimeline)
                 boss.ActorControl(ActorControlCategory.ResetActionTimeline);
@@ -144,27 +147,18 @@ namespace Simulant.Simulation
             => EntityManager.PrepareNpc(definition.At(position, heading, targetable: targetable));
 
         internal void SpawnHelpers(int count)
-            => Helpers = EntityManager.PrepareNpcs(Enumerable.Range(0, count).Select(_ => Dummy.At(Vector3.Zero)).ToArray());
+            => _dummies = EntityManager.PrepareNpcs(Enumerable.Range(0, count).Select(_ => Dummy.At(Vector3.Zero)).ToArray());
 
-        /// <summary>轮换使用已就绪的假人。预设按重叠的读条和演出数量准备，前面的固定槽位不参与轮换。</summary>
+        /// <summary>为当前动作按顺序轮换木人，后续节点执行时重新取用。</summary>
         internal SimActor NextDummy(Vector2 position, float heading = 0)
-        {
-            var index = FirstDummy + _nextDummy;
-            _nextDummy = (_nextDummy + 1) % (Helpers.Length - FirstDummy);
-            return PlaceHelper(index, position, heading);
-        }
+            => NextDummy(new Vector3(position, 0), heading);
 
-        /// <summary>在指定槽位读条，显式同步预兆位置和朝向，不等待移动插值。</summary>
-        internal void CastAt(int helper, ActionDef action, Vector2 position, float heading, Vector2? omenPosition = null,
-            float omenDelay = 0)
-            => PlaceHelper(helper, position, heading).BeginCast(action, heading,
-                omenPosition: new Vector3(omenPosition ?? position, 0), omenDelay: omenDelay);
-
-        /// <summary>辅助施法者的瞬时演出需要同步位置和朝向，使用原生瞬移以免等待移动插值。</summary>
-        internal SimActor PlaceHelper(int index, Vector2 position, float heading = 0)
+        /// <summary>按给定高度和朝向放置本次演出的木人。</summary>
+        internal SimActor NextDummy(Vector3 position, float heading = 0)
         {
-            var actor = Helpers[index];
-            actor.ActorSetPos(new Vector3(position, 0), heading);
+            var actor = _dummies[_nextDummy];
+            _nextDummy = (_nextDummy + 1) % _dummies.Length;
+            actor.ActorSetPos(position, heading);
             return actor;
         }
 
