@@ -49,6 +49,7 @@ namespace Simulant.Game.Data
             {
                 Language = SelectLanguage(candidates);
                 _data.Options.DefaultExcelLanguage = Language;
+                _data.Options.RsvResolver = ReservedData.ResolveText;
                 (_actionEffectTimings, _modelActionEffectTimings) = ActionEffectTiming.BuildCache(this);
             }
             catch

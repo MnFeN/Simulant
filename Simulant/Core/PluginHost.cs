@@ -900,6 +900,15 @@ namespace Simulant.Core
                             return false;
                         }
 
+                        try
+                        {
+                            ReservedData.Register();
+                        }
+                        catch (Exception error)
+                        {
+                            LogWarning("副本 RSV 和 RSF 数据加载失败，可在游戏就绪后重试连接：" + error.Message);
+                        }
+
                         EntitySpawner.ResumeWorld();
                         lock (_subscriptionGate)
                             Commands.Start(ActGlobals.oFormActMain);

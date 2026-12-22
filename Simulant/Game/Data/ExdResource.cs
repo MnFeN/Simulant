@@ -45,7 +45,8 @@ namespace Simulant.Game.Data
         private static GameData Open(string path, Language language) =>
             new GameData(path, new LuminaOptions
             {
-                DefaultExcelLanguage = language
+                DefaultExcelLanguage = language,
+                RsvResolver = ReservedData.ResolveText
             });
 
         public static ExdResource Read(string path, Language language, string name, string query, int page, CancellationToken token)
