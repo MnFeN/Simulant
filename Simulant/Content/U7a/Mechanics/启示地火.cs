@@ -60,13 +60,10 @@ namespace Simulant.Content.U7a.Mechanics
                     {
                         Index = (byte)(20 + i),
                         BaseId = 0x1EB0FF,
-                        EventId = 0x800375BF,
                         Pos = new Vector3(point, 0),
                         // 场中光点直接朝起始方向，外围 EObj 按切线朝向播放圆弧动画。
                         Heading = (float)(dir8 - (i < 8 ? turn * 2 : 0)).Dir8ToRad(),
-                        SharedTimelineState = 4,
-                        SharedGroupState = (uint)((i < 8 ? 0x42 + Mod(-i, 8) : i == 8 ? 0x40 : 0x41) << 16) | 3,
-                        TargetableFlags = 5
+                        SharedTimelineState = 4
                     });
                 }
             }

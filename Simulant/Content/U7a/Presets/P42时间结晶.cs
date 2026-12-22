@@ -380,15 +380,7 @@ namespace Simulant.Content.U7a.Presets
         {
             var index = number - 1;
             _puddlePositions[index] = center;
-            _puddles[index] = Scene.SpawnEObj(new EventObjectSpawnSpec
-            {
-                Index = (byte)index,
-                BaseId = 0x1EBD41,
-                TargetableFlags = 5,
-                EventId = 0x800375BF,
-                Pos = new Vector3(center, 0),
-                SharedGroupState = (uint)(0x500003 + index * 0x10000)
-            });
+            _puddles[index] = Scene.SpawnEObj((ushort)index, 0x1EBD41, new Vector3(center, 0));
             // 从实际生成完成起计时，前两秒只显示白圈，不接受接触。
             _puddleReadyAt[index] = Now + 2;
         }

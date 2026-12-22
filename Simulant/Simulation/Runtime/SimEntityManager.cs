@@ -48,6 +48,7 @@ namespace Simulant.Simulation.Runtime
         }
 
         internal SimCombatLog CombatLog { get; set; }
+        internal uint DirectorId { get; set; }
 
         internal Character FindLogActor(uint id) => FindActor(id)?.Entity;
 
@@ -430,7 +431,7 @@ namespace Simulant.Simulation.Runtime
             lock (_gate)
             {
                 EnsureAcceptingEntities();
-                var entity = _spawner.SpawnEObj(spec);
+                var entity = _spawner.SpawnEObj(spec, DirectorId);
                 _owned.Add(entity);
                 return entity;
             }

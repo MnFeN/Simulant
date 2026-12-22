@@ -51,7 +51,7 @@ namespace Simulant.Replay
         [DataMember(EmitDefaultValue = false)] public float? Scale { get; set; }
         [DataMember(EmitDefaultValue = false)] public byte EventState { get; set; }
         [DataMember(EmitDefaultValue = false)] public ushort SharedTimelineState { get; set; }
-        [DataMember(EmitDefaultValue = false)] public uint SharedGroupState { get; set; }
+        [DataMember(Name = "SharedGroupState", EmitDefaultValue = false)] public uint Arg { get; set; }
         [DataMember(EmitDefaultValue = false)] public ushort FateId { get; set; }
         [DataMember(EmitDefaultValue = false)] public byte SpawnSlot { get; set; }
         [DataMember(EmitDefaultValue = false)] public int? Owner { get; set; }

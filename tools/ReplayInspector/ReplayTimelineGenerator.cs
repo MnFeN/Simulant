@@ -174,7 +174,7 @@ namespace Simulant.Replay
                                 ? $"_actors[{id}] = _entities.SpawnBNpc(new CharacterSpawnSpec {{ BNpcBaseId = {entity.BaseId}, BNpcNameId = {entity.NameId}, Level = {Math.Max(1, (int)entity.Level)}, Pos = {pos}, Heading = {heading} }})" : null;
                         case "EventObject":
                             return entity.SpawnSlot < 40 && entity.BaseId != 0 && pos != null && heading != null
-                                ? $"_objects[{id}] = _entities.SpawnEObj(new EventObjectSpawnSpec {{ Index = {entity.SpawnSlot}, BaseId = {entity.BaseId}, LayoutId = {entity.LayoutId}u, EventId = {entity.EventId}u, GimmickId = {entity.GimmickId}u, TargetableFlags = {entity.TargetableFlags}, Hidden = {Bool(entity.Hidden)}, Scale = {Float(entity.Scale ?? 1f)}, FateId = {entity.FateId}, EventState = {entity.EventState}, SharedTimelineState = {Hex(entity.SharedTimelineState)}, SharedGroupState = {entity.SharedGroupState}u, Pos = {pos}, Heading = {heading} }})" : null;
+                                ? $"_objects[{id}] = _entities.SpawnEObj(new EventObjectSpawnSpec {{ Index = {entity.SpawnSlot}, BaseId = {entity.BaseId}, LayoutId = {entity.LayoutId}u, EventId = {entity.EventId}u, GimmickId = {entity.GimmickId}u, TargetableFlags = {entity.TargetableFlags}, Hidden = {Bool(entity.Hidden)}, Scale = {Float(entity.Scale ?? 1f)}, FateId = {entity.FateId}, EventState = {entity.EventState}, SharedTimelineState = {Hex(entity.SharedTimelineState)}, Arg = {entity.Arg}u, Pos = {pos}, Heading = {heading} }})" : null;
                         default:
                             return null;
                     }

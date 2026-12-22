@@ -159,17 +159,13 @@ namespace Simulant.Content.U7b.Presets
                     var color = colors[i];
                     var elementIndex = color == 0 ? 0 : 3 - color;
                     var baseId = 2015294u + (uint)elementIndex;
-                    var layout = 12327430u + (uint)(elementIndex * 3 + i % 3);
                     towers[i] = scene.SpawnEObj(new EventObjectSpawnSpec
                     {
                         Index = (byte)i,
                         BaseId = baseId,
-                        LayoutId = layout,
-                        EventId = scene.DirectorId,
                         Pos = new Vector3(positions[i], 0),
                         Heading = (float)positions[i].HeadingTo(Center),
-                        SharedTimelineState = 2,
-                        SharedGroupState = (uint)((layout - 12327365) << 16) | 3,
+                        SharedTimelineState = 2
                     });
                 }
                 foreach (var slot in AllSlots)

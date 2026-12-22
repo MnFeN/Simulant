@@ -37,7 +37,6 @@ namespace Simulant.Simulation.Runtime
         private volatile bool _disposed;
         private bool _roundStarted;
         private int _stopping;
-        private uint _directorId;
         private long _wipeStartedAt;
 
         public int RandomSeed { get; }
@@ -104,6 +103,7 @@ namespace Simulant.Simulation.Runtime
                     // 行为来自插件全局配置；每次模拟取独立快照，不受窗口编辑或预设切换影响。
                     _entityManager.PlayerBehavior = _host.Configuration.SimulatedParty.Copy();
                     _entityManager.SelfJudgementAdvance = _host.Configuration.SimLatency;
+                    _entityManager.DirectorId = _host.ZoneService?.ContentDirectorId ?? 0;
                     _run.Prepare(_entityManager);
 
                     _initialMapEffects = _preset.InitialMapEffects;
@@ -120,7 +120,6 @@ namespace Simulant.Simulation.Runtime
                         GameMarkers.PlaceWaymarks(waymarks);
                     }
 
-                    _directorId = _host.ZoneService?.ContentDirectorId ?? 0;
                     _host.PlayerActions.BeginSimulation(_entityManager, checked((byte)_preset.Level));
                     _host.PlayerActions.ResetCooldowns();
                     _roundStarted = true;
@@ -252,7 +251,7 @@ namespace Simulant.Simulation.Runtime
         }
 
         private void WriteDirectorLog(DirectorCommand command)
-            => _entityManager.CombatLog.Director(_directorId, (uint)command, 0, 0, 0, 0);
+            => _entityManager.CombatLog.Director(_entityManager.DirectorId, (uint)command, 0, 0, 0, 0);
 
         private static void WaitUntil(long timestamp, int offsetMilliseconds = 0)
         {

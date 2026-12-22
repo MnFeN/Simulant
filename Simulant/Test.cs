@@ -96,14 +96,7 @@ namespace Simulant
         public async Task EObjSharedTimelineStateTest()
         {
             _host.EnsureDebugAllowed();
-            var data = new EventObjectSpawnSpec
-            {
-                Index = 6,
-                TargetableFlags = 5,
-                BaseId = 2009610,
-                Pos = _host.EntityProvider.GetMyself().Pos3D,
-            };
-            var eobj = _host.DebugEntities.SpawnEObj(data);
+            var eobj = _host.DebugEntities.SpawnEObj(6, 2009610, _host.EntityProvider.GetMyself().Pos3D);
 
             LogObjectArrays();
 
@@ -128,13 +121,8 @@ namespace Simulant
             var data = new EventObjectSpawnSpec
             {
                 Index = 7,
-                TargetableFlags = 5,
                 BaseId = 2009610,
-                // LayoutId = 7597525,
-                // EventId = 0x8003757B,
-                GimmickId = 0,
-                SharedTimelineState = 0x21,
-                // SharedGroupState = 4194307,
+                SharedTimelineState = 0x21
             };
 
             for (byte i = 0; i <= 0xFF; i++)

@@ -344,7 +344,7 @@ namespace Simulant.Replay
                 FateId = UInt16(b, 0x24),
                 EventState = b[0x26],
                 SharedTimelineState = UInt16(b, 0x2C),
-                SharedGroupState = UInt32(b, 0x30)
+                Arg = UInt32(b, 0x30)
             };
 
             return Spawn(UInt32(b, 8), entity, 0x100 + entity.SpawnSlot, FloatPosition(b, 0x34),

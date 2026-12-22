@@ -79,7 +79,6 @@ namespace Simulant.Content.U7b
         {
         }
 
-        internal uint DirectorId => _host.ZoneService.ContentDirectorId;
         internal SimActor Kefka { get; private set; }
 
         internal void PrepareKefka()

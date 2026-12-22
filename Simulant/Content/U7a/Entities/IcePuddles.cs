@@ -40,16 +40,8 @@ namespace Simulant.Content.U7a.Entities
 
             void Spawn()
             {
-                puddle = scene.SpawnEObj(new EventObjectSpawnSpec
-                {
-                    // 原生地景道具使用低位槽，冰圈从后段空闲区生成。
-                    Index = (byte)(24 + index),
-                    BaseId = 2014287,
-                    EventId = 0x800375BF,
-                    TargetableFlags = 5,
-                    Pos = new Vector3(position, 0),
-                    SharedGroupState = (uint)(0x500003 + index * 0x10000)
-                });
+                // 原生地景道具使用低位槽，冰圈从后段空闲区生成。
+                puddle = scene.SpawnEObj((ushort)(24 + index), 2014287, new Vector3(position, 0));
                 _icePuddles.Add(index, (position, preset.Elapsed + IcePuddleActivationDelay, new HashSet<int>()));
                 if (!_watchingIcePuddles)
                 {
