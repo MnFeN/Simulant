@@ -16,6 +16,7 @@ namespace Simulant.Core.Firewall
         private const byte ActionRequestLength = IpcHeaderSize + ActionBody.NormalSize;
         private const byte GroundActionRequestLength = IpcHeaderSize + ActionBody.GroundSize;
         private const byte TargetedGroundActionRequestLength = IpcHeaderSize + ActionBody.Size;
+        private const byte CountdownRequestLength = IpcHeaderSize + CountdownBody.Size;
 
         /// <summary> ExecuteCommand 和 ExecuteLocationCommand 包的长度。 </summary>
         private const byte ExecuteCommandRequestsLength = IpcHeaderSize + ExecuteCommandBody.Size;
@@ -98,6 +99,8 @@ namespace Simulant.Core.Firewall
             /// <summary>采集到的命令请求正文。</summary>
             [FieldOffset(BodyOffset)]
             internal ExecuteCommandBody Command;
+            [FieldOffset(BodyOffset)]
+            internal CountdownBody Countdown;
         }
 
         /// <summary>拦截底层发包并持有共享代码洞。</summary>
@@ -216,6 +219,10 @@ namespace Simulant.Core.Firewall
             AppendScannedRequestMatch(code, patch, AddressStore.ExecuteLocationCommandOpcodeLocatePtr,
                 ExecuteCommandRequestsLength, heartbeatOpcode, RequestType.ExecuteLocationCommand, "宠物移动指令", matches,
                 ExecuteCommandCategory.PetOrder);
+            AppendScannedRequestMatch(code, patch, AddressStore.CountdownOpcodeLocatePtr,
+                CountdownRequestLength, heartbeatOpcode, RequestType.Countdown, "开始倒计时", matches);
+            AppendScannedRequestMatch(code, patch, AddressStore.CountdownCancelOpcodeLocatePtr,
+                CountdownRequestLength, heartbeatOpcode, RequestType.CountdownCancel, "取消倒计时", matches);
             code.AddRange(Patch.ReturnZero);
             if (matches.Count == 0)
                 return;
@@ -268,7 +275,7 @@ namespace Simulant.Core.Firewall
             code.AddRange(new byte[] { 0x80, 0x7A, 0x08, GroundActionRequestLength }); // cmp byte ptr [rdx+8],地面请求长度
             var publishGround = Patch.AppendJump32(code, 0x0F, 0x84); // je 发布
             AppendRequestQwordCopy(code, 24);
-            code.AddRange(new byte[] { 0x80, 0x7A, 0x08, TargetedGroundActionRequestLength }); // cmp byte ptr [rdx+8],带目标地面请求长度
+            code.AddRange(new byte[] { 0x80, 0x7A, 0x08, TargetedGroundActionRequestLength }); // 带目标地面技能和倒计时的正文均为 40 字节
             var publishLong = Patch.AppendJump32(code, 0x0F, 0x85); // jne 发布
             AppendRequestQwordCopy(code, 32);
 

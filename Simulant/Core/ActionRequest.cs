@@ -1,4 +1,5 @@
 using Simulant.Game.FFCS.Client.Game;
+using Simulant.Game.NetworkC2S;
 using System;
 using System.Numerics;
 using CastTimeProc = Simulant.Game.FFCS.Client.Game.ActionManager.CastTimeProc;
@@ -12,7 +13,9 @@ namespace Simulant.Core
         TargetedGround,
         CancelCast,
         PetCommand,
-        StatusOff
+        StatusOff,
+        Countdown,
+        CountdownCancel
     }
 
     // 国服/国际服 7.58。
@@ -27,7 +30,7 @@ namespace Simulant.Core
         等待指示 = 6
     }
 
-    /// <summary>客户端提交的技能请求、宠物指令或主动取消。朝向使用弧度，落点使用 ACT 坐标。</summary>
+    /// <summary>客户端提交的技能、宠物指令、主动取消或倒计时请求。朝向使用弧度，落点使用 ACT 坐标。</summary>
     internal sealed class ActionRequest
     {
         /// <summary>请求的布局类型。</summary>
@@ -75,6 +78,17 @@ namespace Simulant.Core
         /// <summary>请求指定的状态来源编号。未指定来源时为空。</summary>
         internal uint? StatusSourceId { get; }
 
+        /// <summary>倒计时请求参数，开始和取消共用发起人 ID。</summary>
+        internal CountdownBody Countdown { get; }
+
+        internal ActionRequest(ActionRequestKind kind, ushort opcode, uint descriptorLength, CountdownBody countdown)
+        {
+            Kind = kind;
+            Opcode = opcode;
+            DescriptorLength = descriptorLength;
+            Countdown = countdown;
+        }
+
         internal ActionRequest(ushort opcode, uint descriptorLength)
         {
             Kind = ActionRequestKind.CancelCast;
@@ -111,6 +125,12 @@ namespace Simulant.Core
 
         public override string ToString()
         {
+            if (Kind == ActionRequestKind.Countdown)
+                return $"[开始倒计时] 0x{Opcode:X4} 长度=0x{DescriptorLength:X} 秒数={Countdown.Seconds}";
+
+            if (Kind == ActionRequestKind.CountdownCancel)
+                return $"[取消倒计时] 0x{Opcode:X4} 长度=0x{DescriptorLength:X}";
+
             if (Kind == ActionRequestKind.CancelCast)
                 return $"[取消咏唱] 0x{Opcode:X4} 长度=0x{DescriptorLength:X}";
 

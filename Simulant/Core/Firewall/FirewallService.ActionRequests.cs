@@ -7,7 +7,7 @@ namespace Simulant.Core.Firewall
     internal sealed partial class FirewallService
     {
         // opcode 随客户端版本变化。安装发包 Hook 时按各构包函数登记对应的请求类型。
-        /// <summary> 玩家主动发起的、需要插件额外处理的网络请求类型。 </summary>
+        /// <summary> 玩家主动发起的、需要插件额外处理的网络请求类型，如技能释放、战斗倒计时。 </summary>
         private enum RequestType
         {
             /// <summary> 玩家主动使用的普通技能。 </summary>
@@ -19,7 +19,11 @@ namespace Simulant.Core.Firewall
             /// <summary> 主动发起的 Execute 系列请求。 </summary>
             ExecuteCommand,
             /// <summary> 主动发起的含位置的 Execute 系列请求。 </summary>
-            ExecuteLocationCommand
+            ExecuteLocationCommand,
+            /// <summary> 主动发起的倒计时开始。 </summary>
+            Countdown,
+            /// <summary> 主动发起的倒计时取消。 </summary>
+            CountdownCancel
         }
 
         private ActionRequest ReadActionRequest(QueueSlot slot)
@@ -28,6 +32,10 @@ namespace Simulant.Core.Firewall
             var length = slot.Length;
             switch (_requestTypes[opcode])
             {
+                case RequestType.Countdown:
+                    return new ActionRequest(ActionRequestKind.Countdown, opcode, length, slot.Countdown);
+                case RequestType.CountdownCancel:
+                    return new ActionRequest(ActionRequestKind.CountdownCancel, opcode, length, slot.Countdown);
                 case RequestType.ExecuteCommand:
                     var command = slot.Command;
                     if (command.Category == ExecuteCommandCategory.CancelCast)

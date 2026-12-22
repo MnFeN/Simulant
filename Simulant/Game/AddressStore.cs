@@ -52,7 +52,8 @@ namespace Simulant.Game
         [Patch(14)]
         internal static IntPtr SendZonePacketImmediateFuncPtr { get; set; }
 
-        // 从 InfoProxyPartyInvite.InviteToPartyInInstanceByEntityId 的组队邀请构包函数追入。
+        // 从 AgentCountDownSettingDialog 确认事件追到开始倒计时的构包函数，写入两个标记后发送。
+        // InfoProxyPartyInvite.InviteToPartyInInstanceByEntityId 也走此入口。
         [SigPattern("C3 CC CC CC 48 83 EC 38 48 8B 89 ?? ?? ?? ?? 48 85 C9 74 ?? C6 44 24 ?? 00")]
         [Patch(14, offset: 4)]
         internal static IntPtr SendZonePacket2FuncPtr { get; set; }
@@ -122,6 +123,15 @@ namespace Simulant.Game
         //                       ↓ ↓ ↓  ↓
         [SigPattern("C7 44 24 20 ? ? 00 00 48 C7 44 24 28 30 00 00 00 89 ? 24 40 89 ? 24 44 89 ? 24 48 89 ? 24 50")]
         internal static IntPtr ExecuteLocationCommandOpcodeLocatePtr { get; set; }
+
+        // FFCS 未声明。国服/国际服 7.59。
+        // 从 AgentCountDownSettingDialog 的确认事件沿 Active 两个分支追到构包函数。
+        // opcode 在指令 +4，开始写入 16 位秒数，取消在同一位置写入单字节 0。
+        [SigPattern("C7 44 24 ?? ?? ?? ?? ?? 48 8B C8 48 C7 44 24 ?? 38 00 00 00 0F 11 44 24 ?? 66 89 74 24 ??")]
+        internal static IntPtr CountdownOpcodeLocatePtr { get; set; }
+
+        [SigPattern("C7 44 24 ?? ?? ?? ?? ?? 48 8B C8 48 C7 44 24 ?? 38 00 00 00 0F 11 44 24 ?? C6 44 24 ?? 00")]
+        internal static IntPtr CountdownCancelOpcodeLocatePtr { get; set; }
 
     }
 

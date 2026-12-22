@@ -2,6 +2,7 @@ using Simulant.ACT;
 using Simulant.Core.Entity;
 using Simulant.Game;
 using Simulant.Game.FFCS.Client.Game;
+using Simulant.Game.FFCS.Client.UI.Agent;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Runtime.PlayerActions;
 using Simulant.Simulation.Timeline;
@@ -113,9 +114,18 @@ namespace Simulant.Core
             foreach (var request in requests)
             {
                 _host.LogVerbose(request.ToString());
-                if (request.Kind == ActionRequestKind.CancelCast)
+                if (request.Kind == ActionRequestKind.Countdown)
+                {
+                    var start = request.Countdown;
+                    AgentCountDownSettingDialog.Instance().StartCountdown(start.InitiatorId, start.Seconds,
+                        start.FromTextCommand != 0, start.RecordReadyCheck);
+                }
+                else if (request.Kind == ActionRequestKind.CountdownCancel)
+                    AgentCountDownSettingDialog.Instance().CancelCountdown(request.Countdown.InitiatorId);
+                else if (request.Kind == ActionRequestKind.CancelCast)
                     cancelSequence = _lastActionRequest?.SourceSequence ?? 0;
-                else if (request.Kind != ActionRequestKind.PetCommand && request.Kind != ActionRequestKind.StatusOff)
+                else if (request.Kind == ActionRequestKind.Normal || request.Kind == ActionRequestKind.Ground ||
+                    request.Kind == ActionRequestKind.TargetedGround)
                     _lastActionRequest = request;
             }
 
