@@ -110,8 +110,12 @@ namespace Simulant.Core.Party
                     Capture(worldVersion);
 
                 EnsureContext();
-                packet.PartyId = _original.PartyId != 0 ? _original.PartyId : 0xFFFFFFFFL;
-                packet.PartyId_2 = _original.PartyId_2 != 0 ? _original.PartyId_2 : packet.PartyId;
+                // 单人开始模拟时用这两个占位值作为小队 ID，队员仍使用各自的 EntityId。
+                // ACT 的 PartyProcessor 只在 PartyId_2 的第 5 个字节（PartyFlag1）为 1 时匹配成员，
+                // Triggernometry 据此判断 InParty。
+                packet.PartyId = _original.PartyId != 0 ? _original.PartyId : 0x0000_0000_FFFF_FFFFL;
+                packet.PartyId_2 = _original.PartyId_2 != 0 ? _original.PartyId_2 : 0x0000_0001_FFFF_FFFEL;
+
                 // 原生调用可能已经改过名单再抛异常，必须先登记恢复责任。
                 _owner = owner;
                 _shown = packet;
