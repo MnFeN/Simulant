@@ -44,11 +44,7 @@ namespace Simulant.Content.U7a.Presets
         protected override SimTimeline BuildExercise()
         {
             var timeline = 光尘之剑.Build(this, 1, (CenterDir4, FirstLineDir4, RotateDirection));
-            timeline.At(42, () =>
-            {
-                Complete();
-                Scene.Pandora.Despawn();
-            }, "光尘之剑练习结束");
+            timeline.At(42, Complete, "光尘之剑练习结束");
             return timeline;
         }
     }

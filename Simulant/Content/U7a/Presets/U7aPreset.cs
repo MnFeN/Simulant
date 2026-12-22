@@ -31,9 +31,8 @@ namespace Simulant.Content.U7a.Presets
         internal SimActor Boss { get; private set; }
         protected virtual double SceneReadyDelay => 2;
         protected virtual double OpeningLeadIn => 0;
+        protected override bool Passed => !WasMarkedWrong(Scene.Party[Self]);
         private readonly HashSet<MarkerType> _partyMarks = new HashSet<MarkerType>();
-        private int _partyMarksWorld;
-        private bool _complete;
 
         protected U7aPreset(int helperCount = 11)
         {
@@ -43,8 +42,7 @@ namespace Simulant.Content.U7a.Presets
         protected sealed override void OnStart()
         {
             PrepareExercise();
-            PrepareParty();
-            PlaceParty(InitialPartyPosition);
+            PrepareParty(InitialPartyPosition);
             Boss = PrepareBosses();
             Scene.SpawnHelpers(_helperCount, new Vector3(Center, 0), Scene.HelperNameId);
             PrepareAdditionalActors();
@@ -87,20 +85,16 @@ namespace Simulant.Content.U7a.Presets
 
         protected void ClearStatus(int slot, StatusDef status) => Scene.Party[slot].RemoveStatus(status);
 
-        internal void Icon(int slot, uint icon) => Scene.Party[slot].ActorControl(ActorControlCategory.TargetIcon, icon, Scene.Party[slot].Id);
-
         protected void MarkPartyMember(int slot, MarkerType markType)
         {
             // 写入前登记标记，调用失败后仍可在停止时清除。
-            if (_partyMarks.Count == 0)
-                _partyMarksWorld = _host.WorldGeneration;
             _partyMarks.Add(markType);
             Scene.Mark(markType, Scene.Party[slot]);
         }
 
         protected void ClearPartyMarks()
         {
-            if (_partyMarksWorld != _host.WorldGeneration)
+            if (!IsCurrentWorld)
             {
                 _partyMarks.Clear();
                 return;
@@ -161,8 +155,6 @@ namespace Simulant.Content.U7a.Presets
 
         private bool CheckArena()
         {
-            if (_complete)
-                return false;
             var outside = Enumerable.Range(0, Scene.Party.Count).Where(i => Vector2.DistanceSquared(Scene.Party[i].JudgementPosition, Center) > 400).ToArray();
             foreach (var slot in outside)
                 Report(MechanicError.Boundary("电网", slot));
@@ -185,15 +177,6 @@ namespace Simulant.Content.U7a.Presets
         /// <summary>仅在本人应负责时标记自己，保留完整的失败原因。</summary>
         internal void ReportSelf(CheckResult result, MechanicError error, bool responsible, string hint = null)
             => Report(error.WithAttribution(responsible ? new[] { Self } : Array.Empty<int>(), hint), result);
-
-        protected void Complete()
-        {
-            _complete = true;
-            var self = Scene.Party[Self];
-            if (!WasMarkedWrong(self))
-                MarkCorrect(self);
-            _host.LogSim("本轮机制已结束，可停止或重新开始模拟。");
-        }
 
         protected void ApplyDamageDown(ActionResult result, SimActor source = null)
         {

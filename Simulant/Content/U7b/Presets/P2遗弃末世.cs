@@ -61,7 +61,6 @@ namespace Simulant.Content.U7b.Presets
         private readonly Vector2[] _cleaveOrigins = new Vector2[4];
         private readonly float[] _cleaveHeadings = new float[4];
         private int[] _jumpTargets;
-        private bool _weatherChanged;
 
         internal ForsakenAssignment Assignment { get; set; }
 
@@ -71,14 +70,6 @@ namespace Simulant.Content.U7b.Presets
 
         protected override void OnStart()
         {
-            var me = _host.EntityProvider.GetMyself();
-
-            if (me == null || !me.IsAlive)
-                throw new InvalidOperationException("未找到自身玩家，无法准备遗弃末世。");
-
-            if (Self < 0 || Self >= 8)
-                throw new InvalidOperationException("遗弃末世的职能必须在 MT 至 D4 范围内。");
-
             AssignPositions(Random, Self, Assignment, OptimizeMelee, HelpersByRole);
 
             for (var i = 0; i < 8; i++)
@@ -90,8 +81,7 @@ namespace Simulant.Content.U7b.Presets
             _host.LogSim($"[遗弃末世] 你的职能为 {Roles[Self]}，{(GroupA[Self] ? "A 组（1238）" : "B 组（4567）")}，初始{MarkerName(InitialMarkers[Self])}；假队员自行安排走位，在目标时间前到达。");
 
             // 开场全队按职能预站位；进入机制后只控制假队员，真实玩家自行走位。
-            PrepareParty();
-            PlaceParty(slot => InitialPosition(slot, SimJobActions.For(Scene.Party[slot].Job)?.Melee == true), Center);
+            PrepareParty(slot => InitialPosition(slot, SimJobActions.For(Scene.Party[slot].Job)?.Melee == true), Center);
             Scene.PrepareForsakenCasters();
             Scene.SpawnHelpers(HelperCount, new Vector3(Center, 0), Scene.BossNameId);
             Scene.StartForsakenCombat();
@@ -111,19 +101,7 @@ namespace Simulant.Content.U7b.Presets
             var status = marker == ForsakenMarker.Stack ? Statuses.咏唱危机_分摊 :
                 marker == ForsakenMarker.Circle ? Statuses.咏唱危机_圆形 : Statuses.咏唱危机_扇形;
             actor.SetStatus(status, source: Scene.ForsakenCasters[0]);
-            // 头标本身使用原生收包入口；第二参数是被点名者 ID。
-            actor.ActorControl(ActorControlCategory.TargetIcon, (uint)marker, actor.Id);
-        }
-
-        protected override void OnStop()
-        {
-            if (!_weatherChanged)
-                return;
-
-            // 切地图或切进程会先使旧实体身份失效。
-            if (Scene.ForsakenCasters[0] != null && Scene.ForsakenCasters[0].Entity.IsAlive)
-                _host.EnvironmentService.SetWeather(_preset.Phase.Weather, 0);
-            _weatherChanged = false;
+            Icon(slot, (uint)marker);
         }
 
         /// <summary>制裁之光结算时检查剩余层数，再显示本轮结果。</summary>
@@ -134,10 +112,7 @@ namespace Simulant.Content.U7b.Presets
                 Fail(MechanicError.Rule("制裁之光", remaining, "结算时仍有咏唱危机层数。")
                     .WithAttribution(remaining, "自身未完成规定的踩塔消层"));
 
-            if (Mistakes == 0)
-                MarkCorrect(Scene.Party[Self]);
-
-            _host.LogSim($"[遗弃末世] 八轮塔与四轮前后刀结束，记录 {Mistakes} 项失误，已标记 {MarkedCount} 名队员的个人失误；3 秒后回收。");
+            Complete();
         }
 
         private void ReportTowerFailure(int index, int tower, CheckResult result)
@@ -314,7 +289,7 @@ namespace Simulant.Content.U7b.Presets
                 {
                     var error = DescribeMarkerFailure(index, source, name, action.Area, result, baitSlot);
                     if (error != null)
-                        WarnWithEcho(RecordMistake(error));
+                        Report(error);
                 }
             }
         }
@@ -457,11 +432,7 @@ namespace Simulant.Content.U7b.Presets
             }, "遗弃末世读条");
 
             timeline.At(6.961, () => Scene.PlayMapEffect(0x11, 2), "遗弃末世全屏效果");
-            timeline.At(7.9, () =>
-            {
-                _weatherChanged = true;
-                _host.EnvironmentService.SetWeather(89, 2);
-            }, "遗弃末世天气变化");
+            timeline.At(7.9, () => SetWeather(89, 2), "遗弃末世天气变化");
 
             timeline.At(8.568, ApplyInitialMarkers, "四层咏唱危机与初始钢扇分摊点名");
 
@@ -473,8 +444,6 @@ namespace Simulant.Content.U7b.Presets
 
             timeline.At(108.043, () => Scene.ForsakenCasters[0].CastUntargeted(Actions.制裁之光)
                 .OnHit(CompleteMechanic), "制裁之光读条与剩余层数检查");
-
-            timeline.At(116.043, FinishTimeline, "回收遗弃末世实体与状态");
 
             // 使用显式原点，使移动的绝对截止时刻与整条机制轴一致。
             QueueFromOrigin(timeline, "播放遗弃末世时间轴");

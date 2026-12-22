@@ -69,6 +69,13 @@ namespace Simulant.Simulation.Runtime
             }
         }
 
+        internal void StopEnmityFollow()
+        {
+            lock (_gate)
+                foreach (var boss in _bossStates.Keys)
+                    SetEnmityFollowMode(boss, EnmityFollowMode.Disabled);
+        }
+
         internal void SetBossEnmity(SimActor boss, SimActor[] enmityOrder)
         {
             lock (_gate)

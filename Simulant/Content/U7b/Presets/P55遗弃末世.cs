@@ -30,7 +30,11 @@ namespace Simulant.Content.U7b.Presets
         }
 
         protected override SimTimeline BuildExercise()
-            => Finish(Build(this), 43);
+        {
+            var timeline = Build(this);
+            timeline.At(43, Complete, "遗弃末世结束");
+            return timeline;
+        }
 
         internal static SimTimeline Build(U7bPreset preset, bool completePhase = false)
         {
@@ -82,7 +86,7 @@ namespace Simulant.Content.U7b.Presets
                 var hit = appear + 5;
                 timeline.At(appear - 0.06, () =>
                 {
-                    scene.Party[target].ActorControl(ActorControlCategory.TargetIcon, 0xA1, scene.Party[target].Id);
+                    preset.Icon(target, 0xA1);
                     preset.MoveParty(safe, hit - 0.2, holdUntil, 0.35f, urgent: true);
                 }, name + "分摊点名");
                 timeline.At(appear, () =>

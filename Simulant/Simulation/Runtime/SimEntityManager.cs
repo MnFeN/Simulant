@@ -242,6 +242,13 @@ namespace Simulant.Simulation.Runtime
             }
         }
 
+        /// <summary>结束自动攻击和首领追仇，保留场上的实体与已排定的演出。</summary>
+        internal void EndCombat()
+        {
+            SetCombatTarget(null);
+            _behaviors.StopEnmityFollow();
+        }
+
         private bool TryEnterCombatFromAction(Character source, Character target)
         {
             if (target == null)

@@ -53,10 +53,12 @@ namespace Simulant.Simulation
         internal void SetCombatTarget(SimActor target) => EntityManager.SetCombatTarget(target);
 
         /// <summary>播放首领死亡演出，取消选中和队员攻击目标。</summary>
-        internal void DefeatBoss(SimActor boss)
+        internal void DefeatBoss(SimActor boss, uint deathAnimation = 0, bool resetTimeline = false)
         {
             boss.Entity.SetNetworkVitals(0);
-            boss.ActorControl(ActorControlCategory.DeathAnimation);
+            if (resetTimeline)
+                boss.ActorControl(ActorControlCategory.ResetActionTimeline);
+            boss.ActorControl(ActorControlCategory.DeathAnimation, deathAnimation);
             boss.ActorControl(ActorControlCategory.SetStatus, 2);
             boss.SetTargetable(false);
             SetCombatTarget(null);
@@ -107,6 +109,14 @@ namespace Simulant.Simulation
 
         internal void LogDirector(uint command, uint arg0 = 0)
             => EntityManager.CombatLog?.Director(_host.ZoneService.ContentDirectorId, command, arg0, 0, 0, 0);
+
+        /// <summary>按通关时的顺序记录三条副本控制日志。</summary>
+        internal void LogDutyComplete()
+        {
+            LogDirector(0x40000003);
+            LogDirector(0x40000007);
+            LogDirector(0x40000007, 1);
+        }
 
         /// <summary>提交当前模拟的场地动画。保存掩码未指定时取播放掩码右移一位，最小为 1。</summary>
         internal void PlayMapEffect(uint slot, ushort playTimelineMask, ushort? saveTimelineMask = null)

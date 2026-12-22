@@ -28,7 +28,6 @@ namespace Simulant.Content.U7b.Presets
             "7.x 客户端需要在本次游戏运行中实际进入过绝妖星，才能解密本体模型和部分读条名称。";
 
         internal static readonly Vector2 Center = new Vector2(100, 100);
-        internal static readonly int[] AllSlots = Enumerable.Range(0, 8).ToArray();
         private readonly int _helperCount;
 
         protected virtual int InitialMainTank => 0;
@@ -41,7 +40,7 @@ namespace Simulant.Content.U7b.Presets
 
         protected sealed override void OnStart()
         {
-            PrepareParty();
+            PrepareParty(slot => SimPosition.Ellipse(InitialPartyPosition(slot), 0.22f), Center);
             Scene.PrepareKefka();
             Scene.SpawnHelpers(_helperCount, new Vector3(Center, 0), Scene.BossNameId);
             Scheduler.ScheduleAfter(2, BeginExercise, "凯夫卡与演出实体就绪");
@@ -51,26 +50,12 @@ namespace Simulant.Content.U7b.Presets
         {
             Scene.StartKefkaCombat(InitialMainTank);
 
-            PlaceParty(slot => SimPosition.Ellipse(InitialPartyPosition(slot), 0.22f), Center);
-
             var timeline = BuildExercise();
             BeginTimeline();
             PlayFromOrigin(timeline);
         }
 
         protected abstract SimTimeline BuildExercise();
-
-        /// <summary>在指定时刻提示练习完成，保留三秒演出后回收。</summary>
-        protected SimTimeline Finish(SimTimeline timeline, double at)
-        {
-            timeline.At(at, () =>
-            {
-                if (Mistakes == 0)
-                    MarkCorrect(Scene.Party[Self]);
-                _host.LogSim($"［绝妖星］{_preset.Name}练习完成。");
-            }, "完成练习");
-            return timeline.At(at + 3, FinishTimeline, "回收绝妖星 P5 模拟实体与场地");
-        }
 
         internal void Move(int slot, Vector2 position, double arrive, double hold, float tolerance = 0.24f, bool urgent = false)
             => base.Move(slot, SimPosition.Ellipse(position, tolerance), arrive, hold, urgent);

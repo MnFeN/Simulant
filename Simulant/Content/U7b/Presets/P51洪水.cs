@@ -27,7 +27,11 @@ namespace Simulant.Content.U7b.Presets
         }
 
         protected override SimTimeline BuildExercise()
-            => Finish(Build(this), 11);
+        {
+            var timeline = Build(this);
+            timeline.At(11, Complete, "洪水结束");
+            return timeline;
+        }
 
         internal static SimTimeline Build(U7bPreset preset)
         {

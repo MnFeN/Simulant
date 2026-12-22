@@ -54,7 +54,6 @@ namespace Simulant.Content.U7a.Presets
             (38.299, 1800, 3), (112.301, 2400, 3), (124.394, 600, 3), (151.396, 1800, 3),
             (174.999, 300, 3), (177.966, 300, 3), (180.535, 600, 1), (215.300, 600, 3), (242.275, 1800, 3)
         };
-        private int? _clearSceneWorld;
         private bool _clearTransitionActive;
 
         public bool ClearEnding { get; set; } = true;
@@ -193,12 +192,7 @@ namespace Simulant.Content.U7a.Presets
         {
             Scene.Pandora.StopCasting();
             caster.StopCasting();
-            Scene.Pandora.Entity.SetNetworkVitals(0);
-            Scene.Pandora.ActorControl(ActorControlCategory.ResetActionTimeline);
-            Scene.Pandora.ActorControl(ActorControlCategory.DeathAnimation, 0xFFFF);
-            Scene.Pandora.ActorControl(ActorControlCategory.SetStatus, 2);
-            Scene.Pandora.SetTargetable(false);
-            Scene.SetCombatTarget(null);
+            Scene.DefeatBoss(Scene.Pandora, deathAnimation: 0xFFFF, resetTimeline: true);
             for (uint slot = 0x30; slot <= 0x35; slot++)
                 Scene.PlayMapEffect(slot, 4, 4);
             Scene.PlayMapEffect(Memories, 8, 4);
@@ -206,13 +200,10 @@ namespace Simulant.Content.U7a.Presets
 
         private void BeginClearScene()
         {
-            _clearSceneWorld = _host.WorldGeneration;
             _clearTransitionActive = true;
             StartClearTransition();
 
-            Scene.LogDirector(0x40000003);
-            Scene.LogDirector(0x40000007);
-            Scene.LogDirector(0x40000007, 1);
+            Scene.LogDutyComplete();
         }
 
         /// <summary>黑屏期间隐藏潘多拉，切换到通关场景的天气和音乐。</summary>
@@ -220,8 +211,7 @@ namespace Simulant.Content.U7a.Presets
         {
             Scene.Pandora.ActorControl(ActorControlCategory.SetRenderVisibility, 0);
             Scene.Pandora.PlayTimeline(0x49);
-            _host.EnvironmentService.SetWeather(Scene.Complete.Weather, 0);
-            _host.EnvironmentService.SetBgm(Scene.Complete.BGM);
+            SetEnvironment(Scene.Complete);
         }
 
         protected virtual void StartClearTransition() => _host.EnvironmentService.FadeScreen(true, 30);
@@ -231,18 +221,11 @@ namespace Simulant.Content.U7a.Presets
         {
             try
             {
-                if (_clearSceneWorld == _host.WorldGeneration)
-                {
-                    if (_clearTransitionActive)
-                        FinishClearTransition(0);
-                    _host.EnvironmentService.SetBgm(Scene.P5.BGM);
-                    _host.EnvironmentService.SetWeather(Scene.P5.Weather);
-                }
+                if (_clearTransitionActive && IsCurrentWorld)
+                    FinishClearTransition(0);
             }
             finally
             {
-                _clearSceneWorld = null;
-                _clearTransitionActive = false;
                 base.OnStop();
             }
         }

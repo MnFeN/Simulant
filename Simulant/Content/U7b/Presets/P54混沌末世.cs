@@ -62,7 +62,11 @@ namespace Simulant.Content.U7b.Presets
         }
 
         protected override SimTimeline BuildExercise()
-            => Finish(Build(this, LeftExaFlareOrder, RightExaFlareOrder, EnableAuxiliaryLines), 24);
+        {
+            var timeline = Build(this, LeftExaFlareOrder, RightExaFlareOrder, EnableAuxiliaryLines);
+            timeline.At(24, Complete, "混沌末世结束");
+            return timeline;
+        }
 
         private const double Interval = 0.25;
         private const int LastTick = 87;

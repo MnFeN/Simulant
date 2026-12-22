@@ -53,11 +53,7 @@ namespace Simulant.Content.U6b.Presets
 
         protected override void OnStart()
         {
-            if (Self < 0 || Self >= 8)
-                throw new InvalidOperationException("宇宙天箭的职能必须在 MT 至 D4 范围内。");
-
-            PrepareParty();
-            PlaceParty(_ => SpawnArea, Center);
+            PrepareParty(_ => SpawnArea, Center);
             Scene.PrepareOmega();
             Scene.SpawnHelpers(HelperCount, new Vector3(Center, 0), Scene.HelperNameId);
             Scheduler.ScheduleAfter(3, StartMechanic, "实体就绪后开始宇宙天箭");
@@ -98,21 +94,12 @@ namespace Simulant.Content.U6b.Presets
                     ResolveCharge();
             }, "天箭后续分摊判定");
 
-            timeline.At(finish + 1, () =>
-            {
-                if (Mistakes == 0)
-                    MarkCorrect(Scene.Party[Self]);
-
-                _host.LogSim($"[宇宙天箭] 流程结束，共 {Mistakes} 项失误，3 秒后回收模拟实体。");
-            }, "天箭结果提示");
-
-            timeline.At(finish + 4, FinishTimeline, "回收天箭模拟小队");
+            timeline.At(finish + 1, Complete, "宇宙天箭结束");
 
             QueueFromOrigin(timeline, "开始天箭时间轴");
         }
 
         protected override string FormatFailure(MechanicError error) => TimedFailure("宇宙天箭", error);
-        protected override void SendFailure(string message, CheckResult result) => WarnWithEcho(message, result);
 
         /// <summary>两次近点死刑和远点分摊共用一次引导名单。</summary>
         private void ResolveDive()

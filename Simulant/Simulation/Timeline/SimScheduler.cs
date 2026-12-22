@@ -22,7 +22,6 @@ namespace Simulant.Simulation.Timeline
         private long _sequence;
         private bool _started;
         private bool _cancelled;
-        private bool _failed;
         private bool _drainingFailure;
         private bool _disposed;
         private SimScheduledAction _currentNode;
@@ -84,6 +83,8 @@ namespace Simulant.Simulation.Timeline
                     _currentNode.TimelineOrigin = value;
             }
         }
+
+        internal bool HasFailed { get; private set; }
 
         internal bool IsDrainingFailure
         {
@@ -352,7 +353,7 @@ namespace Simulant.Simulation.Timeline
             }
 
             Cancel();
-            if (_failed)
+            if (HasFailed)
             {
                 try
                 {
@@ -424,13 +425,13 @@ namespace Simulant.Simulation.Timeline
                 if (exception is SimMechanicFailedException && _interruptAfterFailure != null)
                 {
                     // 从第一次失败开始计时，期间后续判定仍按原时间运行并报告结果。
-                    if (!_failed)
+                    if (!HasFailed)
                         Enqueue(_clock.Elapsed.TotalSeconds + MechanicFailureDelay, BeginFailureDrain, "机制失败后中断时间轴");
                 }
                 else
                     CancelCore();
 
-                _failed = true;
+                HasFailed = true;
             }
 
             try

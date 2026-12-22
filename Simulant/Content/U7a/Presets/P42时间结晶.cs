@@ -188,7 +188,6 @@ namespace Simulant.Content.U7a.Presets
         }
 
         protected override string FormatFailure(MechanicError error) => TimedFailure("时间结晶", error);
-        protected override void SendFailure(string message, CheckResult result) => WarnWithEcho(message, result);
 
         private void HourglassFloor(ushort state)
         {
@@ -487,13 +486,7 @@ namespace Simulant.Content.U7a.Presets
 
             if (wave == 1)
                 // 等击退落地及延迟的电网检查完成，避免尚未判定出界就先显示成功。
-                Scheduler.ScheduleAfter(0.9 + Scene.Party[Self].JudgementAdvance, ShowWingResult, "两次圣翼击退完成提示");
-        }
-
-        private void ShowWingResult()
-        {
-            if (Mistakes == 0)
-                MarkCorrect(Scene.Party[Self]);
+                Scheduler.ScheduleAfter(0.9 + Scene.Party[Self].JudgementAdvance, Complete, "两次圣翼击退完成提示");
         }
 
         protected override SimTimeline BuildExercise()
@@ -744,14 +737,6 @@ namespace Simulant.Content.U7a.Presets
             }, "无尽顿悟双读条与八人集合");
 
             timeline.At(78.318, () => Scene.TargetEffect(Actions.无尽顿悟_光结算, 0), "无尽顿悟演出");
-
-            timeline.At(81, () =>
-            {
-                foreach (var actor in Scene.Party)
-                    actor.SuspendBehavior(3600);
-
-                _host.LogSim($"[时间结晶] 流程结束，记录 {Mistakes} 项失误。点击停止可回收实体、头标和场地标点。");
-            }, "时间结晶流程结束");
         }
 
         private void AddJump(SimTimeline timeline, SimActor actor, double start, double landing,

@@ -156,11 +156,7 @@ namespace Simulant.Content.U7a.Presets
             const double banishHit = banishCast + 强放逐.HitAt;
             timeline.At(banishCast, 强放逐.Build(this, _layout.Spread, 强放逐.Partners));
             timeline.At(banishCast, () => MoveForBanish(banishHit - 0.3, banishHit + 0.2), "移动到放逐站位");
-            timeline.At(35.2, () =>
-            {
-                Scene.Shiva.FollowTopEnmity = EnmityFollowMode.Disabled;
-                Complete();
-            }, "镜中奇遇结束");
+            timeline.At(35.2, Complete, "镜中奇遇结束");
             return timeline;
         }
 

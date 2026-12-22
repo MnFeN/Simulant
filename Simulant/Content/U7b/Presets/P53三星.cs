@@ -39,7 +39,11 @@ namespace Simulant.Content.U7b.Presets
         }
 
         protected override SimTimeline BuildExercise()
-            => Finish(Build(this, TowerOrder, IdleClockwise), 29);
+        {
+            var timeline = Build(this, TowerOrder, IdleClockwise);
+            timeline.At(29, Complete, "三星结束");
+            return timeline;
+        }
 
         private static readonly (string Name, ActionDef Hit, ActionDef Miss, StatusDef Status)[] Elements =
         {

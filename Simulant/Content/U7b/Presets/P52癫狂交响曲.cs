@@ -44,7 +44,8 @@ namespace Simulant.Content.U7b.Presets
             var timeline = Build(this, Spread, InitialMainTank);
             var hits = SecondOrchestra ? new[] { 4.00, 7.13, 10.26 } : new[] { 4.00, 7.13 };
             timeline.At(13.16, 魔击.Build(this, hits, 1 - InitialMainTank, invulnerableTank: true));
-            return Finish(timeline, SecondOrchestra ? 25 : 22);
+            timeline.At(SecondOrchestra ? 25 : 22, Complete, "癫狂交响曲结束");
+            return timeline;
         }
 
         private static readonly int[] EdenDirs16 = { 0, 14, 4, 8, 6, 10, 2, 12 };

@@ -65,7 +65,8 @@ namespace Simulant.Content.U7b.Presets
                 Scene.Kefka.StopCasting();
                 Scene.DefeatBoss(Scene.Kefka);
             }, "完成阶段，凯夫卡倒下");
-            return Finish(timeline, 214.3);
+            timeline.At(214.3, Complete, "凯夫卡战斗结束");
+            return timeline;
         }
 
         private SimTimeline BuildUltima()

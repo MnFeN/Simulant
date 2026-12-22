@@ -1,6 +1,7 @@
 ﻿using Simulant.Core;
 using Simulant.Core.Entity;
 using Simulant.Core.Environment;
+using Simulant.Game;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Checks;
 using Simulant.Simulation.Options;
@@ -48,6 +49,7 @@ namespace Simulant.Simulation
 
         /// <summary>按零基小队下标取得八人队的职能简称。</summary>
         internal static IReadOnlyList<string> Roles => SimPartyNames.Names8;
+        internal static readonly int[] AllSlots = Enumerable.Range(0, 8).ToArray();
 
         /// <summary>按列出顺序显示选项，配置保存对应的值。</summary>
         internal static ComboBoxOption<T> Choice<T>(string property, string label, T defaultValue,
@@ -79,6 +81,12 @@ namespace Simulant.Simulation
         /// <summary>正常结束时间轴，并由会话统一回收实体和复原场地。</summary>
         internal Action FinishTimeline { get; set; }
 
+        internal bool IsComplete { get; private protected set; }
+        private int _world;
+        private bool _weatherChanged;
+        private bool _bgmChanged;
+        protected bool IsCurrentWorld => _world == _host.WorldGeneration;
+
         /// <summary>本场模拟的机制随机源。在加载选项、构建时间轴和执行节点时可用。</summary>
         protected internal Random Random { get; internal set; }
 
@@ -87,6 +95,7 @@ namespace Simulant.Simulation
         {
             var run = (SimPresetBase)Activator.CreateInstance(GetType());
             run._host = host ?? throw new ArgumentNullException(nameof(host));
+            run._world = host.WorldGeneration;
             run._preset = this;
             return run;
         }
@@ -109,10 +118,20 @@ namespace Simulant.Simulation
 
         internal void Stop()
         {
+            _host.LogSim($"正在停止模拟：{_preset.Name}（{_preset.Phase.Name}）");
+            TryStop(OnStop);
+            if (_weatherChanged && IsCurrentWorld)
+                TryStop(() => _host.EnvironmentService.SetWeather(Phase.Weather, 0));
+            if (_bgmChanged && IsCurrentWorld)
+                TryStop(() => _host.EnvironmentService.SetBgm(Phase.BGM));
+        }
+
+        // 个别恢复步骤失败时，仍需继续恢复其余项目。
+        private void TryStop(Action action)
+        {
             try
             {
-                _host.LogSim($"正在停止模拟：{_preset.Name}（{_preset.Phase.Name}）");
-                OnStop();
+                action();
             }
             catch (Exception ex)
             {
@@ -128,6 +147,25 @@ namespace Simulant.Simulation
         {
         }
 
+        /// <summary>临时切换天气和音乐，停止时只还原本轮改动过的项目。</summary>
+        protected void SetEnvironment(PhaseData phase, float transition = 0)
+        {
+            SetWeather(phase.Weather, transition);
+            SetBgm(phase.BGM);
+        }
+
+        protected void SetWeather(byte weather, float transition)
+        {
+            _weatherChanged = weather != Phase.Weather;
+            _host.EnvironmentService.SetWeather(weather, transition);
+        }
+
+        protected void SetBgm(ushort bgm)
+        {
+            _bgmChanged = bgm != Phase.BGM;
+            _host.EnvironmentService.SetBgm(bgm);
+        }
+
         /// <summary>子轴以当前节点的计划时间为原点，因此父节点迟到不会逐层积累漂移。</summary>
         protected void Play(SimTimeline timeline, double delaySeconds = 0)
             => Scheduler.Play(timeline, delaySeconds);
@@ -137,7 +175,7 @@ namespace Simulant.Simulation
         {
             void Check()
             {
-                if (update())
+                if (!IsComplete && update())
                     Scheduler.ScheduleAfter(interval, Check, name);
             }
             if (firstDelay == 0)
@@ -212,6 +250,13 @@ namespace Simulant.Simulation
         internal virtual bool IsSolo => false;
         /// <summary>本机在本轮小队中的下标；八人练习切换单练时，所选职能仍保存在 PlayerSlot。</summary>
         internal int Self => IsSolo ? 0 : (int)PlayerSlot - 1;
+
+        /// <summary>按职能生成并放置全队，默认朝北。单练只借用本机，保留当前位置和面向。</summary>
+        protected void PrepareParty(Func<int, SimPosition> destination, Vector2? faceTowards = null)
+        {
+            PrepareParty();
+            PlaceParty(destination, faceTowards);
+        }
 
         /// <summary>按所选职能生成八人队，单练时只借用本机。</summary>
         protected void PrepareParty()
@@ -295,6 +340,21 @@ namespace Simulant.Simulation
         private readonly HashSet<EntityIdentity> _markedWrong = new HashSet<EntityIdentity>();
         protected int Mistakes { get; private set; }
         protected int MarkedCount => _markedWrong.Count;
+        protected virtual bool Passed => Mistakes == 0;
+
+        /// <summary>标记本轮完成并提示本人结果，保留现场和后续演出，直到停止或重开。</summary>
+        protected void Complete()
+        {
+            // 严重失败后仍会执行两秒内的判定，期间到达结束节点也不能提示成功。
+            if (Scheduler.HasFailed)
+                return;
+
+            IsComplete = true;
+            Scene.EntityManager.EndCombat();
+            if (Passed)
+                MarkCorrect(Scene.Party[Self]);
+            _host.LogSim($"本轮机制已结束，记录 {Mistakes} 项失误，已标记 {MarkedCount} 名队员。可停止或重新开始模拟。");
+        }
 
         /// <summary>每次失误都计数，只有机制明确归责的角色才画叉。</summary>
         protected string RecordMistake(MechanicError error)
@@ -305,45 +365,39 @@ namespace Simulant.Simulation
             return FormatFailure(error);
         }
 
-        protected virtual string FormatFailure(MechanicError error)
-            => error.Format(Self, slot => Roles[IsSolo ? (int)PlayerSlot - 1 : slot]);
+        private string RoleName(int slot) => Roles[IsSolo ? (int)PlayerSlot - 1 : slot];
+
+        protected virtual string FormatFailure(MechanicError error) => error.Format(Self, RoleName);
 
         protected string TimedFailure(string name, MechanicError error)
-            => FormattableString.Invariant($"[{name}] {Elapsed:0.000} 秒：") + error.Format(Self, slot => Roles[slot]);
+            => FormattableString.Invariant($"[{name}] {Elapsed:0.000} 秒：") + error.Format(Self, RoleName);
 
         /// <summary>中断机制，由会话统一发送完整报告，避免先后发出两次提示。</summary>
         internal void Fail(MechanicError error)
             => throw new SimMechanicFailedException(RecordMistake(error));
 
-        /// <summary>立即报告失误，由判定的失败等级决定是否继续。</summary>
+        /// <summary>聊天不可用时保留日志，由判定的失败等级决定是否继续。</summary>
         internal void Report(MechanicError error, CheckResult result = null)
-            => SendFailure(RecordMistake(error), result);
-
-        protected virtual void SendFailure(string message, CheckResult result)
         {
-            _host.LogWarning(message);
-            SendEcho(message, result);
-        }
-
-        private static void SendEcho(string message, CheckResult result)
-        {
-            GameChat.SendEcho(message, playSound: true);
-            if (result != null)
-                result.FailureReported = true;
-        }
-
-        /// <summary>聊天不可用时保留日志，继续后续机制。</summary>
-        protected void WarnWithEcho(string message, CheckResult result = null)
-        {
+            var message = RecordMistake(error);
             _host.LogWarning(message);
             try
             {
-                SendEcho(message, result);
+                GameChat.SendEcho(message, playSound: true);
+                if (result != null)
+                    result.FailureReported = true;
             }
             catch (Exception ex)
             {
                 _host.LogWarning($"[{Name}] 默语提示发送失败：" + ex.Message);
             }
+        }
+
+        /// <summary>显示机制点名头标，第二个参数为被点名者的实体编号。</summary>
+        internal void Icon(int slot, uint icon)
+        {
+            var actor = Scene.Party[slot];
+            actor.ActorControl(ActorControlCategory.TargetIcon, icon, actor.Id);
         }
 
         /// <summary>在指定实体头顶显示对号。</summary>

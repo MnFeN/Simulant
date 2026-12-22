@@ -70,16 +70,7 @@ namespace Simulant.Content.U5a.Presets
                 boss.Cast(Actions.株连, target: myself);
             }, "株连分摊读条并锁定面向");
 
-            timeline.At(20, () =>
-            {
-                if (Mistakes == 0)
-                    MarkCorrect(myself);
-
-                _host.LogSim(Mistakes > 0 ? "[神圣大审判] 三组地火结束，本次有地火命中。" : "[神圣大审判] 三组地火全部躲避成功。");
-            }, "神圣大审判结果");
-
-            // 保留最后的技能动画，手动取消仍由会话统一回收实体、预兆和标点。
-            timeline.At(24, FinishTimeline, "回收神圣大审判实体");
+            timeline.At(20, Complete, "神圣大审判结束");
             PlayAfterReady(timeline, 3, "实体就绪后开始神圣大审判");
         }
 
@@ -136,7 +127,6 @@ namespace Simulant.Content.U5a.Presets
         }
 
         protected override string FormatFailure(MechanicError error) => "[神圣大审判] " + error.Format(null, slot => "自身");
-        protected override void SendFailure(string message, CheckResult result) => WarnWithEcho(message, result);
     }
 
     internal enum JudgmentOrder

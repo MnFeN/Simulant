@@ -132,7 +132,6 @@ namespace Simulant.Content.U7a.Presets
         // 半径六米时离线核算的容差，最近的非邻边仍比最长的邻边多约 0.15 米。
         private const float OpeningRadialTolerance = 1.05f;
         private static readonly double OpeningAngularTolerance = 6.2.Deg();
-        internal static readonly int[] PartySlots = Enumerable.Range(0, 8).ToArray();
         private static readonly int[] GreyNineInitDir16 = P2SpreadDir8.Select(dir8 => 2 * dir8).ToArray();
         private static readonly int[] MmwInitDir16 = { 3, 1, 15, 13, 5, 7, 9, 11 };
         private static readonly int[] GreyNineChainPrio = { 0, 7, 1, 5, 3, 4, 2, 6 };
@@ -175,10 +174,10 @@ namespace Simulant.Content.U7a.Presets
         internal (int Slot, int Other, int Previous, int Next)? AssignOpening(PartySnapshot snapshot, Vector2 center,
             Random random, int self, LightRampantAssignment assignment)
         {
-            var positions = PartySlots.Select(slot => snapshot.Get(slot).Position).ToArray();
+            var positions = AllSlots.Select(slot => snapshot.Get(slot).Position).ToArray();
             // 从攻略首位的扇区边界开始按实际角度顺时针排八人，首尾也是相邻的一对。
             var startHeading = (_initialDir16[_chainPriority[0]] + 1).Dir16ToRad();
-            var order = PartySlots.OrderBy(slot => Mod(startHeading - center.HeadingTo(positions[slot]), π2)).ToArray();
+            var order = AllSlots.OrderBy(slot => Mod(startHeading - center.HeadingTo(positions[slot]), π2)).ToArray();
 
             var error = FindOpeningError(order, positions);
             if (error.HasValue)
@@ -228,7 +227,7 @@ namespace Simulant.Content.U7a.Presets
             var remainingStacks = 6 - InitialStacks.Sum();
             foreach (var slot in Chain.OrderBy(_ => random.Next()).Take(remainingStacks))
                 InitialStacks[slot] = 1;
-            CenterPlayers = PartySlots.Where(slot => InitialStacks[slot] + (Chain.Contains(slot) ? 1 : 0) == 1).ToArray();
+            CenterPlayers = AllSlots.Where(slot => InitialStacks[slot] + (Chain.Contains(slot) ? 1 : 0) == 1).ToArray();
             return error;
         }
 
@@ -422,7 +421,6 @@ namespace Simulant.Content.U7a.Presets
         private readonly Dictionary<uint, int> _towerCounts = new Dictionary<uint, int>();
         private bool _spread;
         private bool _chainsVisible;
-        private int _chainWorld;
         private float _openingRadius;
 
         protected override SimTimeline BuildExercise()
@@ -512,7 +510,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(35.0, () => MoveAll(slot => Spot(Center + SpreadOffset(slot), PositionTolerance), 40, 43.3), "八方分散准备光之波动");
             timeline.At(37.13, () => Scene.Shiva.SetTargetable(true), "冰巫女恢复可选中");
             timeline.At(37.223, () => Scene.Shiva.Cast(Actions.光之海啸_读条), "光之波动读条");
-            timeline.At(43.119, () => 光之海啸.Resolve(this, Actions.光之海啸_失控扇形, GrantStacks, (Center, PartySlots)), "最后八道光之波动及光层");
+            timeline.At(43.119, () => 光之海啸.Resolve(this, Actions.光之海啸_失控扇形, GrantStacks, (Center, AllSlots)), "最后八道光之波动及光层");
             timeline.At(44.5, () =>
             {
                 for (var slot = 0; slot < 8; slot++)
@@ -525,7 +523,6 @@ namespace Simulant.Content.U7a.Presets
             var snapshot = Scene.Snapshot();
             var error = AssignOpening(snapshot, Center, Random, Self, Assignment);
             _chainsVisible = true;
-            _chainWorld = _host.WorldGeneration;
             for (var i = 0; i < Chain.Length; i++)
             {
                 var slot = Chain[i];
@@ -545,17 +542,15 @@ namespace Simulant.Content.U7a.Presets
             if (deviation.HasValue)
             {
                 var (degrees, metres) = deviation.Value;
-                WarnWithEcho(FormattableString.Invariant(
-                    $"自身初始站位不准确：\n角度偏差 {degrees:0}°，距目标圈 {metres:0.0} m"));
-                MarkWrong(Scene.Party[self]);
+                var reason = FormattableString.Invariant($"角度偏差 {degrees:0}°，距目标圈 {metres:0.0} m");
+                Report(MechanicError.Rule("初始站位", new[] { self }, reason).WithAttribution(new[] { self }));
             }
             if (error.HasValue)
             {
                 // 先发完重排后的头标和连线，再进入现有的两秒失败保留。
                 var (slot, other, previous, next) = error.Value;
                 var reason = $"{Roles[slot]}与{Roles[other]}的距离小于{Roles[slot]}与八方邻近者{Roles[previous]}和{Roles[next]}的距离";
-                WarnWithEcho("初始站位处理错误：\n" + reason);
-                throw new SimMechanicFailedException("初始站位处理错误", reason, alreadyReported: true);
+                Fail(MechanicError.Rule("初始站位", new[] { slot, other }, reason));
             }
             for (var side = 0; side < 2; side++)
                 Move(Baits[side], HammerArea(side, 0), 12.2, HammerAt(0), urgent: true);
@@ -667,7 +662,7 @@ namespace Simulant.Content.U7a.Presets
 
         internal void CancelChains()
         {
-            if (!_chainsVisible || _chainWorld != _host.WorldGeneration)
+            if (!_chainsVisible || !IsCurrentWorld)
                 return;
             foreach (var slot in Chain)
             {
@@ -796,7 +791,7 @@ namespace Simulant.Content.U7a.Presets
 
         private void MoveToCenterTower()
         {
-            foreach (var slot in PartySlots)
+            foreach (var slot in AllSlots)
             {
                 var offset = Scene.Party[slot].StatusStacks(Statuses.过量光) == 2
                     ? SpreadOffset(slot) * 0.17f
