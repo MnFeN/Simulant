@@ -98,16 +98,5 @@ namespace Simulant.Content.U6a
             var order = ThordanP7.GetPartyEnmityOrder();
             return (Party.IndexOf(order[0]), Party.IndexOf(order[1]));
         }
-
-        internal Vector2 MainTankDirection
-        {
-            get
-            {
-                var center = ThordanP7.Pos;
-                var tank = ThordanP7.GetPartyEnmityOrder().FirstOrDefault();
-                var direction = (tank?.Pos ?? center) - center;
-                return direction.LengthSquared() < 0.01f ? UnitVector(ThordanP7.Heading) : Vector2.Normalize(direction);
-            }
-        }
     }
 }

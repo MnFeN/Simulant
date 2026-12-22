@@ -296,9 +296,8 @@ namespace Simulant.Content.U6a.Presets
         private SimTimeline BuildEnrage()
         {
             var timeline = new SimTimeline();
-            var front = Scene.MainTankDirection;
-            var heading = (float)front.Heading();
-            var directions = P7SwordDirections(front);
+            var heading = Scene.ThordanP7.Heading;
+            var directions = P7SwordDirections(UnitVector(heading));
             var centers = directions.Select(SwordCenter).ToArray();
             var actions = new[] { Actions.无尽顿悟剑_左塔, Actions.无尽顿悟剑_右塔, Actions.无尽顿悟剑_后塔 };
             timeline.At(0, () =>

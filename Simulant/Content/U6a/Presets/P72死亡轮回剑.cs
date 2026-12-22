@@ -46,11 +46,10 @@ namespace Simulant.Content.U6a.Presets
         internal static SimTimeline Build(U6aPreset preset, int occurrence, BackTower mode)
         {
             var scene = preset.Scene;
-            var front = scene.MainTankDirection;
-            var heading = (float)front.Heading();
+            var heading = scene.ThordanP7.Heading;
             var timeline = new SimTimeline();
             var ice = preset.Random.Next(2) == 0;
-            var directions = P7SwordDirections(front);
+            var directions = P7SwordDirections(UnitVector(heading));
             var centers = directions.Select(SwordCenter).ToArray();
             var soloTank = mode == BackTower.Shared ? (int?)null : mode == BackTower.MT ? 0 : 1;
             var assignments = soloTank.HasValue ? new[]

@@ -39,12 +39,11 @@ namespace Simulant.Content.U6a.Presets
         internal static SimTimeline Build(U6aPreset preset, int occurrence, double firstHit)
         {
             var scene = preset.Scene;
-            var front = scene.MainTankDirection;
-            var heading = (float)front.Heading();
+            var heading = scene.ThordanP7.Heading;
             var timeline = new SimTimeline();
             var ice = preset.Random.Next(2) == 0;
             var turn = preset.Random.Next(2) == 0 ? -1 : 1;
-            var directions = P7SwordDirections(front);
+            var directions = P7SwordDirections(UnitVector(heading));
             var first = preset.Random.Next(directions.Length);
             var name = $"第 {occurrence} 轮十亿核爆剑";
             var (maxHp, minimumRatio) = preset.Self < 2 ? (TankHp, 0.45) : (NonTankHp, 1.0);

@@ -105,8 +105,8 @@ namespace Simulant.Content.U6a.Presets
         internal static SimTimeline Build(U6aPreset preset, int group, double firstHit)
         {
             var scene = preset.Scene;
-            var front = scene.MainTankDirection;
-            var heading = (float)front.Heading();
+            var heading = scene.ThordanP7.Heading;
+            var front = UnitVector(heading);
             var timeline = new SimTimeline();
             var ice = preset.Random.Next(2) == 0;
             var fireDir8 = Enumerable.Range(0, 3).Select(_ => preset.Random.Next(8)).ToArray();

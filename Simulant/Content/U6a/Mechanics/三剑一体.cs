@@ -95,7 +95,7 @@ namespace Simulant.Content.U6a.Mechanics
 
             void PositionBaits()
             {
-                front = exaflareFront ?? scene.MainTankDirection;
+                front = exaflareFront ?? UnitVector(scene.ThordanP7.Heading);
                 tanks = scene.EnmitySlots();
                 PositionTanks(firstHit - 0.12);
                 foreach (var slot in U6aPreset.AllSlots)
