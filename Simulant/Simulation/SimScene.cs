@@ -155,8 +155,10 @@ namespace Simulant.Simulation
         }
 
         /// <summary>在指定槽位读条，显式同步预兆位置和朝向，不等待移动插值。</summary>
-        internal void CastAt(int helper, ActionDef action, Vector2 position, float heading, Vector2? omenPosition = null)
-            => PlaceHelper(helper, position, heading).BeginCast(action, heading, omenPosition: new Vector3(omenPosition ?? position, 0));
+        internal void CastAt(int helper, ActionDef action, Vector2 position, float heading, Vector2? omenPosition = null,
+            float omenDelay = 0)
+            => PlaceHelper(helper, position, heading).BeginCast(action, heading,
+                omenPosition: new Vector3(omenPosition ?? position, 0), omenDelay: omenDelay);
 
         /// <summary>辅助施法者的瞬时演出需要同步位置和朝向，使用原生瞬移以免等待移动插值。</summary>
         internal SimActor PlaceHelper(int index, Vector2 position, float heading = 0)

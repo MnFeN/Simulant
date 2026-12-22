@@ -1,24 +1,17 @@
-using Simulant.Content.U6a.Mechanics;
+using Simulant.Core;
 using Simulant.Core.Environment;
+using Simulant.Simulation.Checks;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Options;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
 using Simulant.Simulation;
-using System.Linq;
 using System.Numerics;
 using System;
 using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U6a.Presets
 {
-    internal enum TrinityOrder
-    {
-        MeleeRangedHealers,
-        HealersMeleeRanged,
-        MeleeRanged
-    }
-
     /// <summary>为龙威骑神练习准备小队和首领，在实体就绪后启动本段时间轴并处理结算反馈。</summary>
     internal abstract class U6aPreset : SimPresetBase<Scene>
     {
@@ -30,56 +23,77 @@ namespace Simulant.Content.U6a.Presets
         public override PhaseData Phase => Scene.P7;
         public override int Level => 90;
 
-        protected const TrinityOrder DefaultBaitOrder = TrinityOrder.MeleeRangedHealers;
-
-        protected static ComboBoxOption<TrinityOrder> BaitOrderOption()
-            => Choice(nameof(BaitOrder), "三剑一体接刀顺序", DefaultBaitOrder,
-                (TrinityOrder.MeleeRangedHealers, "轮流：D12 - D34 - H12"),
-                (TrinityOrder.HealersMeleeRanged, "轮流：H12 - D12 - D34"),
-                (TrinityOrder.MeleeRanged, "轮流：D12 - D34"));
+        protected static ComboBoxOption<Role8> BaitPairOption(Role8 first)
+            => Choice(nameof(FirstBait), "本轮接刀", first,
+                (Role8.H1, "H1-H2"),
+                (Role8.D1, "D1-D2"),
+                (Role8.D3, "D3-D4"));
 
         internal static readonly Vector2 Center = new Vector2(100, 100);
         private static readonly Vector2 North = new Vector2(0, -1);
-        internal static readonly int[] Slots = Enumerable.Range(0, 8).ToArray();
 
-        public TrinityOrder BaitOrder { get; set; }
+        public Role8 FirstBait { get; set; }
+        internal virtual int BaitSlot(int group) => (int)FirstBait - 1;
 
-        protected virtual Vector2 InitialBossPosition => Center;
-        protected virtual bool InitialBossTargetable => true;
+        protected virtual (int MT, int ST) InitialTankEnmity => (100, 92);
 
-        protected sealed override void OnStart()
+        protected override void OnStart()
         {
-            PrepareParty();
-            var heading = InitialBossPosition == Center ? π : InitialBossPosition.HeadingTo(Center);
-            Scene.PrepareThordan(InitialBossPosition, (float)heading, InitialBossTargetable);
-            Scheduler.ScheduleAfter(2, Begin, "龙威骑神与演出实体就绪");
+            var front = Random.Next(4).Dir4ToRad();
+            Scene.PrepareThordan(Center, (float)front);
+            PreparePhase(front);
+        }
+
+        protected void PreparePhase(double front, double leadIn = 2)
+        {
+            Scene.ThordanP7.FollowTopEnmity = EnmityFollowMode.FacingOnly;
+            var radius = Scene.ThordanP7.Entity.HitboxRadius;
+            PrepareParty(slot => InitialPosition(slot, front, radius), Center);
+            BeginTimeline(leadIn);
+            ScheduleAtOrNow(0, Begin, "龙威骑神与演出实体就绪");
+        }
+
+        /// <summary>在目标圈外 0 至 3 米的扇环内站位。</summary>
+        internal static SimPosition OutsideHitbox(float radius, double heading, double halfAngle = 0)
+            => SimPosition.AnnularSector(Center, radius + 1.5f, heading, 1.5f, halfAngle);
+
+        /// <summary>在目标圈内侧或外侧 0.1 至 1 米的扇环内站位。</summary>
+        internal SimPosition SwordSector(Vector2 direction, bool inside, double halfAngle)
+        {
+            var radius = Scene.ThordanP7.Entity.HitboxRadius + (inside ? -0.55f : 0.55f);
+            return SimPosition.AnnularSector(Center, radius, direction.Heading(), 0.45f, halfAngle);
+        }
+
+        internal SimPosition TowerPosition(Vector2 direction, bool inside)
+            => SwordSector(direction, inside, 18.Deg());
+
+        internal static SimPosition InitialPosition(int slot, double front, float radius)
+        {
+            if (slot < 2)
+                return OutsideHitbox(radius, front);
+            var angle = slot == 4 ? π / 2 : slot == 5 ? -π / 2 : π;
+            return OutsideHitbox(radius, front + angle, 15.Deg());
         }
 
         private void Begin()
         {
-            Scene.StartThordanCombat();
-            PlaceParty(slot => SimPosition.Ellipse(三剑一体.Position(North, slot, -1), 0.3f), Center);
-
-            var timeline = BuildExercise();
-            BeginTimeline();
-            PlayFromOrigin(timeline);
+            Scene.StartThordanCombat(InitialTankEnmity);
+            PlayFromOrigin(BuildExercise());
         }
 
         protected abstract SimTimeline BuildExercise();
 
-        /// <summary>在指定时刻提示练习完成，保留三秒演出后回收。</summary>
-        protected SimTimeline Finish(SimTimeline timeline, double at)
+        internal void ReportFlareDamage(string name, int damage, int maxHp)
         {
-            timeline.At(at, () =>
+            var message = $"{name}：自身承伤 {damage}（{100.0 * damage / maxHp:0.###}%）";
+            var limit = Self < 2 ? 100 : 120;
+            if (damage > maxHp * limit / 100)
             {
-                MarkCorrect(Scene.Party[Self]);
-                _host.LogSim($"［绝龙诗］{_preset.Name}练习完成。");
-            }, "完成练习");
-            return timeline.At(at + 3, FinishTimeline, "回收绝龙诗 P7 模拟实体");
+                RecordMistake(MechanicError.Rule(name, new[] { Self }, $"自身承伤超过最大血量的 {limit}%。"));
+                message += " 伤害过高<se.11>";
+            }
+            GameChat.SendEcho(message);
         }
-
-        internal static Vector2 Relative(Vector2 front, float right, float forward)
-            => Center + front.RotateDir(-1, 4) * right + front * forward;
 
         /// <summary>以首领正面为相对北，依次取左前、右前、后方三剑的单位方向。</summary>
         protected static Vector2[] P7SwordDirections(Vector2 front)
@@ -91,5 +105,8 @@ namespace Simulant.Content.U6a.Presets
 
         /// <summary>取得地火和塔共用的八米落点。</summary>
         protected static Vector2 SwordCenter(Vector2 direction) => Center + 8 * direction;
+
+        // 死亡轮回剑和无尽顿悟剑均为右塔先亮、左塔次之、后塔最后，单位为秒。
+        protected static readonly float[] TowerOmenDelays = { 2, 1, 3 };
     }
 }

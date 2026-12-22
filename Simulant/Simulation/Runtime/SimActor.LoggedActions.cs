@@ -44,6 +44,9 @@ namespace Simulant.Simulation.Runtime
         /// <summary>播放角色动作时间轴。</summary>
         public void PlayTimeline(uint timeline) => ActorControl(ActorControlCategory.PlayActionTimeline, timeline);
 
+        /// <summary>从指定帧接续已开始的动作，不补发起播时的 ActorControl 日志。</summary>
+        internal void PlayTimelineFromFrame(ushort timeline, float startFrame) => Entity.PlayTimelineFromFrame(timeline, startFrame);
+
         public void PlayVoice(uint voice) => ActorControl(ActorControlCategory.PlayVoiceLine, voice);
 
         /// <summary>向目标显示连线，默认使用第一个连线槽和常用线宽。</summary>

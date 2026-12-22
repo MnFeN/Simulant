@@ -1,13 +1,10 @@
 using Simulant.Content.U6a.ActionDefs;
 using Simulant.Content.U6a.Mechanics;
-using Simulant.Core;
 using Simulant.Core.Environment;
 using Simulant.Simulation;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Checks;
-using Simulant.Simulation.Options;
 using Simulant.Simulation.Timeline;
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -18,34 +15,27 @@ namespace Simulant.Content.U6a.Presets
     [PhaseSelectionOrder(7.1)]
     internal sealed class P71百京核爆剑 : U6aPreset
     {
-        internal const ExaflareStrategy DefaultFireStrategy = ExaflareStrategy.OneThenMelee;
-
         public override string Name => "P7-1 百京核爆剑（地火）";
-        public override string Description => "练习三向地火、钢铁月环、两次接刀。";
+        public override string Description => "练习三向地火、钢铁月环和两次接刀。单独练习此阶段时，按所选职能分配仇恨。";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             Role8Option(),
-            Choice(nameof(FireStrategy), "地火解法", DefaultFireStrategy,
-                (ExaflareStrategy.OneThenMelee, "优先一步，备选近战两步"),
-                (ExaflareStrategy.OneThenRanged, "优先一步，备选远程两步"),
-                (ExaflareStrategy.MeleeTwo, "近战两步火"),
-                (ExaflareStrategy.RangedTwo, "远程两步火")),
-            BaitOrderOption()
+            BaitPairOption(Role8.D1)
         };
 
-        public ExaflareStrategy FireStrategy { get; set; }
+        // 九路地火和三剑一体首刀的三个施法者可能同时占用。
+        internal const int ExaflareHelperCount = 12;
 
-        protected override int HelperCount => 10;
+        protected override int HelperCount => ExaflareHelperCount;
 
         protected override SimTimeline BuildExercise()
         {
             var timeline = new SimTimeline();
-            timeline.At(3, () => Play(Build(this, 1, FireStrategy)), "第 1 轮百京核爆剑");
-            timeline.At(15.75, 三剑一体.Build(this, BaitOrder, 0, firstHit: 2.42));
-            return Finish(timeline, 24);
+            timeline.At(0, () => MoveAll(slot => Scene.Party[slot].Pos, 0, 3), "保持地火起始站位");
+            timeline.At(3, () => Play(Build(this, 0, 15.17)), "第 1 轮百京核爆剑");
+            timeline.At(24, Complete, "百京核爆剑结束");
+            return timeline;
         }
-
-        private const float Clearance = 6.26f;
 
         internal static (Vector2 Point, float Heading)[][] Blasts(Vector2 front, int[] fireDir8)
         {
@@ -73,89 +63,46 @@ namespace Simulant.Content.U6a.Presets
             return results;
         }
 
-        internal static (Vector2 Start, Vector2 Cross, Vector2? Exit) Find(Vector2 front, int[] fireDir8,
-            bool ice, ExaflareStrategy strategy, (Vector2 Point, float Heading)[][] blasts)
+        // 3 号假人负责钢铁或月环。其余九路中，距场心超过 32 米的落点不再结算。
+        private static int FireHelper(int ray) => ray < 3 ? ray : ray + 1;
+
+        private static bool InRange(Vector2 point) => Vector2.DistanceSquared(Center, point) <= 32 * 32;
+
+        internal static int[] FirstBladeHelpers((Vector2 Point, float Heading)[] fifthWave)
+        {
+            // 首刀夹在第五、六波之间，先取空闲的后、右、左施法者，再按顺序补齐。
+            var busy = Enumerable.Range(0, fifthWave.Length).Where(i => InRange(fifthWave[i].Point)).Select(FireHelper);
+            return Enumerable.Range(0, ExaflareHelperCount).Select(i => i < 3 ? 2 - i : i).Except(busy).Take(3).ToArray();
+        }
+
+        internal static (SimPosition Start, SimPosition Cross, SimPosition Exit)[] Routes(Vector2 front, int rearDir8, bool ice)
         {
             var right = front.RotateDir(-1, 4);
-            var centers = blasts[0].Select(blast => blast.Point).ToArray();
-            var near = strategy == ExaflareStrategy.OneThenMelee || strategy == ExaflareStrategy.MeleeTwo;
-            var preferOne = strategy == ExaflareStrategy.OneThenMelee || strategy == ExaflareStrategy.OneThenRanged;
-            var priority = near ? new[] { 0, 1, 2 } : new[] { 2, 0, 1 };
-            var safeStarts = Grid(front, right, Center, 15, 0.5f).Where(point =>
-            {
-                var radius = Distance(point, Center);
-                return (ice ? radius < 7.7f : radius > 8.3f) && Safe(point, blasts[0]);
-            }).ToArray();
-            var later = blasts.Skip(2).SelectMany(row => row).ToArray();
+            var leftRoute = Melee(-right);
+            var rightRoute = Melee(right);
+            // 背后两步火的两个圆分别位于距中 8 米和 12.72 米处（数据源：宝宝椅触发器）。
+            var ranged = (
+                SimPosition.Ellipse(Center - (ice ? 1 : 15) * front, 0.9f),
+                SimPosition.Ellipse(Center - 8 * front, 0.9f),
+                SimPosition.Ellipse(Center - 12.72f * front, 1.4f));
 
-            if (preferOne)
-            {
-                foreach (var index in priority)
-                {
-                    var point = centers[index];
-                    if (Safe(point, blasts[1]) && Safe(point, later) && Approach(point, safeStarts, out var start))
-                        return (start, point, null);
-                }
-            }
+            // MT、D1 走左火，ST、D2 走右火。换仇只影响接刀站位。
+            return new[] { leftRoute, rightRoute, ranged, ranged, leftRoute, rightRoute, ranged, ranged };
 
-            var twoStep = priority.Take(near ? 2 : 1);
-            foreach (var index in twoStep)
+            (SimPosition Start, SimPosition Cross, SimPosition Exit) Melee(Vector2 side)
             {
-                var point = centers[index];
-                var exit = index == 2 ? Center - 12.72f * front : fireDir8[2] % 2 != 0 ? Center + 1.13f * front :
-                    Center - 2.72f * front + (index == 1 ? 9.29f : -9.29f) * right;
-                foreach (var cross in Grid(front, right, point, 1, 0.5f).OrderBy(p => Vector2.DistanceSquared(point, p)))
-                {
-                    if (!Safe(cross, blasts[1]) || !Approach(cross, safeStarts, out var start))
-                        continue;
-                    var destination = Grid(front, right, exit, 2, 0.5f).Where(p =>
-                        Vector2.DistanceSquared(p, cross) < 9.3f * 9.3f && Safe(p, later))
-                        .OrderBy(p => Vector2.DistanceSquared(exit, p)).FirstOrDefault();
-                    if (destination != Vector2.Zero)
-                        return (start, cross, destination);
-                }
-            }
-
-            // 靠近判定边界的组合，仍按同一侧的两步思路，在实际安全区内选取落点。
-            var crossCandidates = twoStep.SelectMany(index => Grid(front, right, centers[index], 3, 0.5f))
-                .Where(point => Safe(point, blasts[1]));
-            foreach (var cross in crossCandidates)
-            {
-                if (!Approach(cross, safeStarts, out var start))
-                    continue;
-                var destination = Grid(front, right, cross, 8.5f, 0.5f)
-                    .Where(point => Vector2.DistanceSquared(point, cross) < 9.3f * 9.3f && Safe(point, later))
-                    .OrderBy(point => Vector2.DistanceSquared(point, Center)).FirstOrDefault();
-                if (destination != Vector2.Zero)
-                    return (start, cross, destination);
-            }
-            throw new InvalidOperationException("无法按当前解法找到绝龙诗 P7 地火的安全走位。");
-        }
-
-        private static bool Approach(Vector2 point, Vector2[] candidates, out Vector2 start)
-        {
-            start = candidates.OrderBy(p => Vector2.DistanceSquared(p, point)).FirstOrDefault();
-            return start != Vector2.Zero && Vector2.DistanceSquared(start, point) < 9.15f * 9.15f;
-        }
-
-        private static IEnumerable<Vector2> Grid(Vector2 front, Vector2 right, Vector2 point, float radius, float spacing)
-        {
-            var count = (int)(radius / spacing);
-            for (var x = -count; x <= count; x++)
-            {
-                for (var y = -count; y <= count; y++)
-                {
-                    var candidate = point + spacing * (right * x + front * y);
-                    if (Vector2.DistanceSquared(candidate, Center) < 19.4f * 19.4f)
-                        yield return candidate;
-                }
+                // 各点取所有火向下都安全的圆，扣除坐标误差后半径向下取到 0.1 米。
+                var start = ice ? Center + 4.8f * side - 2.6f * front : Center + 10 * side - 2.23f * front;
+                var cross = Center + 7 * side + 4 * front;
+                // 后方地火斜向推进时两侧都要进中，两个圆分居中线两侧。
+                var exit = rearDir8 % 2 != 0
+                    ? SimPosition.Ellipse(Center + 0.94f * side + 0.74f * front, 0.9f)
+                    : SimPosition.Ellipse(Center + 9.29f * side - 2.72f * front, 1);
+                return (SimPosition.Ellipse(start, 0.9f), SimPosition.Ellipse(cross, 0.9f), exit);
             }
         }
 
-        private static bool Safe(Vector2 point, IEnumerable<(Vector2 Point, float Heading)> wave)
-            => wave.All(blast => Vector2.DistanceSquared(point, blast.Point) > Clearance * Clearance);
-
-        internal static SimTimeline Build(U6aPreset preset, int occurrence, ExaflareStrategy strategy)
+        internal static SimTimeline Build(U6aPreset preset, int group, double firstHit)
         {
             var scene = preset.Scene;
             var front = scene.MainTankDirection;
@@ -164,8 +111,8 @@ namespace Simulant.Content.U6a.Presets
             var ice = preset.Random.Next(2) == 0;
             var fireDir8 = Enumerable.Range(0, 3).Select(_ => preset.Random.Next(8)).ToArray();
             var volleys = Blasts(front, fireDir8);
-            var route = Find(front, fireDir8, ice, strategy, volleys);
-            var name = $"第 {occurrence} 轮百京核爆剑";
+            var routes = Routes(front, fireDir8[2], ice);
+            var name = $"第 {group / 3 + 1} 轮百京核爆剑";
             timeline.At(0, () =>
             {
                 scene.ThordanP7.BeginCast(Actions.百京核爆剑_读条, heading);
@@ -175,28 +122,28 @@ namespace Simulant.Content.U6a.Presets
                     scene.CastAt(i, Actions.百京核爆剑_初始地火, blast.Point, blast.Heading);
                 }
             }, name + "本体与三向地火读条");
-            timeline.At(0.95, () => preset.MoveAll(SimPosition.Ellipse(route.Start, 0.18f), 6.68, 7.16),
+            timeline.At(0.95, () => preset.MoveAll(slot => routes[slot].Start, 6.68, 7.18),
                 name + "准备钢铁或月环并等候地火");
             timeline.At(5.96, () => scene.ThordanP7.Execute(Actions.百京核爆剑_读条, heading: heading), name + "本体结算");
             timeline.At(0, 阿斯卡隆冰焰.Build(preset, 7.12, ice, heading, name));
-            timeline.At(7.18, () => preset.MoveAll(SimPosition.Ellipse(route.Cross, 0.16f),
-                8.65, route.Exit.HasValue ? 8.86 : 12.65, urgent: true),
+            timeline.At(7.18, () => preset.MoveAll(slot => routes[slot].Cross, 8.65, 8.90, urgent: true),
                 name + "穿过已结算的地火");
-            if (route.Exit.HasValue)
-            {
-                var destination = route.Exit.Value;
-                timeline.At(8.9, () => preset.MoveAll(SimPosition.Ellipse(destination, 0.16f),
-                    10.52, 12.65, urgent: true),
-                    name + "两步火转移至末次安全区");
-            }
+            // 远程保持第二步落点，轮到自己接刀时由三剑一体接管移动。
+            timeline.At(8.90, () => preset.MoveAll(slot => routes[slot].Exit, 10.52,
+                firstHit + 三剑一体.SecondHitDelay + 0.12, urgent: true), name + "两步火转移至末次安全区");
 
             for (var wave = 0; wave < volleys.Length; wave++)
             {
                 var beat = wave;
-                var hit = beat == 0 ? 6.90 : 6.94 + beat * 1.87;
-                timeline.At(hit, () => scene.Run(FlareWave(beat)), name + $"第 {beat + 1} 次地火结算");
+                timeline.At(HitAt(beat), () => scene.Run(FlareWave(beat)), name + $"第 {beat + 1} 次地火结算");
             }
+
+            // 同刻先结算地火，再按当前仇恨移动。
+            timeline.At(HitAt(2), () => 三剑一体.MoveInside(preset, group, front, HitAt(3)), name + "双坦和近战进入目标圈");
+            timeline.At(HitAt(3), 三剑一体.Build(preset, group, firstHit - HitAt(3), front, FirstBladeHelpers(volleys[4])));
             return timeline;
+
+            double HitAt(int beat) => beat == 0 ? 6.90 : 6.94 + beat * 1.87;
 
             IEnumerable<SimCheck> FlareWave(int beat)
             {
@@ -205,24 +152,14 @@ namespace Simulant.Content.U6a.Presets
                 for (var i = 0; i < volleys[beat].Length; i++)
                 {
                     var blast = volleys[beat][i];
-                    // 只结算落点距场心 32 米以内的地火。
-                    if (Vector2.DistanceSquared(Center, blast.Point) > 32 * 32)
+                    if (!InRange(blast.Point))
                         continue;
-                    // 3 号假人留在场中，负责钢铁或月环。
-                    var helper = i < 3 ? i : i + 1;
+                    var helper = FireHelper(i);
                     yield return beat == 0
                         ? preset.Avoid(label, action, blast.Point, blast.Heading, scene.Helpers[helper])
                         : preset.AvoidGround(label, action, blast.Point, blast.Heading, scene.PlaceHelper(helper, blast.Point, blast.Heading));
                 }
             }
         }
-    }
-
-    internal enum ExaflareStrategy
-    {
-        OneThenMelee,
-        OneThenRanged,
-        MeleeTwo,
-        RangedTwo
     }
 }

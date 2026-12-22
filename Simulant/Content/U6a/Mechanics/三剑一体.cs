@@ -4,100 +4,168 @@ using Simulant.Content.U6a.StatusDefs;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Checks;
 using Simulant.Simulation.Timeline;
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using static Simulant.Content.U6a.Presets.U6aPreset;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U6a.Mechanics
 {
     internal static class 三剑一体
     {
         internal const double Lead = 3.8;
+        internal const double SecondHitDelay = 4.05;
 
-        private static int BaitSlot(TrinityOrder order, int group)
+        private static double OffTankHeading(Vector2 front, Vector2 current)
         {
-            switch (order)
+            var side = front.RelAngleTo(current - Center) < 0 ? -1 : 1;
+            return front.Heading() + side * 45.Deg();
+        }
+
+        internal static Vector2 OffTankPosition(Vector2 front, Vector2 current, float radius, Random random)
+        {
+            var area = OutsideHitbox(radius, OffTankHeading(front, current), 30.Deg());
+            var point = area.Sample(random);
+            // 一仇可在正面整段径向范围内站位，二仇要避开距自己最近的一仇落点。
+            var nearest = Center + front * Math.Max(radius, Vector2.Dot(point - Center, front));
+            return Actions.三剑一体_一仇暗刀.Area.Contains(point, nearest, 0) ? area.Midpoint() : point;
+        }
+
+        internal static double PartyHeading(Vector2 front, Vector2 current, bool melee)
+        {
+            var angle = front.RelAngleTo(current - Center);
+            // 近战就近站在背后 120° 内。其他人距二仇最靠侧面的 75° 至少留出 22°，避开三米光刀。
+            var offset = (angle < 0 ? -1 : 1) * Math.Max(Math.Abs(angle), melee ? 120.Deg() : 97.Deg());
+            return front.Heading() + offset;
+        }
+
+        private static bool IsMelee(int slot) => slot == 4 || slot == 5;
+
+        internal static void MoveInside(U6aPreset preset, int group, Vector2 front, double fourthWave)
+        {
+            var scene = preset.Scene;
+            var (first, second) = scene.EnmitySlots();
+            var bait = preset.BaitSlot(group);
+            foreach (var slot in U6aPreset.AllSlots)
             {
-                case TrinityOrder.HealersMeleeRanged:
-                    return 2 + 2 * (group % 3);
-                case TrinityOrder.MeleeRanged:
-                    return group % 2 == 0 ? 4 : 6;
-                default:
-                    return (group % 3 + 1) % 3 * 2 + 2;
+                double heading;
+                if (slot == first)
+                    heading = front.Heading();
+                else if (slot == second)
+                    heading = OffTankHeading(front, scene.Party[slot].Pos);
+                else if (IsMelee(slot))
+                    // 向背后多留 4°，让半径 0.4 米的整个圆都在背后 120° 内。
+                    heading = slot == bait ? (-front).Heading() : front.Heading() + (slot == 4 ? 124 : -124).Deg();
+                else
+                    continue;
+
+                // 第四波火心最近距场中 3 × 7 - 8 = 13 米，六米火圈内沿距场中七米。
+                var inside = SimPosition.Ellipse(Center + Polar(6.5, heading), 0.4f);
+                preset.Move(slot, inside, fourthWave - 0.12, fourthWave, urgent: true);
             }
         }
 
-        internal static Vector2 Position(Vector2 front, int slot, int bait)
-        {
-            if (slot == 0)
-                return U6aPreset.Relative(front, -5.9f, 3.5f);
-            if (slot == 1)
-                return U6aPreset.Relative(front, 5.9f, 3.5f);
-            return slot == bait ? U6aPreset.Relative(front, 0, -1) : U6aPreset.Relative(front, (slot - 4.5f) * 0.32f, -10.5f);
-        }
-
-        internal static SimTimeline Build(U6aPreset preset, TrinityOrder baitOrder, int group, double firstHit = Lead)
+        internal static SimTimeline Build(U6aPreset preset, int group, double firstHit = Lead,
+            Vector2? exaflareFront = null, int[] firstHelpers = null)
         {
             var scene = preset.Scene;
             var timeline = new SimTimeline();
-            var firstBait = BaitSlot(baitOrder, group);
-            var expectedTank = group % 2;
+            var firstBait = preset.BaitSlot(group);
+            (int First, int Second) tanks = default;
             var name = $"第 {group + 1} 组三剑一体";
             Vector2 front = default;
-            timeline.At(0, PositionBaits, name + "调整双坦仇恨与首刀引导");
-            timeline.At(firstHit + 0.12, () =>
-            {
-                for (var slot = firstBait; slot <= firstBait + 1; slot++)
-                    preset.Move(slot, SimPosition.Ellipse(Position(front, slot, firstBait + 1), 0.22f),
-                        firstHit + 3.9, firstHit + 4.22, urgent: true);
-            }, name + "交换第二刀引导");
+            timeline.At(0, PositionBaits, name + "准备首刀引导");
+            timeline.At(firstHit + 0.12, ExchangeBaits, name + "交换第二刀引导");
             for (var i = 0; i < 2; i++)
             {
                 var pulse = i;
-                var at = firstHit + i * 4.05;
+                var at = firstHit + i * SecondHitDelay;
                 timeline.At(at - 1.07, () => scene.ThordanP7.Execute(Actions.三剑一体_起手), name + "起手");
-                // 百京后的首刀会用到场中的钢铁或月环施法者。其他刀由三处起始施法者接手。
-                var helpers = group % 3 == 0 && pulse == 0 ? new[] { 2, 1, 3 } : new[] { 2, 1, 0 };
-                timeline.At(at, () => ResolveTrinity(preset, $"{name}／第 {pulse + 1} 刀", expectedTank, firstBait + pulse, helpers), name + "结算");
+                var helpers = pulse == 0 && firstHelpers != null ? firstHelpers : new[] { 2, 1, 0 };
+                timeline.At(at, () => ResolveTrinity(preset, $"{name}／第 {pulse + 1} 刀", firstBait + pulse, helpers), name + "结算");
             }
             return timeline;
 
+            SimPosition Bait() => SimPosition.Ellipse(Center - 2 * front, 2);
+
+            SimPosition Outside(int slot) => OutsideHitbox(scene.ThordanP7.Entity.HitboxRadius,
+                PartyHeading(front, scene.Party[slot].Pos, IsMelee(slot)));
+
             void PositionBaits()
             {
-                front = scene.MainTankDirection;
-                var order = scene.ThordanP7.GetPartyEnmityOrder();
-                if (expectedTank != preset.Self && order.FirstOrDefault() != scene.Party[expectedTank])
-                    scene.Party[expectedTank].Provoke(scene.ThordanP7);
-                foreach (var slot in U6aPreset.Slots)
+                front = exaflareFront ?? scene.MainTankDirection;
+                tanks = scene.EnmitySlots();
+                PositionTanks(firstHit - 0.12);
+                foreach (var slot in U6aPreset.AllSlots)
                 {
+                    if (slot == tanks.First || slot == tanks.Second)
+                        continue;
+                    if (exaflareFront.HasValue && slot != firstBait && !IsMelee(slot))
+                        continue;
                     var hold = slot == firstBait || slot == firstBait + 1 ? firstHit + 0.12 : firstHit + 4.18;
-                    preset.Move(slot, SimPosition.Ellipse(Position(front, slot, firstBait), 0.22f), firstHit - 0.12, hold, urgent: true);
+                    preset.Move(slot, slot == firstBait ? Bait() : Outside(slot), firstHit - 0.12, hold, urgent: true);
                 }
+            }
+
+            void ExchangeBaits()
+            {
+                var order = scene.EnmitySlots();
+                if (order != tanks)
+                {
+                    tanks = order;
+                    PositionTanks(firstHit + 3.9);
+                }
+                preset.Move(firstBait, Outside(firstBait), firstHit + 3.9, firstHit + 4.22, urgent: true);
+                preset.Move(firstBait + 1, Bait(), firstHit + 3.9, firstHit + 4.22, urgent: true);
+            }
+
+            void PositionTanks(double arrive)
+            {
+                var radius = scene.ThordanP7.Entity.HitboxRadius;
+                var second = OffTankPosition(front, scene.Party[tanks.Second].Pos, radius, preset.Random);
+                preset.Move(tanks.First, OutsideHitbox(radius, front.Heading()), arrive, firstHit + 4.18, urgent: true);
+                preset.Move(tanks.Second, second, arrive, firstHit + 4.18, urgent: true);
             }
         }
 
-        private static void ResolveTrinity(U6aPreset preset, string name, int expectedTank, int expectedBait, int[] helpers)
+        private static void ResolveTrinity(U6aPreset preset, string name, int expectedBait, int[] helpers)
         {
             var scene = preset.Scene;
             var snapshot = scene.Snapshot();
-            var tankOrder = scene.ThordanP7.GetPartyEnmityOrder();
-            var first = scene.Party.IndexOf(tankOrder.ElementAtOrDefault(0));
-            var second = scene.Party.IndexOf(tankOrder.ElementAtOrDefault(1));
-            var closest = snapshot.Nearest(U6aPreset.Center)?.Slot ?? expectedBait;
-            var targets = new[] { first < 0 ? expectedTank : first, second < 0 ? 1 - expectedTank : second, closest };
-            var expected = new[] { expectedTank, 1 - expectedTank, expectedBait };
+            var (first, second) = scene.EnmitySlots();
+            var closest = snapshot.Nearest(Center)?.Slot ?? expectedBait;
+            var targets = new[] { first, second, closest };
             var actions = new[] { Actions.三剑一体_一仇暗刀, Actions.三剑一体_二仇光刀, Actions.三剑一体_最近引导 };
             scene.Run(snapshot, targets.Select(CreateHit));
 
             AreaCheck CreateHit(int target, int index)
             {
                 var label = name + (index == 0 ? "／一仇暗刀" : index == 1 ? "／二仇光刀" : "／最近引导");
+                var expected = index == 2 ? expectedBait : target;
+                var addsDark = index != 1;
+                var addsLight = index != 0;
                 return new AreaCheck(label, actions[index], centerSlot: target)
                 {
-                    Rule = _ => target == expected[index] ? null :
-                        index == 2 ? "引导以结算时离托尔丹最近的队员为准。" : "双坦需要按组交替一仇，防止同色易伤叠高。",
+                    Rule = CheckHit,
                     Visual = PlayHit,
-                    Failed = result => preset.Report(result.DescribeBaitFailure(label, expected[index], target), result)
+                    Failed = result => preset.Report(result.DescribeBaitFailure(label, expected, target), result)
                 }.RequireSlots(target);
+
+                string CheckHit(IReadOnlyList<PartyMemberSnapshot> hits)
+                {
+                    if (target != expected)
+                        return "引导以结算时离托尔丹最近的队员为准。";
+                    var self = hits.FirstOrDefault(hit => hit.Slot == preset.Self).Actor;
+                    if (self == null)
+                        return null;
+                    if (addsDark && self.StatusStacks(Statuses.暗属性耐性降低) >= 2)
+                        return "自身暗属性耐性降低叠至 3 层或以上。";
+                    if (addsLight && self.StatusStacks(Statuses.光属性耐性降低) >= 2)
+                        return "自身光属性耐性降低叠至 3 层或以上。";
+                    return null;
+                }
 
                 void PlayHit(CheckResult result)
                 {
@@ -105,9 +173,9 @@ namespace Simulant.Content.U6a.Mechanics
                     result.Apply(actor, actions[index], scene.Party[target]);
                     foreach (var hit in result.Participants)
                     {
-                        if (index != 1)
+                        if (addsDark)
                             hit.Actor.AdjustStatusStacks(Statuses.暗属性耐性降低, 1, source: actor);
-                        if (index != 0)
+                        if (addsLight)
                             hit.Actor.AdjustStatusStacks(Statuses.光属性耐性降低, 1, source: actor);
                         if (index == 2)
                             hit.Actor.SetStatus(Statuses.物理受伤加重, source: actor);

@@ -64,16 +64,6 @@ namespace Simulant.Simulation.Runtime
             RandomSeed = randomSeed ?? (BitConverter.ToInt32(Guid.NewGuid().ToByteArray(), 0) & int.MaxValue);
         }
 
-        private void FinishTimeline()
-        {
-            if (Volatile.Read(ref _failureRetained) != 0)
-                return;
-
-            _scheduler.Cancel();
-            // 自然收尾时保留场地标点，显式停止时再清除并发送重开通知。
-            Cleanup(clearWaymarks: false);
-        }
-
         public void Start()
         {
             if (Monitor.IsEntered(_lifecycleLock) || _scheduler?.IsSchedulerThread == true)
@@ -108,7 +98,6 @@ namespace Simulant.Simulation.Runtime
                     var random = new Random(RandomSeed);
                     _entityManager.BehaviorRandom = new Random(random.Next());
                     _run = _preset.CreateRun(_host);
-                    _run.FinishTimeline = FinishTimeline;
                     _run.Random = random;
                     _entityManager.Scheduler = _scheduler;
                     _run.Scheduler = _scheduler;
@@ -286,7 +275,7 @@ namespace Simulant.Simulation.Runtime
             return _environmentWorld == _host.WorldGeneration;
         }
 
-        private void Cleanup(bool clearWaymarks = true)
+        private void Cleanup()
         {
             Interlocked.Exchange(ref _failureRetained, 0);
 
@@ -323,7 +312,7 @@ namespace Simulant.Simulation.Runtime
                         _host.LogError("恢复模拟场地效果失败，请再次停止模拟重试：" + ex);
                     }
                 }
-                if (clearWaymarks && _waymarksPendingCleanup)
+                if (_waymarksPendingCleanup)
                 {
                     try
                     {

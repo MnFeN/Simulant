@@ -160,6 +160,9 @@ namespace Simulant.Core.Entity
                 Native.Timeline.TimelineSequencer.PlayTimeline(timelineId);
         }
 
+        internal void PlayTimelineFromFrame(ushort timelineId, float startFrame)
+            => Native.Timeline.TimelineSequencer.PlayTimelineFromFrame(timelineId, startFrame);
+
         public void PlayBaseTimeline(ushort timelineId, bool interrupt = true)
         {
             if (timelineId == 0)

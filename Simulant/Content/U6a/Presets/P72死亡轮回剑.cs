@@ -1,8 +1,8 @@
+using Simulant.Content.U6a.EntityDefs;
 using Simulant.Content.U6a.ActionDefs;
 using Simulant.Content.U6a.Mechanics;
 using Simulant.Core.Environment;
 using Simulant.Simulation;
-using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Checks;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
@@ -16,41 +16,34 @@ namespace Simulant.Content.U6a.Presets
     [PhaseSelectionOrder(7.2)]
     internal sealed class P72死亡轮回剑 : U6aPreset
     {
-        internal const AkhMornGroups DefaultTowerGroups = AkhMornGroups.FirstSharedThenSolo;
-
         public override string Name => "P7-2 死亡轮回剑（三塔）";
-        public override string Description => "练习钢铁或月环中进入三塔，保持站位分摊连击，之后接两次三剑一体。";
+        public override string Description => "1/1/6 时，背后单踩塔的坦克需要开无敌覆盖全部连击。";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             Role8Option(),
-            Choice(nameof(TowerGroups), "三塔分摊", DefaultTowerGroups,
-                "3/3/2 由双坦踩蓝塔。6/1/1 由双坦按轮次轮流单踩蓝塔。",
-                (AkhMornGroups.FirstSharedThenSolo, "首轮 3/3/2，之后 6/1/1"),
-                (AkhMornGroups.ThreeThreeTwo, "每轮 3/3/2"),
-                (AkhMornGroups.SixOneOne, "每轮 6/1/1")),
-            Choice(nameof(TowerOccurrence), "死亡轮回剑轮次", 1,
-                (1, "第一轮（5 击）"),
-                (2, "第二轮（6 击）"),
-                (3, "第三轮（7 击）")),
-            BaitOrderOption()
+            Choice(nameof(TowerMode), "本轮踩塔方式", BackTower.Shared,
+                "1/1/6 时人群踩左塔。",
+                (BackTower.Shared, "3/3/2"),
+                (BackTower.MT, "1/1/6（MT 背后无敌）"),
+                (BackTower.ST, "1/1/6（ST 背后无敌）")),
+            BaitPairOption(Role8.D3)
         };
 
-        public AkhMornGroups TowerGroups { get; set; }
-        public int TowerOccurrence { get; set; } = 1;
+        public BackTower TowerMode { get; set; }
 
         protected override int HelperCount => 6;
 
         protected override SimTimeline BuildExercise()
         {
             var timeline = new SimTimeline();
-            timeline.At(3, () => Play(Build(this, TowerOccurrence, TowerGroups)),
-                $"第 {TowerOccurrence} 轮死亡轮回剑");
-            var firstTrinity = 21.49 + (TowerOccurrence - 1) * 1.073;
-            timeline.At(firstTrinity - 三剑一体.Lead, 三剑一体.Build(this, BaitOrder, 1 + (TowerOccurrence - 1) * 3));
-            return Finish(timeline, firstTrinity + 5.81);
+            timeline.At(2.9, () => Scene.ThordanP7.SetModelState(Npcs.托尔丹举剑), "死亡轮回剑举剑");
+            timeline.At(3, () => Play(Build(this, 1, TowerMode)), "第 1 轮死亡轮回剑");
+            timeline.At(21.49 - 三剑一体.Lead, 三剑一体.Build(this, 1));
+            timeline.At(27.3, Complete, "死亡轮回剑结束");
+            return timeline;
         }
 
-        internal static SimTimeline Build(U6aPreset preset, int occurrence, AkhMornGroups groups)
+        internal static SimTimeline Build(U6aPreset preset, int occurrence, BackTower mode)
         {
             var scene = preset.Scene;
             var front = scene.MainTankDirection;
@@ -59,54 +52,49 @@ namespace Simulant.Content.U6a.Presets
             var ice = preset.Random.Next(2) == 0;
             var directions = P7SwordDirections(front);
             var centers = directions.Select(SwordCenter).ToArray();
-            var shared = groups == AkhMornGroups.ThreeThreeTwo ||
-                groups == AkhMornGroups.FirstSharedThenSolo && occurrence == 1;
-            var blueTank = groups == AkhMornGroups.FirstSharedThenSolo
-                ? (occurrence == 2 ? 1 : 0) : occurrence % 2;
-            var assignments = shared ? new[]
+            var soloTank = mode == BackTower.Shared ? (int?)null : mode == BackTower.MT ? 0 : 1;
+            var assignments = soloTank.HasValue ? new[]
             {
-                new[] { 2, 4, 6 }, new[] { 3, 5, 7 }, new[] { 0, 1 }
+                new[] { 2, 3, 4, 5, 6, 7 }, new[] { 1 - soloTank.Value }, new[] { soloTank.Value }
             } : new[]
             {
-                new[] { 2, 3, 4, 5, 6, 7 }, new[] { 1 - blueTank }, new[] { blueTank }
+                new[] { 2, 4, 6 }, new[] { 3, 5, 7 }, new[] { 0, 1 }
             };
-            var casts = new[] { Actions.死亡轮回剑_左红塔, Actions.死亡轮回剑_右红塔, Actions.死亡轮回剑_蓝塔 };
+            var casts = new[] { Actions.死亡轮回剑_左塔, Actions.死亡轮回剑_右塔, Actions.死亡轮回剑_后塔 };
             var name = $"第 {occurrence} 轮死亡轮回剑";
             var count = 4 + occurrence;
+            double HitAt(int pulse) => 6.67 + 2.18 + (pulse - 1) * 1.073;
             timeline.At(0, () =>
             {
+                // 连续挥剑期间不随换坦转向，三塔末击结算后恢复跟随。
+                scene.ThordanP7.SuspendBehavior(HitAt(count - 1));
                 scene.ThordanP7.BeginCast(Actions.死亡轮回剑_读条, heading);
                 for (var i = 0; i < centers.Length; i++)
-                    scene.CastAt(i, casts[i], centers[i], 0);
+                    scene.CastAt(i, casts[i], centers[i], 0, omenDelay: TowerOmenDelays[i]);
             }, name + "本体与三塔读条");
             timeline.At(0.94, () =>
             {
                 for (var i = 0; i < centers.Length; i++)
                 {
-                    var safe = SimPosition.Ellipse(centers[i] + directions[i] * (ice ? -1.35f : 1.35f), 0.45f);
+                    var safe = preset.TowerPosition(directions[i], ice);
                     foreach (var slot in assignments[i])
                         preset.Move(slot, safe, 6.47, 6.75 + count * 1.07);
                 }
             }, name + "分组进入安全半侧塔");
             timeline.At(5.99, () => scene.ThordanP7.Execute(Actions.死亡轮回剑_读条, heading: heading), name + "读条结算");
-            if (!shared)
-            {
-                timeline.At(6.2, () =>
-                {
-                    if (blueTank != preset.Self)
-                        scene.Party[blueTank].UseInvulnerability();
-                }, "假队员蓝塔坦使用无敌");
-            }
+            if (soloTank.HasValue && soloTank.Value != preset.Self)
+                timeline.At(6.2, () => scene.Party[soloTank.Value].UseInvulnerability(), name + "单踩后塔的假坦开无敌");
             timeline.At(6.67, () => ResolveTowers(preset, name, centers, assignments, casts), name + "三塔首次结算");
             timeline.At(0, 阿斯卡隆冰焰.Build(preset, 6.79, ice, heading, name));
-            var followups = new[] { Actions.死亡轮回剑_红塔连击, Actions.死亡轮回剑_红塔连击, Actions.死亡轮回剑_蓝塔连击 };
+            timeline.At(HitAt(count - 1) - 0.85, () => scene.ThordanP7.SetModelState(Npcs.龙威骑神托尔丹.ModelState),
+                name + "末击前恢复姿态");
+            var followups = new[] { Actions.死亡轮回剑_左右塔连击, Actions.死亡轮回剑_左右塔连击, Actions.死亡轮回剑_后塔连击 };
             for (var i = 1; i < count; i++)
             {
                 var pulse = i;
-                var hit = 6.67 + 2.18 + (i - 1) * 1.073;
                 var swing = pulse == count - 1 ? Actions.死亡轮回剑_最后一击 : Actions.死亡轮回剑_挥剑;
-                timeline.At(hit - 0.80, () => scene.ThordanP7.Execute(swing), name + "连续挥剑");
-                timeline.At(hit, () => ResolveTowers(preset, $"{name}／第 {pulse + 1} 击", centers, assignments,
+                timeline.At(HitAt(pulse) - 0.80, () => scene.ThordanP7.Execute(swing, heading: heading), name + "连续挥剑");
+                timeline.At(HitAt(pulse), () => ResolveTowers(preset, $"{name}／第 {pulse + 1} 击", centers, assignments,
                     followups, alternate: pulse % 2 == 0), name + "连续分摊");
             }
             return timeline;
@@ -120,30 +108,46 @@ namespace Simulant.Content.U6a.Presets
 
             AreaCheck CreateTower(Vector2 point, int index)
             {
-                // 两组三塔按 0、1、2 和 5、4、3 轮换，后一组的蓝塔由钢铁或月环的施法者负责。
+                // 两组三塔按 0、1、2 和 5、4、3 轮换，后一组的后塔由钢铁或月环的施法者负责。
                 var caster = scene.Helpers[alternate ? 5 - index : index];
                 var expected = assignments[index];
-                var label = name + (index == 0 ? "／左红塔" : index == 1 ? "／右红塔" : "／蓝塔");
-                return new AreaCheck(label, actions[index], point)
+                var label = name + (index == 0 ? "／左塔" : index == 1 ? "／右塔" : "／后塔");
+                var tower = new AreaCheck(label, actions[index], point)
                 {
                     Visual = PlayTower
-                }.RequireSlots(expected).ReportTo(preset);
+                }.RequireSlots(expected);
+                if (index != 2 || expected.Length != 1)
+                    return tower.ReportTo(preset);
+
+                var tank = expected[0];
+                tower.Rule = members => members.Any(member => member.Slot == tank && !member.Actor.JudgementInvulnerable)
+                    ? $"{Roles[tank]} 单踩后塔时，无敌未覆盖本次判定。" : null;
+                tower.Failed = ReportSoloTower;
+                return tower;
+
+                void ReportSoloTower(CheckResult result)
+                {
+                    var error = result.DescribeFailure(label, expected);
+                    if (error.Missing.Count == 0 && error.Extra.Count == 0)
+                        error.WithAttribution(expected, "自身无敌未覆盖本次后塔判定");
+                    preset.Report(error, result);
+                }
 
                 void PlayTower(CheckResult result)
                 {
+                    result.ApplyFrom(caster, actions[index], point, 0);
                     if (result.Participants.Count == 0)
-                        caster.ExecuteFrom(Actions.死亡轮回剑_漏塔, point, 0, snapshot: result.Snapshot);
-                    else
-                        result.ApplyFrom(caster, actions[index], point, 0);
+                        preset.Scheduler.ScheduleRelativeToNode(1.1, () => caster.ExecuteFrom(Actions.死亡轮回剑_漏塔, point, 0),
+                            label + "漏塔爆炸", finishOnMechanicFailure: true);
                 }
             }
         }
     }
 
-    internal enum AkhMornGroups
+    internal enum BackTower
     {
-        FirstSharedThenSolo,
-        ThreeThreeTwo,
-        SixOneOne
+        Shared,
+        MT,
+        ST
     }
 }

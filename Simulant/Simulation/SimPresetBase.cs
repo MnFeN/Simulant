@@ -78,9 +78,6 @@ namespace Simulant.Simulation
         protected SimPresetBase _preset { get; private set; }
 
         internal SimScheduler Scheduler { get; set; }
-        /// <summary>正常结束时间轴，并由会话统一回收实体和复原场地。</summary>
-        internal Action FinishTimeline { get; set; }
-
         internal bool IsComplete { get; private protected set; }
         private int _world;
         private bool _weatherChanged;
@@ -257,24 +254,13 @@ namespace Simulant.Simulation
         /// <summary>按职能生成并放置全队，默认朝北。单练只借用本机，保留当前位置和面向。</summary>
         protected void PrepareParty(Func<int, SimPosition> destination, Vector2? faceTowards = null)
         {
-            PrepareParty();
-            PlaceParty(destination, faceTowards);
-        }
-
-        /// <summary>按所选职能生成八人队，单练时只借用本机。</summary>
-        protected void PrepareParty()
-        {
             if (IsSolo)
+            {
                 Scene.PrepareSoloParty();
-            else
-                Scene.GeneratePartyMembers((int)PlayerSlot);
-        }
-
-        /// <summary>组队开场时按槽位放置全队，默认朝北，也可朝向指定场地点。</summary>
-        protected void PlaceParty(Func<int, SimPosition> destination, Vector2? faceTowards = null)
-        {
-            if (IsSolo)
                 return;
+            }
+
+            Scene.GeneratePartyMembers((int)PlayerSlot);
             for (var slot = 0; slot < Scene.Party.Count; slot++)
             {
                 var actor = Scene.Party[slot];

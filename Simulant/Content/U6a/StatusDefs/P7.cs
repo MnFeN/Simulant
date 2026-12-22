@@ -4,6 +4,12 @@ namespace Simulant.Content.U6a.StatusDefs
 {
     internal static partial class Statuses
     {
+        internal static readonly StatusDef 出血 = new StatusDef(2951)
+        {
+            Seconds = 9,
+            DelaySeconds = 0.184
+        };
+
         internal static readonly StatusDef 冰火武器特效 = new StatusDef(2056);
 
         internal static readonly StatusDef 物理受伤加重 = new StatusDef(2940)
