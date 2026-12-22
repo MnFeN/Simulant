@@ -435,7 +435,7 @@ namespace Simulant.Simulation.Runtime
                 _tick = null;
             }
 
-            if (_bossStates.Values.Any(state => state.Mode != EnmityFollowMode.Disabled) ||
+            if (_bossStates.Count != 0 ||
                 _states.Values.Any(state => _target != null || state.Move != null || state.ManualMovement || state.InCombat ||
                     state.SelectedTarget != 0xE0000000))
                 _tick = _scheduler.ScheduleAfter(immediate ? 0 : TickSeconds, _update, "更新模拟战斗与走位");

@@ -62,9 +62,7 @@ namespace Simulant.Simulation.Runtime
                     _movement.StopEnmityPursuit(boss);
 
                 state.Mode = mode;
-                if (mode == EnmityFollowMode.Disabled)
-                    state.Target = null;
-                else
+                if (mode != EnmityFollowMode.Disabled)
                     QueueTick(immediate: true);
             }
         }
@@ -72,8 +70,11 @@ namespace Simulant.Simulation.Runtime
         internal void StopEnmityFollow()
         {
             lock (_gate)
+            {
                 foreach (var boss in _bossStates.Keys)
-                    SetEnmityFollowMode(boss, EnmityFollowMode.Disabled);
+                    _movement.StopEnmityPursuit(boss);
+                _bossStates.Clear();
+            }
         }
 
         internal void SetBossEnmity(SimActor boss, SimActor[] enmityOrder)
@@ -85,9 +86,9 @@ namespace Simulant.Simulation.Runtime
 
                 var state = GetBossState(boss);
                 state.EnmityOrder = enmityOrder;
-
-                if (state.Mode != EnmityFollowMode.Disabled)
-                    QueueTick(immediate: true);
+                // 挑衅、退避的日志发出前，触发器就应能读到新一仇。
+                UpdateBossTarget(boss, state);
+                QueueTick(immediate: state.Mode != EnmityFollowMode.Disabled);
             }
         }
 
@@ -104,26 +105,29 @@ namespace Simulant.Simulation.Runtime
                     state.SuspendedUntil = Math.Max(state.SuspendedUntil, _scheduler.ElapsedSeconds + seconds);
         }
 
-        private void UpdateBossFollow(SimActor boss, BossState state, double now)
+        private static void UpdateBossTarget(SimActor boss, BossState state)
         {
-            if (state.Mode == EnmityFollowMode.Disabled || !boss.IsActive)
-                return;
-
-            if (boss.MovementLocked || now < state.SuspendedUntil || boss.Entity.Hp == 0 ||
-                boss.Entity.CastingActionId != 0 || !boss.Entity.IsTargetable || !_movement.CanPursueEnmity(boss))
-            {
-                _movement.StopEnmityPursuit(boss);
-                return;
-            }
-
             var target = state.EnmityOrder.FirstOrDefault(actor => actor.IsActive && actor.Entity.Hp > 0);
             if (state.Target != target)
             {
                 boss.Entity.SetNetworkTarget(target?.Entity);
                 state.Target = target;
             }
+        }
 
-            if (target == null)
+        private void UpdateBossFollow(SimActor boss, BossState state, double now)
+        {
+            if (!boss.IsActive)
+                return;
+
+            // 一仇死亡或复活也会改变当前目标。跟随模式和读条只限制追击与转向。
+            UpdateBossTarget(boss, state);
+            if (state.Mode == EnmityFollowMode.Disabled)
+                return;
+
+            var target = state.Target;
+            if (target == null || boss.MovementLocked || now < state.SuspendedUntil || boss.Entity.Hp == 0 ||
+                boss.Entity.CastingActionId != 0 || !boss.Entity.IsTargetable || !_movement.CanPursueEnmity(boss))
             {
                 _movement.StopEnmityPursuit(boss);
                 return;

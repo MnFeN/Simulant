@@ -139,9 +139,7 @@ namespace Simulant.Content.U7a.Presets
 
         protected override void BeforeMainTimeline()
         {
-            // 双读条时南侧希瓦面朝南，中央暗之巫女面朝北。两者以自身为目标，保持各自朝向。
-            Scene.ShivaP4.Entity.SetNetworkTarget(Scene.ShivaP4.Entity);
-            Scene.OracleP4.Entity.SetNetworkTarget(Scene.OracleP4.Entity);
+            // 双读条时南侧希瓦面朝南，中央暗之巫女面朝北。
             Scene.ShivaP4.FaceNetwork(0);
             Scene.OracleP4.FaceNetwork(πf);
             _host.LogSim($"[时间结晶] 你的职能为 {Roles[Self]}，点名为 {Label(Debuffs[Self])}。");

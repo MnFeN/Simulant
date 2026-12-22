@@ -140,8 +140,6 @@ namespace Simulant.Content.U7a
             EntityManager.SetSecondaryBossEnmity(OracleP4);
             OracleP4.FaceNetwork(0);
             ShivaP4.FaceNetwork(πf);
-            OracleP4.Entity.SetNetworkTarget(OracleP4.Entity);
-            ShivaP4.Entity.SetNetworkTarget(ShivaP4.Entity);
         }
 
         /// <summary>按时间结晶双读条的生成顺序、朝向、血量和仇恨布置同一组阶段实体。</summary>
@@ -205,10 +203,7 @@ namespace Simulant.Content.U7a
 
         /// <summary>初始化八人小队的开场仇恨，并让首领选中主坦。</summary>
         internal void SetTankTarget(SimActor boss)
-        {
-            boss.SetPartyEnmity(100, 85, 20, 20, 25, 25, 25, 25);
-            boss.Entity.SetNetworkTarget(Party[0].Entity);
-        }
+            => boss.SetPartyEnmity(100, 85, 20, 20, 25, 25, 25, 25);
 
         // 潘多拉的 0 号助手专供开场击倒和失乐园长读条。其他阶段从 0 号开始轮换。
         internal const int PandoraFirstDummy = 1;
