@@ -113,7 +113,8 @@ namespace Simulant.Content.U7a.Presets
                 foreach (var slot in NearGroup)
                     Move(slot, _layout.BossBait(slot, boss), 15.8, 18.02, urgent: true);
 
-                Scene.Yell(Scene.ShivaP2, 8205520, Npcs.光巫女, 18188);
+                Scene.ShivaP2.NpcYell(18188);
+                Scene.ShivaP2.PlayVoice(8205520);
             }, "镰踢读条与喊话");
             timeline.At(12.124, () => Scene.ShivaP2.SetModelAttributes(Npcs.希瓦镰踢部件), "镰踢模型属性");
             timeline.At(17.107, () =>

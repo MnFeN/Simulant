@@ -72,11 +72,14 @@ namespace Simulant.Content.U7a.Presets
         protected override SimTimeline BuildExercise()
         {
             var timeline = new SimTimeline();
+            timeline.At(0, () => ShowDialogue(12, Scene.OracleP3), "ShowDialogue 暗之巫女：过去……现在……未来……");
             timeline.At(0, () => Scene.PlayMapEffect(0x28, 0x20), "切换时间压缩地板");
             var opening = Actions.时间压缩ꞏ绝;
             if (FastOpening)
                 opening = opening.Duration(1);
-            timeline.At(0, () => Scene.OracleP3.Cast(opening), "时间压缩·绝读条");
+            timeline.At(0, () => Scene.OracleP3.Cast(opening)
+                .OnHit(_ => Scene.SystemLogMessage(0x2997)), "时间压缩·绝读条");
+            timeline.At(4.94, () => ShowDialogue(13, Scene.OracleP3), "ShowDialogue 暗之巫女：无限的可能性，将在一点汇聚！");
             timeline.At(10.74, Assign, "时间压缩点名");
             timeline.At(10.774, () =>
             {

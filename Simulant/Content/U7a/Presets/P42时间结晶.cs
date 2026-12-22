@@ -493,13 +493,15 @@ namespace Simulant.Content.U7a.Presets
                 dark = dark.Duration(1);
                 light = light.Duration(1);
             }
-            Scene.OracleP4.CastUntargeted(dark);
+            Scene.OracleP4.CastUntargeted(dark).OnHit(_ => Scene.SystemLogMessage(0x2997));
             Scene.ShivaP4.CastUntargeted(light);
         }
 
         private void AddHourglasses(SimTimeline timeline)
         {
+            timeline.At(0, () => ShowDialogue(14, Scene.OracleP4), "ShowDialogue 暗之巫女：痛苦转瞬，喜悦永恒……");
             timeline.At(0, CastOpening, "暗之巫女与希瓦的时间结晶双读条");
+            timeline.At(4.94, () => ShowDialogue(15, Scene.OracleP4), "ShowDialogue 暗之巫女：时间的流逝由我掌控！");
 
             timeline.At(10.8, Assign, "施加随机点名与蓝色头标");
 

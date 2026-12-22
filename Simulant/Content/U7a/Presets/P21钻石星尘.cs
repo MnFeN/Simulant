@@ -233,9 +233,7 @@ namespace Simulant.Content.U7a.Presets
         protected override void PrepareAdditionalActors()
         {
             // 镜像提前在场中生成，显现时留在原位。
-            var spec = Npcs.希瓦镜像.At(Center);
-            spec.EventId = _host.ZoneService.ContentDirectorId;
-            _reflection = Scene.EntityManager.PrepareNpc(spec);
+            _reflection = Scene.SpawnEnemy(Npcs.希瓦镜像, Center, 0);
         }
 
         protected override SimTimeline BuildExercise()
@@ -288,7 +286,8 @@ namespace Simulant.Content.U7a.Presets
             {
                 _reflection.ActorMove(_reflection.Pos3D, πf, 90);
                 _reflection.BeginCast(kick, πf);
-                Scene.Yell(_reflection, Axe ? 8205519u : 8205520u, Npcs.希瓦镜像, Axe ? (ushort)18187 : (ushort)18188);
+                _reflection.NpcYell((ushort)(Axe ? 18187 : 18188));
+                _reflection.PlayVoice(Axe ? 8205519u : 8205520u);
             }, "分身斧踢或镰踢读条与喊话");
             timeline.At(13.165, () =>
             {
@@ -424,11 +423,8 @@ namespace Simulant.Content.U7a.Presets
         private void SwapArmor()
         {
             _reflection.BeginFormChange(Npcs.冰巫女);
-            if (_host.ZoneService.ContentDirectorId == 0x800375BF)
-                Scene.Party[Self].ActorControlSelf(ActorControlCategory.DirectorUpdate, 0x800375BF, 0x80000027,
-                    4, 2, Npcs.冰巫女.BNpcNameId, Scene.ShivaP2.Id);
-
             var shiva = Scene.ShivaP2;
+            ShowDialogue(4, shiva);
             shiva.SetModelAttributes(Npcs.光巫女.ModelAttributeFlags);
             shiva.BeginFormChange(Npcs.光巫女);
             _reflection.SetFormStatus(Npcs.冰巫女);
@@ -473,17 +469,14 @@ namespace Simulant.Content.U7a.Presets
             var front = FrontFirst;
             var firstAction = front ? Actions.静寂的双剑技_读条 : Actions.闲寂的双剑技_读条;
             var secondAction = front ? Actions.静寂的双剑技_结算 : Actions.闲寂的双剑技_结算;
-            timeline.At(41.020, () =>
-            {
-                _reflection.SetModelAttributes(Npcs.希瓦双剑部件);
-                Scene.LogNpcYell(_reflection.Id, (ushort)Npcs.希瓦镜像.BNpcNameId, front ? (ushort)18189 : (ushort)18190);
-            }, "双剑技喊话与模型属性");
+            timeline.At(41.020, () => _reflection.SetModelAttributes(Npcs.希瓦双剑部件), "双剑技模型属性");
             timeline.At(41.083, () =>
             {
                 _reflection.BeginCast(firstAction, SwordHeading(front));
+                _reflection.NpcYell((ushort)(front ? 18189 : 18190));
                 _reflection.PlayVoice(front ? 8205521u : 8205522u);
                 Scene.ShivaP2.PlayTimeline(4581);
-            }, "双剑技第一击读条，本体隐去");
+            }, "双剑技第一击读条与喊话，本体隐去");
             timeline.At(FirstSlideAt, () => SlideParty(front, SecondSlideAt), "滑到双剑第一击的安全侧");
             timeline.At(FirstSword, () => ResolveSword(firstAction, front), "双剑技第一击");
             timeline.At(SecondSlideAt, () => SlideParty(SecondSafeBehind, BossAppearsAt), "滑到双剑第二击的安全侧");

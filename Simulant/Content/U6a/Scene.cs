@@ -13,6 +13,18 @@ namespace Simulant.Content.U6a
     [SimTerritory(968)]
     public sealed class Scene : SimScene
     {
+        /// <summary>幻想龙诗绝境战专用的 DirectorUpdate 子命令，对应 a1 为 0x8003759A 时的 a2。</summary>
+        /// <remarks>解析插件会过滤这三个编号，不生成 ACT 的 Director 0x21 日志。</remarks>
+        internal enum DragonsongCommand : uint
+        {
+            /// <summary>本机播放 VFX 1285，延迟 a3 × 0.1 秒显示文本 32613。a4 的用途待确认。</summary>
+            Miracle = 0,
+            /// <summary>本机播放 VFX 1286，延迟 a3 × 0.1 秒显示文本 32600。a4 的用途待确认。</summary>
+            AlternateFuture = 1,
+            /// <summary>本机播放 VFX 1318。</summary>
+            RewindVfx = 2
+        }
+
         [PhaseSelectionOrder(1)]
         public static readonly PhaseData P1;
         [PhaseSelectionOrder(2)]

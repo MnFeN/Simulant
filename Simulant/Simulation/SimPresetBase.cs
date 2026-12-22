@@ -251,6 +251,26 @@ namespace Simulant.Simulation
         /// <summary>本机在本轮小队中的下标；八人练习切换单练时，所选职能仍保存在 PlayerSlot。</summary>
         internal int Self => IsSolo ? 0 : (int)PlayerSlot - 1;
 
+        /// <summary>
+        /// 显示已有角色的 ContentDirectorBattleTalk 对白框，语音来源实体为指定的 speaker。
+        /// ACT 日志: Director 0x21，子命令为 0x80000027。
+        /// 客户端会自动生成聊天日志 ChatLog 00:0044。
+        /// </summary>
+        internal void ShowDialogue(uint textIndex, SimActor speaker)
+            => ShowDialogue(textIndex, speaker.BNpcNameId, speaker.Id);
+
+        /// <summary>
+        /// 显示场外角色的 ContentDirectorBattleTalk 对白框，语音来源实体为空（E0000000）。
+        /// ACT 日志: Director 0x21，子命令为 0x80000027。
+        /// 客户端会自动生成聊天日志 ChatLog 00:0044。
+        /// </summary>
+        internal void ShowDialogue(uint textIndex, EntityDef speaker)
+            => ShowDialogue(textIndex, speaker.BNpcNameId, SimCombatLog.NoTarget);
+
+        private void ShowDialogue(uint textIndex, uint nameId, uint speakerId)
+            => Scene.Party[Self].ActorControlSelf(ActorControlCategory.DirectorUpdate,
+                Scene.EntityManager.DirectorId, (uint)DirectorCommand.ShowDialogue, textIndex, 2, nameId, speakerId);
+
         /// <summary>按职能生成并放置全队，默认朝北。单练只借用本机，保留当前位置和面向。</summary>
         protected void PrepareParty(Func<int, SimPosition> destination, Vector2? faceTowards = null)
         {

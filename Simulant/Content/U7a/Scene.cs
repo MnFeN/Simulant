@@ -86,14 +86,9 @@ namespace Simulant.Content.U7a
         internal SimActor Pandora { get; private set; }
         internal SimActor Wyrm { get; private set; }
         internal 未来的碎片 Crystal { get; private set; }
+        internal SimActor RynePhantom { get; private set; }
+        internal SimActor GaiaPhantom { get; private set; }
         internal SimTimeline Opening { get; } = new SimTimeline();
-
-        /// <summary>在同一节点播放 NPC 语音并记录喊话。</summary>
-        internal void Yell(SimActor actor, uint voice, EntityDef speaker, ushort text)
-        {
-            actor.PlayVoice(voice);
-            LogNpcYell(actor.Id, (ushort)speaker.BNpcNameId, text);
-        }
 
         internal Scene(PluginHost host, SimEntityManager entities) : base(host, entities)
         {
@@ -198,7 +193,7 @@ namespace Simulant.Content.U7a
             EntityManager.ShowLimitBreakGauge(Party[playerSlot], 3, 30000);
             if (openingStun)
                 EntityManager.Scheduler.ScheduleAfter(Statuses.击倒.Seconds,
-                    () => LogDirector(0x8000001B, 1), "全队击倒解除");
+                    () => EntityManager.LogDirector(DirectorCommand.ExitCutscene, 1), "全队击倒解除");
         }
 
         /// <summary>初始化八人小队的开场仇恨，并让首领选中主坦。</summary>
@@ -229,17 +224,6 @@ namespace Simulant.Content.U7a
             Pandora.FollowTopEnmity = EnmityFollowMode.Disabled;
         }
 
-        /// <summary>让本机通过绝伊甸的副本控制器播放指定角色的台词。</summary>
-        internal void ShowDialogue(int playerSlot, uint textIndex, EntityDef speaker)
-        {
-            var director = _host.ZoneService.ContentDirectorId;
-            if (director != 0x800375BF)
-                return;
-            // 由副本控制器读取原始台词、语音和显示时长。说话者存在时使用本场实体 ID。
-            Party[playerSlot].ActorControlSelf(ActorControlCategory.DirectorUpdate, director, 0x80000027,
-                textIndex, 2, speaker.BNpcNameId, speaker.BNpcNameId == Npcs.潘多拉.BNpcNameId ? Pandora.Id : SimCombatLog.NoTarget);
-        }
-
         /// <summary>在通关场景北侧生成琳和盖娅。</summary>
         internal void SpawnClearActors()
         {
@@ -261,6 +245,8 @@ namespace Simulant.Content.U7a
         private void PrepareCrystal(SimActor crystal, SimActor ryne, SimActor gaia, Action<string> logHit = null)
         {
             Crystal = new 未来的碎片(crystal, (slot, mask) => PlayMapEffect(slot, mask), logHit);
+            RynePhantom = ryne;
+            GaiaPhantom = gaia;
             Opening.At(0, () =>
             {
                 ryne.PlayTimeline(11415);

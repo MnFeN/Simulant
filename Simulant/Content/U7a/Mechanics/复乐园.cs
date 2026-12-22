@@ -64,15 +64,15 @@ namespace Simulant.Content.U7a.Mechanics
             var firstMoveAt = Math.Max(firstTowerHit, firstCleave);
             var timeline = new SimTimeline();
             if (occurrence == 1)
-                timeline.At(0, () => scene.ShowDialogue(preset.Self, 35, Npcs.潘多拉), "潘多拉的复乐园台词");
+                timeline.At(0, () => preset.ShowDialogue(35, scene.Pandora), "ShowDialogue 潘多拉·米特隆：完美的理想乡……明明只差一步了！");
 
             timeline.At(0, paradise.StartParadise, "复乐园读条");
             timeline.At(4.008, () => scene.Pandora.Execute(Actions.复乐园, heading: scene.PandoraHeading), "复乐园结算");
             timeline.At(4.803, () => paradise.ShowFirstTower(firstTowerHit), "第一塔出现");
             if (occurrence == 1)
             {
-                timeline.At(5.949, () => scene.ShowDialogue(preset.Self, 39, Npcs.琳), "琳的复乐园台词");
-                timeline.At(11.015, () => scene.ShowDialogue(preset.Self, 40, Npcs.盖娅), "盖娅的复乐园台词");
+                timeline.At(5.949, () => preset.ShowDialogue(39, Npcs.琳), "ShowDialogue 琳：我们是不会消失的！");
+                timeline.At(11.015, () => preset.ShowDialogue(40, Npcs.盖娅), "ShowDialogue 盖娅：不好意思，我们的存在感可没那么低！");
             }
             timeline.At(7.014, () => paradise.StartFirstWing(firstMoveAt), "首翼亮起与连线");
             timeline.At(7.117, () => scene.Pandora.BeginCast(opening, scene.PandoraHeading), "光与暗的孤翼读条");

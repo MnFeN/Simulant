@@ -131,6 +131,7 @@ namespace Simulant.Content.U7a.Presets
         protected override SimTimeline BuildExercise()
         {
             var timeline = new SimTimeline();
+            timeline.At(0, () => ShowDialogue(6, Scene.ShivaP4), "ShowDialogue 希瓦·米特隆：编织出新的龙诗！");
             timeline.At(0, CastOpening, "光与暗的龙诗双读条");
             timeline.At(5, () =>
             {
@@ -144,6 +145,7 @@ namespace Simulant.Content.U7a.Presets
                 Tethers(110);
                 MoveAll(TowerOrBait, 14.9, 17.15);
             }, "光之锁连线、换位与双塔");
+            timeline.At(7.956, () => ShowDialogue(7, Scene.GaiaPhantom), "ShowDialogue 盖娅的幻影：你看，做成项链不错吧！");
             timeline.At(8.06, () =>
             {
                 Scene.PlayMapEffect(0x2A, 2);
@@ -159,10 +161,12 @@ namespace Simulant.Content.U7a.Presets
             }, "双塔场地预兆结束");
             timeline.At(8.13, () => Scene.ShivaP4.Cast(Actions.光之波动_双塔读条), "光之波动读条与双塔预兆");
             timeline.At(12.76, () => Tethers(111), "转为无尽光之束缚");
+            timeline.At(12.962, () => ShowDialogue(8, Scene.RynePhantom), "ShowDialogue 琳的幻影：好漂亮！这个配你真的很合适！");
             timeline.At(16.2, ResolveTowers, "南北双人塔判定");
             timeline.At(16.2, 碎灵一击.Build(this));
             timeline.At(17.04, ResolveProteans, "四近点光之波动判定");
             timeline.At(17.15, () => MoveAll(Spread, 19.15, 20.55, true), "后退分散，避开北侧水晶");
+            timeline.At(18.951, () => ShowDialogue(9, Scene.GaiaPhantom), "ShowDialogue 盖娅的幻影：诶？给我戴着吗？这不是你的……");
             timeline.At(19.015, () =>
             {
                 foreach (var slot in Waters)

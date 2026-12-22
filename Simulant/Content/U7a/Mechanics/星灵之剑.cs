@@ -57,8 +57,8 @@ namespace Simulant.Content.U7a.Mechanics
 
             if (occurrence == 1)
             {
-                timeline.At(19.279, () => scene.ShowDialogue(preset.Self, 41, Npcs.盖娅), "盖娅的星灵之剑台词");
-                timeline.At(24.286, () => scene.ShowDialogue(preset.Self, 42, Npcs.琳), "琳的星灵之剑台词");
+                timeline.At(19.279, () => preset.ShowDialogue(41, Npcs.盖娅), "ShowDialogue 盖娅：琳，我们一定要一起回去！");
+                timeline.At(24.286, () => preset.ShowDialogue(42, Npcs.琳), "ShowDialogue 琳：嗯，我们约好了！");
                 timeline.At(25.784, 潘多拉普攻.Build(scene));
             }
             timeline.At(22.599, 潘多拉普攻.Build(scene));

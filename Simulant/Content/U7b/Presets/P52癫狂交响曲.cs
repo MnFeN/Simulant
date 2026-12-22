@@ -39,7 +39,7 @@ namespace Simulant.Content.U7b.Presets
 
         protected override SimTimeline BuildExercise()
         {
-            var timeline = Build(this, Spread, InitialMainTank);
+            var timeline = Build(this, Spread, SecondOrchestra);
             var hits = SecondOrchestra ? new[] { 4.00, 7.13, 10.26 } : new[] { 4.00, 7.13 };
             timeline.At(13.16, 魔击.Build(this, hits, 1 - InitialMainTank, invulnerableTank: true));
             timeline.At(SecondOrchestra ? 25 : 22, Complete, "癫狂交响曲结束");
@@ -49,14 +49,14 @@ namespace Simulant.Content.U7b.Presets
         private static readonly int[] EdenDirs16 = { 0, 14, 4, 8, 6, 10, 2, 12 };
         private static readonly int[] OmegaDirs16 = { 1, 15, 5, 11, 7, 9, 3, 13 };
 
-        internal static SimTimeline Build(U7bPreset preset, OrchestraSpread spread, int opener)
+        internal static SimTimeline Build(U7bPreset preset, OrchestraSpread spread, bool secondOrchestra)
         {
             var scene = preset.Scene;
             var timeline = new SimTimeline();
             var firstHoly = AllSlots.Skip(2).OrderBy(_ => preset.Random.Next()).Take(3).ToArray();
             var secondHoly = AllSlots.Skip(2).Except(firstHoly).ToArray();
-            var flare = opener;
-            var holy = 1 - opener;
+            var flare = secondOrchestra ? 1 : 0;
+            var holy = 1 - flare;
             var tankSide = Vector2.Normalize(SpreadOffset(spread, 0, 1) + SpreadOffset(spread, 1, 1));
             var tankStack = Center + tankSide * 11.5f;
             var edge = Center + tankSide * 18.7f;
@@ -64,7 +64,12 @@ namespace Simulant.Content.U7b.Presets
             timeline.At(0, () =>
             {
                 scene.Kefka.BeginCast(Actions.癫狂交响曲_读条);
-                scene.PlayKefkaVoice(19496, 8206501);
+                if (!secondOrchestra)
+                {
+                    scene.Kefka.NpcYell(19496);
+                    scene.Kefka.PlayVoice(8206501);
+                }
+
                 for (var slot = 0; slot < 8; slot++)
                     preset.Move(slot, Position(spread, slot), 5.55, 5.95);
             }, "癫狂交响曲读条与八方分散");

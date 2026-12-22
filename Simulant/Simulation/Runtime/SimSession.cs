@@ -2,6 +2,7 @@ using Simulant.ACT;
 using Simulant.Core;
 using Simulant.Core.Entity;
 using Simulant.Core.Environment;
+using Simulant.Game;
 using Simulant.Simulation.Checks;
 using Simulant.Simulation.Timeline;
 using System;
@@ -14,15 +15,6 @@ namespace Simulant.Simulation.Runtime
 {
     public sealed class SimSession : IDisposable
     {
-        private enum DirectorCommand : uint
-        {
-            FadeOut = 0x40000005,
-            Recommence = 0x40000006,
-            Reset = 0x4000000F,
-            Ready = 0x40000011,
-            ClearBattleTalk = 0x40000013
-        }
-
         private readonly PluginHost _host;
         private SimPresetBase _run;
         private readonly SimEntityManager _entityManager;
@@ -224,10 +216,10 @@ namespace Simulant.Simulation.Runtime
         {
             Interrupt(cancelCasts: true);
             _wipeStartedAt = Stopwatch.GetTimestamp();
-            WriteDirectorLog(DirectorCommand.FadeOut);
+            _entityManager.LogDirector(DirectorCommand.FadeOut);
 
             WaitUntil(_wipeStartedAt, 100);
-            WriteDirectorLog(DirectorCommand.ClearBattleTalk);
+            _entityManager.LogDirector(DirectorCommand.ClearBattleTalk);
             ExceptionDispatchInfo cleanupError = null;
             try
             {
@@ -240,18 +232,15 @@ namespace Simulant.Simulation.Runtime
             }
 
             WaitUntil(_wipeStartedAt, 200);
-            WriteDirectorLog(DirectorCommand.Reset);
+            _entityManager.LogDirector(DirectorCommand.Reset);
             WaitUntil(_wipeStartedAt, 300);
-            WriteDirectorLog(DirectorCommand.Ready);
+            _entityManager.LogDirector(DirectorCommand.Ready);
             WaitUntil(_wipeStartedAt, 400);
-            WriteDirectorLog(DirectorCommand.Recommence);
+            _entityManager.LogDirector(DirectorCommand.Recommence);
             _host.PlayerActions.ResetCooldowns();
 
             cleanupError?.Throw();
         }
-
-        private void WriteDirectorLog(DirectorCommand command)
-            => _entityManager.CombatLog.Director(_entityManager.DirectorId, (uint)command, 0, 0, 0, 0);
 
         private static void WaitUntil(long timestamp, int offsetMilliseconds = 0)
         {

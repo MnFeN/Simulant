@@ -78,7 +78,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(0, StartFight, "潘多拉可选中并开始血量回放");
             timeline.AtEach(LimitBreakBonuses, bonus => bonus.At,
                 bonus => Scene.EntityManager.GainLimitBreak(bonus.Units, bonus.Presentation), _ => "极限技槽额外充能");
-            timeline.At(1.023, () => Scene.ShowDialogue(Self, 36, Npcs.潘多拉), "潘多拉开场台词");
+            timeline.At(1.023, () => ShowDialogue(36, Scene.Pandora), "ShowDialogue 潘多拉·米特隆：我还可以从头再来，直到成功为止！");
             timeline.At(3.159, 潘多拉普攻.Build(Scene));
 
             var towers = P52复乐园.ConfiguredAssignment(_host.Configuration);
@@ -110,8 +110,9 @@ namespace Simulant.Content.U7a.Presets
                 Scene.LockPandoraFacing();
                 Scene.Pandora.BeginCast(Actions.潘多拉魔盒, Scene.PandoraHeading);
             }, "潘多拉魔盒读条");
-            timeline.At(0.889, () => Scene.ShowDialogue(Self, 34, Npcs.潘多拉), "潘多拉魔盒起手台词");
-            timeline.At(7.930, () => Scene.ShowDialogue(Self, 38, Npcs.潘多拉), "潘多拉魔盒结算前台词");
+            timeline.At(0.889, () => ShowDialogue(34, Scene.Pandora), "ShowDialogue 潘多拉·米特隆：吵死了……我的头都要裂开了！");
+            timeline.At(4.446, () => Scene.SystemLogMessage(0x2975), "SystemLogMessage 系统：超越极限，跨越危机吧！");
+            timeline.At(7.930, () => ShowDialogue(38, Scene.Pandora), "ShowDialogue 潘多拉·米特隆：你们两个，滚出我的记忆！");
             timeline.At(8.222, UseTankLimitBreakIfNeeded, "非坦克玩家由假坦克开启三级极限技");
             timeline.At(12.017, ResolveBox, "潘多拉魔盒全屏结算");
             timeline.At(13.960, () => Scene.PlayMapEffect(Memories, 0x10, 8), "场外回忆画面暗下");
@@ -141,10 +142,10 @@ namespace Simulant.Content.U7a.Presets
         {
             const double enrageAt = 21.5;
             var timeline = new SimTimeline();
-            timeline.At(0, () => Scene.ShowDialogue(Self, 48, Npcs.潘多拉), "潘多拉的失乐园台词");
+            timeline.At(0, () => ShowDialogue(48, Scene.Pandora), "ShowDialogue 潘多拉·米特隆：那么，我将否定这里存在的一切！");
             timeline.At(0, StartEnrage, "失乐园本体与辅助施法者读条");
-            timeline.At(5.429, () => Scene.ShowDialogue(Self, 49, Npcs.盖娅), "盖娅的失乐园台词");
-            timeline.At(10.501, () => Scene.ShowDialogue(Self, 50, Npcs.琳), "琳的失乐园台词");
+            timeline.At(5.429, () => ShowDialogue(49, Npcs.盖娅), "ShowDialogue 盖娅：你的感情太沉重了！");
+            timeline.At(10.501, () => ShowDialogue(50, Npcs.琳), "ShowDialogue 琳：一定要获得胜利！");
             timeline.At(12.035, () => Scene.Pandora.Execute(Actions.失乐园_读条, heading: Scene.PandoraHeading), "失乐园本体演出");
             timeline.At(12.454, () => Scene.EntityManager.GainLimitBreak(30000, 5), "失乐园读条中补满极限技槽");
             if (ClearEnding)

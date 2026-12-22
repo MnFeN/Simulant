@@ -103,9 +103,8 @@ namespace Simulant.Content.U6a.Presets
             }, "骑神托尔丹开始转场");
             ScheduleAtOrNow(-22.418, () => alphinaud.FaceNetwork(-157.6f.Deg()), "阿尔菲诺转身");
             ScheduleAtOrNow(-22.136, () => alphinaud.FaceNetwork(-138.8f.Deg()), "阿尔菲诺面向骑神");
-            ScheduleAtOrNow(-21.635, () => Scene.EntityManager.CombatLog?.BattleTalk(previous.Id, _host.ZoneService.ContentDirectorId,
-                (ushort)Npcs.骑神托尔丹_转场.BNpcNameId, 0x7F67, 4000, 0, 2, 0, 0), "记录骑神托尔丹转场对白");
-            ScheduleAtOrNow(-19.616, () => Yell(0x3513), "阿尔菲诺第一次喊话");
+            ScheduleAtOrNow(-21.635, () => previous.BattleTalk(0x7F67, 4000), "BattleTalk 骑神托尔丹：哈哈哈哈！见证吧！畏惧吧！获得了所有龙眼的永恒之神将降临于此！");
+            ScheduleAtOrNow(-19.616, () => alphinaud.NpcYell(0x3513), "NpcYell 阿尔菲诺：那是……教皇托尔丹！难道他打算吸收所有的龙眼？！");
             ScheduleAtOrNow(-19.432, () => alphinaud.PlayTimeline(0x296A), "阿尔菲诺转场动作");
             ScheduleAtOrNow(-15.828, () =>
             {
@@ -120,18 +119,16 @@ namespace Simulant.Content.U6a.Presets
                 alphinaud.PlayTimeline(0x22FC);
             }, "冲击波");
             AbsorbEyes(previous, leftEye, rightEye);
-            ScheduleAtOrNow(-14.261, () => Yell(0x3517), "阿尔菲诺第二次喊话");
+            ScheduleAtOrNow(-14.261, () => alphinaud.NpcYell(0x3517), "NpcYell 阿尔菲诺：这样人类与龙族的融合之路就……");
             ScheduleAtOrNow(-12.179, () =>
             {
                 alphinaud.Entity.PlayBlendTimeline(0x1E42);
                 estinien.Entity.PlayBlendTimeline(0x1E39);
             }, "阿尔菲诺与埃斯蒂尼安转场动作");
-            ScheduleAtOrNow(-10.146, () => Yell(0x351D), "阿尔菲诺第三次喊话");
+            ScheduleAtOrNow(-10.146, () => alphinaud.NpcYell(0x351D), "NpcYell 阿尔菲诺：得赶快将埃斯蒂尼安阁下送到安全的地方！");
             ScheduleAtOrNow(0.932, () => SetWeather(Phase.Weather, 0), "切换至 P7 天气");
             ScheduleAtOrNow(2.168, alphinaud.Despawn, "阿尔菲诺退场");
             ScheduleAtOrNow(2.168, estinien.Despawn, "埃斯蒂尼安退场");
-
-            void Yell(ushort text) => Scene.LogNpcYell(alphinaud.Id, (ushort)Npcs.阿尔菲诺.BNpcNameId, text);
         }
 
         private void AbsorbEyes(SimActor previous, SimActor leftEye, SimActor rightEye)
@@ -193,18 +190,17 @@ namespace Simulant.Content.U6a.Presets
             timeline.At(0, () => Scene.NextDummy(InitialBossPosition).Execute(Actions.异史终结), "异史终结");
             // 0x11DD 在第 820 帧隐去本体，第 860 帧继续播放碎屏特效。回中时保留动作自身的显隐。
             timeline.At(4.939, () => Scene.ThordanP7.ActorSetPos(new Vector3(Center, 0), 0), "龙威骑神托尔丹回中");
-            timeline.At(5.991, () => Scene.EntityManager.CombatLog?.BattleTalk(0, _host.ZoneService.ContentDirectorId,
-                0x118E, 0x7F72, 5000, 0, 0x702, 0, 0), "记录诗人开场对白");
+            timeline.At(5.991, () => Scene.EntityManager.BattleTalk(0x118E, 0x7F72, 5000, style: 7), "BattleTalk 异国的诗人：以邪龙与圣龙的生命为祭品，新的永恒之神降临了。高呼其名吧——龙威骑神托尔丹！");
             const double targetableAt = 8.992;
             timeline.At(targetableAt, () => Scene.ThordanP7.SetTargetable(true), "龙威骑神托尔丹可选中");
             timeline.At(9.074, () => Scene.ThordanP7.PlayTimeline(0x1E43), "阶段开场演出");
             if (PlayerSlot != Role8.MT)
                 timeline.At(targetableAt + 1, () => Scene.MT.Provoke(Scene.ThordanP7), "开场 MT 挑衅");
             timeline.At(12.059, () => SetBgm(Phase.BGM), "切换至 P7 战斗音乐");
-            timeline.At(13.208, () => LogThordanTalk(0x7F69), "记录百京核爆剑对白");
-            timeline.At(34.321, () => LogThordanTalk(0x7F6A), "记录死亡轮回剑对白");
-            timeline.At(58.865, () => LogThordanTalk(0x7F6B), "记录十亿核爆剑对白");
-            timeline.At(219.727, () => LogThordanTalk(0x7F6C), "记录无尽顿悟剑对白");
+            timeline.At(13.208, () => Scene.ThordanP7.BattleTalk(0x7F69, 4000), "BattleTalk 龙威骑神托尔丹：吞噬龙眼的圣剑啊！用你悲叹的光辉，烧尽光之使徒！");
+            timeline.At(34.321, () => Scene.ThordanP7.BattleTalk(0x7F6A, 4000), "BattleTalk 龙威骑神托尔丹：吞噬龙眼的圣剑啊！用你怨念的光辉，将光之使徒打入死亡深渊！");
+            timeline.At(58.865, () => Scene.ThordanP7.BattleTalk(0x7F6B, 4000), "BattleTalk 龙威骑神托尔丹：吞噬龙眼的圣剑啊！用你悔恨的光辉，将光之使徒连同大地一起化为焦土！");
+            timeline.At(219.727, () => Scene.ThordanP7.BattleTalk(0x7F6C, 4000), "BattleTalk 龙威骑神托尔丹：该结束了！所有的龙眼啊，带来永恒的死亡吧！");
 
             var starts = new[] { 13.275, 34.404, 58.966, 92.133, 113.388, 138.839, 172.075, 193.222 };
             var trinity = new[] { 28.461, 52.980, 86.118, 107.314, 132.849, 165.985, 187.217, 213.755 };
@@ -275,10 +271,6 @@ namespace Simulant.Content.U6a.Presets
             timeline.At(232.343, () => Scene.ThordanP7.Despawn(), "回收龙威骑神托尔丹");
             return timeline;
         }
-
-        private void LogThordanTalk(ushort text)
-            => Scene.EntityManager.CombatLog?.BattleTalk(Scene.ThordanP7.Id, _host.ZoneService.ContentDirectorId,
-                (ushort)Npcs.龙威骑神托尔丹.BNpcNameId, text, 4000, 0, 2, 0, 0);
 
         private SimTimeline BuildEnrage()
         {

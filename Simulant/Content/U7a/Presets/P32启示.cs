@@ -166,7 +166,11 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(40.5, () => MoveAll(i => FinalStack(i, _dance), 42.6, 44.2, true, gapClose: true), "击退后近战突进并准备第三轮分摊");
             timeline.At(43.56, () => ResolveWater(2), "第三轮四人水分摊");
             timeline.At(43.65, () => MoveAll(AfterFinalStack(_dance), 45.2, 49.1), "分摊结束后回到 Boss 身后集合");
-            timeline.At(43.96, () => Scene.OracleP3.Cast(Actions.脉冲星震波), "脉冲星震波读条");
+            timeline.At(43.96, () =>
+            {
+                Scene.OracleP3.PlayVoice(8205574);
+                Scene.OracleP3.Cast(Actions.脉冲星震波);
+            }, "脉冲星震波读条及语音");
             timeline.At(49.1, Complete, "完成启示练习");
             return timeline;
         }

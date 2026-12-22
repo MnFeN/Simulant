@@ -44,7 +44,8 @@ namespace Simulant.Content.U7b.Presets
             timeline.At(0, () =>
             {
                 scene.Kefka.BeginCast(Actions.洪水_读条);
-                scene.PlayKefkaVoice(19494, 8206499);
+                scene.Kefka.NpcYell(19494);
+                scene.Kefka.PlayVoice(8206499);
                 preset.MoveAll(first, 5.75, 9.25);
             }, "洪水读条与四连水波起跑");
             timeline.At(4.98, () => scene.Kefka.Execute(Actions.洪水_读条), "洪水本体结算");

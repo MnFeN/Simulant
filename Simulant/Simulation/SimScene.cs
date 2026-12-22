@@ -4,6 +4,7 @@ using Simulant.Core.Entity;
 using Simulant.Core.Environment;
 using Simulant.Game;
 using Simulant.Game.FFCS.Client.Game.UI;
+using Simulant.Game.FFCS.Client.Network;
 using Simulant.Simulation.Checks;
 using Simulant.Simulation.Runtime;
 using System;
@@ -117,30 +118,39 @@ namespace Simulant.Simulation
             }
         }
 
-        internal void LogDirector(uint command, uint arg0 = 0)
-            => EntityManager.CombatLog?.Director(_host.ZoneService.ContentDirectorId, command, arg0, 0, 0, 0);
-
-        /// <summary>按通关时的顺序记录三条副本控制日志。</summary>
+        /// <summary>
+        /// 按通关顺序记录副本胜利和两次启用投票的命令，不触发游戏内通关演出。
+        /// ACT 日志: Director 0x21，子命令依次为 0x40000003、0x40000007、0x40000007。
+        /// 客户端不会因此生成聊天日志。
+        /// </summary>
         internal void LogDutyComplete()
         {
-            LogDirector(0x40000003);
-            LogDirector(0x40000007);
-            LogDirector(0x40000007, 1);
+            EntityManager.LogDirector(DirectorCommand.DutyVictory);
+            EntityManager.LogDirector(DirectorCommand.EnableVote);
+            EntityManager.LogDirector(DirectorCommand.EnableVote, 1);
+        }
+
+        /// <summary>
+        /// 按 LogMessage 的 DisplayFlags 显示当前副本的无参数系统提示。
+        /// ACT 日志: SystemLogMessage 0x29。
+        /// 客户端按提示类型自动生成聊天日志，绝伊甸的时间压缩和魔盒提示均为 ChatLog 00:0839。
+        /// </summary>
+        internal void SystemLogMessage(uint messageId)
+        {
+            var directorId = EntityManager.DirectorId;
+            PacketDispatcher.HandleSystemLogMessagePacket(directorId, messageId);
+            EntityManager.CombatLog?.SystemLogMessage(directorId, messageId);
         }
 
         /// <summary>提交当前模拟的场地动画。保存掩码未指定时取播放掩码右移一位，最小为 1。</summary>
         internal void PlayMapEffect(uint slot, ushort playTimelineMask, ushort? saveTimelineMask = null)
         {
-            var directorId = _host.ZoneService.ContentDirectorId;
+            var directorId = EntityManager.DirectorId;
             var saveMask = saveTimelineMask ?? (ushort)Math.Max(1, playTimelineMask >> 1);
             _host.EnvironmentService.PlayMapEffect(directorId, slot, playTimelineMask, saveMask);
 
             EntityManager.CombatLog?.MapEffect(directorId, slot, saveMask, playTimelineMask);
         }
-
-        /// <summary>为模拟中已有的 NPC 喊话事件生成 10A 行，使用 BNpcName 和 NpcYell 的编号。</summary>
-        internal void LogNpcYell(uint actor, ushort npcName, ushort npcYell)
-            => EntityManager.CombatLog?.NpcYell(actor, npcName, npcYell);
 
         /// <summary>开场生成敌人，网络角色就绪后返回。</summary>
         internal SimActor SpawnEnemy(EntityDef definition, Vector2 position, float heading, bool? targetable = null)

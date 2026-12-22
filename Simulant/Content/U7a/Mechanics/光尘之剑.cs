@@ -101,15 +101,15 @@ namespace Simulant.Content.U7a.Mechanics
 
             if (occurrence == 2)
             {
-                timeline.At(15.300, () => scene.ShowDialogue(preset.Self, 43, Npcs.琳), "琳的第二轮地火台词");
-                timeline.At(20.307, () => scene.ShowDialogue(preset.Self, 44, Npcs.盖娅), "盖娅的第二轮地火台词");
-                timeline.At(27.392, () => scene.ShowDialogue(preset.Self, 37, Npcs.潘多拉), "潘多拉的第二轮地火台词");
+                timeline.At(15.300, () => preset.ShowDialogue(43, Npcs.琳), "ShowDialogue 琳：有她／他在一定没问题！");
+                timeline.At(20.307, () => preset.ShowDialogue(44, Npcs.盖娅), "ShowDialogue 盖娅：搞砸了我可饶不了她／他……千万别辜负我们的期待！");
+                timeline.At(27.392, () => preset.ShowDialogue(37, scene.Pandora), "ShowDialogue 潘多拉·米特隆：对了……只要再转生一次，一定就……");
             }
             else if (occurrence == 3)
             {
-                timeline.At(24.853, () => scene.ShowDialogue(preset.Self, 45, Npcs.盖娅), "盖娅的第三轮地火台词");
-                timeline.At(29.858, () => scene.ShowDialogue(preset.Self, 46, Npcs.琳), "琳的第三轮地火台词");
-                timeline.At(34.836, () => scene.ShowDialogue(preset.Self, 47, Npcs.潘多拉), "潘多拉的第三轮地火台词");
+                timeline.At(24.853, () => preset.ShowDialogue(45, Npcs.盖娅), "ShowDialogue 盖娅：我绝不会放弃明天！");
+                timeline.At(29.858, () => preset.ShowDialogue(46, Npcs.琳), "ShowDialogue 琳：请收到我们的祈祷！");
+                timeline.At(34.836, () => preset.ShowDialogue(47, scene.Pandora), "ShowDialogue 潘多拉·米特隆：这里已经不再是我们的理想乡了……");
             }
 
             foreach (var at in new[] { 9.152, 12.274, 15.413, 18.604, 21.711, 35.992 })

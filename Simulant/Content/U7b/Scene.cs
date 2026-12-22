@@ -118,12 +118,5 @@ namespace Simulant.Content.U7b
                     actor.Entity.DisableDraw();
             }
         }
-
-        // 播放凯夫卡的语音时同步写入对应的 NpcYell 日志。
-        internal void PlayKefkaVoice(ushort npcYell, uint voiceLine)
-        {
-            LogNpcYell(Kefka.Id, (ushort)Npcs.凯夫卡.BNpcNameId, npcYell);
-            Kefka.PlayVoice(voiceLine);
-        }
     }
 }

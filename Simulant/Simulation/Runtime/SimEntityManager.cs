@@ -1,5 +1,6 @@
 using Simulant.Core.Entity;
 using Simulant.Game;
+using Simulant.Game.FFCS.Client.Network;
 using Simulant.Core.Party;
 using Simulant.Simulation.Timeline;
 using System;
@@ -49,6 +50,27 @@ namespace Simulant.Simulation.Runtime
 
         internal SimCombatLog CombatLog { get; set; }
         internal uint DirectorId { get; set; }
+
+        /// <summary>
+        /// 记录当前副本的控制命令，不触发游戏内演出。
+        /// ACT 日志: Director 0x21，子命令由 command 指定。
+        /// 客户端不会因此生成聊天日志。
+        /// </summary>
+        internal void LogDirector(DirectorCommand command, uint arg0 = 0)
+            => CombatLog?.Director(DirectorId, (uint)command, arg0, 0, 0, 0);
+
+        /// <summary>
+        /// 按当前副本的文本行号显示战斗对白框，时长单位为毫秒。场外角色只指定名称编号，实体编号为 0。
+        /// ACT 日志: BattleTalk2 0x10B。
+        /// 客户端会自动生成聊天日志 ChatLog 00:0044。
+        /// </summary>
+        internal void BattleTalk(uint nameId, ushort textId, uint milliseconds, byte style = 0, uint actorId = 0)
+        {
+            const byte nameType = 2;
+            var directorId = DirectorId;
+            PacketDispatcher.HandleBattleTalkPacket(directorId, actorId, nameType, nameId, textId, milliseconds, style, 0);
+            CombatLog?.BattleTalk(actorId, directorId, nameId, textId, milliseconds, 0, nameType | (uint)style << 8, 0, 0);
+        }
 
         internal Character FindLogActor(uint id) => FindActor(id)?.Entity;
 
@@ -392,6 +414,7 @@ namespace Simulant.Simulation.Runtime
             {
                 EnsureAcceptingEntities();
                 var actor = Own(_spawner.SpawnBNpc(spec));
+                actor.BNpcNameId = spec.BNpcNameId;
                 RegisterEnemy(actor);
                 return actor;
             }

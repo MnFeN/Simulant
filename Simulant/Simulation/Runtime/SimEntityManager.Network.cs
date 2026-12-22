@@ -65,6 +65,7 @@ namespace Simulant.Simulation.Runtime
             if (spec == null)
                 throw new ArgumentNullException(nameof(spec));
 
+            var nameId = spec.BNpcNameId;
             // OverlayPlugin 的 272 行读取生成包 0x58、0x7C 和 0x95；这里对应连接对端、连线类型和动画状态。
             var parent = spec.TetherTargetId;
             var tether = spec.TetherId;
@@ -73,6 +74,7 @@ namespace Simulant.Simulation.Runtime
             return QueueNetworkSpawn((out NetworkCharacterSpawnRequest request) => _spawner.BeginSpawnNetworkBNpc(spec, out request),
                 onReady, timeoutSeconds, actor =>
                 {
+                    actor.BNpcNameId = nameId;
                     RegisterEnemy(actor, enemyListVisibility);
                     CombatLog?.SpawnNpc(actor.Id, parent, tether, animation);
                 });
@@ -88,6 +90,7 @@ namespace Simulant.Simulation.Runtime
 
             void Register(SimActor actor)
             {
+                actor.BNpcNameId = spec.BNpcNameId;
                 actor.PetOwner = owner.Identity;
                 actor.BossBehaviorController = null;
                 actor.Entity.Native.IsHostile.Set(false);

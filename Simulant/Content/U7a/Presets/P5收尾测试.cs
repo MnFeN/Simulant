@@ -52,7 +52,7 @@ namespace Simulant.Content.U7a.Presets
             if (!_host.FirewallService.IsEnabled)
                 throw new InvalidOperationException("播放原生过场测试需要开启防火墙。");
 
-            var eventId = _host.ZoneService.ContentDirectorId;
+            var eventId = Scene.EntityManager.DirectorId;
             if (eventId == 0 || !PacketDispatcher.EventHandlersReady)
                 throw new InvalidOperationException("当前副本的原生过场入口未就绪。");
 

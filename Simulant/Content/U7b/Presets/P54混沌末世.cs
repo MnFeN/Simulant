@@ -280,7 +280,8 @@ namespace Simulant.Content.U7b.Presets
             timeline.At(16.16, () =>
             {
                 scene.Kefka.BeginCast(Actions.混沌涡旋_读条);
-                scene.PlayKefkaVoice(19495, 8206500);
+                scene.Kefka.NpcYell(19495);
+                scene.Kefka.PlayVoice(8206500);
             }, "混沌涡旋读条");
             timeline.At(21.12, () => scene.Kefka.Execute(Actions.混沌涡旋_读条), "混沌涡旋起手");
             timeline.At(22.02, () =>

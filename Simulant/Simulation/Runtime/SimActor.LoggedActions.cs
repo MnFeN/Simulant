@@ -12,6 +12,9 @@ namespace Simulant.Simulation.Runtime
         internal SimCombatLog CombatLog { get; set; }
         internal Func<uint, Core.Entity.Character> FindLogActor { get; set; }
 
+        /// <summary>生成时的 BNpcName 行号，供喊话和副本对白使用。</summary>
+        internal uint BNpcNameId { get; set; }
+
         public void ActorMove(Vector3 position, float heading, byte speed = 20, ActorMoveFlags flags = ActorMoveFlags.None)
         {
             Entity.ActorMove(position, heading, speed, flags);
@@ -47,7 +50,42 @@ namespace Simulant.Simulation.Runtime
         /// <summary>从指定帧接续已开始的动作，不补发起播时的 ActorControl 日志。</summary>
         internal void PlayTimelineFromFrame(ushort timeline, float startFrame) => Entity.PlayTimelineFromFrame(timeline, startFrame);
 
+        /// <summary>
+        /// 以本角色为声源播放指定语音，不显示文字。
+        /// ACT 日志: 无。
+        /// 客户端不会生成聊天日志。
+        /// </summary>
         public void PlayVoice(uint voice) => ActorControl(ActorControlCategory.PlayVoiceLine, voice);
+
+        /// <summary>
+        /// 按 NpcYell 的 OutputType 显示头顶气泡、战斗对白框或聊天文字，不播放语音。
+        /// ACT 日志: NpcYell 0x10A，generateLog 为 false 时不写入。
+        /// OutputType 包含聊天输出时，客户端会自动生成聊天日志 ChatLog 00:0044。
+        /// </summary>
+        public void NpcYell(ushort rowId, bool generateLog = true)
+        {
+            EnsureActive();
+            var packet = new NpcYellPacket
+            {
+                Speaker = Id,
+                NameId = BNpcNameId,
+                NpcYellRowId = rowId
+            };
+            PacketDispatcher.HandleNPCYellPacket(packet);
+            if (generateLog)
+                CombatLog?.NpcYell(packet);
+        }
+
+        /// <summary>
+        /// 显示本角色的战斗对白框，style 指定背景样式，显示时长以毫秒为单位。
+        /// ACT 日志: BattleTalk2 0x10B。
+        /// 客户端会自动生成聊天日志 ChatLog 00:0044。
+        /// </summary>
+        public void BattleTalk(ushort textId, uint milliseconds, byte style = 0)
+        {
+            EnsureActive();
+            Manager.BattleTalk(BNpcNameId, textId, milliseconds, style, Id);
+        }
 
         /// <summary>向目标显示连线，默认使用第一个连线槽和常用线宽。</summary>
         public void TetherTo(SimActor target, uint tetherId, uint slot = 0, uint width = 15)
@@ -70,7 +108,11 @@ namespace Simulant.Simulation.Runtime
                 UIGlobals.PlaySoundEffect(itemGainSound);
         }
 
-        /// <summary>调用普通 ActorControl，按类别生成解析插件或 OverlayPlugin 对应的日志。</summary>
+        /// <summary>
+        /// 执行本角色的控制事件。PlayVoiceLine（0x0046）以本角色为声源播放语音。
+        /// ACT 日志: 按事件类别写入，PlayVoiceLine 不生成 ActorControlExtra 0x111。
+        /// 客户端是否生成聊天日志取决于事件类别，PlayVoiceLine 不生成聊天日志。
+        /// </summary>
         public IntPtr ActorControl(ActorControlCategory category, uint a1 = 0, uint a2 = 0, uint a3 = 0, uint a4 = 0)
         {
             var result = Entity.ActorControl(category, a1, a2, a3, a4);
@@ -97,7 +139,11 @@ namespace Simulant.Simulation.Runtime
             return result;
         }
 
-        /// <summary>调用 ActorControlSelf 的共享原生处理函数，按包类型生成日志。</summary>
+        /// <summary>
+        /// 执行本机角色的控制事件。DirectorUpdate 的 0x80000027 子命令显示副本对白并按表播放语音。
+        /// ACT 日志: 按事件类别写入，副本对白对应 Director 0x21，子命令为 0x80000027。
+        /// 显示副本对白时，客户端会自动生成聊天日志 ChatLog 00:0044。
+        /// </summary>
         public IntPtr ActorControlSelf(ActorControlCategory category, uint a1 = 0, uint a2 = 0, uint a3 = 0,
             uint a4 = 0, uint a5 = 0, uint a6 = 0, uint a7 = 0, uint a8 = 0)
         {

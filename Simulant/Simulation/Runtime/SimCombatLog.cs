@@ -189,6 +189,11 @@ namespace Simulant.Simulation.Runtime
         internal void Tether(uint sourceId, Character source, uint targetId, Character target, uint slot, uint tetherId, uint width)
             => Record(time => Write(35, time, $"{Actor(sourceId, source)}|{Actor(targetId, target)}|0000|{slot:X4}|{tetherId:X4}|{targetId:X8}|{width:X4}|0000"));
 
+        /// <summary>
+        /// 记录满足解析条件的 DirectorUpdate，不触发游戏内演出。
+        /// ACT 日志: Director 0x21，子命令由 command 指定。
+        /// 客户端不会因此生成聊天日志。
+        /// </summary>
         internal void Director(uint instance, uint command, uint a, uint b, uint c, uint d)
         {
             // 解析插件的 ActorControlSelf 分支只记录同时带事件编号和命令高位的 DirectorUpdate。
@@ -199,13 +204,31 @@ namespace Simulant.Simulation.Runtime
         internal void LimitBreak(uint bars, uint units)
             => Record(time => Write(36, time, $"{(ushort)units:X4}|{(byte)bars}"));
 
+        /// <summary>
+        /// 记录无参数系统提示，不在游戏内显示提示。
+        /// ACT 日志: SystemLogMessage 0x29。
+        /// 客户端不会因此生成聊天日志。
+        /// </summary>
+        internal void SystemLogMessage(uint directorId, uint messageId)
+            => Record(time => Write(41, time, $"{directorId:X8}|{messageId:X2}|00|00|00"));
+
         internal void MapEffect(uint instance, uint slot, ushort saveTimelineMask, ushort playTimelineMask)
             => Record(time => Write(257, time, $"{instance:X8}|{playTimelineMask:X4}{saveTimelineMask:X4}|{slot:X2}||"));
 
-        internal void NpcYell(uint actor, ushort name, ushort yell)
-            => Record(time => Write(266, time, $"{actor:X8}|{name:X4}|{yell:X4}"));
+        /// <summary>
+        /// 记录 NPC 喊话包，不在游戏内显示喊话。
+        /// ACT 日志: NpcYell 0x10A。
+        /// 客户端不会因此生成聊天日志。
+        /// </summary>
+        internal void NpcYell(NpcYellPacket packet)
+            => Record(time => Write(266, time, $"{packet.Speaker.ObjectId:X8}|{(ushort)packet.NameId:X4}|{packet.NpcYellRowId:X4}"));
 
-        internal void BattleTalk(uint actor, uint instance, ushort name, ushort text, uint milliseconds,
+        /// <summary>
+        /// 记录战斗对白，不在游戏内显示对白框。
+        /// ACT 日志: BattleTalk2 0x10B。
+        /// 客户端不会因此生成聊天日志。
+        /// </summary>
+        internal void BattleTalk(uint actor, uint instance, uint name, ushort text, uint milliseconds,
             uint a1, uint a2, uint a3, uint a4)
             => Record(time => Write(267, time, $"{actor:X8}|{instance:X8}|{name:X4}|{text:X4}|{milliseconds}|{a1:X}|{a2:X}|{a3:X}|{a4:X}"));
 
