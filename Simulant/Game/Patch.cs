@@ -219,19 +219,22 @@ namespace Simulant.Game
             return jump;
         }
 
-        /// <summary>追加短跳转操作码和位移占位字节，返回待回填的位移索引。</summary>
-        internal static int AppendShortJump(List<byte> code, byte opcode)
+        /// <summary>追加跳转操作码并预留 rel32 位移，返回待回填的位移起点。</summary>
+        internal static int AppendJump32(List<byte> code, params byte[] opcode)
         {
-            code.Add(opcode);
+            code.AddRange(opcode);
             var offset = code.Count;
-            code.Add(0);
+            code.AddRange(new byte[sizeof(int)]);
             return offset;
         }
 
-        /// <summary>将短跳转指向代码的当前位置，回填相对下一条指令的有符号 8 位位移。</summary>
-        /// <exception cref="OverflowException">目标距离超出短跳转的可表示范围。</exception>
-        internal static void PatchShortJump(List<byte> code, int offset)
-            => code[offset] = unchecked((byte)checked((sbyte)(code.Count - offset - 1)));
+        /// <summary>将跳转指向代码末尾，位移从下一条指令起算。</summary>
+        internal static void PatchJump32(List<byte> code, int offset)
+        {
+            var displacement = BitConverter.GetBytes(code.Count - offset - sizeof(int));
+            for (var i = 0; i < displacement.Length; ++i)
+                code[offset + i] = displacement[i];
+        }
 
         /// <summary>访问内存前确认绑定的内存实例仍打开。</summary>
         internal void EnsureProcess()

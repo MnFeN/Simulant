@@ -15,8 +15,8 @@ namespace Simulant.Core.Firewall
         {
             yield return _receivePatch;
             yield return _sendPacketPatch;
-            yield return _sendZonePacketPatch;
-            yield return _sendZonePacketImmediatePatch;
+            foreach (var upstream in _upstreamSendPatches)
+                yield return upstream;
             yield return _interactionPatch;
             yield return _zoneDisconnectPatch;
             yield return _playerCustomizePatch;
@@ -113,7 +113,7 @@ namespace Simulant.Core.Firewall
 
                 ResetExitedHook();
                 _receivePatch = _sendPacketPatch = _interactionPatch = _zoneDisconnectPatch = null;
-                _sendZonePacketPatch = _sendZonePacketImmediatePatch = null;
+                _upstreamSendPatches = Array.Empty<Patch>();
                 _playerCustomizePatch = null;
                 _host.ZoneService.ClearInitialState();
                 ResetPlayerActions();
