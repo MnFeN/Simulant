@@ -33,8 +33,8 @@ namespace Simulant.Content.U7a.Mechanics
                 {
                     if (first)
                     {
-                        scene.Shiva.FaceNetwork(heading);
-                        scene.Shiva.CastUntargeted(Actions.光之巨浪_读条, position, heading);
+                        scene.ShivaP4.FaceNetwork(heading);
+                        scene.ShivaP4.CastUntargeted(Actions.光之巨浪_读条, position, heading);
                         scene.Party[preset.Self].Entity.PlayPositionVfx(2269, position);
                     }
 

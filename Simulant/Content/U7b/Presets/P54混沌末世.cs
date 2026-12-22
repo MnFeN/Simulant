@@ -57,9 +57,7 @@ namespace Simulant.Content.U7b.Presets
 
         internal override bool IsSolo => !UseSpreadDummies;
 
-        public P54混沌末世() : base(12)
-        {
-        }
+        protected override int HelperCount => 12;
 
         protected override SimTimeline BuildExercise()
         {

@@ -142,7 +142,7 @@ namespace Simulant.Simulation.Runtime
                 var origin = position;
 
                 if (!immediate && state.Actor.BehaviorOptions.AttackTarget && state.Actions?.Melee == true &&
-                    _target != null && _target.IsActive && _target.Entity.IsTargetable && _target.Entity.HP != 0)
+                    _target != null && _target.IsActive && _target.Entity.IsTargetable && _target.Entity.Hp != 0)
                 {
                     var center = _target.Pos;
                     var radius = _target.Entity.HitboxRadius + 2;

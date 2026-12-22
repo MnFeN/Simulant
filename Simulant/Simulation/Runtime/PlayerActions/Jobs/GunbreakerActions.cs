@@ -302,10 +302,10 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     break;
                 case ActionId.大星云:
                     main.AddStatus(player, StatusId.大星云, 15);
-                    main.AddHeal(player, (ushort)Math.Min(ushort.MaxValue, player.MaxHP / 5), atSource: true);
+                    main.AddHeal(player, (ushort)Math.Min(ushort.MaxValue, player.MaxHp / 5), atSource: true);
                     break;
                 case ActionId.超火流星:
-                    if (player.HP > 1)
+                    if (player.Hp > 1)
                         player.SetNetworkVitals(1);
                     main.AddStatus(player, StatusId.超火流星, 10);
                     break;

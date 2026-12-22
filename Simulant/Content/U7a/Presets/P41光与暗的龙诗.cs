@@ -103,6 +103,7 @@ namespace Simulant.Content.U7a.Presets
         public WingSide Wing { get; set; }
         public bool FastOpening { get; set; }
         protected override SimActor PrepareBosses() => Scene.PrepareDarklit();
+        protected override int HelperCount => 11;
         protected override double OpeningLeadIn => FastOpening ? -3.7 : 0;
         private const int TowerPlayers = 2;
         private readonly int[] _towerStates = { -1, -1 };
@@ -120,8 +121,8 @@ namespace Simulant.Content.U7a.Presets
                 dark = dark.Duration(1);
                 light = light.Duration(1);
             }
-            Scene.Oracle.Cast(dark);
-            Scene.Shiva.Cast(light);
+            Scene.OracleP4.Cast(dark);
+            Scene.ShivaP4.Cast(light);
             foreach (var slot in Waters)
                 Icon(slot, 62);
             MoveAll(InitialPosition, 5.4, 5.8);
@@ -156,7 +157,7 @@ namespace Simulant.Content.U7a.Presets
                 Scene.PlayMapEffect(0x2A, 8);
                 Scene.PlayMapEffect(0x2B, 8);
             }, "双塔场地预兆结束");
-            timeline.At(8.13, () => Scene.Shiva.Cast(Actions.光之波动_双塔读条), "光之波动读条与双塔预兆");
+            timeline.At(8.13, () => Scene.ShivaP4.Cast(Actions.光之波动_双塔读条), "光之波动读条与双塔预兆");
             timeline.At(12.76, () => Tethers(111), "转为无尽光之束缚");
             timeline.At(16.2, ResolveTowers, "南北双人塔判定");
             timeline.At(16.2, 碎灵一击.Build(this));
@@ -167,19 +168,19 @@ namespace Simulant.Content.U7a.Presets
                 foreach (var slot in Waters)
                     延迟咏唱.ShowWaterMarker(this, slot);
             }, "黑暗狂水分摊标记");
-            timeline.At(19.3, () => Scene.Shiva.BeginCastUntargeted(WingAction, new Vector3(WingOrigin, 0), πf), "希瓦神圣之翼半场刀");
+            timeline.At(19.3, () => Scene.ShivaP4.BeginCastUntargeted(WingAction, new Vector3(WingOrigin, 0), πf), "希瓦神圣之翼半场刀");
             timeline.At(20.55, () =>
             {
                 var safeDistance = Scene.Crystal.HitboxRadius + Actions.黑暗狂水_分摊.Row.EffectRange;
                 MoveAll(slot => Stack(slot, Scene.Crystal.Pos, safeDistance), 23.55, 24.3, true);
             }, "穿到安全半场，南北四人分摊");
-            timeline.At(22.35, () => Scene.Oracle.CastUntargeted(Actions.真夜舞蹈_读条), "真夜舞蹈读条");
+            timeline.At(22.35, () => Scene.OracleP4.CastUntargeted(Actions.真夜舞蹈_读条), "真夜舞蹈读条");
             timeline.At(24.12, () =>
             {
                 foreach (var target in Waters)
                     Scene.Run(延迟咏唱.DarkWater(this, Roles[target] + "的黑暗狂水", target, Group(Quadrants[target])));
             }, "两组黑暗狂水判定");
-            timeline.At(24.2, () => Scene.Run(AvoidGround("神圣之翼", WingAction, WingOrigin, πf, Scene.Shiva)), "半场刀判定");
+            timeline.At(24.2, () => Scene.Run(AvoidGround("神圣之翼", WingAction, WingOrigin, πf, Scene.ShivaP4)), "半场刀判定");
             timeline.At(24.35, () => MoveAll(FirstBait, 27.25, 27.9, true), "指定坦克引导最远死刑");
             timeline.At(26.3, () =>
             {
@@ -266,17 +267,17 @@ namespace Simulant.Content.U7a.Presets
         private void ResolveDance(bool second)
         {
             var snapshot = Scene.Snapshot();
-            var target = second ? snapshot.Nearest(Scene.Oracle.Pos).Value.Slot :
-                snapshot.Members.OrderByDescending(p => Vector2.DistanceSquared(p.Position, Scene.Oracle.Pos)).First().Slot;
+            var target = second ? snapshot.Nearest(Scene.OracleP4.Pos).Value.Slot :
+                snapshot.Members.OrderByDescending(p => Vector2.DistanceSquared(p.Position, Scene.OracleP4.Pos)).First().Slot;
             var expected = second ? SecondTank : FirstTank;
             var targetPosition = snapshot.Get(target).Position;
-            var landing = JumpLanding(Scene.Oracle, targetPosition);
-            var heading = (float)Scene.Oracle.Pos.HeadingTo(targetPosition);
+            var landing = JumpLanding(Scene.OracleP4, targetPosition);
+            var heading = (float)Scene.OracleP4.Pos.HeadingTo(targetPosition);
             var actor = Scene.Party[target];
             var repeated = second && actor.HasStatus(Statuses.暗属性耐性大幅降低) && !actor.JudgementInvulnerable;
             var action = second ? Actions.真夜舞蹈_最近 : Actions.真夜舞蹈_最远;
             var name = second ? "真夜舞蹈最近死刑" : "真夜舞蹈最远死刑";
-            Scene.Oracle.ActorMove(Scene.Oracle.Pos3D, heading, 0);
+            Scene.OracleP4.ActorMove(Scene.OracleP4.Pos3D, heading, 0);
             var check = new AreaCheck(name, action, centerSlot: target)
             {
                 MaxPlayers = 1,
@@ -284,7 +285,7 @@ namespace Simulant.Content.U7a.Presets
                     repeated ? "连续承受两次死刑，需要本职业无敌。" : null,
                 Failed = result => ReportSelf(result, result.DescribeFailure(name, new[] { expected }, target),
                     target == Self || expected == Self || result.Contains(Self), "自身引导位置或无敌时机不正确")
-            }.From(Scene.Oracle, actor, heading);
+            }.From(Scene.OracleP4, actor, heading);
             check.Visual += Jump;
             Scene.Run(snapshot, ProtectCrystal(check, target));
             if (!second)
@@ -295,7 +296,7 @@ namespace Simulant.Content.U7a.Presets
                 // 真夜舞蹈波及队员时，模拟沿用碎灵一击的击退距离和速度。
                 SimKnockback.Resolve(Scheduler, result.HitActors, KnockbackEffect.RadialFromRow(targetPosition, SpiritTakerKnockbackRow),
                     movementAt: Scheduler.ElapsedSeconds + 1.05, exclude: actor,
-                    beforeMovement: () => Scene.Oracle.ActorMove(new Vector3(landing, 0), heading, 0), name: "真夜舞蹈落点与击退");
+                    beforeMovement: () => Scene.OracleP4.ActorMove(new Vector3(landing, 0), heading, 0), name: "真夜舞蹈落点与击退");
                 Status(target, Statuses.暗属性耐性大幅降低.Duration(10).Delay(0));
             }
         }

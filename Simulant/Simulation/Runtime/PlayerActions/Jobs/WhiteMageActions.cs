@@ -223,7 +223,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.天赐祝福:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))
                         return false;
-                    main.AddHeal(target, target.MaxHP);
+                    main.AddHeal(target, target.MaxHp);
                     break;
                 case ActionId.神名:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))

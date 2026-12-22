@@ -132,7 +132,7 @@ namespace Simulant.Core.Zone
                 max = Vector2.Max(max, high);
                 var size = max - min;
                 // 限制无可靠活动范围的大地图扫描以及网格内存开销。
-                if (size.X > maxExtent || size.Y > maxExtent || size.X * size.Y > 1_000_000)
+                if (size.X > maxExtent || size.Y > maxExtent || size.X * size.Y > 1000000)
                     return false;
             }
 

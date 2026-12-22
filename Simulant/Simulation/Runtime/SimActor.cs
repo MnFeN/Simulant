@@ -111,7 +111,7 @@ namespace Simulant.Simulation.Runtime
         public uint TakeDamage(uint damage)
         {
             EnsureActive();
-            var hp = Entity.HP;
+            var hp = Entity.Hp;
             var lost = Math.Min(damage, hp);
             if (lost == 0)
                 return 0;
@@ -131,7 +131,7 @@ namespace Simulant.Simulation.Runtime
         public bool Revive(uint hp, ushort? mp = null)
         {
             EnsureActive();
-            if (Entity.HP != 0 || hp == 0)
+            if (Entity.Hp != 0 || hp == 0)
                 return false;
 
             Entity.SetNetworkVitals(hp, mp);
@@ -146,7 +146,7 @@ namespace Simulant.Simulation.Runtime
 
         internal void SetHp(uint hp)
         {
-            var previous = Entity.HP;
+            var previous = Entity.Hp;
             Entity.SetNetworkVitals(hp);
             if (hp >= previous)
                 return;

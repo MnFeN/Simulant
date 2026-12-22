@@ -74,20 +74,20 @@ namespace Simulant.Simulation.Runtime
         {
             lock (_gate)
             {
-                return Party.Where(actor => actor.IsActive && (includeDead || actor.Entity.HP != 0))
+                return Party.Where(actor => actor.IsActive && (includeDead || actor.Entity.Hp != 0))
                     .Select(actor => actor.Entity).ToArray();
             }
         }
 
         private static bool IsShirkTarget(SimActor actor)
-            => actor != null && actor.Entity.Identity.Slot != 0 && actor.IsActive && actor.Entity.HP != 0;
+            => actor != null && actor.Entity.Identity.Slot != 0 && actor.IsActive && actor.Entity.Hp != 0;
 
         internal bool TryUseEnmityAction(Character player, ActionRequest request, bool provoke)
         {
             lock (_gate)
             {
                 if (!_acceptingEntities || !_scheduler.IsRunning || GetInvulnerability(player.Job).Action == 0 ||
-                    !_actors.TryGetValue(player.Identity, out var source) || !source.IsActive || source.Entity.HP == 0 ||
+                    !_actors.TryGetValue(player.Identity, out var source) || !source.IsActive || source.Entity.Hp == 0 ||
                     !Party.Contains(source))
                     return false;
 
@@ -96,7 +96,7 @@ namespace Simulant.Simulation.Runtime
 
                 // 网络战斗角色使用 Type 0 的完整 GameObjectId，按请求当时的目标结算。
                 var candidates = provoke
-                    ? _partyEnmity.Keys.Where(actor => actor.IsActive && actor.Entity.HP != 0 && actor.Entity.IsTargetable)
+                    ? _partyEnmity.Keys.Where(actor => actor.IsActive && actor.Entity.Hp != 0 && actor.Entity.IsTargetable)
                     : Party.Where(IsShirkTarget);
                 var target = candidates.FirstOrDefault(actor => actor != source && request.TargetId == actor.Id);
                 if (target == null)
@@ -111,7 +111,7 @@ namespace Simulant.Simulation.Runtime
         {
             lock (_gate)
             {
-                if (!_acceptingEntities || !source.IsActive || source.Entity.HP == 0 || !target.IsActive || target.Entity.HP == 0)
+                if (!_acceptingEntities || !source.IsActive || source.Entity.Hp == 0 || !target.IsActive || target.Entity.Hp == 0)
                     return;
 
                 UseEnmityAction(source, provoke, target);
@@ -120,13 +120,13 @@ namespace Simulant.Simulation.Runtime
 
         private void UseEnmityAction(SimActor source, bool provoke, SimActor target, ActionRequest request = null)
         {
-            var bosses = provoke ? new[] { target } : _partyEnmity.Keys.Where(boss => boss.IsActive && boss.Entity.HP != 0).ToArray();
+            var bosses = provoke ? new[] { target } : _partyEnmity.Keys.Where(boss => boss.IsActive && boss.Entity.Hp != 0).ToArray();
             foreach (var boss in bosses)
             {
                 var scores = new Dictionary<SimActor, float>(_partyEnmity[boss]);
                 if (provoke)
                 {
-                    var first = OrderedPartyEnmity(scores).FirstOrDefault(actor => actor.Entity.HP != 0);
+                    var first = OrderedPartyEnmity(scores).FirstOrDefault(actor => actor.Entity.Hp != 0);
                     scores[source] = (first == null ? 0 : scores[first]) + 20;
                 }
                 else
@@ -139,8 +139,8 @@ namespace Simulant.Simulation.Runtime
                     scores[target] = received + amount;
                 }
 
-                var leader = OrderedPartyEnmity(scores).First(actor => actor.Entity.HP != 0);
-                var percentages = Party.Select(actor => actor == leader ? 100 : actor.IsActive && actor.Entity.HP != 0 &&
+                var leader = OrderedPartyEnmity(scores).First(actor => actor.Entity.Hp != 0);
+                var percentages = Party.Select(actor => actor == leader ? 100 : actor.IsActive && actor.Entity.Hp != 0 &&
                     scores.TryGetValue(actor, out var value) ? Math.Min(99, (int)(100 * value / scores[leader])) : 0).ToArray();
                 PublishPartyEnmity(boss, scores, percentages);
             }

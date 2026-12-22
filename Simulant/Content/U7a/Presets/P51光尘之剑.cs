@@ -37,9 +37,7 @@ namespace Simulant.Content.U7a.Presets
 
         internal override bool IsSolo => !GenerateSimulatedParty;
 
-        public P51光尘之剑() : base(光尘之剑.HelperCount)
-        {
-        }
+        protected override int HelperCount => 光尘之剑.HelperCount;
 
         protected override SimTimeline BuildExercise()
         {

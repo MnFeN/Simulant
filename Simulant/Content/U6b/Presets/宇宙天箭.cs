@@ -47,7 +47,7 @@ namespace Simulant.Content.U6b.Presets
         internal ArrowOccurrence Occurrence { get; set; }
 
         // 六条宽直线各用两个假人读条，每轮最多再有八条窄直线。
-        private const int HelperCount = 20;
+        protected override int HelperCount => 20;
         private int[] _beamOrder;
         private int _chargeTarget;
 
@@ -55,7 +55,6 @@ namespace Simulant.Content.U6b.Presets
         {
             PrepareParty(_ => SpawnArea, Center);
             Scene.PrepareOmega();
-            Scene.SpawnHelpers(HelperCount, new Vector3(Center, 0), Scene.HelperNameId);
             Scheduler.ScheduleAfter(3, StartMechanic, "实体就绪后开始宇宙天箭");
         }
 

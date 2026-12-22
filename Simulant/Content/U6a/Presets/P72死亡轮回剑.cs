@@ -38,9 +38,7 @@ namespace Simulant.Content.U6a.Presets
         public AkhMornGroups TowerGroups { get; set; }
         public int TowerOccurrence { get; set; } = 1;
 
-        public P72死亡轮回剑() : base(6)
-        {
-        }
+        protected override int HelperCount => 6;
 
         protected override SimTimeline BuildExercise()
         {
@@ -77,7 +75,7 @@ namespace Simulant.Content.U6a.Presets
             var count = 4 + occurrence;
             timeline.At(0, () =>
             {
-                scene.Thordan.BeginCast(Actions.死亡轮回剑_读条, heading);
+                scene.ThordanP7.BeginCast(Actions.死亡轮回剑_读条, heading);
                 for (var i = 0; i < centers.Length; i++)
                     scene.CastAt(i, casts[i], centers[i], 0);
             }, name + "本体与三塔读条");
@@ -90,7 +88,7 @@ namespace Simulant.Content.U6a.Presets
                         preset.Move(slot, safe, 6.47, 6.75 + count * 1.07);
                 }
             }, name + "分组进入安全半侧塔");
-            timeline.At(5.99, () => scene.Thordan.Execute(Actions.死亡轮回剑_读条, heading: heading), name + "读条结算");
+            timeline.At(5.99, () => scene.ThordanP7.Execute(Actions.死亡轮回剑_读条, heading: heading), name + "读条结算");
             if (!shared)
             {
                 timeline.At(6.2, () =>
@@ -107,7 +105,7 @@ namespace Simulant.Content.U6a.Presets
                 var pulse = i;
                 var hit = 6.67 + 2.18 + (i - 1) * 1.073;
                 var swing = pulse == count - 1 ? Actions.死亡轮回剑_最后一击 : Actions.死亡轮回剑_挥剑;
-                timeline.At(hit - 0.80, () => scene.Thordan.Execute(swing), name + "连续挥剑");
+                timeline.At(hit - 0.80, () => scene.ThordanP7.Execute(swing), name + "连续挥剑");
                 timeline.At(hit, () => ResolveTowers(preset, $"{name}／第 {pulse + 1} 击", centers, assignments,
                     followups, alternate: pulse % 2 == 0), name + "连续分摊");
             }

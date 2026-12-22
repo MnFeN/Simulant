@@ -113,8 +113,8 @@ namespace Simulant.Core.Party
                 // 单人开始模拟时用这两个占位值作为小队 ID，队员仍使用各自的 EntityId。
                 // ACT 的 PartyProcessor 只在 PartyId_2 的第 5 个字节（PartyFlag1）为 1 时匹配成员，
                 // Triggernometry 据此判断 InParty。
-                packet.PartyId = _original.PartyId != 0 ? _original.PartyId : 0x0000_0000_FFFF_FFFFL;
-                packet.PartyId_2 = _original.PartyId_2 != 0 ? _original.PartyId_2 : 0x0000_0001_FFFF_FFFEL;
+                packet.PartyId = _original.PartyId != 0 ? _original.PartyId : 0x00000000_FFFFFFFFL;
+                packet.PartyId_2 = _original.PartyId_2 != 0 ? _original.PartyId_2 : 0x00000001_FFFFFFFEL;
 
                 // 原生调用可能已经改过名单再抛异常，必须先登记恢复责任。
                 _owner = owner;
@@ -137,9 +137,9 @@ namespace Simulant.Core.Party
                 ContentId = native.ContentId,
                 PetEntityId = 0xE0000000,
                 CompanionEntityId = 0xE0000000,
-                CurrentHP = actor.Entity.HP,
-                MaxHP = actor.Entity.MaxHP,
-                CurrentMP = checked((ushort)actor.Entity.MP),
+                CurrentHP = actor.Entity.Hp,
+                MaxHP = actor.Entity.MaxHp,
+                CurrentMP = checked((ushort)actor.Entity.Mp),
                 MaxMP = checked((ushort)actor.Entity.MaxMp),
                 HomeWorld = native.HomeWorld,
                 TerritoryType = checked((ushort)(XivPluginInterop.plugin?.DataRepository.GetCurrentTerritoryID() ?? 0)),

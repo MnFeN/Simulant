@@ -507,7 +507,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         private static uint DignityHealing(Character target)
         {
-            var hp = (double)target.HP / target.MaxHP;
+            var hp = (double)target.Hp / target.MaxHp;
             return (uint)(10000 + 12500 * Math.Min(1, (1 - hp) / 0.7));
         }
 
@@ -590,7 +590,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         {
             _大宇宙Damage.TryGetValue(member.Identity, out var damage);
             _大宇宙Damage.Remove(member.Identity);
-            return (uint)Math.Min(member.MaxHP, 5000 + damage / 2);
+            return (uint)Math.Min(member.MaxHp, 5000 + damage / 2);
         }
     }
 }

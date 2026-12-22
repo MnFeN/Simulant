@@ -17,8 +17,8 @@ namespace Simulant.Core.Entity
         public string Name;
         public Vector3 Pos;
         public float Heading;
-        public uint MaxHealthPoints = 10000;
-        public uint? HealthPoints;
+        public uint MaxHp = 10000;
+        public uint? Hp;
         public ushort MaxResourcePoints = 10000;
         public ushort? ResourcePoints;
         public bool Targetable = true;
@@ -46,10 +46,10 @@ namespace Simulant.Core.Entity
             if (!IsFinite(Heading))
                 throw new ArgumentOutOfRangeException(nameof(Heading), "朝向必须为有限数。");
 
-            var health = HealthPoints ?? MaxHealthPoints;
+            var hp = Hp ?? MaxHp;
 
-            if (MaxHealthPoints == 0 || health == 0 || health > MaxHealthPoints)
-                throw new ArgumentOutOfRangeException(nameof(HealthPoints), "当前生命值和最大生命值必须为正数，且当前值不能超过最大值。");
+            if (MaxHp == 0 || hp == 0 || hp > MaxHp)
+                throw new ArgumentOutOfRangeException(nameof(Hp), "当前生命值和最大生命值必须为正数，且当前值不能超过最大值。");
 
             var resource = ResourcePoints ?? MaxResourcePoints;
 
@@ -82,8 +82,8 @@ namespace Simulant.Core.Entity
                     Level = level,
                     Position = new Vector3(Pos.X, Pos.Z, Pos.Y),
                     Rotation = PacketCodec.EncodeUShortHeading(Heading),
-                    MaxHealthPoints = MaxHealthPoints,
-                    HealthPoints = health,
+                    MaxHealthPoints = MaxHp,
+                    HealthPoints = hp,
                     MaxResourcePoints = MaxResourcePoints,
                     ResourcePoints = resource,
                     MainhandWeaponModel = appearance.MainhandWeaponModel,

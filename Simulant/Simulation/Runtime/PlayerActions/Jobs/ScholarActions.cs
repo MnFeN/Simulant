@@ -184,9 +184,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             if (pet == null)
                 return;
 
-            var member = GetPartyCandidates(player).Where(target => target.HP < target.MaxHP &&
+            var member = GetPartyCandidates(player).Where(target => target.Hp < target.MaxHp &&
                 Vector2.DistanceSquared(target.Pos, pet.Pos) <= 40 * 40)
-                .OrderBy(target => target.HP / (double)target.MaxHP).FirstOrDefault();
+                .OrderBy(target => target.Hp / (double)target.MaxHp).FirstOrDefault();
             if (member == null)
                 return;
 
@@ -451,7 +451,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))
                         return false;
                     main.AddStatus(target, StatusId.生命回生法, 10, effectParam: 0x0A0A);
-                    main.AddHeal(target, target.MaxHP / 10);
+                    main.AddHeal(target, target.MaxHp / 10);
                     break;
                 case ActionId.疾风怒涛之计:
                     hits = CreateHits(GetPartyInRange(player, request));
@@ -493,7 +493,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     break;
                 case StatusId.异想的融光:
                     var gauge = GetGauge().FairyGauge;
-                    if (!_契约Pet.IsActive || holder.HP == 0 || gauge.Get() < 10)
+                    if (!_契约Pet.IsActive || holder.Hp == 0 || gauge.Get() < 10)
                     {
                         End异想的融光(player);
                         return;
@@ -660,7 +660,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         private void Resolve异想的融光(Character player, SimActor pet, Character target)
         {
             _pending契约 = null;
-            if (!pet.IsActive || !target.IsAlive || target.HP == 0)
+            if (!pet.IsActive || !target.IsAlive || target.Hp == 0)
             {
                 End异想的融光(player);
                 return;
@@ -683,7 +683,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             void Apply融光()
             {
                 _pending契约 = null;
-                if (!pet.IsActive || !memberActor.IsActive || target.HP == 0)
+                if (!pet.IsActive || !memberActor.IsActive || target.Hp == 0)
                 {
                     End异想的融光(player);
                     return;
@@ -714,7 +714,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         private static void ResolveHeal(Character player, Character target, ActionId action, uint amount)
         {
-            if (target.HP == 0)
+            if (target.Hp == 0)
                 return;
 
             var effects = new List<ActionEffect>();

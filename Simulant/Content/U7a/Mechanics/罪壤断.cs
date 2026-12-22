@@ -1,7 +1,7 @@
+using Simulant.Content.U7a.EntityDefs;
 using Simulant.Content.U7a.ActionDefs;
 using Simulant.Content.U7a.StatusDefs;
 using Simulant.Content.U7a.Presets;
-using Simulant.Game;
 using Simulant.Simulation.Checks;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
@@ -31,10 +31,10 @@ namespace Simulant.Content.U7a.Mechanics
             var timeline = new SimTimeline()
                 .At(0, () => caster.Cast(cast), "罪壤断读条")
                 .At(LockAt, Lock, "解除连线并施加浮空拘束")
-                .After(0.52, () => caster.ActorControl(ActorControlCategory.SetModelState, 28), "施法者蓄力姿态")
+                .After(0.52, () => caster.SetModelState(Npcs.绝命战士罪壤断蓄力), "施法者蓄力姿态")
                 .At(ChargeAt, () => caster.Execute(charge, target, heading), "雷火冲锋")
                 .At(HitAt, ResolveHit, "火线分摊或雷线点名结算")
-                .After(0.12, () => caster.ActorControl(ActorControlCategory.SetModelState, 0), "施法者恢复姿态");
+                .After(0.12, () => caster.SetModelState(Npcs.绝命战士分身.ModelState), "施法者恢复姿态");
             if (!fire)
                 timeline.At(HitAt + 0.33, ResolveLightningCones, "雷线三道扇形结算");
             return timeline;

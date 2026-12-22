@@ -74,8 +74,8 @@ namespace Simulant
                     AppearanceSource = source,
                     Pos = new Vector3(position, origin.Z),
                     Heading = heading,
-                    MaxHealthPoints = 10000,
-                    HealthPoints = 10000
+                    MaxHp = 10000,
+                    Hp = 10000
                 }, actor =>
                 {
                     members[index] = actor;
@@ -160,8 +160,8 @@ namespace Simulant
 
             run.Scheduler.ScheduleAfter(23, () =>
             {
-                first.Entity.SetNetworkVitals(first.Entity.MaxHP);
-                second.Entity.SetNetworkVitals(second.Entity.MaxHP);
+                first.Entity.SetNetworkVitals(first.Entity.MaxHp);
+                second.Entity.SetNetworkVitals(second.Entity.MaxHp);
                 second.RemoveStatus(PartyTestRegen);
                 LogEntityTest(run, "第三阶段：两名测试玩家恢复满血，本次添加的状态已移除；三十秒时恢复原小队并回收测试角色。");
                 CheckPartyTestVitals(run, first, second, 10000, 10000, 0, 0,
@@ -178,7 +178,7 @@ namespace Simulant
         private void CheckPartyTestVitals(EntityBehaviorRun run, SimActor first, SimActor second,
             uint firstHp, uint secondHp, ushort firstStatus, ushort secondStatus, string description)
         {
-            CheckEntityTest(run, first.Entity.HP == firstHp && second.Entity.HP == secondHp &&
+            CheckEntityTest(run, first.Entity.Hp == firstHp && second.Entity.Hp == secondHp &&
                 PartyTestStatusMatches(first.Entity.Native.StatusManager, firstStatus) &&
                 PartyTestStatusMatches(second.Entity.Native.StatusManager, secondStatus), description);
             var group = GroupManager.Instance().MainGroup;

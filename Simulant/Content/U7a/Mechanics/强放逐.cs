@@ -25,7 +25,7 @@ namespace Simulant.Content.U7a.Mechanics
 
             void StartCast()
             {
-                var shiva = scene.Shiva;
+                var shiva = scene.ShivaP2;
                 shiva.Cast(cast);
                 // 两个读条同名。Action 各自引用一颗／四颗光球的咏唱特效，模拟读条需要显式播放。
                 var vfx = cast.Row.VFX.ValueNullable?.VFX.RowId ?? 0;

@@ -199,7 +199,7 @@ namespace Simulant.Simulation.Runtime
                     UpdateBossFollow(boss.Key, boss.Value, now);
 
                 var inCombat = InCombat;
-                var targetable = inCombat && _target.Entity.IsTargetable && _target.Entity.HP != 0;
+                var targetable = inCombat && _target.Entity.IsTargetable && _target.Entity.Hp != 0;
 
                 if (inCombat)
                 {
@@ -232,7 +232,7 @@ namespace Simulant.Simulation.Runtime
                         state.NextIdle = now + 3 + _random.NextDouble() * 3;
                     }
 
-                    if (actor.Entity.HP == 0)
+                    if (actor.Entity.Hp == 0)
                     {
                         CancelOwnCast(state);
                         _movement.Stop(actor);

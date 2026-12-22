@@ -26,9 +26,7 @@ namespace Simulant.Content.U6a.Presets
             BaitOrderOption()
         };
 
-        public P73十亿核爆剑() : base(4)
-        {
-        }
+        protected override int HelperCount => 4;
 
         protected override SimTimeline BuildExercise()
         {
@@ -50,8 +48,8 @@ namespace Simulant.Content.U6a.Presets
             var first = preset.Random.Next(directions.Length);
             var name = $"第 {occurrence} 轮十亿核爆剑";
             var actions = new[] { Actions.十亿核爆剑_第一击, Actions.十亿核爆剑_第二击, Actions.十亿核爆剑_第三击 };
-            timeline.At(0, () => scene.Thordan.BeginCast(Actions.十亿核爆剑_读条, heading), name + "本体读条");
-            timeline.At(7.96, () => scene.Thordan.Execute(Actions.十亿核爆剑_读条, heading: heading), name + "读条结算");
+            timeline.At(0, () => scene.ThordanP7.BeginCast(Actions.十亿核爆剑_读条, heading), name + "本体读条");
+            timeline.At(7.96, () => scene.ThordanP7.Execute(Actions.十亿核爆剑_读条, heading: heading), name + "读条结算");
             timeline.At(0, 阿斯卡隆冰焰.Build(preset, 9.12, ice, heading, name));
             for (var i = 0; i < 3; i++)
             {

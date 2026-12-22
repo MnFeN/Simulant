@@ -387,7 +387,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     break;
                 case ActionId.神翼:
                     target = FindTarget(request);
-                    if (target == null || target.HP == 0)
+                    if (target == null || target.Hp == 0)
                     {
                         player.RejectActionResult(request, 582);
                         return false;
@@ -447,7 +447,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             var key = (holder.Identity, status);
             var left = _layeredShieldStacks[key];
             _layeredShieldStacks.Remove(key);
-            if (holder.HP != 0)
+            if (holder.Hp != 0)
                 RestoreHp(holder, (status == StatusId.血印 ? 3750u : 2500u) * left);
         }
 
@@ -461,7 +461,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         private static void Resolve魂灵风息治疗(Character player, uint amount)
         {
-            if (!player.IsAlive || player.HP == 0)
+            if (!player.IsAlive || player.Hp == 0)
                 return;
 
             var area = ActionArea.FromAction((uint)ActionId.魂灵风息_治疗);

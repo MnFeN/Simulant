@@ -1,7 +1,7 @@
 ﻿using Simulant.Content.U7a.ActionDefs;
+using Simulant.Content.U7a.EntityDefs;
 using Simulant.Content.U7a.StatusDefs;
 using Simulant.Game;
-using Simulant.Game.FFCS.Client.Game.Network;
 using Simulant.Content.U7a.Entities;
 using Simulant.Core;
 using Simulant.Core.Entity;
@@ -80,98 +80,40 @@ namespace Simulant.Content.U7a
         }
 
         internal static readonly Vector2 Center = new Vector2(100, 100);
-        internal const ushort LightShivaModel = 4375;
-        internal const ushort LightShivaTransformation = 546;
-        internal const byte LightShivaModelAttributes = 0xFC;
-        internal const uint HelperNameId = 9707;
-        internal const uint RyneNameId = 9347;
-        internal const uint GaiaNameId = 9326;
 
-        internal const uint PandoraNameId = 13561;
+        internal SimActor ShivaP2 { get; private set; }
+        internal SimActor OracleP3 { get; private set; }
+        internal SimActor ShivaP4 { get; private set; }
+        internal SimActor OracleP4 { get; private set; }
         internal SimActor Pandora { get; private set; }
-        internal SimActor Oracle { get; private set; }
-        internal SimActor Shiva { get; private set; }
         internal SimActor Wyrm { get; private set; }
         internal 未来的碎片 Crystal { get; private set; }
         internal SimTimeline Opening { get; } = new SimTimeline();
 
         /// <summary>在同一节点播放 NPC 语音并记录喊话。</summary>
-        internal void Yell(SimActor actor, uint voice, ushort name, ushort text)
+        internal void Yell(SimActor actor, uint voice, EntityDef speaker, ushort text)
         {
             actor.PlayVoice(voice);
-            LogNpcYell(actor.Id, name, text);
+            LogNpcYell(actor.Id, (ushort)speaker.BNpcNameId, text);
         }
 
         internal Scene(PluginHost host, SimEntityManager entities) : base(host, entities)
         {
         }
 
-        internal static NetworkNpcSpawnSpec MechanicSpec(uint id, uint name, ushort model, uint layout,
-            Vector2 position, float heading, bool visibleInEnemyList = false)
-            => new NetworkNpcSpawnSpec
-            {
-                BNpcBaseId = id,
-                BNpcNameId = name,
-                ModelCharaId = model,
-                LayoutId = layout,
-                Pos = new Vector3(position, 0),
-                Heading = heading,
-                Level = 100,
-                Targetable = false,
-                EnemyListVisibility = visibleInEnemyList
-            };
-
-        internal void SpawnMechanicActor(uint id, uint name, ushort model, uint layout, Vector2 position, float heading,
-            Action<SimActor> ready, bool visibleInEnemyList = false)
-            => EntityManager.SpawnNetworkBNpc(MechanicSpec(id, name, model, layout, position, heading, visibleInEnemyList), ready);
-
-        internal void SpawnMechanicActor(NetworkNpcSpawnSpec spec, Action<SimActor> ready, double timeoutSeconds = 5)
-        {
-            spec.Level = 100;
-            spec.Targetable = false;
-            EntityManager.SpawnNetworkBNpc(spec, ready, timeoutSeconds);
-        }
-
         internal SimActor PrepareFatebreaker()
-            => EntityManager.PrepareNpc(new NetworkNpcSpawnSpec
-            {
-                BNpcBaseId = 17819,
-                BNpcNameId = 9707,
-                ModelCharaId = 3021,
-                LayoutId = 0xA55BF4,
-                Pos = new Vector3(Center, 0),
-                Heading = πf,
-                Level = 100
-            });
+            => SpawnEnemy(Npcs.绝命战士, Center, πf);
 
         internal SimActor PrepareOracle()
-        {
-            Oracle = EntityManager.PrepareNpc(OracleSpec(Center, 17831, 0xA55BFF));
-            return Oracle;
-        }
+            => OracleP3 = SpawnEnemy(Npcs.暗之巫女_P3, Center, πf);
 
         /// <summary>生成冰巫女并设置开场形态，交给预设安排第一次普攻和建立仇恨的时刻。</summary>
         internal SimActor PrepareIceMaiden(Vector2 position, float heading, bool lightForm)
         {
-            var spec = new NetworkNpcSpawnSpec
-            {
-                BNpcBaseId = 17823,
-                BNpcNameId = 12809,
-                ModelCharaId = lightForm ? LightShivaModel : (ushort)4374,
-                LayoutId = 0xA55BF8,
-                Pos = new Vector3(position, 0),
-                Heading = heading,
-                Level = 100
-            };
+            ShivaP2 = SpawnEnemy(lightForm ? Npcs.光巫女 : Npcs.冰巫女, position, heading);
             if (lightForm)
-            {
-                spec.ModelAttributeFlags = LightShivaModelAttributes;
-                spec.ModelState = 4;
-            }
-            Shiva = EntityManager.PrepareNpc(spec);
-            if (lightForm)
-                Shiva.SetStatus(Statuses.武器状态, LightShivaTransformation, Shiva);
-            return Shiva;
+                ShivaP2.SetFormStatus(Npcs.光巫女);
+            return ShivaP2;
         }
 
         /// <summary>按龙诗开场布置暗之巫女、希瓦、圣龙和满血水晶。</summary>
@@ -179,27 +121,27 @@ namespace Simulant.Content.U7a
         {
             var specs = new List<NetworkNpcSpawnSpec>
             {
-                OracleSpec(Center + new Vector2(0, 5)),
-                ShivaSpec(Center, πf),
-                WyrmSpec(Center, πf)
+                Npcs.暗之巫女_P4.At(Center + new Vector2(0, 5), πf),
+                Npcs.希瓦_P4.At(Center, πf),
+                Npcs.圣龙.At(Center, πf)
             };
-            specs.AddRange(CrystalSpecs(201481));
+            specs.AddRange(CrystalSpecs(Npcs.未来的碎片.MaxHp));
             var actors = EntityManager.PrepareNpcs(specs);
-            Oracle = actors[0];
-            Shiva = actors[1];
+            OracleP4 = actors[0];
+            ShivaP4 = actors[1];
             Wyrm = actors[2];
             Wyrm.SetTargetable(false);
             PrepareCrystal(actors[3], actors[4], actors[5]);
-            return Oracle;
+            return OracleP4;
         }
 
         internal void PrepareDarklitTargets()
         {
-            EntityManager.SetSecondaryBossEnmity(Oracle);
-            Oracle.FaceNetwork(0);
-            Shiva.FaceNetwork(πf);
-            Oracle.Entity.SetNetworkTarget(Oracle.Entity);
-            Shiva.Entity.SetNetworkTarget(Shiva.Entity);
+            EntityManager.SetSecondaryBossEnmity(OracleP4);
+            OracleP4.FaceNetwork(0);
+            ShivaP4.FaceNetwork(πf);
+            OracleP4.Entity.SetNetworkTarget(OracleP4.Entity);
+            ShivaP4.Entity.SetNetworkTarget(ShivaP4.Entity);
         }
 
         /// <summary>按时间结晶双读条的生成顺序、朝向、血量和仇恨布置同一组阶段实体。</summary>
@@ -208,30 +150,21 @@ namespace Simulant.Content.U7a
             var south = Center + new Vector2(0, 5);
             var specs = new List<NetworkNpcSpawnSpec>
             {
-                ShivaSpec(south, 0),
-                OracleSpec(Center)
+                Npcs.希瓦_P4.At(south, 0),
+                Npcs.暗之巫女_P4.At(Center, πf)
             };
             specs.AddRange(CrystalSpecs(169245));
-            specs.Add(WyrmSpec(south, 0));
+            specs.Add(Npcs.圣龙.At(south, 0));
 
             // 为保持敌对列表的编号，按方位倒序生成沙漏，再按方位存放。
             for (var i = sand.Length - 1; i >= 0; i--)
-                specs.Add(new NetworkNpcSpawnSpec
-                {
-                    BNpcBaseId = 17837,
-                    BNpcNameId = 9823,
-                    LayoutId = 0xA55C04,
-                    Pos = new Vector3(hourglass(i), 0),
-                    Heading = πf,
-                    Level = 100,
-                    Targetable = false
-                });
+                specs.Add(Npcs.沙漏_P4.At(hourglass(i), πf));
 
             var actors = EntityManager.PrepareNpcs(specs);
-            Shiva = actors[0];
-            Oracle = actors[1];
-            Shiva.SetPartyEnmity(alsoSetCombatTarget: false, 100, 40, 6, 6, 7, 7, 7, 7);
-            Oracle.SetPartyEnmity(alsoSetCombatTarget: false, 63, 100, 5, 5, 10, 10, 10, 10);
+            ShivaP4 = actors[0];
+            OracleP4 = actors[1];
+            ShivaP4.SetPartyEnmity(alsoSetCombatTarget: false, 100, 40, 6, 6, 7, 7, 7, 7);
+            OracleP4.SetPartyEnmity(alsoSetCombatTarget: false, 63, 100, 5, 5, 10, 10, 10, 10);
             PrepareCrystal(actors[2], actors[3], actors[4], message => _host.LogVerbose("[时间结晶] " + message));
             Wyrm = actors[5];
             Wyrm.SetTargetable(false);
@@ -240,26 +173,18 @@ namespace Simulant.Content.U7a
                 sand[i] = actors[actors.Length - 1 - i];
                 sand[i].Entity.DisableDraw();
             }
-            return Oracle;
+            return OracleP4;
         }
 
-        /// <summary>生成本轮 P5 的潘多拉，完整阶段可指定开场血量和朝向。</summary>
-        internal SimActor PreparePandora(float heading = πf, uint? maxHp = null, bool targetable = true)
+        /// <summary>完整阶段从南向、不可选中开始，单练沿用默认血量。</summary>
+        internal SimActor PreparePandora(bool full = false)
         {
-            var spec = new NetworkNpcSpawnSpec
-            {
-                BNpcBaseId = 17839,
-                BNpcNameId = PandoraNameId,
-                LayoutId = 0xA55C06,
-                Pos = new Vector3(Center, 0),
-                Heading = heading,
-                Level = 100
-            };
-            if (maxHp.HasValue)
-                spec.MaxHealthPoints = maxHp.Value;
-            Pandora = EntityManager.PrepareNpc(spec);
+            var definition = Npcs.潘多拉;
+            if (!full)
+                definition.MaxHp = NetworkNpcSpawnSpec.DefaultMaxHp;
+            Pandora = SpawnEnemy(definition, Center, full ? 0 : πf);
             FirstDummy = PandoraFirstDummy;
-            if (!targetable)
+            if (full)
                 Pandora.SetTargetable(false);
             Pandora.SetPartyEnmity(Party.Count == 1 ? new[] { 100 } : new[] { 100, 32, 2, 2, 4, 4, 3, 3 });
             Pandora.FollowTopEnmity = EnmityFollowMode.FacingOnly;
@@ -272,7 +197,7 @@ namespace Simulant.Content.U7a
             if (openingStun)
                 foreach (var actor in Party)
                     actor.SetStatus(Statuses.击倒, 3783, Helpers[0]);
-            EntityManager.ShowLimitBreakGauge(Party[playerSlot], 3, 30_000);
+            EntityManager.ShowLimitBreakGauge(Party[playerSlot], 3, 30000);
             if (openingStun)
                 EntityManager.Scheduler.ScheduleAfter(Statuses.击倒.Seconds,
                     () => LogDirector(0x8000001B, 1), "全队击倒解除");
@@ -322,108 +247,31 @@ namespace Simulant.Content.U7a
         }
 
         /// <summary>让本机通过绝伊甸的副本控制器播放指定角色的台词。</summary>
-        internal void ShowDialogue(int playerSlot, uint textIndex, uint nameId)
+        internal void ShowDialogue(int playerSlot, uint textIndex, EntityDef speaker)
         {
             var director = _host.ZoneService.ContentDirectorId;
             if (director != 0x800375BF)
                 return;
             // 由副本控制器读取原始台词、语音和显示时长。说话者存在时使用本场实体 ID。
             Party[playerSlot].ActorControlSelf(ActorControlCategory.DirectorUpdate, director, 0x80000027,
-                textIndex, 2, nameId, nameId == PandoraNameId ? Pandora.Id : SimCombatLog.NoTarget);
+                textIndex, 2, speaker.BNpcNameId, speaker.BNpcNameId == Npcs.潘多拉.BNpcNameId ? Pandora.Id : SimCombatLog.NoTarget);
         }
-
-        private static NetworkNpcSpawnSpec OracleSpec(Vector2 position, uint baseId = 17835, uint layoutId = 0xA55C02)
-            => new NetworkNpcSpawnSpec
-            {
-                BNpcBaseId = baseId,
-                BNpcNameId = 9832,
-                LayoutId = layoutId,
-                Pos = new Vector3(position, 0),
-                Heading = πf,
-                Level = 100
-            };
-
-        private static NetworkNpcSpawnSpec ShivaSpec(Vector2 position, float heading)
-            => new NetworkNpcSpawnSpec
-            {
-                BNpcBaseId = 17833,
-                BNpcNameId = 12809,
-                ModelCharaId = 4376,
-                LayoutId = 0xA55C01,
-                Pos = new Vector3(position, 0),
-                Heading = heading,
-                Level = 100
-            };
-
-        private static NetworkNpcSpawnSpec WyrmSpec(Vector2 position, float heading)
-            => new NetworkNpcSpawnSpec
-            {
-                BNpcBaseId = 17834,
-                BNpcNameId = 9324,
-                Pos = new Vector3(position, 0),
-                Heading = heading,
-                Level = 100
-            };
 
         /// <summary>在通关场景北侧生成琳和盖娅。</summary>
         internal void SpawnClearActors()
         {
-            Spawn(17830, GaiaNameId, 99, 0.83f,
-                new uint[] { 0x10001, 0x10001, 0x10001, 0x10001, 0x10001, 0, 0, 0, 0, 0 });
-            Spawn(10069, RyneNameId, 101, 0.84f,
-                new uint[] { 0, 0x123C8, 0x126AF, 0x123C8, 0x123C8, 0, 0, 0, 0, 0 });
-
-            void Spawn(uint baseId, uint nameId, float x, float scale, uint[] equipment)
-            {
-                var spec = new NetworkNpcSpawnSpec
-                {
-                    BNpcBaseId = baseId,
-                    BNpcNameId = nameId,
-                    Pos = new Vector3(x, 92.5f, 0),
-                    Equipment = equipment,
-                    DisplayFlags = 0x40008,
-                    CharacterDataFlags = 0,
-                    Targetable = false,
-                    EnemyListVisibility = false
-                };
-
-                EntityManager.SpawnNetworkBNpc(spec, actor => actor.Entity.Scale = scale);
-            }
+            EntityManager.SpawnNetworkBNpc(Npcs.盖娅.At(new Vector2(99, 92.5f)), actor => actor.Entity.Scale = Npcs.盖娅缩放);
+            EntityManager.SpawnNetworkBNpc(Npcs.琳.At(new Vector2(101, 92.5f)), actor => actor.Entity.Scale = Npcs.琳缩放);
         }
 
-        private static NetworkNpcSpawnSpec[] CrystalSpecs(uint health)
+        private static NetworkNpcSpawnSpec[] CrystalSpecs(uint hp)
         {
-            // 水晶中的两道幻影由永久「浮空」状态控制视觉高度。
-            var levitation = new[]
-            {
-                new CommonSpawnData.StatusEffect
-                {
-                    StatusId = 1390, Param = 200, SourceObjectId = 0xE0000000
-                }
-            };
+            var position = 未来的碎片.Position;
             return new[]
             {
-                new NetworkNpcSpawnSpec
-                {
-                    BNpcBaseId = 17841, BNpcNameId = 13559, LayoutId = 0xA55C07,
-                    Pos = new Vector3(未来的碎片.Position, 0), Heading = 0,
-                    MaxHealthPoints = 201481, HealthPoints = health, DisplayFlags = 0x40003,
-                    Level = 100, CharacterDataFlags = 1, EnemyListVisibility = false
-                },
-                new NetworkNpcSpawnSpec
-                {
-                    BNpcBaseId = 17844, BNpcNameId = 9829, LayoutId = 0xA5AF23,
-                    Pos = new Vector3(未来的碎片.Position + new Vector2(0.7124f, 0), 0), Heading = -0.837806f,
-                    MaxHealthPoints = 188300, ModelState = 7, Targetable = false,
-                    Level = 100, CharacterDataFlags = 1, InitialStatuses = levitation
-                },
-                new NetworkNpcSpawnSpec
-                {
-                    BNpcBaseId = 17845, BNpcNameId = 9830, LayoutId = 0xA5AF24,
-                    Pos = new Vector3(未来的碎片.Position - new Vector2(0.7124f, 0), 0), Heading = 1.221691f,
-                    MaxHealthPoints = 188300, ModelState = 121, Targetable = false,
-                    Level = 100, CharacterDataFlags = 1, InitialStatuses = levitation
-                }
+                Npcs.未来的碎片.At(position, hp: hp),
+                Npcs.琳的幻影.At(position + new Vector2(0.7124f, 0), -0.837806f),
+                Npcs.盖娅的幻影.At(position - new Vector2(0.7124f, 0), 1.221691f)
             };
         }
 
@@ -437,8 +285,8 @@ namespace Simulant.Content.U7a
             }, "播放水晶内的幻影动作");
             Opening.After(1.084, () =>
             {
-                ryne.ActorControl(ActorControlCategory.SetModelState, 5);
-                gaia.ActorControl(ActorControlCategory.SetModelState, 31);
+                ryne.SetModelState(Npcs.琳幻影冻结);
+                gaia.SetModelState(Npcs.盖娅幻影冻结);
             }, "冻结水晶内的幻影");
         }
     }

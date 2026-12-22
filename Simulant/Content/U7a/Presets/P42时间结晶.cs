@@ -1,3 +1,4 @@
+using Simulant.Content.U7a.EntityDefs;
 using Simulant.Content.U7a.ActionDefs;
 using Simulant.Content.U7a.StatusDefs;
 using Simulant.Content.U7a.Entities;
@@ -112,9 +113,7 @@ namespace Simulant.Content.U7a.Presets
         internal bool FastOpening { get; set; }
 
         // 为八个延迟点名、两组各四段光波、两只龙头和寂灭留出轮换余量。
-        public P42时间结晶() : base(19)
-        {
-        }
+        protected override int HelperCount => 19;
 
         protected override double SceneReadyDelay => 3;
         protected override double OpeningLeadIn => FastOpening ? -9 : 0;
@@ -141,10 +140,10 @@ namespace Simulant.Content.U7a.Presets
         protected override void BeforeMainTimeline()
         {
             // 双读条时南侧希瓦面朝南，中央暗之巫女面朝北。两者以自身为目标，保持各自朝向。
-            Scene.Shiva.Entity.SetNetworkTarget(Scene.Shiva.Entity);
-            Scene.Oracle.Entity.SetNetworkTarget(Scene.Oracle.Entity);
-            Scene.Shiva.FaceNetwork(0);
-            Scene.Oracle.FaceNetwork(πf);
+            Scene.ShivaP4.Entity.SetNetworkTarget(Scene.ShivaP4.Entity);
+            Scene.OracleP4.Entity.SetNetworkTarget(Scene.OracleP4.Entity);
+            Scene.ShivaP4.FaceNetwork(0);
+            Scene.OracleP4.FaceNetwork(πf);
             _host.LogSim($"[时间结晶] 你的职能为 {Roles[Self]}，点名为 {Label(Debuffs[Self])}。");
         }
 
@@ -154,15 +153,8 @@ namespace Simulant.Content.U7a.Presets
             for (var i = _heads.Length - 1; i >= 0; i--)
             {
                 var index = i;
-                Scene.SpawnMechanicActor(new NetworkNpcSpawnSpec
-                {
-                    BNpcBaseId = 17836,
-                    BNpcNameId = 9323,
-                    LayoutId = 0xA55C03,
-                    EnemyListVisibility = true,
-                    Pos = new Vector3(i == 0 ? 98 : 102, 87, 0),
-                    Heading = (i == 0 ? -90f : 90f).Deg()
-                }, actor => _heads[index] = actor, timeoutSeconds: 3);
+                var spec = Npcs.龙头.At(new Vector2(i == 0 ? 98 : 102, 87), (i == 0 ? -90f : 90f).Deg());
+                Scene.EntityManager.SpawnNetworkBNpc(spec, actor => _heads[index] = actor, timeoutSeconds: 3);
             }
         }
 
@@ -208,12 +200,12 @@ namespace Simulant.Content.U7a.Presets
 
         private void TetherHourglasses()
         {
-            Scene.Oracle.SetTargetable(false);
+            Scene.OracleP4.SetTargetable(false);
             for (var i = 0; i < _sand.Length; i++)
             {
                 var wave = HourglassWave(i);
                 if (wave != 1)
-                    _sand[i].TetherTo(Scene.Oracle, wave == 0 ? 134u : 133u);
+                    _sand[i].TetherTo(Scene.OracleP4, wave == 0 ? 134u : 133u);
             }
         }
 
@@ -377,7 +369,7 @@ namespace Simulant.Content.U7a.Presets
                 }
                 else
                 {
-                    _heads[head].ActorControl(Simulant.Game.ActorControlCategory.SetModelScale, 4);
+                    _heads[head].ActorControl(Simulant.Game.ActorControlCategory.SetModelScale, Npcs.龙头受击缩放);
                     PlayRoute(slot, RedIceRoute(side, Now), "红冰撞头后撤离");
                 }
 
@@ -442,7 +434,7 @@ namespace Simulant.Content.U7a.Presets
 
         private void BeginWing(int wave)
         {
-            var hit = Scene.Shiva.ExecuteUntargeted(Actions.神圣之翼_击退);
+            var hit = Scene.ShivaP4.ExecuteUntargeted(Actions.神圣之翼_击退);
             var positions = Enumerable.Range(0, Scene.Party.Count).Select(slot => hit.Snapshot.Get(slot).Position).ToArray();
             var order = FrontFour(positions, wave, wave == 0 ? FirstSide : SecondSide);
             var front = order.Take(4).ToArray();
@@ -510,8 +502,8 @@ namespace Simulant.Content.U7a.Presets
                 dark = dark.Duration(1);
                 light = light.Duration(1);
             }
-            Scene.Oracle.CastUntargeted(dark);
-            Scene.Shiva.CastUntargeted(light);
+            Scene.OracleP4.CastUntargeted(dark);
+            Scene.ShivaP4.CastUntargeted(light);
         }
 
         private void AddHourglasses(SimTimeline timeline)
@@ -523,14 +515,14 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(11, ShowHourglasses, "沙漏与北侧水晶");
             timeline.At(13.1, () =>
             {
-                Scene.Shiva.SetTargetable(false);
-                Scene.Shiva.PlayTimeline(0x11E5);
+                Scene.ShivaP4.SetTargetable(false);
+                Scene.ShivaP4.PlayTimeline(0x11E5);
             }, "希瓦离场");
             timeline.At(14.169, TetherHourglasses, "沙漏加减速连线");
             timeline.At(14.252, () =>
             {
                 SpawnHeads();
-                Scene.Oracle.CastUntargeted(Actions.限速);
+                Scene.OracleP4.CastUntargeted(Actions.限速);
             }, "龙头生成与时间加减速");
             timeline.At(15.903, () => HourglassFloor(0x20), "时间结晶地板连线");
             timeline.At(18.9, () => Poll(0.1, WatchHeads, "龙头与白圈接触检查"), "检查龙头与白圈接触");
@@ -585,18 +577,18 @@ namespace Simulant.Content.U7a.Presets
             }
 
             timeline.At(22.888, ResolveWater, "黑暗狂水四人分摊");
-            timeline.At(22.888, () => Scene.Oracle.PlayTimeline(4576), "暗之巫女隐藏");
-            timeline.At(42.026, () => Scene.Oracle.PlayTimeline(4564), "暗之巫女显现");
+            timeline.At(22.888, () => Scene.OracleP4.PlayTimeline(4576), "暗之巫女隐藏");
+            timeline.At(42.026, () => Scene.OracleP4.PlayTimeline(4564), "暗之巫女显现");
 
-            AddJump(timeline, Scene.Shiva, 26.986, 27.702, WaveStart(0), 27.985);
-            AddJump(timeline, Scene.Shiva, 33.456, 34.173, WaveStart(1), 34.423);
-            AddJump(timeline, Scene.Shiva, 45.309, 45.942, Center, 46.226);
+            AddJump(timeline, Scene.ShivaP4, 26.986, 27.702, WaveStart(0), 27.985);
+            AddJump(timeline, Scene.ShivaP4, 33.456, 34.173, WaveStart(1), 34.423);
+            AddJump(timeline, Scene.ShivaP4, 45.309, 45.942, Center, 46.226);
 
             timeline.At(24.837, () =>
             {
                 // 希瓦先在场中播放回场动作，之后再去场边释放光波。
-                Scene.Shiva.ActorSetPos(new Vector3(Center, 0), 0);
-                Scene.Shiva.PlayTimeline(0x1E43);
+                Scene.ShivaP4.ActorSetPos(new Vector3(Center, 0), 0);
+                Scene.ShivaP4.PlayTimeline(0x1E43);
                 ResolveIceWindDark();
             }, "希瓦显现与冰、风、暗同时结算");
 
@@ -646,15 +638,15 @@ namespace Simulant.Content.U7a.Presets
 
             timeline.At(RewindTime, SaveRewind, "记录回返位置");
 
-            timeline.At(SpiritTakerAt, () => Scene.Oracle.ActorMove(new Vector3(Center + new Vector2(0, 5), 0), 0, 0), "暗之巫女准备碎灵一击");
+            timeline.At(SpiritTakerAt, () => Scene.OracleP4.ActorMove(new Vector3(Center + new Vector2(0, 5), 0), 0, 0), "暗之巫女准备碎灵一击");
             timeline.At(SpiritTakerAt, 碎灵一击.Build(this, jump: false));
 
             timeline.At(RewindTime, () => MoveAll(Spread, SpreadArrival, DefaultHoldUntil, urgent: true), "回返记录后分散");
 
             timeline.At(46.609, () =>
             {
-                Scene.Shiva.FaceNetwork((float)(WaveDir4(0) + 2).Dir4ToRad());
-                Scene.Shiva.CastUntargeted(Actions.神圣之翼_首段);
+                Scene.ShivaP4.FaceNetwork((float)(WaveDir4(0) + 2).Dir4ToRad());
+                Scene.ShivaP4.CastUntargeted(Actions.神圣之翼_首段);
             }, "第一次圣翼读条");
 
             timeline.At(47.776, () =>
@@ -679,7 +671,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(51.774, Return, "回返传送动画");
             timeline.At(52.758, () => WingCast(0), "第一次圣翼击退预备");
             timeline.At(53.241, () => BeginWing(0), "第一次圣翼演出与判定锁定");
-            timeline.At(55.343, () => Scene.Shiva.CastUntargeted(Actions.神圣之翼_后续), "第二次圣翼读条");
+            timeline.At(55.343, () => Scene.ShivaP4.CastUntargeted(Actions.神圣之翼_后续), "第二次圣翼读条");
             timeline.At(57.264, () => WingCast(1), "第二次圣翼击退预备");
             timeline.At(57.697, () => BeginWing(1), "第二次圣翼演出与判定锁定");
         }
@@ -704,20 +696,20 @@ namespace Simulant.Content.U7a.Presets
                 Scene.PlayMapEffect(0x28, 0x40);
             }, "回场前场地效果");
 
-            AddJump(timeline, Scene.Shiva, 61.715, 62.483, Center + new Vector2(-3.54f, 0), 62.701);
-            AddJump(timeline, Scene.Oracle, 61.715, 62.299, Center + new Vector2(3.54f, 0));
+            AddJump(timeline, Scene.ShivaP4, 61.715, 62.483, Center + new Vector2(-3.54f, 0), 62.701);
+            AddJump(timeline, Scene.OracleP4, 61.715, 62.299, Center + new Vector2(3.54f, 0));
 
             timeline.At(63.018, () =>
             {
-                Scene.Shiva.SetTargetable(true);
-                Scene.Oracle.SetTargetable(true);
+                Scene.ShivaP4.SetTargetable(true);
+                Scene.OracleP4.SetTargetable(true);
             }, "双 Boss 可选中");
 
             timeline.At(63.118, () =>
             {
-                Scene.Shiva.Cast(Actions.死亡轮回_光读条, target: Scene.MT);
-                Scene.Oracle.Cast(Actions.死亡轮回_暗读条, target: Scene.ST);
-                Scene.Shiva.PlayVoice(0x7D34D9);
+                Scene.ShivaP4.Cast(Actions.死亡轮回_光读条, target: Scene.MT);
+                Scene.OracleP4.Cast(Actions.死亡轮回_暗读条, target: Scene.ST);
+                Scene.ShivaP4.PlayVoice(0x7D34D9);
             }, "死亡轮回双读条");
 
             // 结尾只演出：死亡轮回分别点 MT、ST，无尽顿悟固定点 MT。
@@ -731,8 +723,8 @@ namespace Simulant.Content.U7a.Presets
 
             timeline.At(71.418, () =>
             {
-                Scene.Shiva.Cast(Actions.无尽顿悟_光读条, target: Scene.MT);
-                Scene.Oracle.Cast(Actions.无尽顿悟_暗读条, target: Scene.MT);
+                Scene.ShivaP4.Cast(Actions.无尽顿悟_光读条, target: Scene.MT);
+                Scene.OracleP4.Cast(Actions.无尽顿悟_暗读条, target: Scene.MT);
                 MoveAll(MornAfah, 75.8, 79);
             }, "无尽顿悟双读条与八人集合");
 
@@ -742,7 +734,7 @@ namespace Simulant.Content.U7a.Presets
         private void AddJump(SimTimeline timeline, SimActor actor, double start, double landing,
             Vector2 destination, double? wyrmLanding = null)
         {
-            var action = actor == Scene.Shiva ? Actions.跳跃_光 : Actions.跳跃_暗;
+            var action = actor == Scene.ShivaP4 ? Actions.跳跃_光 : Actions.跳跃_暗;
             var heading = 0f;
             timeline.At(start, () =>
             {
@@ -772,8 +764,8 @@ namespace Simulant.Content.U7a.Presets
 
         private void WingCast(int wave)
         {
-            Scene.Shiva.ActorMove(new Vector3(WaveStart(wave), 0), WaveHeading(wave), 0);
-            Scene.Shiva.BeginCastUntargeted(Actions.神圣之翼_击退);
+            Scene.ShivaP4.ActorMove(new Vector3(WaveStart(wave), 0), WaveHeading(wave), 0);
+            Scene.ShivaP4.BeginCastUntargeted(Actions.神圣之翼_击退);
         }
 
         private void SaveRewind()

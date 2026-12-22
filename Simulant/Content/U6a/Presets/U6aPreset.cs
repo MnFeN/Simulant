@@ -44,18 +44,14 @@ namespace Simulant.Content.U6a.Presets
 
         public TrinityOrder BaitOrder { get; set; }
 
-        private readonly int _helperCount;
         protected virtual Vector2 InitialBossPosition => Center;
         protected virtual bool InitialBossTargetable => true;
-
-        protected U6aPreset(int helperCount) => _helperCount = helperCount;
 
         protected sealed override void OnStart()
         {
             PrepareParty();
             var heading = InitialBossPosition == Center ? π : InitialBossPosition.HeadingTo(Center);
             Scene.PrepareThordan(InitialBossPosition, (float)heading, InitialBossTargetable);
-            Scene.SpawnHelpers(_helperCount, new Vector3(Center, 0), Scene.HelperNameId);
             Scheduler.ScheduleAfter(2, Begin, "龙威骑神与演出实体就绪");
         }
 

@@ -1,3 +1,4 @@
+using Simulant.Content.U7a.EntityDefs;
 using Simulant.Content.U7a.ActionDefs;
 using Simulant.Content.U7a.Presets;
 using Simulant.Simulation.Geometry;
@@ -103,15 +104,15 @@ namespace Simulant.Content.U7a.Mechanics
 
             if (occurrence == 2)
             {
-                timeline.At(15.300, () => scene.ShowDialogue(preset.Self, 43, RyneNameId), "琳的第二轮地火台词");
-                timeline.At(20.307, () => scene.ShowDialogue(preset.Self, 44, GaiaNameId), "盖娅的第二轮地火台词");
-                timeline.At(27.392, () => scene.ShowDialogue(preset.Self, 37, PandoraNameId), "潘多拉的第二轮地火台词");
+                timeline.At(15.300, () => scene.ShowDialogue(preset.Self, 43, Npcs.琳), "琳的第二轮地火台词");
+                timeline.At(20.307, () => scene.ShowDialogue(preset.Self, 44, Npcs.盖娅), "盖娅的第二轮地火台词");
+                timeline.At(27.392, () => scene.ShowDialogue(preset.Self, 37, Npcs.潘多拉), "潘多拉的第二轮地火台词");
             }
             else if (occurrence == 3)
             {
-                timeline.At(24.853, () => scene.ShowDialogue(preset.Self, 45, GaiaNameId), "盖娅的第三轮地火台词");
-                timeline.At(29.858, () => scene.ShowDialogue(preset.Self, 46, RyneNameId), "琳的第三轮地火台词");
-                timeline.At(34.836, () => scene.ShowDialogue(preset.Self, 47, PandoraNameId), "潘多拉的第三轮地火台词");
+                timeline.At(24.853, () => scene.ShowDialogue(preset.Self, 45, Npcs.盖娅), "盖娅的第三轮地火台词");
+                timeline.At(29.858, () => scene.ShowDialogue(preset.Self, 46, Npcs.琳), "琳的第三轮地火台词");
+                timeline.At(34.836, () => scene.ShowDialogue(preset.Self, 47, Npcs.潘多拉), "潘多拉的第三轮地火台词");
             }
 
             foreach (var at in new[] { 9.152, 12.274, 15.413, 18.604, 21.711, 35.992 })

@@ -91,7 +91,7 @@ namespace Simulant.Simulation.Runtime
         {
             lock (_gate)
             {
-                if (!_acceptingEntities || !status.Source.IsActive || !status.Target.IsActive || status.Target.Entity.HP == 0)
+                if (!_acceptingEntities || !status.Source.IsActive || !status.Target.IsActive || status.Target.Entity.Hp == 0)
                     return;
 
                 ApplyActionStatusCore(status);

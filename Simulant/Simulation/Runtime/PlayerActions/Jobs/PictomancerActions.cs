@@ -157,7 +157,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             if (row.PrimaryCostType == 96 || row.PrimaryCostType == 92)
             {
                 mpCost = row.PrimaryCostValue * 100;
-                if (player.MP < mpCost)
+                if (player.Mp < mpCost)
                     return Reject(player, request, 568);
             }
             else if (!TryGetMpCost(player, request, out mpCost))
@@ -473,7 +473,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         private static void Resolve天星棱光治疗(Character player, Character target)
         {
-            if (!player.IsAlive || !target.IsAlive || player.HP == 0)
+            if (!player.IsAlive || !target.IsAlive || player.Hp == 0)
                 return;
 
             var area = ActionArea.FromAction((uint)ActionId.天星棱光治疗);

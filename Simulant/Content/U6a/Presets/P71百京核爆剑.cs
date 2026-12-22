@@ -35,9 +35,7 @@ namespace Simulant.Content.U6a.Presets
 
         public ExaflareStrategy FireStrategy { get; set; }
 
-        public P71百京核爆剑() : base(10)
-        {
-        }
+        protected override int HelperCount => 10;
 
         protected override SimTimeline BuildExercise()
         {
@@ -170,7 +168,7 @@ namespace Simulant.Content.U6a.Presets
             var name = $"第 {occurrence} 轮百京核爆剑";
             timeline.At(0, () =>
             {
-                scene.Thordan.BeginCast(Actions.百京核爆剑_读条, heading);
+                scene.ThordanP7.BeginCast(Actions.百京核爆剑_读条, heading);
                 for (var i = 0; i < 3; i++)
                 {
                     var blast = volleys[0][i];
@@ -179,7 +177,7 @@ namespace Simulant.Content.U6a.Presets
             }, name + "本体与三向地火读条");
             timeline.At(0.95, () => preset.MoveAll(SimPosition.Ellipse(route.Start, 0.18f), 6.68, 7.16),
                 name + "准备钢铁或月环并等候地火");
-            timeline.At(5.96, () => scene.Thordan.Execute(Actions.百京核爆剑_读条, heading: heading), name + "本体结算");
+            timeline.At(5.96, () => scene.ThordanP7.Execute(Actions.百京核爆剑_读条, heading: heading), name + "本体结算");
             timeline.At(0, 阿斯卡隆冰焰.Build(preset, 7.12, ice, heading, name));
             timeline.At(7.18, () => preset.MoveAll(SimPosition.Ellipse(route.Cross, 0.16f),
                 8.65, route.Exit.HasValue ? 8.86 : 12.65, urgent: true),

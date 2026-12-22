@@ -286,7 +286,7 @@ namespace Simulant.Core
 
         private void ExecuteCapturedAction(Character player, ActionRequest request)
         {
-            if (!Enabled || !player.IsAlive || _host.EntityProvider.GetMyself()?.Identity != player.Identity || player.HP == 0)
+            if (!Enabled || !player.IsAlive || _host.EntityProvider.GetMyself()?.Identity != player.Identity || player.Hp == 0)
                 return;
 
             if (request.Kind == ActionRequestKind.PetCommand)

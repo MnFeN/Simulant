@@ -242,6 +242,9 @@ namespace Simulant.Simulation
         /// <summary>本轮练习共享的场景，在加载预设选项前创建。</summary>
         internal TScene Scene { get; private set; }
 
+        /// <summary>本轮同时需要的演出助手数量，包含预留给固定机制的槽位。</summary>
+        protected virtual int HelperCount => 0;
+
         /// <summary>八人队练习选择的职能。预设在 Options 中加入 Role8Option() 时才显示。</summary>
         public Role8 PlayerSlot { get; set; } = Role8.MT;
 
@@ -445,6 +448,8 @@ namespace Simulant.Simulation
         internal sealed override void Start()
         {
             Scene.EntityManager.Attach(_host.EntityProvider.GetMyself());
+            if (HelperCount > 0)
+                Scene.SpawnHelpers(HelperCount);
             OnStart();
             _host.LogSim("模拟已开始。");
         }

@@ -22,9 +22,7 @@ namespace Simulant.Content.U7b.Presets
             Role8Option()
         };
 
-        public P51洪水() : base(7)
-        {
-        }
+        protected override int HelperCount => 7;
 
         protected override SimTimeline BuildExercise()
         {

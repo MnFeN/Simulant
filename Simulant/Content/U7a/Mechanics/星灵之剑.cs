@@ -1,3 +1,4 @@
+using Simulant.Content.U7a.EntityDefs;
 using Simulant.Content.U7a.ActionDefs;
 using Simulant.Content.U7a.Presets;
 using Simulant.Content.U7a.StatusDefs;
@@ -56,8 +57,8 @@ namespace Simulant.Content.U7a.Mechanics
 
             if (occurrence == 1)
             {
-                timeline.At(19.279, () => scene.ShowDialogue(preset.Self, 41, GaiaNameId), "盖娅的星灵之剑台词");
-                timeline.At(24.286, () => scene.ShowDialogue(preset.Self, 42, RyneNameId), "琳的星灵之剑台词");
+                timeline.At(19.279, () => scene.ShowDialogue(preset.Self, 41, Npcs.盖娅), "盖娅的星灵之剑台词");
+                timeline.At(24.286, () => scene.ShowDialogue(preset.Self, 42, Npcs.琳), "琳的星灵之剑台词");
                 timeline.At(25.784, 潘多拉普攻.Build(scene));
             }
             timeline.At(22.599, 潘多拉普攻.Build(scene));

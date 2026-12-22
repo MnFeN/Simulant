@@ -34,7 +34,7 @@ namespace Simulant.Content.U7a.Mechanics
             var scene = preset.Scene;
             var lights = new EventObject[10];
             return new SimTimeline()
-                .At(0, () => scene.Oracle.Cast(Actions.启示_读条), "启示读条")
+                .At(0, () => scene.OracleP3.Cast(Actions.启示_读条), "启示读条")
                 .At(0.37, SpawnLights, "生成启示地火光点")
                 .At(4.72, () => scene.PlayMapEffect(0x29, 0x20), "启示场地魔法阵")
                 .Repeat(6.766, 2.003, 5, AnimateLights, "启示光点步进演出")

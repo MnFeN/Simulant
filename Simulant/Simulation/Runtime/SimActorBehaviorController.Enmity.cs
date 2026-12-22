@@ -109,14 +109,14 @@ namespace Simulant.Simulation.Runtime
             if (state.Mode == EnmityFollowMode.Disabled || !boss.IsActive)
                 return;
 
-            if (boss.MovementLocked || now < state.SuspendedUntil || boss.Entity.HP == 0 ||
+            if (boss.MovementLocked || now < state.SuspendedUntil || boss.Entity.Hp == 0 ||
                 boss.Entity.CastingActionId != 0 || !boss.Entity.IsTargetable || !_movement.CanPursueEnmity(boss))
             {
                 _movement.StopEnmityPursuit(boss);
                 return;
             }
 
-            var target = state.EnmityOrder.FirstOrDefault(actor => actor.IsActive && actor.Entity.HP > 0);
+            var target = state.EnmityOrder.FirstOrDefault(actor => actor.IsActive && actor.Entity.Hp > 0);
             if (state.Target != target)
             {
                 boss.Entity.SetNetworkTarget(target?.Entity);

@@ -1,3 +1,4 @@
+using Simulant.Content.U6a.EntityDefs;
 using Simulant.Core.Environment;
 using Simulant.Core;
 using Simulant.Simulation.Runtime;
@@ -20,29 +21,25 @@ namespace Simulant.Content.U6a
         {
         }
 
-        internal const uint HelperNameId = 3642;
-        internal const uint BossName = 11319;
-        internal const uint BossMaxHp = 12_178_508;
-        internal SimActor Thordan { get; private set; }
+        internal SimActor ThordanP7 { get; private set; }
 
         internal void PrepareThordan(Vector2 position, float heading, bool targetable)
         {
-            Thordan = SpawnEnemy(12616, BossName, 90, new Vector3(position, 0), heading,
-                maxHp: BossMaxHp, targetable: targetable);
-            Thordan.FollowTopEnmity = EnmityFollowMode.FacingOnly;
+            ThordanP7 = SpawnEnemy(Npcs.龙威骑神托尔丹, position, heading, targetable);
+            ThordanP7.FollowTopEnmity = EnmityFollowMode.FacingOnly;
         }
 
         internal void StartThordanCombat()
-            => Thordan.SetPartyEnmity(100, 92, 3, 3, 5, 5, 4, 4);
+            => ThordanP7.SetPartyEnmity(100, 92, 3, 3, 5, 5, 4, 4);
 
         internal Vector2 MainTankDirection
         {
             get
             {
-                var center = Thordan.Pos;
-                var tank = Thordan.GetPartyEnmityOrder().FirstOrDefault();
+                var center = ThordanP7.Pos;
+                var tank = ThordanP7.GetPartyEnmityOrder().FirstOrDefault();
                 var direction = (tank?.Pos ?? center) - center;
-                return direction.LengthSquared() < 0.01f ? UnitVector(Thordan.Heading) : Vector2.Normalize(direction);
+                return direction.LengthSquared() < 0.01f ? UnitVector(ThordanP7.Heading) : Vector2.Normalize(direction);
             }
         }
     }

@@ -28,6 +28,13 @@ namespace Simulant.Simulation
         /// <summary>锁定当前小队站位，供同一批判定共用。</summary>
         internal PartySnapshot Snapshot() => PartySnapshot.Capture(Party);
 
+        // 所有演出助手统一使用「木人」的名字，避免空名实体被解析插件忽略。
+        private static readonly EntityDef Dummy = new EntityDef(9020, 541, 100)
+        {
+            Targetable = false,
+            EnemyListVisibility = false
+        };
+
         internal SimActor[] Helpers { get; private set; } = Array.Empty<SimActor>();
         protected int FirstDummy { get; set; }
         private int _nextDummy;
@@ -133,37 +140,11 @@ namespace Simulant.Simulation
             => EntityManager.CombatLog?.NpcYell(actor, npcName, npcYell);
 
         /// <summary>开场生成敌人，网络角色就绪后返回。</summary>
-        internal SimActor SpawnEnemy(uint baseId, uint nameId, byte level, Vector3 position, float heading,
-            uint? maxHp = null, bool targetable = true)
-        {
-            var spec = new NetworkNpcSpawnSpec
-            {
-                BNpcBaseId = baseId,
-                BNpcNameId = nameId,
-                Level = level,
-                Pos = position,
-                Heading = heading,
-                Targetable = targetable
-            };
-            if (maxHp.HasValue)
-                spec.MaxHealthPoints = maxHp.Value;
-            return EntityManager.PrepareNpc(spec);
-        }
+        internal SimActor SpawnEnemy(EntityDef definition, Vector2 position, float heading, bool? targetable = null)
+            => EntityManager.PrepareNpc(definition.At(position, heading, targetable: targetable));
 
-        /// <summary>按副本的 BNpcName 生成技能假人。空名实体会被解析插件忽略。</summary>
-        internal SimActor[] SpawnDummies(IEnumerable<Vector3> positions, uint nameId)
-            => EntityManager.PrepareNpcs(positions.Select(position => new NetworkNpcSpawnSpec
-            {
-                BNpcBaseId = 9020,
-                BNpcNameId = nameId,
-                Level = 100,
-                Pos = position,
-                Targetable = false,
-                EnemyListVisibility = false
-            }).ToArray());
-
-        internal void SpawnHelpers(int count, Vector3 position, uint nameId)
-            => Helpers = SpawnDummies(Enumerable.Repeat(position, count), nameId);
+        internal void SpawnHelpers(int count)
+            => Helpers = EntityManager.PrepareNpcs(Enumerable.Range(0, count).Select(_ => Dummy.At(Vector3.Zero)).ToArray());
 
         /// <summary>轮换使用已就绪的假人。预设按重叠的读条和演出数量准备，前面的固定槽位不参与轮换。</summary>
         internal SimActor NextDummy(Vector2 position, float heading = 0)

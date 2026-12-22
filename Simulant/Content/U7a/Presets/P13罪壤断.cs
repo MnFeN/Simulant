@@ -1,3 +1,4 @@
+using Simulant.Content.U7a.EntityDefs;
 using Simulant.Content.U7a.ActionDefs;
 using Simulant.Content.U7a.Mechanics;
 using Simulant.Core.Environment;
@@ -46,9 +47,7 @@ namespace Simulant.Content.U7a.Presets
 
         protected override SimActor PrepareBosses() => Scene.PrepareFatebreaker();
 
-        public P13罪壤断() : base(4)
-        {
-        }
+        protected override int HelperCount => 4;
 
         protected override void PrepareExercise()
         {
@@ -69,7 +68,7 @@ namespace Simulant.Content.U7a.Presets
         {
             var position = Center + new Vector2(0, -30);
             _clones = Scene.EntityManager.PrepareNpcs(Enumerable.Range(0, 3)
-                .Select(_ => Scene.MechanicSpec(17820, 9708, 3021, 0xA55BF5, position, 0)).ToArray());
+                .Select(_ => Npcs.绝命战士分身.At(position)).ToArray());
         }
 
         protected override void BeforeMainTimeline()

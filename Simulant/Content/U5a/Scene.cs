@@ -1,4 +1,5 @@
-﻿using Simulant.Core.Environment;
+﻿using Simulant.Content.U5a.EntityDefs;
+using Simulant.Core.Environment;
 using Simulant.Core;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation;
@@ -85,9 +86,7 @@ namespace Simulant.Content.U5a
         {
         }
 
-        internal const uint HelperNameId = 9220;
-
         internal SimActor PrepareAlexander()
-            => SpawnEnemy(11349, 9042, 80, new Vector3(100, 100, 0), πf);
+            => SpawnEnemy(Npcs.完美亚历山大, new Vector2(100, 100), πf);
     }
 }

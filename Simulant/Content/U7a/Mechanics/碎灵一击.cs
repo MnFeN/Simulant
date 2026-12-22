@@ -19,7 +19,7 @@ namespace Simulant.Content.U7a.Mechanics
         internal static SimTimeline Build(U7aPreset preset, bool jump = true)
         {
             var scene = preset.Scene;
-            var source = scene.Oracle;
+            var source = preset.Boss;
             return new SimTimeline()
                 .At(0, () => source.CastUntargeted(Actions.碎灵一击_读条), "碎灵一击读条")
                 .At(HitAt, Strike, "碎灵一击锁定与跳跃");

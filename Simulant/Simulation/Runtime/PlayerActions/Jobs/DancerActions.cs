@@ -388,7 +388,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     main.AddHits(hits);
                     foreach (var hit in hits)
                     {
-                        var shield = (ushort)Math.Min(ushort.MaxValue, hit.Target.MaxHP * (stacks >= 4 ? 10 : 5 + stacks) / 100);
+                        var shield = (ushort)Math.Min(ushort.MaxValue, hit.Target.MaxHp * (stacks >= 4 ? 10 : 5 + stacks) / 100);
                         main.AddStatus(hit.Target, StatusId.即兴表演结束, 30, effectParam: shield, breaksOnDamage: true);
                     }
                     _即兴表演.Stop(player);

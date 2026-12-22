@@ -1,8 +1,8 @@
+using Simulant.Content.U7a.EntityDefs;
 using Simulant.Content.U7a.ActionDefs;
 using Simulant.Content.U7a.StatusDefs;
 using Simulant.Content.U7a.Entities;
 using Simulant.Content.U7a.Mechanics;
-using Simulant.Core.Entity;
 using Simulant.Core.Environment;
 using Simulant.Core;
 using Simulant.Simulation.Geometry;
@@ -62,6 +62,7 @@ namespace Simulant.Content.U7a.Presets
         public RelativityDebuff Initial { get; set; }
         public ExerciseDirection NorthDirection { get; set; }
         public bool FastOpening { get; set; }
+        protected override int HelperCount => 11;
         protected override double OpeningLeadIn => FastOpening ? -8.7 : 0;
         private readonly SimActor[] _hourglasses = new SimActor[8];
         private readonly ReturnPoint[] _returnPoints = new ReturnPoint[8];
@@ -75,7 +76,7 @@ namespace Simulant.Content.U7a.Presets
             var opening = Actions.时间压缩ꞏ绝;
             if (FastOpening)
                 opening = opening.Duration(1);
-            timeline.At(0, () => Scene.Oracle.Cast(opening), "时间压缩·绝读条");
+            timeline.At(0, () => Scene.OracleP3.Cast(opening), "时间压缩·绝读条");
             timeline.At(10.74, Assign, "时间压缩点名");
             timeline.At(10.774, () =>
             {
@@ -86,7 +87,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(10.81, () => HourglassMaps(2), "八方沙漏场地预兆");
             timeline.At(18.78, () => HourglassMaps(0x20), "沙漏场地效果进入等待阶段");
             timeline.At(11.22, SpawnHourglasses, "生成八座沙漏");
-            timeline.At(14.06, () => Scene.Oracle.Cast(Actions.限速), "限速读条");
+            timeline.At(14.06, () => Scene.OracleP3.Cast(Actions.限速), "限速读条");
             timeline.At(19.53, () =>
             {
                 for (var relativeDir8 = 0; relativeDir8 < 8; relativeDir8++)
@@ -147,7 +148,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(54.74, () =>
             {
                 MoveAll(Spot(Center, 1), 57.0, 58.2, true);
-                Scene.Oracle.CastUntargeted(Actions.破盾一击_读条);
+                Scene.OracleP3.CastUntargeted(Actions.破盾一击_读条);
             }, "眩晕结束，破盾一击读条");
             timeline.At(58.15, ResolveShockwave, "破盾一击判定");
             timeline.At(59, Complete, "完成时间压缩练习");
@@ -192,18 +193,8 @@ namespace Simulant.Content.U7a.Presets
             for (var i = 0; i < _hourglasses.Length; i++)
             {
                 var slot = i;
-                var position = Hourglass(i);
-                var spec = new NetworkNpcSpawnSpec
-                {
-                    BNpcBaseId = 17832,
-                    BNpcNameId = 9825,
-                    LayoutId = 0xA55C00,
-                    MaxHealthPoints = 188300,
-                    Pos = new Vector3(position, 0),
-                    Heading = (float)(_northDir8 + i + 4).Dir8ToRad(),
-                    EnemyListVisibility = true
-                };
-                Scene.SpawnMechanicActor(spec, Register);
+                var spec = Npcs.沙漏_P3.At(Hourglass(i), (float)(_northDir8 + i + 4).Dir8ToRad());
+                Scene.EntityManager.SpawnNetworkBNpc(spec, Register);
 
                 void Register(SimActor actor)
                 {
@@ -225,7 +216,7 @@ namespace Simulant.Content.U7a.Presets
         {
             for (var i = 0; i < 8; i++)
                 if (HourglassWave(i) != 1)
-                    _hourglasses[i].TetherTo(Scene.Oracle, HourglassWave(i) == 0 ? 134u : 133u);
+                    _hourglasses[i].TetherTo(Scene.OracleP3, HourglassWave(i) == 0 ? 134u : 133u);
         }
 
         private void ResolveFire(int wave)

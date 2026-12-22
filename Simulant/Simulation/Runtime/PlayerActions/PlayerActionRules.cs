@@ -99,7 +99,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 : null;
 
         internal static bool IsEnemy(Character target)
-            => target != null && target.IsAlive && target.HP != 0 && target.Native.IsHostile && target.IsTargetable;
+            => target != null && target.IsAlive && target.Hp != 0 && target.Native.IsHostile && target.IsTargetable;
 
         internal static bool TryGetEnemy(Character player, ActionRequest request, out Character target)
         {
@@ -155,7 +155,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             bool allowSelf = false, bool dead = false)
         {
             target = FindTarget(request);
-            if (target != null && target.IsAlive && (target.HP == 0) == dead &&
+            if (target != null && target.IsAlive && (target.Hp == 0) == dead &&
                 (allowSelf || target.Identity != player.Identity) &&
                 Distance(player.Pos, target.Pos) <= GetAction(request).Range)
             {
@@ -482,8 +482,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
         internal static void RestoreHp(Character recipient, uint amount)
         {
-            var current = recipient.HP;
-            var next = (uint)Math.Min(recipient.MaxHP, (ulong)current + amount);
+            var current = recipient.Hp;
+            var next = (uint)Math.Min(recipient.MaxHp, (ulong)current + amount);
             if (current != 0 && next > current)
                 recipient.SetNetworkVitals(next);
         }
@@ -513,7 +513,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             cost = costType == 3 || costType == 4 || costType == 12 || costType == 51 || costType == 70
                 ? ActionManager.GetActionCost(request.ActionType, request.ActionId, 1, 0, 1, 0)
                 : 0;
-            if (player.MP >= Math.Max(minimumMp, cost))
+            if (player.Mp >= Math.Max(minimumMp, cost))
                 return true;
 
             player.RejectActionResult(request, 568);
@@ -523,11 +523,11 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         /// <summary>通过原生角色血蓝更新应用魔力变化，结果限制在零到最大魔力之间。</summary>
         internal static void ChangeMp(Character player, int delta)
         {
-            var current = player.MP;
+            var current = player.Mp;
             var next = (uint)Math.Min(player.MaxMp, Math.Max(0L, (long)current + delta));
             if (current == next)
                 return;
-            player.SetNetworkVitals(player.HP, checked((ushort)next));
+            player.SetNetworkVitals(player.Hp, checked((ushort)next));
         }
 
         /// <summary>读取本机当前职业的量谱。职业与量谱类型由调用方对应。</summary>
@@ -662,8 +662,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         internal static bool TryConsumeLowHpStatus<TStatusEnum>(Character source, Character holder, TStatusEnum status)
             where TStatusEnum : struct, Enum
         {
-            var hp = holder.HP;
-            if (hp == 0 || 2UL * hp >= holder.MaxHP)
+            var hp = holder.Hp;
+            if (hp == 0 || 2UL * hp >= holder.MaxHp)
                 return false;
 
             RemoveStatus(holder, status, source);
@@ -687,7 +687,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         /// <summary>向单个目标结算一次持续伤害或治疗，状态和地面效果共用。</summary>
         internal static void ApplyPeriodicEffect(Character source, Character target, ushort statusId, uint amount, bool isHealing)
         {
-            if (target.HP == 0)
+            if (target.Hp == 0)
                 return;
             if (isHealing)
                 RestoreHp(target, amount);

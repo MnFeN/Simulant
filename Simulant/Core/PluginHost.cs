@@ -183,7 +183,7 @@ namespace Simulant.Core
             if (!PluginReady || IsInitializing || Disposed || IsSwitchingTerritory)
                 throw new InvalidOperationException("请等待插件连接游戏并完成区域切换，再启用防火墙。");
 
-            if (EntityProvider.GetMyself()?.HP == 0)
+            if (EntityProvider.GetMyself()?.Hp == 0)
                 throw new InvalidOperationException("角色已倒地，请复活后再启用防火墙。");
 
             if (Configuration.DeveloperMode)

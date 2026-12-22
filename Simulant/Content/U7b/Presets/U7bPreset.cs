@@ -28,21 +28,14 @@ namespace Simulant.Content.U7b.Presets
             "7.x 客户端需要在本次游戏运行中实际进入过绝妖星，才能解密本体模型和部分读条名称。";
 
         internal static readonly Vector2 Center = new Vector2(100, 100);
-        private readonly int _helperCount;
 
         protected virtual int InitialMainTank => 0;
         protected virtual Vector2 InitialPartyPosition(int slot) => 魔击.Position(slot);
-
-        protected U7bPreset(int helperCount)
-        {
-            _helperCount = helperCount;
-        }
 
         protected sealed override void OnStart()
         {
             PrepareParty(slot => SimPosition.Ellipse(InitialPartyPosition(slot), 0.22f), Center);
             Scene.PrepareKefka();
-            Scene.SpawnHelpers(_helperCount, new Vector3(Center, 0), Scene.BossNameId);
             Scheduler.ScheduleAfter(2, BeginExercise, "凯夫卡与演出实体就绪");
         }
 

@@ -231,7 +231,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     main.AddStatus(player, StatusId.死斗, 10, atSource: true);
                     break;
                 case ActionId.战栗:
-                    main.AddHeal(player, (ushort)Math.Min(ushort.MaxValue, player.MaxHP / 5), atSource: true);
+                    main.AddHeal(player, (ushort)Math.Min(ushort.MaxValue, player.MaxHp / 5), atSource: true);
                     main.AddStatus(player, StatusId.战栗, 10, atSource: true);
                     break;
                 case ActionId.泰然自若:

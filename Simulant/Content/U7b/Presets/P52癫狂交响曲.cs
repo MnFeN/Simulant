@@ -35,9 +35,7 @@ namespace Simulant.Content.U7b.Presets
         protected override int InitialMainTank => SecondOrchestra ? 1 : 0;
         protected override Vector2 InitialPartyPosition(int slot) => Position(Spread, slot);
 
-        public P52癫狂交响曲() : base(5)
-        {
-        }
+        protected override int HelperCount => 5;
 
         protected override SimTimeline BuildExercise()
         {

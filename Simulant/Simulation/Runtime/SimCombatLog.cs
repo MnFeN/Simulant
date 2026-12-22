@@ -155,7 +155,7 @@ namespace Simulant.Simulation.Runtime
                 Write(24, time, $"{Actor(target.Id, target)}|{kind}|{statusId:X}|{amount:X}|{Vitals(target)}|{Actor(source?.Id ?? 0, source)}|0|{Vitals(source)}");
             });
 
-        internal void HealthAndMana(Character actor)
+        internal void HpAndMp(Character actor)
             => Record(time => Write(39, time, $"{Actor(actor.Id, actor)}|{Vitals(actor)}"));
 
         internal void Status(bool adding, ushort id, float duration, ushort param, Character source, Character target)
@@ -168,8 +168,8 @@ namespace Simulant.Simulation.Runtime
 
                 // 解析插件将常驻状态的添加时长记为 9999 秒，移除时仍为 0 秒。
                 var seconds = adding && duration == 0 ? 9999 : duration;
-                var sourceHp = source == null ? (uint?)null : source.IsAlive ? source.MaxHP : 0;
-                Write(adding ? 26 : 30, time, $"{id:X2}|{TextField(name)}|{seconds:F2}|{Actor(source?.Id ?? NoTarget, source)}|{Actor(target.Id, target)}|{param:X2}|{target.MaxHP}|{sourceHp}");
+                var sourceHp = source == null ? (uint?)null : source.IsAlive ? source.MaxHp : 0;
+                Write(adding ? 26 : 30, time, $"{id:X2}|{TextField(name)}|{seconds:F2}|{Actor(source?.Id ?? NoTarget, source)}|{Actor(target.Id, target)}|{param:X2}|{target.MaxHp}|{sourceHp}");
             });
         }
 
@@ -304,7 +304,7 @@ namespace Simulant.Simulation.Runtime
 
         private static string Vitals(Character actor)
             => actor == null ? "|||||||||" :
-                FormattableString.Invariant($"{actor.HP}|{actor.MaxHP}|{actor.MP}|{actor.MaxMp}|||{Position(actor.Pos3D, actor.Heading)}");
+                FormattableString.Invariant($"{actor.Hp}|{actor.MaxHp}|{actor.Mp}|{actor.MaxMp}|||{Position(actor.Pos3D, actor.Heading)}");
 
         private static string Position(Vector3 point, float heading)
             => FormattableString.Invariant($"{point.X:0.00}|{point.Y:0.00}|{point.Z:0.00}|{heading:0.00}");

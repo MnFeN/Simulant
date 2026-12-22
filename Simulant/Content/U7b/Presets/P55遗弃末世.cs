@@ -25,9 +25,7 @@ namespace Simulant.Content.U7b.Presets
 
         protected override Vector2 InitialPartyPosition(int slot) => Center + new Vector2(0, -12);
 
-        public P55遗弃末世() : base(4)
-        {
-        }
+        protected override int HelperCount => 4;
 
         protected override SimTimeline BuildExercise()
         {

@@ -216,7 +216,7 @@ namespace Simulant.Simulation.Runtime
         {
             lock (_gate)
                 return _partyEnmity.TryGetValue(target, out var scores)
-                    ? OrderedPartyEnmity(scores).Where(actor => actor.Entity.HP != 0).ToArray()
+                    ? OrderedPartyEnmity(scores).Where(actor => actor.Entity.Hp != 0).ToArray()
                     : Array.Empty<SimActor>();
         }
 
@@ -350,7 +350,7 @@ namespace Simulant.Simulation.Runtime
                     foreach (var entry in _enemyEntries)
                     {
                         var actor = entry.Actor;
-                        if (!actor.IsActive || actor.Entity.HP == 0)
+                        if (!actor.IsActive || actor.Entity.Hp == 0)
                             continue;
 
                         // 原生 HUD 独立判断可选中状态与行的亮度。辅助施法者的读条也不会使其入列。

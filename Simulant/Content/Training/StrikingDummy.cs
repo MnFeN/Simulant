@@ -1,3 +1,4 @@
+using Simulant.Content.Training.EntityDefs;
 using Simulant.Core;
 using Simulant.Core.Entity;
 using Simulant.Core.Environment;
@@ -40,9 +41,6 @@ namespace Simulant.Content.Training
                 (25, "你不要过来啊"))
         };
 
-        private const uint SheepBaseId = 18344;
-        private const uint SheepNameId = 13832;
-        private const uint SheepMaxHp = 2_835_798;
         private static readonly ActionDef SheepAutoAttack = new ActionDef(0x9420);
         private const int GridSize = 10;
         private const int HalfGrid = GridSize / 2;
@@ -76,7 +74,7 @@ namespace Simulant.Content.Training
                     return;
 
                 var position = player.Pos;
-                var hp = player.Entity.HP;
+                var hp = player.Entity.Hp;
                 var now = Scheduler.ElapsedSeconds;
                 var nextCheck = now + RangeCheckInterval;
                 for (var index = 0; index < sheep.Length; index++)
@@ -93,7 +91,7 @@ namespace Simulant.Content.Training
                     if (now >= due)
                     {
                         Attack(actor, player);
-                        hp = player.Entity.HP;
+                        hp = player.Entity.Hp;
                         due = Scheduler.ElapsedSeconds + AttackInterval;
                     }
                     attackTimes[index] = due;
@@ -109,16 +107,7 @@ namespace Simulant.Content.Training
             foreach (var offset in GetSheepOffsets())
             {
                 var position = Center + offset;
-                yield return new NetworkNpcSpawnSpec
-                {
-                    BNpcBaseId = SheepBaseId,
-                    BNpcNameId = SheepNameId,
-                    Level = 100,
-                    Pos = new Vector3(position, 0),
-                    Heading = (float)position.HeadingTo(playerPosition),
-                    MaxHealthPoints = SheepMaxHp,
-                    Targetable = true
-                };
+                yield return Npcs.羊.At(position, (float)position.HeadingTo(playerPosition));
             }
         }
 
@@ -163,7 +152,7 @@ namespace Simulant.Content.Training
         private void Attack(SimActor sheep, SimActor player)
         {
             // 当前血量的 2%，舍去不足 1 点的部分。
-            var damage = player.Entity.HP / 50;
+            var damage = player.Entity.Hp / 50;
             var effects = new List<ActionEffect>(1);
             PlayerActionRules.AddDamage(effects, SheepAutoAttack.Id, weaponAttackType: 3, amount: damage);
             Scene.EntityManager.ResolveActionResults(sheep.Entity, null, player.Entity, SheepAutoAttack.Id,

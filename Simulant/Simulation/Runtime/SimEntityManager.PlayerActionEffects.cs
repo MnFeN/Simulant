@@ -27,7 +27,7 @@ namespace Simulant.Simulation.Runtime
 
                 _scheduler.Schedule(resolvedAt, () =>
                 {
-                    if (_acceptingEntities && packet.Caster.IsAlive && packet.Caster.HP != 0)
+                    if (_acceptingEntities && packet.Caster.IsAlive && packet.Caster.Hp != 0)
                         ResolvePlayerPacket(packet, request, job);
                 }, "判定后续技能结算包");
             }
@@ -72,14 +72,14 @@ namespace Simulant.Simulation.Runtime
                     {
                         var actor = FindActor(target);
                         if (actor?.IsActive == true)
-                            actor.Revive(target.MaxHP, checked((ushort)target.MaxMp));
+                            actor.Revive(target.MaxHp, checked((ushort)target.MaxMp));
                         continue;
                     }
 
                     if (effect.Type != 0x04 && effect.Type != 0x0B)
                         continue;
                     var recipient = (effect.Param4 & 0x80) != 0 ? source : target;
-                    if (!recipient.IsAlive || recipient.HP == 0)
+                    if (!recipient.IsAlive || recipient.Hp == 0)
                         continue;
 
                     if (effect.Type == 0x04)

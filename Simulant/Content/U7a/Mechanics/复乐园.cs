@@ -1,7 +1,7 @@
+using Simulant.Content.U7a.EntityDefs;
 using Simulant.Content.U7a.ActionDefs;
 using Simulant.Content.U7a.Presets;
 using Simulant.Content.U7a.StatusDefs;
-using Simulant.Game;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Checks;
 using Simulant.Simulation.Options;
@@ -64,15 +64,15 @@ namespace Simulant.Content.U7a.Mechanics
             var firstMoveAt = Math.Max(firstTowerHit, firstCleave);
             var timeline = new SimTimeline();
             if (occurrence == 1)
-                timeline.At(0, () => scene.ShowDialogue(preset.Self, 35, PandoraNameId), "潘多拉的复乐园台词");
+                timeline.At(0, () => scene.ShowDialogue(preset.Self, 35, Npcs.潘多拉), "潘多拉的复乐园台词");
 
             timeline.At(0, paradise.StartParadise, "复乐园读条");
             timeline.At(4.008, () => scene.Pandora.Execute(Actions.复乐园, heading: scene.PandoraHeading), "复乐园结算");
             timeline.At(4.803, () => paradise.ShowFirstTower(firstTowerHit), "第一塔出现");
             if (occurrence == 1)
             {
-                timeline.At(5.949, () => scene.ShowDialogue(preset.Self, 39, RyneNameId), "琳的复乐园台词");
-                timeline.At(11.015, () => scene.ShowDialogue(preset.Self, 40, GaiaNameId), "盖娅的复乐园台词");
+                timeline.At(5.949, () => scene.ShowDialogue(preset.Self, 39, Npcs.琳), "琳的复乐园台词");
+                timeline.At(11.015, () => scene.ShowDialogue(preset.Self, 40, Npcs.盖娅), "盖娅的复乐园台词");
             }
             timeline.At(7.014, () => paradise.StartFirstWing(firstMoveAt), "首翼亮起与连线");
             timeline.At(7.117, () => scene.Pandora.BeginCast(opening, scene.PandoraHeading), "光与暗的孤翼读条");
@@ -89,7 +89,7 @@ namespace Simulant.Content.U7a.Mechanics
             timeline.At(15.528, () => paradise.StartTether(1), "切换第二翼连线");
             paradise.AddTowerResolution(timeline, 1, 17.777, SecondTowerHit);
             timeline.At(SecondCleave, () => paradise.ResolveCleave(1), "第二翼扇形");
-            timeline.At(18.797, () => scene.Pandora.ActorControl(ActorControlCategory.SetModelState, 0), "孤翼模型恢复");
+            timeline.At(18.797, () => scene.Pandora.SetModelState(Npcs.潘多拉.ModelState), "孤翼模型恢复");
             timeline.At(18.860, () => paradise.ResolveTether(1), "第二翼连线死刑");
             timeline.At(19.486, () => scene.Pandora.CancelTether(), "孤翼连线结束");
             paradise.AddTowerResolution(timeline, 2, 21.268, thirdTowerHit);
@@ -123,7 +123,7 @@ namespace Simulant.Content.U7a.Mechanics
         private void StartFirstWing(double moveAt)
         {
             _firstCleaveTarget = Scene.PandoraMainTank;
-            Scene.Pandora.ActorControl(ActorControlCategory.SetModelState, 4);
+            Scene.Pandora.SetModelState(Npcs.潘多拉孤翼);
             StartTether(0);
             _preset.MoveAll(FirstPosition, 13.75, moveAt);
         }

@@ -13,7 +13,7 @@ namespace Simulant.Simulation.Runtime
                 return false;
 
             var action = state.Actions?.GapCloser;
-            var targetReady = action != null && _target?.IsActive == true && _target.Entity.IsTargetable && _target.Entity.HP != 0;
+            var targetReady = action != null && _target?.IsActive == true && _target.Entity.IsTargetable && _target.Entity.Hp != 0;
             // 只有单独的突进意图会原地等复现的首领；普通机制走位仍按原方式回跑。
             if (plan.GapCloseOnly && action != null && !targetReady && now < plan.HoldUntil)
                 return true;

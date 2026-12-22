@@ -4,12 +4,12 @@ using System;
 namespace Simulant.Simulation.Runtime
 {
     /// <summary>按会话时间播放实体的绝对血量，采样点之间做线性插值。</summary>
-    public sealed class SimHealthTrack
+    public sealed class SimHpTrack
     {
         private const double UpdateInterval = 0.2;
         private readonly (double Seconds, uint Hp)[] _samples;
 
-        public SimHealthTrack(params (double Seconds, uint Hp)[] samples)
+        public SimHpTrack(params (double Seconds, uint Hp)[] samples)
         {
             if (samples == null || samples.Length == 0)
                 throw new ArgumentException("血量时间轴至少需要一个采样点。", nameof(samples));
@@ -67,7 +67,7 @@ namespace Simulant.Simulation.Runtime
 
                 var now = scheduler.ElapsedSeconds;
                 var hp = HpAt(now - startSeconds);
-                if (actor.Entity.HP != hp)
+                if (actor.Entity.Hp != hp)
                     actor.SetHp(hp);
 
                 if (now < end)

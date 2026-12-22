@@ -64,7 +64,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             var (pos, heading) = _origin.Value;
             if (!TryGetStatus(player, _status, out _))
                 Reset();
-            else if (player.HP == 0 || player.Native.CastInfo.IsCasting ||
+            else if (player.Hp == 0 || player.Native.CastInfo.IsCasting ||
                 Vector2.DistanceSquared(pos, player.Pos) > 0.0001f ||
                 AngleBetween(heading, player.Heading) > 0.001)
                 Stop(player);

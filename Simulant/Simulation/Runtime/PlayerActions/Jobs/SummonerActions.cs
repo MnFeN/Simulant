@@ -438,7 +438,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         protected override void OnStatusTick(Character player, Character holder, StatusId status)
         {
             // 苏生之炎持有者血量低于 75% 时提前转为持续治疗。
-            if (status != StatusId.苏生之炎 || holder.HP * 4L >= holder.MaxHP * 3L)
+            if (status != StatusId.苏生之炎 || holder.Hp * 4L >= holder.MaxHp * 3L)
                 return;
 
             RemoveStatus(holder, StatusId.苏生之炎, player);
@@ -607,7 +607,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         private void Resolve守护之光(Character player, SimActor carbuncle)
         {
-            if (!carbuncle.IsActive || !player.IsAlive || player.HP == 0)
+            if (!carbuncle.IsActive || !player.IsAlive || player.Hp == 0)
                 return;
 
             var packet = ActionEffects.FromPet(carbuncle, ActionId.宝石兽守护之光, carbuncle.Entity);
@@ -618,7 +618,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         private void Apply不死鸟之翼(Character player, SimActor pet)
         {
-            if (!pet.IsActive || !player.IsAlive || player.HP == 0)
+            if (!pet.IsActive || !player.IsAlive || player.Hp == 0)
                 return;
 
             var area = ActionArea.Circle(15);

@@ -55,7 +55,7 @@ namespace Simulant.Content.U7b.Presets
                 (true, "近战优化（分摊在前方）")),
         };
 
-        private const int HelperCount = 10;
+        protected override int HelperCount => 10;
         private readonly ForsakenMarker[] _markers = new ForsakenMarker[8];
         private readonly List<int>[] _triggered = new List<int>[8];
         private readonly Vector2[] _cleaveOrigins = new Vector2[4];
@@ -83,7 +83,6 @@ namespace Simulant.Content.U7b.Presets
             // 开场全队按职能预站位；进入机制后只控制假队员，真实玩家自行走位。
             PrepareParty(slot => InitialPosition(slot, SimJobActions.For(Scene.Party[slot].Job)?.Melee == true), Center);
             Scene.PrepareForsakenCasters();
-            Scene.SpawnHelpers(HelperCount, new Vector3(Center, 0), Scene.BossNameId);
             Scene.StartForsakenCombat();
             Scheduler.ScheduleAfter(3, StartMechanic, "演出实体就绪后开始遗弃末世");
         }

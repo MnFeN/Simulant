@@ -1,3 +1,4 @@
+using Simulant.Content.U7a.EntityDefs;
 using Simulant.Content.U7a.ActionDefs;
 using Simulant.Content.U7a.Mechanics;
 using Simulant.Content.U7a.StatusDefs;
@@ -37,17 +38,16 @@ namespace Simulant.Content.U7a.Presets
         private const double TargetableAfterStun = 0.223;
         private const double PullLeadIn = 5.315;
         private const uint Memories = 0x2F;
-        private const uint PandoraMaxHp = 48_541_857;
-        private const uint TotemItemId = 44_743;
+        private const uint TotemItemId = 44743;
         // 血量曲线以潘多拉可选中为零点，末点为击破前的剩余血量。
-        private static readonly SimHealthTrack HealthTrack = new SimHealthTrack(
-            (0, PandoraMaxHp), (10, 46_661_100), (20, 42_925_906), (30, 40_614_513),
-            (40, 39_321_179), (50, 37_930_947), (60, 36_530_857), (70, 35_022_902),
-            (80, 32_823_142), (90, 31_289_317), (100, 30_259_842), (110, 28_805_588),
-            (120, 27_692_164), (130, 25_434_985), (140, 21_876_658), (150, 19_506_802),
-            (160, 18_052_802), (170, 16_840_709), (180, 15_583_431), (190, 14_141_900),
-            (200, 11_975_841), (210, 10_572_687), (220, 9_144_724), (230, 7_719_414),
-            (240, 6_588_630), (250, 4_419_532), (260, 705_151), (262.823, 74_100));
+        private static readonly SimHpTrack HpTrack = new SimHpTrack(
+            (0, Npcs.潘多拉.MaxHp), (10, 46661100), (20, 42925906), (30, 40614513),
+            (40, 39321179), (50, 37930947), (60, 36530857), (70, 35022902),
+            (80, 32823142), (90, 31289317), (100, 30259842), (110, 28805588),
+            (120, 27692164), (130, 25434985), (140, 21876658), (150, 19506802),
+            (160, 18052802), (170, 16840709), (180, 15583431), (190, 14141900),
+            (200, 11975841), (210, 10572687), (220, 9144724), (230, 7719414),
+            (240, 6588630), (250, 4419532), (260, 705151), (262.823, 74100));
         // 机制额外充能与血量曲线共用时间零点。
         private static readonly (double At, uint Units, uint Presentation)[] LimitBreakBonuses =
         {
@@ -59,19 +59,13 @@ namespace Simulant.Content.U7a.Presets
         public bool ClearEnding { get; set; } = true;
         protected override double OpeningLeadIn => Statuses.击倒.Seconds + TargetableAfterStun;
 
-        public P5完整() : this(光尘之剑.HelperCount)
-        {
-        }
-
-        protected P5完整(int helperCount) : base(helperCount)
-        {
-        }
+        protected override int HelperCount => 光尘之剑.HelperCount;
 
         protected override SimPosition InitialPartyPosition(int slot) => Spot(Center + new Vector2(0, 14), 0.5f);
 
         protected override SimActor PrepareBosses()
         {
-            var pandora = Scene.PreparePandora(heading: 0, maxHp: PandoraMaxHp, targetable: false);
+            var pandora = Scene.PreparePandora(full: true);
             Scene.LockPandoraFacing();
             return pandora;
         }
@@ -84,7 +78,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(0, StartFight, "潘多拉可选中并开始血量回放");
             timeline.AtEach(LimitBreakBonuses, bonus => bonus.At,
                 bonus => Scene.EntityManager.GainLimitBreak(bonus.Units, bonus.Presentation), _ => "极限技槽额外充能");
-            timeline.At(1.023, () => Scene.ShowDialogue(Self, 36, Scene.PandoraNameId), "潘多拉开场台词");
+            timeline.At(1.023, () => Scene.ShowDialogue(Self, 36, Npcs.潘多拉), "潘多拉开场台词");
             timeline.At(3.159, 潘多拉普攻.Build(Scene));
 
             var towers = P52复乐园.ConfiguredAssignment(_host.Configuration);
@@ -105,7 +99,7 @@ namespace Simulant.Content.U7a.Presets
         {
             Scene.Pandora.SetTargetable(true);
             Scene.Pandora.FollowTopEnmity = EnmityFollowMode.FacingOnly;
-            HealthTrack.Play(Scene.Pandora, Origin);
+            HpTrack.Play(Scene.Pandora, Origin);
         }
 
         private SimTimeline PandorasBox()
@@ -116,8 +110,8 @@ namespace Simulant.Content.U7a.Presets
                 Scene.LockPandoraFacing();
                 Scene.Pandora.BeginCast(Actions.潘多拉魔盒, Scene.PandoraHeading);
             }, "潘多拉魔盒读条");
-            timeline.At(0.889, () => Scene.ShowDialogue(Self, 34, Scene.PandoraNameId), "潘多拉魔盒起手台词");
-            timeline.At(7.930, () => Scene.ShowDialogue(Self, 38, Scene.PandoraNameId), "潘多拉魔盒结算前台词");
+            timeline.At(0.889, () => Scene.ShowDialogue(Self, 34, Npcs.潘多拉), "潘多拉魔盒起手台词");
+            timeline.At(7.930, () => Scene.ShowDialogue(Self, 38, Npcs.潘多拉), "潘多拉魔盒结算前台词");
             timeline.At(8.222, UseTankLimitBreakIfNeeded, "非坦克玩家由假坦克开启三级极限技");
             timeline.At(12.017, ResolveBox, "潘多拉魔盒全屏结算");
             timeline.At(13.960, () => Scene.PlayMapEffect(Memories, 0x10, 8), "场外回忆画面暗下");
@@ -138,7 +132,7 @@ namespace Simulant.Content.U7a.Presets
             if (SimEntityManager.IsTankJob(Scene.Party[Self].Job))
                 return;
 
-            var tank = Scene.Party.FirstOrDefault(actor => actor.IsActive && actor.Entity.HP != 0 && SimEntityManager.IsTankJob(actor.Job));
+            var tank = Scene.Party.FirstOrDefault(actor => actor.IsActive && actor.Entity.Hp != 0 && SimEntityManager.IsTankJob(actor.Job));
             if (tank != null)
                 Scene.EntityManager.UsePartyLimitBreak(tank, 3);
         }
@@ -148,12 +142,12 @@ namespace Simulant.Content.U7a.Presets
             const double enrageAt = 21.5;
             SimActor caster = null;
             var timeline = new SimTimeline();
-            timeline.At(0, () => Scene.ShowDialogue(Self, 48, Scene.PandoraNameId), "潘多拉的失乐园台词");
+            timeline.At(0, () => Scene.ShowDialogue(Self, 48, Npcs.潘多拉), "潘多拉的失乐园台词");
             timeline.At(0, StartEnrage, "失乐园本体与辅助施法者读条");
-            timeline.At(5.429, () => Scene.ShowDialogue(Self, 49, Scene.GaiaNameId), "盖娅的失乐园台词");
-            timeline.At(10.501, () => Scene.ShowDialogue(Self, 50, Scene.RyneNameId), "琳的失乐园台词");
+            timeline.At(5.429, () => Scene.ShowDialogue(Self, 49, Npcs.盖娅), "盖娅的失乐园台词");
+            timeline.At(10.501, () => Scene.ShowDialogue(Self, 50, Npcs.琳), "琳的失乐园台词");
             timeline.At(12.035, () => Scene.Pandora.Execute(Actions.失乐园_读条, heading: Scene.PandoraHeading), "失乐园本体演出");
-            timeline.At(12.454, () => Scene.EntityManager.GainLimitBreak(30_000, 5), "失乐园读条中补满极限技槽");
+            timeline.At(12.454, () => Scene.EntityManager.GainLimitBreak(30000, 5), "失乐园读条中补满极限技槽");
             if (ClearEnding)
             {
                 const double defeatAt = enrageAt - 3;

@@ -1,4 +1,5 @@
-﻿using Simulant.Core.Entity;
+﻿using Simulant.Content.U7b.EntityDefs;
+using Simulant.Core.Entity;
 using Simulant.Core.Environment;
 using Simulant.Core;
 using Simulant.Game;
@@ -79,13 +80,11 @@ namespace Simulant.Content.U7b
         }
 
         internal uint DirectorId => _host.ZoneService.ContentDirectorId;
-        internal const uint BossNameId = 7131;
-        internal const uint BossMaxHp = 5694_3803;
         internal SimActor Kefka { get; private set; }
 
         internal void PrepareKefka()
         {
-            Kefka = SpawnEnemy(19511, BossNameId, 100, new Vector3(100, 100, 0), πf, maxHp: BossMaxHp);
+            Kefka = SpawnEnemy(Npcs.凯夫卡, new Vector2(100, 100), πf);
             Kefka.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
         }
 
@@ -107,24 +106,15 @@ namespace Simulant.Content.U7b
             var specs = new NetworkNpcSpawnSpec[4];
             for (var i = 0; i < specs.Length; i++)
             {
-                specs[i] = new NetworkNpcSpawnSpec
-                {
-                    BNpcBaseId = i == 0 ? 19506u : 19513u,
-                    BNpcNameId = BossNameId,
-                    ModelCharaId = (ushort)(i == 0 ? 4967 : 2137),
-                    LayoutId = i == 0 ? 0xBC1728u : 0xBC172Fu,
-                    Level = 100,
-                    Pos = new Vector3(100, 100, 0),
-                    Heading = πf,
-                    Targetable = i == 0,
-                };
+                var caster = i == 0 ? Npcs.遗弃末世_本体 : Npcs.遗弃末世_分身;
+                specs[i] = caster.At(new Vector2(100, 100), πf);
             }
 
             ForsakenCasters = EntityManager.PrepareNpcs(specs);
             for (var i = 0; i < ForsakenCasters.Length; i++)
             {
                 var actor = ForsakenCasters[i];
-                actor.Entity.Scale = 3.5f;
+                actor.Entity.Scale = Npcs.凯夫卡遗弃末世缩放;
                 if (i != 0)
                     actor.Entity.DisableDraw();
             }
@@ -133,7 +123,7 @@ namespace Simulant.Content.U7b
         // 播放凯夫卡的语音时同步写入对应的 NpcYell 日志。
         internal void PlayKefkaVoice(ushort npcYell, uint voiceLine)
         {
-            LogNpcYell(Kefka.Id, (ushort)BossNameId, npcYell);
+            LogNpcYell(Kefka.Id, (ushort)Npcs.凯夫卡.BNpcNameId, npcYell);
             Kefka.PlayVoice(voiceLine);
         }
     }

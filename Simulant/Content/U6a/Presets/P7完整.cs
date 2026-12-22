@@ -1,3 +1,4 @@
+using Simulant.Content.U6a.EntityDefs;
 using Simulant.Content.U6a.ActionDefs;
 using Simulant.Content.U6a.Mechanics;
 using Simulant.Core;
@@ -28,12 +29,12 @@ namespace Simulant.Content.U6a.Presets
         };
 
         // 本体血量曲线以异史终结结算为零点。
-        private static readonly SimHealthTrack Health = new SimHealthTrack(
-            (0, Scene.BossMaxHp), (9.970, 12_175_509), (21.977, 11_321_577), (33.991, 10_623_101),
-            (46.029, 10_061_470), (58.155, 9_390_511), (70.181, 8_935_917), (82.256, 7_953_291),
-            (94.281, 6_728_817), (106.391, 6_166_753), (118.752, 5_671_416), (130.877, 5_101_518),
-            (143.000, 4_522_207), (155.104, 3_954_732), (167.116, 3_351_555), (179.289, 2_715_641),
-            (191.332, 2_191_144), (203.357, 1_213_326), (215.450, 373_061), (222.554, 8_005));
+        private static readonly SimHpTrack HpTrack = new SimHpTrack(
+            (0, Npcs.龙威骑神托尔丹.MaxHp), (9.970, 12175509), (21.977, 11321577), (33.991, 10623101),
+            (46.029, 10061470), (58.155, 9390511), (70.181, 8935917), (82.256, 7953291),
+            (94.281, 6728817), (106.391, 6166753), (118.752, 5671416), (130.877, 5101518),
+            (143.000, 4522207), (155.104, 3954732), (167.116, 3351555), (179.289, 2715641),
+            (191.332, 2191144), (203.357, 1213326), (215.450, 373061), (222.554, 8005));
         private int _world;
         private bool _openingMusic;
 
@@ -42,15 +43,13 @@ namespace Simulant.Content.U6a.Presets
         protected override Vector2 InitialBossPosition => Center + new Vector2(0, -12);
         protected override bool InitialBossTargetable => false;
 
-        public P7完整() : base(10)
-        {
-        }
+        protected override int HelperCount => 10;
 
         protected override SimTimeline BuildExercise()
         {
             var timeline = new SimTimeline();
             if (!PlayEnrage)
-                timeline.At(0, () => Health.Play(Scene.Thordan, Origin), "开始回放本体血量");
+                timeline.At(0, () => HpTrack.Play(Scene.ThordanP7, Origin), "开始回放本体血量");
 
             // 时间轴从异史终结结算开始。
             timeline.At(0, () =>
@@ -60,9 +59,9 @@ namespace Simulant.Content.U6a.Presets
                 _host.EnvironmentService.SetBgm(1);
                 Scene.Helpers[2].ExecuteFrom(Actions.异史终结, InitialBossPosition, 0);
             }, "异史终结");
-            timeline.At(4.939, () => Scene.Thordan.ActorSetPos(new Vector3(Center, 0), 0), "龙威骑神托尔丹回中");
-            timeline.At(8.992, () => Scene.Thordan.SetTargetable(true), "龙威骑神托尔丹可选中");
-            timeline.At(9.074, () => Scene.Thordan.PlayTimeline(0x1E43), "阶段开场演出");
+            timeline.At(4.939, () => Scene.ThordanP7.ActorSetPos(new Vector3(Center, 0), 0), "龙威骑神托尔丹回中");
+            timeline.At(8.992, () => Scene.ThordanP7.SetTargetable(true), "龙威骑神托尔丹可选中");
+            timeline.At(9.074, () => Scene.ThordanP7.PlayTimeline(0x1E43), "阶段开场演出");
             timeline.At(12.059, RestoreOpeningMusic, "切换至 P7 战斗音乐");
 
             var configuration = _host.Configuration;
@@ -108,10 +107,10 @@ namespace Simulant.Content.U6a.Presets
                 return timeline;
             timeline.At(222.722, () =>
             {
-                Scene.Thordan.StopCasting();
+                Scene.ThordanP7.StopCasting();
                 for (var i = 0; i < 3; i++)
                     Scene.Helpers[i].StopCasting();
-                Scene.DefeatBoss(Scene.Thordan);
+                Scene.DefeatBoss(Scene.ThordanP7);
             }, "击败龙威骑神托尔丹");
             return Finish(timeline, 224);
         }
@@ -125,7 +124,7 @@ namespace Simulant.Content.U6a.Presets
             var actions = new[] { Actions.无尽顿悟剑_左塔, Actions.无尽顿悟剑_右塔, Actions.无尽顿悟剑_后塔 };
             timeline.At(0, () =>
             {
-                Scene.Thordan.BeginCast(Actions.无尽顿悟剑_读条, heading);
+                Scene.ThordanP7.BeginCast(Actions.无尽顿悟剑_读条, heading);
                 for (var i = 0; i < 3; i++)
                     Scene.CastAt(i, actions[i], centers[i], 0);
             }, "无尽顿悟剑读条");
@@ -143,7 +142,7 @@ namespace Simulant.Content.U6a.Presets
                 foreach (var slot in Slots.Except(firstSoakers))
                     Move(slot, SimPosition.Ellipse(Center, 0.22f), 10.44, 13.92);
             }, "无尽顿悟剑安排三座单人塔");
-            timeline.At(9.99, () => Scene.Thordan.Execute(Actions.无尽顿悟剑_读条, heading: heading), "无尽顿悟剑起手");
+            timeline.At(9.99, () => Scene.ThordanP7.Execute(Actions.无尽顿悟剑_读条, heading: heading), "无尽顿悟剑起手");
             timeline.At(10.69, () =>
             {
                 var snapshot = Survivors();
@@ -161,7 +160,7 @@ namespace Simulant.Content.U6a.Presets
                 var timing = pulses[pulse];
                 var final = pulse == pulses.Length - 1;
                 var empty = new List<int>();
-                timeline.At(timing.Swing, () => Scene.Thordan.Execute(Actions.无尽顿悟剑_挥剑, heading: heading), "无尽顿悟剑挥剑");
+                timeline.At(timing.Swing, () => Scene.ThordanP7.Execute(Actions.无尽顿悟剑_挥剑, heading: heading), "无尽顿悟剑挥剑");
                 timeline.At(timing.Hit, () =>
                 {
                     var snapshot = Survivors();

@@ -26,7 +26,6 @@ namespace Simulant.Content.U7a.Presets
         protected static Vector2 Center => Scene.Center;
         // 钻石星尘开场、光之失控灰九开场和后段强放逐共用的正八方，按 MT、ST、H1、H2、D1、D2、D3、D4 排列。
         protected static readonly IReadOnlyList<int> P2SpreadDir8 = new[] { 0, 6, 2, 4, 3, 5, 1, 7 };
-        private readonly int _helperCount;
         protected override Scene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
         internal SimActor Boss { get; private set; }
         protected virtual double SceneReadyDelay => 2;
@@ -34,17 +33,11 @@ namespace Simulant.Content.U7a.Presets
         protected override bool Passed => !WasMarkedWrong(Scene.Party[Self]);
         private readonly HashSet<MarkerType> _partyMarks = new HashSet<MarkerType>();
 
-        protected U7aPreset(int helperCount = 11)
-        {
-            _helperCount = helperCount;
-        }
-
         protected sealed override void OnStart()
         {
             PrepareExercise();
             PrepareParty(InitialPartyPosition);
             Boss = PrepareBosses();
-            Scene.SpawnHelpers(_helperCount, new Vector3(Center, 0), Scene.HelperNameId);
             PrepareAdditionalActors();
 
             Play(Scene.Opening.After(SceneReadyDelay, BeginExercise, "场景就绪后开始机制"));
@@ -69,7 +62,7 @@ namespace Simulant.Content.U7a.Presets
         private void BeginExercise()
         {
             BeginTimeline(OpeningLeadIn);
-            Scene.SetCombatTarget(Phase == Scene.P4 ? Scene.Shiva : Boss);
+            Scene.SetCombatTarget(Phase == Scene.P4 ? Scene.ShivaP4 : Boss);
             if (Phase == Scene.P4)
                 Scene.PlayMapEffect(0x2E, 2);
             if (!IsSolo)

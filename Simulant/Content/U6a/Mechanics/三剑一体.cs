@@ -54,7 +54,7 @@ namespace Simulant.Content.U6a.Mechanics
             {
                 var pulse = i;
                 var at = firstHit + i * 4.05;
-                timeline.At(at - 1.07, () => scene.Thordan.Execute(Actions.三剑一体_起手), name + "起手");
+                timeline.At(at - 1.07, () => scene.ThordanP7.Execute(Actions.三剑一体_起手), name + "起手");
                 // 百京后的首刀会用到场中的钢铁或月环施法者。其他刀由三处起始施法者接手。
                 var helpers = group % 3 == 0 && pulse == 0 ? new[] { 2, 1, 3 } : new[] { 2, 1, 0 };
                 timeline.At(at, () => ResolveTrinity(preset, $"{name}／第 {pulse + 1} 刀", expectedTank, firstBait + pulse, helpers), name + "结算");
@@ -64,9 +64,9 @@ namespace Simulant.Content.U6a.Mechanics
             void PositionBaits()
             {
                 front = scene.MainTankDirection;
-                var order = scene.Thordan.GetPartyEnmityOrder();
+                var order = scene.ThordanP7.GetPartyEnmityOrder();
                 if (expectedTank != preset.Self && order.FirstOrDefault() != scene.Party[expectedTank])
-                    scene.Party[expectedTank].Provoke(scene.Thordan);
+                    scene.Party[expectedTank].Provoke(scene.ThordanP7);
                 foreach (var slot in U6aPreset.Slots)
                 {
                     var hold = slot == firstBait || slot == firstBait + 1 ? firstHit + 0.12 : firstHit + 4.18;
@@ -79,7 +79,7 @@ namespace Simulant.Content.U6a.Mechanics
         {
             var scene = preset.Scene;
             var snapshot = scene.Snapshot();
-            var tankOrder = scene.Thordan.GetPartyEnmityOrder();
+            var tankOrder = scene.ThordanP7.GetPartyEnmityOrder();
             var first = scene.Party.IndexOf(tankOrder.ElementAtOrDefault(0));
             var second = scene.Party.IndexOf(tankOrder.ElementAtOrDefault(1));
             var closest = snapshot.Nearest(U6aPreset.Center)?.Slot ?? expectedBait;

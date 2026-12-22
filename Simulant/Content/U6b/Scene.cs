@@ -1,4 +1,5 @@
-﻿using Simulant.Core.Environment;
+﻿using Simulant.Content.U6b.EntityDefs;
+using Simulant.Core.Environment;
 using Simulant.Core;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation;
@@ -59,13 +60,12 @@ namespace Simulant.Content.U6b
         {
         }
 
-        internal const uint HelperNameId = 7695;
         internal SimActor Omega { get; private set; }
 
         internal void StartOmegaCombat()
             => Omega.SetPartyEnmity(100, 90, 30, 30, 50, 50, 50, 50);
 
         internal void PrepareOmega()
-            => Omega = SpawnEnemy(15725, 12256, 90, new Vector3(100, 100, 0), πf);
+            => Omega = SpawnEnemy(Npcs.欧米茄, new Vector2(100, 100), πf);
     }
 }

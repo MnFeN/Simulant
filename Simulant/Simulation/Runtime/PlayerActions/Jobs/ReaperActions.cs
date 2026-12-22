@@ -377,7 +377,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     main.EffectsFor(player);
                     break;
                 case ActionId.神秘纹:
-                    main.AddStatus(player, StatusId.守护纹, 5, effectParam: (ushort)(player.MaxHP / 10), atSource: true,
+                    main.AddStatus(player, StatusId.守护纹, 5, effectParam: (ushort)(player.MaxHp / 10), atSource: true,
                         breaksOnDamage: true);
                     break;
                 case ActionId.神秘环:
@@ -413,7 +413,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         /// <summary>带死亡烙印的敌人被击倒时获得灵魂。</summary>
         protected override void OnHolderDamaged(Character player, Character holder, StatusId status, uint value, uint lostHp)
         {
-            if (status == StatusId.死亡烙印 && holder.HP == 0)
+            if (status == StatusId.死亡烙印 && holder.Hp == 0)
             {
                 GainGauge(GetGauge().Soul, 10);
                 RemoveStatus(holder, StatusId.死亡烙印, player);

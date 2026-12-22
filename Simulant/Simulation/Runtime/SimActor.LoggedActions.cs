@@ -27,6 +27,20 @@ namespace Simulant.Simulation.Runtime
         public void SetTargetable(bool targetable)
             => ActorControl(ActorControlCategory.Targetable, targetable ? 1u : 0u);
 
+        internal void SetModelState(byte state) => ActorControl(ActorControlCategory.SetModelState, state);
+
+        internal void SetModelAttributes(byte flags) => ActorControl(ActorControlCategory.SetModelAttributes, flags);
+
+        /// <summary>在原实体上开始变身。多名角色交换形态时，先依次播放变身，再同步各自的状态。</summary>
+        internal void BeginFormChange(EntityDef definition)
+        {
+            ActorControl(ActorControlCategory.StanceChange, definition.Form.StanceId);
+            ActorControl(ActorControlCategory.GainEffect, definition.Form.Status.Id, definition.TransformationId);
+        }
+
+        internal void SetFormStatus(EntityDef definition)
+            => SetStatus(definition.Form.Status, definition.TransformationId, this);
+
         /// <summary>播放角色动作时间轴。</summary>
         public void PlayTimeline(uint timeline) => ActorControl(ActorControlCategory.PlayActionTimeline, timeline);
 

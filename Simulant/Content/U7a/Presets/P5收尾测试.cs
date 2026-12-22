@@ -29,15 +29,13 @@ namespace Simulant.Content.U7a.Presets
         public bool UseNativeClearEvent { get; set; }
 
         // 失乐园只用专用读条假人，不生成轮换假人。
-        public P5收尾测试() : base(Scene.PandoraFirstDummy)
-        {
-        }
+        protected override int HelperCount => Scene.PandoraFirstDummy;
 
         protected override double OpeningLeadIn => 0;
 
         protected override void BeforeMainTimeline()
         {
-            Scene.Pandora.Entity.SetNetworkVitals(4_419_532);
+            Scene.Pandora.Entity.SetNetworkVitals(4419532);
             Scene.Pandora.SetTargetable(true);
             Scene.PreparePandoraParty(Self, openingStun: false);
         }

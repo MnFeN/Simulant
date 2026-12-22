@@ -235,7 +235,7 @@ namespace Simulant.Simulation.Runtime
                     return;
 
                 var target = state.Target;
-                if (target != null && target != this && (!target.IsActive || !target.Entity.IsTargetable || target.Entity.HP == 0))
+                if (target != null && target != this && (!target.IsActive || !target.Entity.IsTargetable || target.Entity.Hp == 0))
                     return;
 
                 state.Complete(ResolveAction(state.Action, target, state.OmenPosition, state.OmenHeading));

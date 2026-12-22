@@ -34,9 +34,7 @@ namespace Simulant.Content.U7b.Presets
         public TowerRotation TowerOrder { get; set; }
         public bool IdleClockwise { get; set; } = true;
 
-        public P53三星() : base(6)
-        {
-        }
+        protected override int HelperCount => 6;
 
         protected override SimTimeline BuildExercise()
         {

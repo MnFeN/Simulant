@@ -1,3 +1,4 @@
+using Simulant.Content.U7a.EntityDefs;
 using Simulant.Content.U7a.ActionDefs;
 using Simulant.Content.U7a.StatusDefs;
 using Simulant.Content.U7a.Entities;
@@ -76,9 +77,7 @@ namespace Simulant.Content.U7a.Presets
         private float InitialBossHeading => (float)_initialBossPosition.HeadingTo(Center);
 
         // 末轮八道扇形各用一个假人，过量光叠满五层时每名队员再取一个假人引爆。
-        public P23光之失控() : base(16)
-        {
-        }
+        protected override int HelperCount => 16;
 
         protected override void PrepareExercise()
         {
@@ -97,13 +96,13 @@ namespace Simulant.Content.U7a.Presets
         {
             ScheduleAtOrNow(-1.19, HoldOpening, "冰巫女仇恨及放逐站位");
             // 先播放冰巫女的回场动作，再于读条前 0.542 秒同步落点。
-            ScheduleAtOrNow(-1.182, () => Scene.StartJump(Scene.Shiva, Center, InitialBossHeading), "冰巫女跳回场中");
-            ScheduleAtOrNow(-0.542, () => Scene.FinishJump(Scene.Shiva, Center, InitialBossHeading), "冰巫女回场落地");
+            ScheduleAtOrNow(-1.182, () => Scene.StartJump(Scene.ShivaP2, Center, InitialBossHeading), "冰巫女跳回场中");
+            ScheduleAtOrNow(-0.542, () => Scene.FinishJump(Scene.ShivaP2, Center, InitialBossHeading), "冰巫女回场落地");
             ScheduleAtOrNow(-0.238, () => AttackTopEnmity(Actions.AutoAttack_P2), "冰巫女普攻");
 
             void HoldOpening()
             {
-                Scene.SetTankTarget(Scene.Shiva);
+                Scene.SetTankTarget(Scene.ShivaP2);
                 var hold = Math.Max(0, -Now);
                 for (var slot = 0; slot < Scene.Party.Count; slot++)
                     if (slot != Self)
@@ -441,16 +440,16 @@ namespace Simulant.Content.U7a.Presets
                 timeline.At(time, () => AttackTopEnmity(Actions.AutoAttack_P2), "冰巫女普攻");
             timeline.At(0, () =>
             {
-                Scene.Shiva.ActorMove(Scene.Shiva.Pos3D, πf, 90);
-                Scene.Shiva.Cast(Actions.光之失控, heading: πf);
-                Scene.Shiva.PlayVoice(8205524);
-                var radius = Scene.Shiva.Entity.HitboxRadius;
+                Scene.ShivaP2.ActorMove(Scene.ShivaP2.Pos3D, πf, 90);
+                Scene.ShivaP2.Cast(Actions.光之失控, heading: πf);
+                Scene.ShivaP2.PlayVoice(8205524);
+                var radius = Scene.ShivaP2.Entity.HitboxRadius;
                 _openingRadius = radius >= 1.5f && !float.IsInfinity(radius) ? radius : DefaultOpeningRadius;
                 MoveAll(slot => OpeningArea(Center, slot, _openingRadius), 4.7, AssignLightAt, urgent: true);
             }, "光之失控读条及语音");
             timeline.At(AssignLightAt, AssignLight, "连线、光之锤、光之重负与初始层数");
             timeline.At(8.045, OpenOuterTowers, "外圈六塔出现");
-            timeline.At(8.124, () => Scene.Shiva.PlayTimeline(4581), "冰巫女隐去");
+            timeline.At(8.124, () => Scene.ShivaP2.PlayTimeline(4581), "冰巫女隐去");
         }
 
         private void AddHammersAndOuterTowers(SimTimeline timeline)
@@ -483,7 +482,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(24.51, () => MoveAll(slot => OrbArea(slot, true), 26.8, 27.35, urgent: true), "移动至第二批光球的贴边安全区");
             timeline.At(LinksEnd, CancelChains, "诅咒连线消失");
             timeline.At(PuddleRemovalAt(0), () => DeleteOrbs(FirstOrbParity), "回收第一批光球");
-            timeline.At(26.898, () => Scene.Shiva.PlayTimeline(7747), "冰巫女重新出现");
+            timeline.At(26.898, () => Scene.ShivaP2.PlayTimeline(7747), "冰巫女重新出现");
             timeline.At(27.341, () => ResolveOrbs(1 - FirstOrbParity), "第二批光球爆炸");
             timeline.At(27.38, MoveToCenterTower, "按实际层数进中央塔或在外待命");
             timeline.At(PuddleRemovalAt(2), () => DeleteOrbs(1 - FirstOrbParity), "回收第二批光球");
@@ -508,8 +507,8 @@ namespace Simulant.Content.U7a.Presets
         private void AddFinalWaves(SimTimeline timeline)
         {
             timeline.At(35.0, () => MoveAll(slot => Spot(Center + SpreadOffset(slot), PositionTolerance), 40, 43.3), "八方分散准备光之波动");
-            timeline.At(37.13, () => Scene.Shiva.SetTargetable(true), "冰巫女恢复可选中");
-            timeline.At(37.223, () => Scene.Shiva.Cast(Actions.光之海啸_读条), "光之波动读条");
+            timeline.At(37.13, () => Scene.ShivaP2.SetTargetable(true), "冰巫女恢复可选中");
+            timeline.At(37.223, () => Scene.ShivaP2.Cast(Actions.光之海啸_读条), "光之波动读条");
             timeline.At(43.119, () => 光之海啸.Resolve(this, Actions.光之海啸_失控扇形, GrantStacks, (Center, AllSlots)), "最后八道光之波动及光层");
             timeline.At(44.5, () =>
             {
@@ -562,7 +561,7 @@ namespace Simulant.Content.U7a.Presets
 
         private void OpenOuterTowers()
         {
-            Scene.Shiva.SetTargetable(false);
+            Scene.ShivaP2.SetTargetable(false);
             for (var tower = 0; tower < 6; tower++)
             {
                 var map = TowerMap(tower);
@@ -646,7 +645,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 var first = Chain[i];
                 var second = Chain[(i + 1) % Chain.Length];
-                var dead = Scene.Party[first].Entity.HP == 0 || Scene.Party[second].Entity.HP == 0;
+                var dead = Scene.Party[first].Entity.Hp == 0 || Scene.Party[second].Entity.Hp == 0;
                 if (!dead && (Now < CurseAt || Vector2.DistanceSquared(snapshot.Get(first).Position, snapshot.Get(second).Position)
                     >= ChainBreakDistance * ChainBreakDistance))
                     continue;
@@ -751,7 +750,7 @@ namespace Simulant.Content.U7a.Presets
 
                 void ResolveWeight(CheckResult result)
                 {
-                    死亡刻印.ApplyIfUnderfilled(result, 4, Scene.Shiva);
+                    死亡刻印.ApplyIfUnderfilled(result, 4, Scene.ShivaP2);
                     ClearStatus(slot, Statuses.强光之兆);
                     GrantStacks(result, helper);
                 }
@@ -764,7 +763,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 var index = tower;
                 var point = TowerPosition(index);
-                Scene.SpawnMechanicActor(17826, 9318, 4355, 0xA55BFA, point, 0, actor => _orbs[index] = actor, visibleInEnemyList: true);
+                Scene.EntityManager.SpawnNetworkBNpc(Npcs.光球.At(point), actor => _orbs[index] = actor);
             }
         }
 

@@ -34,7 +34,7 @@ namespace Simulant.Core
                     nextAttack = now;
                 }
 
-                if (player != null && player.HP != 0)
+                if (player != null && player.Hp != 0)
                 {
                     var actions = ReferenceEquals(PluginHost.Instance, _host) ? JobActionsBase.For(player.Job) : null;
                     actions?.OnUpdate(player);
@@ -50,7 +50,7 @@ namespace Simulant.Core
             {
                 if (Enabled && _host.EntityProvider.GetMyself() is Character player)
                 {
-                    if (player.HP != 0)
+                    if (player.Hp != 0)
                         RecoverVitals(entities, player);
                     entities.TickPeriodicEffects();
                     var encounter = EncounterEntities;
@@ -109,9 +109,9 @@ namespace Simulant.Core
         private static void RecoverVitals(SimEntityManager entities, Character player)
         {
             var inCombat = player.Native.InCombat.Get();
-            var currentHp = player.HP;
-            var maxHp = player.MaxHP;
-            var currentMp = player.MP;
+            var currentHp = player.Hp;
+            var maxHp = player.MaxHp;
+            var currentMp = player.Mp;
             var maxMp = player.MaxMp;
 
             // 战斗中每次恢复 1% HP 和 200 MP，脱战 10% HP 和 600 MP。
@@ -124,7 +124,7 @@ namespace Simulant.Core
                 return;
 
             player.SetNetworkVitals(hp, checked((ushort)mp));
-            entities.CombatLog?.HealthAndMana(player);
+            entities.CombatLog?.HpAndMp(player);
         }
     }
 }
