@@ -21,18 +21,18 @@ namespace Simulant.Content.U6a.ActionDefs
             InnerRadius = 8
         };
 
-        internal static readonly ActionDef 三剑一体_起手 = new ActionDef(28062, targeting: ActionTargeting.Single);
+        internal static readonly ActionDef 三剑一体_起手 = new ActionDef(28062, targeting: ActionTargeting.Single).Lock(1.1);
         internal static readonly ActionDef 三剑一体_一仇暗刀 = new ActionDef(28063, packetByHitCount: true);
         internal static readonly ActionDef 三剑一体_二仇光刀 = new ActionDef(28064, packetByHitCount: true);
         internal static readonly ActionDef 三剑一体_最近引导 = new ActionDef(28065, packetByHitCount: true);
 
-        internal static readonly ActionDef 百京核爆剑_读条 = new ActionDef(28059, targeting: ActionTargeting.Single);
+        internal static readonly ActionDef 百京核爆剑_读条 = new ActionDef(28059, targeting: ActionTargeting.Single).Lock(4.1);
         internal static readonly ActionDef 百京核爆剑_初始地火 = new ActionDef(28060);
         internal static readonly ActionDef 百京核爆剑_后续地火 = new ActionDef(28061);
 
-        internal static readonly ActionDef 死亡轮回剑_读条 = new ActionDef(28051, targeting: ActionTargeting.Single);
-        internal static readonly ActionDef 死亡轮回剑_挥剑 = new ActionDef(28052, targeting: ActionTargeting.Single);
-        internal static readonly ActionDef 死亡轮回剑_最后一击 = new ActionDef(28053, targeting: ActionTargeting.Single);
+        internal static readonly ActionDef 死亡轮回剑_读条 = new ActionDef(28051, targeting: ActionTargeting.Single).Lock(2.1);
+        internal static readonly ActionDef 死亡轮回剑_挥剑 = new ActionDef(28052, targeting: ActionTargeting.Single).Lock(1.1);
+        internal static readonly ActionDef 死亡轮回剑_最后一击 = new ActionDef(28053, targeting: ActionTargeting.Single).Lock(2.1);
         internal static readonly ActionDef 死亡轮回剑_左右塔连击 = new ActionDef(28054, packetByHitCount: true);
         internal static readonly ActionDef 死亡轮回剑_后塔连击 = new ActionDef(28055, packetByHitCount: true);
         internal static readonly ActionDef 死亡轮回剑_漏塔 = new ActionDef(28056, packetByHitCount: true, targeting: ActionTargeting.Party);
@@ -40,13 +40,13 @@ namespace Simulant.Content.U6a.ActionDefs
         internal static readonly ActionDef 死亡轮回剑_右塔 = new ActionDef(29452, packetByHitCount: true);
         internal static readonly ActionDef 死亡轮回剑_后塔 = new ActionDef(29454, packetByHitCount: true);
 
-        internal static readonly ActionDef 十亿核爆剑_读条 = new ActionDef(28057, targeting: ActionTargeting.Single);
+        internal static readonly ActionDef 十亿核爆剑_读条 = new ActionDef(28057, targeting: ActionTargeting.Single).Lock(4.1);
         internal static readonly ActionDef 十亿核爆剑_第一击 = new ActionDef(28058, targeting: ActionTargeting.Party);
         internal static readonly ActionDef 十亿核爆剑_第二击 = new ActionDef(28114, targeting: ActionTargeting.Party);
         internal static readonly ActionDef 十亿核爆剑_第三击 = new ActionDef(28115, targeting: ActionTargeting.Party);
 
-        internal static readonly ActionDef 无尽顿悟剑_读条 = new ActionDef(28206, targeting: ActionTargeting.Single);
-        internal static readonly ActionDef 无尽顿悟剑_挥剑 = new ActionDef(28207, targeting: ActionTargeting.Single);
+        internal static readonly ActionDef 无尽顿悟剑_读条 = new ActionDef(28206, targeting: ActionTargeting.Single).Lock(3.1);
+        internal static readonly ActionDef 无尽顿悟剑_挥剑 = new ActionDef(28207, targeting: ActionTargeting.Single).Lock(3.1);
         internal static readonly ActionDef 无尽顿悟剑_塔内攻击 = new ActionDef(28208, packetByHitCount: true);
         internal static readonly ActionDef 无尽顿悟剑_狂暴 = new ActionDef(28209, targeting: ActionTargeting.Party);
         internal static readonly ActionDef 无尽顿悟剑_左塔 = new ActionDef(29456, packetByHitCount: true);

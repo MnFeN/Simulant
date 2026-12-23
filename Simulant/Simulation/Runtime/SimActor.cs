@@ -186,6 +186,9 @@ namespace Simulant.Simulation.Runtime
         /// <inheritdoc cref="SimEntityManager.UseKnockbackImmunity(SimActor, bool?)"/>
         public void UseKnockbackImmunity(bool? surecast = null) => Manager.UseKnockbackImmunity(this, surecast);
 
+        // 按会话秒数记录，技能结算可以早于首次设置仇恨。
+        internal double EnmitySuspendedUntil { get; set; }
+
         /// <summary>控制首领是否转向或追击一仇，默认关闭。当前目标始终按仇恨同步。</summary>
         public EnmityFollowMode FollowTopEnmity
         {

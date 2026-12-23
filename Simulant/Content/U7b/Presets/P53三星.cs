@@ -79,8 +79,13 @@ namespace Simulant.Content.U7b.Presets
             var scene = preset.Scene;
             var towers = new EventObject[9];
             var timeline = new SimTimeline();
-            timeline.At(0, () => scene.Kefka.Cast(Actions.三星_读条)
-                .OnHit(_ => ShowTowers(scene, towers, colorByDirN9, statusBySlot)), "三星读条");
+            timeline.At(0, () =>
+            {
+                // 两次灾祟之间也保持位置和朝向，完整阶段到连续究极起读时恢复追仇。
+                scene.Kefka.FollowTopEnmity = EnmityFollowMode.Disabled;
+                scene.Kefka.Cast(Actions.三星_读条)
+                    .OnHit(_ => ShowTowers(scene, towers, colorByDirN9, statusBySlot));
+            }, "三星读条");
             for (var round = 0; round < rounds.Length; round++)
             {
                 var dirN9BySlot = AssignTowers(rounds[round], doubleColors[round], statusBySlot, fireDebuffTowers[round], idleClockwise);

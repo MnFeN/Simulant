@@ -69,7 +69,7 @@ namespace Simulant.Content.U6a.Presets
             double HitAt(int pulse) => 6.67 + 2.18 + (pulse - 1) * 1.073;
             timeline.At(0, () =>
             {
-                // 连续挥剑期间不随换坦转向，三塔末击结算后恢复跟随。
+                // 连续挥剑期间不随换坦转向，三塔末击后仍受本体最后一击的动画锁限制。
                 scene.ThordanP7.SuspendBehavior(HitAt(count - 1));
                 scene.ThordanP7.Cast(Actions.死亡轮回剑_读条, heading: heading);
                 for (var i = 0; i < centers.Length; i++)

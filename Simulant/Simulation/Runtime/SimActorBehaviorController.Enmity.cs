@@ -20,7 +20,6 @@ namespace Simulant.Simulation.Runtime
             internal EnmityFollowMode Mode;
             internal SimActor[] EnmityOrder = Array.Empty<SimActor>();
             internal SimActor Target;
-            internal double SuspendedUntil;
         }
 
         private const byte BossRunSpeed = 90;
@@ -101,8 +100,10 @@ namespace Simulant.Simulation.Runtime
         internal void SuspendBoss(SimActor boss, double seconds)
         {
             lock (_gate)
-                if (_bossStates.TryGetValue(boss, out var state))
-                    state.SuspendedUntil = Math.Max(state.SuspendedUntil, _scheduler.ElapsedSeconds + seconds);
+            {
+                boss.EnmitySuspendedUntil = Math.Max(boss.EnmitySuspendedUntil, _scheduler.ElapsedSeconds + seconds);
+                _movement.StopEnmityPursuit(boss);
+            }
         }
 
         private static void UpdateBossTarget(SimActor boss, BossState state)
@@ -126,8 +127,8 @@ namespace Simulant.Simulation.Runtime
                 return;
 
             var target = state.Target;
-            if (target == null || boss.MovementLocked || now < state.SuspendedUntil || boss.Entity.Hp == 0 ||
-                boss.Entity.CastingActionId != 0 || !boss.Entity.IsTargetable || !_movement.CanPursueEnmity(boss))
+            if (target == null || boss.MovementLocked || now < boss.EnmitySuspendedUntil || boss.Entity.Hp == 0 ||
+                boss.CastLocksEnmity || !boss.Entity.IsTargetable || !_movement.CanPursueEnmity(boss))
             {
                 _movement.StopEnmityPursuit(boss);
                 return;

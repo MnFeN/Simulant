@@ -82,6 +82,7 @@ namespace Simulant.Content.U7b.Presets
                 Scene.Kefka.Cast(Actions.连续究极_读条);
                 if (second)
                 {
+                    Scene.Kefka.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
                     Scene.Kefka.NpcYell(19497);
                     Scene.Kefka.PlayVoice(8206502);
                 }

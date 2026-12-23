@@ -57,15 +57,19 @@ namespace Simulant.Simulation.Runtime
             var facing = heading ?? Heading;
             var hitTargets = HitActors.Where(actor => actor?.IsActive == true)
                 .Select(actor => actor.Entity).Distinct().ToArray();
+            var animationLock = Action.AnimationLock;
+            if (animationLock > 0)
+                Caster.BossBehaviorController?.SuspendBoss(Caster, animationLock);
+
             if (Target != null)
-                Caster.Entity.ExecuteActionEffect(Action.Id, Target.Entity, facing, hitTargets: hitTargets);
+                Caster.Entity.ExecuteActionEffect(Action.Id, Target.Entity, facing, animationLock, hitTargets);
             else
             {
                 origin = origin ?? Caster.Pos3D;
-                Caster.Entity.ExecuteActionEffectAt(Action.Id, origin.Value, facing, hitTargets: hitTargets);
+                Caster.Entity.ExecuteActionEffectAt(Action.Id, origin.Value, facing, animationLock, hitTargets);
             }
 
-            Caster.CombatLog?.Ability(Caster.Entity, Action.Id, Target?.Entity, origin, facing, 0, hitTargets, Action.PacketCapacity(IsArea));
+            Caster.CombatLog?.Ability(Caster.Entity, Action.Id, Target?.Entity, origin, facing, animationLock, hitTargets, Action.PacketCapacity(IsArea));
             Action.ApplyHitStatus(Caster, HitActors);
             return this;
         }

@@ -5,6 +5,7 @@ using Simulant.Simulation;
 using Simulant.Simulation.Checks;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Options;
+using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
 using System;
 using System.Collections.Generic;
@@ -217,6 +218,7 @@ namespace Simulant.Content.U7b.Presets
             var right = RoundsFor(rightOrder);
             timeline.At(0, () =>
             {
+                scene.Kefka.FollowTopEnmity = EnmityFollowMode.Disabled;
                 scene.Kefka.Cast(Actions.混沌末世_读条);
                 if (enableAuxiliaryLines)
                     CreateAuxiliaryLines(preset);
@@ -281,6 +283,7 @@ namespace Simulant.Content.U7b.Presets
             timeline.At(16.16, () =>
             {
                 scene.Kefka.Cast(Actions.混沌涡旋_读条);
+                scene.Kefka.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
                 scene.Kefka.NpcYell(19495);
                 scene.Kefka.PlayVoice(8206500);
             }, "混沌涡旋读条");

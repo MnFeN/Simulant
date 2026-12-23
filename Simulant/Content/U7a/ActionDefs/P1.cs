@@ -8,12 +8,12 @@ namespace Simulant.Content.U7a.ActionDefs
     {
         // P1-3 罪壤断
         internal static readonly ActionDef AutoAttack_P1 = new ActionDef(40116);
-        internal static readonly ActionDef 罪壤断_火读条 = new ActionDef(40137);
-        internal static readonly ActionDef 罪壤断_雷读条 = new ActionDef(40140);
-        internal static readonly ActionDef 浮游拘束 = new ActionDef(40171);
+        internal static readonly ActionDef 罪壤断_火读条 = new ActionDef(40137).Lock(0.6);
+        internal static readonly ActionDef 罪壤断_雷读条 = new ActionDef(40140).Lock(0.6);
+        internal static readonly ActionDef 浮游拘束 = new ActionDef(40171).Lock(2.1);
         internal static readonly ActionDef 浮游拘束_追加 = new ActionDef(40172);
-        internal static readonly ActionDef 急冲刺_火 = new ActionDef(40138);
-        internal static readonly ActionDef 急冲刺_雷 = new ActionDef(40141);
+        internal static readonly ActionDef 急冲刺_火 = new ActionDef(40138).Lock(3.1);
+        internal static readonly ActionDef 急冲刺_雷 = new ActionDef(40141).Lock(3.1);
 
         internal static readonly ActionDef 罪烈焰 = new ActionDef(40156)
         {
