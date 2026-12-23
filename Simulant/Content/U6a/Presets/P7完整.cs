@@ -22,6 +22,8 @@ namespace Simulant.Content.U6a.Presets
     internal sealed class P7完整 : U6aPreset
     {
         public override string Name => "P7 完整阶段";
+        public override string Author => "阿洛";
+        public override DateTime LastUpdated => new DateTime(2026, 12, 21);
         public override string Description => "连续练习 P7 完整机制。";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {

@@ -64,6 +64,14 @@ namespace Simulant.Simulation
             return result;
         }
 
+        /// <summary>返回各项的随机排列，保留原数组的顺序。</summary>
+        internal static T[] Shuffled<T>(this Random random, params T[] values)
+        {
+            var result = values.ToArray();
+            Shuffle(result, random);
+            return result;
+        }
+
         /// <summary>按传入的随机源就地打乱顺序。</summary>
         internal static void Shuffle<T>(IList<T> values, Random random)
         {

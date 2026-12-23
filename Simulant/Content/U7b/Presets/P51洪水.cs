@@ -4,8 +4,8 @@ using Simulant.Simulation;
 using Simulant.Simulation.Checks;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Timeline;
+using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 using static Simulant.Utils.Maths;
 
@@ -15,6 +15,8 @@ namespace Simulant.Content.U7b.Presets
     internal sealed class P51洪水 : U7bPreset
     {
         public override string Name => "P5-1 洪水（四连水波）";
+        public override string Author => "阿洛";
+        public override DateTime LastUpdated => new DateTime(2026, 12, 23);
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             Role8Option()
@@ -40,7 +42,6 @@ namespace Simulant.Content.U7b.Presets
             var first = Step(middleDir4 - turn);
             var middle = Step(middleDir4);
             var last = Step(middleDir4 + turn);
-            var stacks = AllSlots.OrderBy(_ => preset.Random.Next()).Take(4).ToArray();
             timeline.At(0, () =>
             {
                 scene.Kefka.BeginCast(Actions.洪水_读条);
@@ -67,7 +68,8 @@ namespace Simulant.Content.U7b.Presets
 
                 var name = $"第 {wave + 1} 组水波";
                 var stack = $"第 {wave + 1} 次混沌洪水";
-                var target = stacks[wave];
+                // 每次从治疗和输出中独立点名，可以连续点到同一人。
+                var target = preset.Random.Next(2, 8);
                 var omen = 0.1 + wave * 1.01;
                 var hit = 6.10 + wave * 1.02;
                 timeline.At(omen, () =>

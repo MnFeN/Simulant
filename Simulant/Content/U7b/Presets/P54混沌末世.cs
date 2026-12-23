@@ -3,6 +3,7 @@ using Simulant.Core;
 using Simulant.Core.Environment;
 using Simulant.Simulation;
 using Simulant.Simulation.Checks;
+using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Options;
 using Simulant.Simulation.Timeline;
 using System;
@@ -17,10 +18,12 @@ namespace Simulant.Content.U7b.Presets
     internal sealed class P54混沌末世 : U7bPreset
     {
         public override string Name => "P5-4 混沌末世（地火）";
+        public override string Author => "阿洛";
+        public override DateTime LastUpdated => new DateTime(2026, 12, 23);
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             Role8Option(),
-            new CheckBoxOption(nameof(EnableAuxiliaryLines), "开启斜向辅助线", true),
+            new CheckBoxOption(nameof(EnableAuxiliaryLines), "开启斜向辅助线", false),
             ExaflareOrderOption(nameof(LeftExaFlareOrder), "左上"),
             ExaflareOrderOption(nameof(RightExaFlareOrder), "右上"),
             new CheckBoxOption(nameof(UseSpreadDummies), "生成模拟小队", true)
@@ -71,6 +74,8 @@ namespace Simulant.Content.U7b.Presets
         private const int LastTick = 87;
         private const int Span = 8;
         private const float RadiusWithMargin = 6.35f;
+        // 换点时给起步和位置同步留 0.5 秒，规划到达时间和检查途中地火共用这段余量。
+        private const double MoveDelay = 0.5;
         internal const double WaveInterval = 2.5;
 
         internal static double BlastAt(int wave, int step)
@@ -122,7 +127,7 @@ namespace Simulant.Content.U7b.Presets
                     {
                         var target = positions[to];
                         var length = Distance(source, target);
-                        var steps = from == to ? 1 : (int)Math.Ceiling((length / 6 + 0.22) / Interval);
+                        var steps = from == to ? 1 : (int)Math.Ceiling((length / 6 + MoveDelay) / Interval);
                         if (steps > Span || tick + steps > LastTick)
                             continue;
 
@@ -172,7 +177,7 @@ namespace Simulant.Content.U7b.Presets
                 {
                     // 以普通跑动至冲刺的进度区间检查，涵盖位置同步和移动启动的余量。
                     var elapsed = blast.At - start;
-                    var low = Math.Max(0, Math.Min(1, (elapsed - 0.22) * 6 / length));
+                    var low = Math.Max(0, Math.Min(1, (elapsed - MoveDelay) * 6 / length));
                     var high = Math.Max(low, Math.Min(1, (elapsed + 0.08) * 7.8 / length));
                     var projection = Vector2.Dot(blast.Position - source, vector) / (length * length);
                     closest += vector * (float)Math.Max(low, Math.Min(high, projection));
@@ -265,14 +270,14 @@ namespace Simulant.Content.U7b.Presets
                     var spread = ExaflareSpread(member);
                     var route = Find(blasts, preferred, spread, preset.Random);
                     var first = route[0];
-                    timeline.At(0, () => preset.Move(member, first.Position, 3.66, first.Arrival, 0.14f),
+                    timeline.At(0, () => preset.Move(member, SimPosition.Ellipse(first.Position, 0.14f), 3.66, first.Arrival),
                         "假队员进入各职能地火安全区");
                     for (var i = 1; i < route.Count; i++)
                     {
                         var leg = route[i];
                         var until = i + 1 < route.Count ? route[i + 1].Start : 21.97;
-                        timeline.At(leg.Start, () => preset.Move(member, leg.Position, leg.Arrival, until,
-                            0.14f, urgent: leg.Arrival - leg.Start < 2.2), "假队员转移到下一处安全区");
+                        timeline.At(leg.Start, () => preset.Move(member, SimPosition.Ellipse(leg.Position, 0.14f),
+                            leg.Arrival, until, urgent: true), "假队员转移到下一处安全区");
                     }
                 }
             }
@@ -289,7 +294,8 @@ namespace Simulant.Content.U7b.Presets
                 // 分散从最后一组地火的后四跳共八处落点发出。
                 var origins = blasts.Skip(blasts.Count - 8).Take(scene.Party.Count);
                 scene.Run(origins.Select((blast, slot) =>
-                    preset.Targeted("混沌涡旋／八方分散", Actions.混沌涡旋_分散, slot, origin: blast.Position, heading: 0)));
+                    preset.Targeted("混沌涡旋／八方分散", Actions.混沌涡旋_分散, slot, origin: blast.Position, heading: 0,
+                        severity: MechanicFailureSeverity.Warning)));
                 VfxManager.Remove(preset);
             }, "混沌涡旋结算");
             return timeline;

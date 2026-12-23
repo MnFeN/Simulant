@@ -5,6 +5,7 @@ using Simulant.Simulation;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Checks;
 using Simulant.Simulation.Timeline;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -16,6 +17,8 @@ namespace Simulant.Content.U6a.Presets
     internal sealed class P71百京核爆剑 : U6aPreset
     {
         public override string Name => "P7-1 百京核爆剑（地火）";
+        public override string Author => "阿洛";
+        public override DateTime LastUpdated => new DateTime(2026, 12, 21);
         public override string Description => "练习三向地火、钢铁月环和两次接刀。单独练习此阶段时，按所选职能分配仇恨。";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {

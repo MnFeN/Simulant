@@ -55,7 +55,6 @@ namespace Simulant.Content.U7b.Presets
                 (true, "近战优化（分摊在前方）")),
         };
 
-        protected override double StartDelay => 3;
         protected override int HelperCount => 10;
         private readonly ForsakenMarker[] _markers = new ForsakenMarker[8];
         private readonly List<int>[] _triggered = new List<int>[8];

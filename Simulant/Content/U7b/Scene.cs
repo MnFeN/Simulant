@@ -58,10 +58,8 @@ namespace Simulant.Content.U7b
             var p5Effects = mapEffects.ToList();
             p5Effects[0x0] = 0x40;
 
-            // 补上九个洞
-            p5Effects[0x14] = 0x200;
-
-            for (var i = 0x15; i <= 0x1C; i++)
+            // 场中和外围八处陷落地板共用复原状态。
+            for (var i = 0x14; i <= 0x1C; i++)
                 p5Effects[i] = 0x1;
 
             // 瓦砾之塔

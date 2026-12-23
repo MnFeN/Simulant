@@ -18,6 +18,8 @@ namespace Simulant.Content.U6a.Presets
         private const int NonTankHp = 65000;
 
         public override string Name => "P7-3 十亿核爆剑（核爆）";
+        public override string Author => "阿洛";
+        public override DateTime LastUpdated => new DateTime(2026, 12, 21);
         public override string Description => "核爆只在聊天栏提示自身承受的裸伤。坦克超过自身血量上限的 100%、其他职能超过 120% 记为失误。自身血量指的是实际副本中应有的血量，与模拟中的血量无关。";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {

@@ -19,24 +19,22 @@ namespace Simulant.Content.U7b.Presets
         protected override Scene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
 
         public override int TerritoryId => 1363;
-        public override string Author => "阿洛";
-        public override DateTime LastUpdated => new DateTime(2026, 11, 27);
         public override PhaseData Phase => Scene.P5;
         public override WaymarkLayout Waymarks => Scene.Waymarks;
         public override int Level => 100;
-        public override string Description =>
-            "7.x 客户端需要在本次游戏运行中实际进入过绝妖星，才能解密本体模型和部分读条名称。";
+        public override string Description => string.Empty;
 
         internal static readonly Vector2 Center = new Vector2(100, 100);
 
+        internal bool AllowBossOffCenter { get; set; }
         protected virtual int InitialMainTank => 0;
-        protected virtual Vector2 InitialPartyPosition(int slot) => 魔击.Position(slot);
+        protected virtual SimPosition InitialPartyPosition(int slot) => 魔击.Position(slot);
 
         protected sealed override void OnStart()
         {
             PrepareParty();
             Scene.PrepareKefka();
-            PositionParty(slot => SimPosition.Ellipse(InitialPartyPosition(slot), 0.22f), Center);
+            PositionParty(InitialPartyPosition, Center);
             StartCombat(() => Scene.StartKefkaCombat(InitialMainTank), BeginExercise);
         }
 
@@ -45,24 +43,35 @@ namespace Simulant.Content.U7b.Presets
             Scene.Kefka.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
             var timeline = BuildExercise();
             BeginTimeline();
+            if (PlayerSlot == Role8.MT || PlayerSlot == Role8.ST)
+                Poll(0.1, CheckBossPosition, "检查凯夫卡是否偏离场中");
             PlayFromOrigin(timeline);
+        }
+
+        private bool CheckBossPosition()
+        {
+            if (AllowBossOffCenter)
+                return false;
+
+            // 100.1f 与场心相减约为 0.099998，消除坐标相减在阈值上的舍入误差。
+            if (Math.Round(Vector2.Distance(Scene.Kefka.Pos, Center), 5) < 0.1)
+                return true;
+
+            GameChat.SendEcho("<se.11> 拉怪错误：Boss 已偏离场中");
+            return false;
         }
 
         protected abstract SimTimeline BuildExercise();
 
-        internal void Move(int slot, Vector2 position, double arrive, double hold, float tolerance = 0.24f, bool urgent = false)
-            => base.Move(slot, SimPosition.Ellipse(position, tolerance), arrive, hold, urgent);
-
-        internal void MoveParty(Vector2 position, double arrive, double hold, float tolerance = 0.24f, bool urgent = false)
-            => MoveAll(SimPosition.Ellipse(position, tolerance), arrive, hold, urgent);
-
         /// <summary>按点名目标的位置结算。可选成员在范围内时也计入分工名单。</summary>
         internal AreaCheck Targeted(string name, ActionDef action, int target, int[] expected = null,
-            int[] optional = null, Vector2? origin = null, float? heading = null)
+            int[] optional = null, Vector2? origin = null, float? heading = null,
+            MechanicFailureSeverity severity = MechanicFailureSeverity.Fatal)
         {
             expected = expected ?? new[] { target };
             return new AreaCheck(name, action, centerSlot: target)
             {
+                FailureSeverity = severity,
                 Rule = players => AreaCheck.CheckPartyAssignment(players, Expected(players)),
                 Failed = result => Report(result.DescribeFailure(name, Expected(result.Participants), target), result)
             }.FromDummy(Scene, Scene.Party[target], origin ?? Center, heading ?? Scene.Kefka.Heading);

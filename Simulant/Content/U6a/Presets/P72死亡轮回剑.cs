@@ -6,6 +6,7 @@ using Simulant.Simulation;
 using Simulant.Simulation.Checks;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -17,6 +18,8 @@ namespace Simulant.Content.U6a.Presets
     internal sealed class P72死亡轮回剑 : U6aPreset
     {
         public override string Name => "P7-2 死亡轮回剑（三塔）";
+        public override string Author => "阿洛";
+        public override DateTime LastUpdated => new DateTime(2026, 12, 21);
         public override string Description => "1/1/6 时，背后单踩塔的坦克需要开无敌覆盖全部连击。";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {

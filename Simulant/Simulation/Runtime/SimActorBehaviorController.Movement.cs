@@ -127,7 +127,7 @@ namespace Simulant.Simulation.Runtime
                 var position = _movement.PositionAfterKnockback(actor);
                 var hasWaypoints = waypoints?.Count > 0;
                 // 关闭延迟与紧急意图都直接就位，不让自动读条、滑步、贪刀或绕路推迟移动。
-                var immediate = urgent || hasWaypoints || !state.Actor.BehaviorOptions.DelayArrival;
+                var immediate = urgent || !state.Actor.BehaviorOptions.DelayArrival;
                 var plan = new MovePlan
                 {
                     Destination = destination,
@@ -141,7 +141,7 @@ namespace Simulant.Simulation.Runtime
                 };
                 var origin = position;
 
-                if (!immediate && state.Actor.BehaviorOptions.AttackTarget && state.Actions?.Melee == true &&
+                if (!immediate && !hasWaypoints && state.Actor.BehaviorOptions.AttackTarget && state.Actions?.Melee == true &&
                     _target != null && _target.IsActive && _target.Entity.IsTargetable && _target.Entity.Hp != 0)
                 {
                     var center = _target.Pos;
@@ -333,6 +333,11 @@ namespace Simulant.Simulation.Runtime
                 // 移动控制器沿路推进队列。被定身打断后，从剩余路线继续。
                 plan.Point = plan.Points.Count - plan.RequiredRoute.Count;
                 TrySprint(plan, actor.Pos, now);
+                if (!MustRun(state, now))
+                    return;
+
+                if (actor.RemainingCastTime > SlideSeconds)
+                    CancelOwnCast(state);
                 _movement.MoveNetworkPath(actor, plan.RequiredRoute, plan.Speed);
                 plan.Running = true;
                 SetSprintEffect(state, plan.Speed > RunSpeed);

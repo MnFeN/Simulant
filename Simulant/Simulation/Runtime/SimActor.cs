@@ -313,10 +313,10 @@ namespace Simulant.Simulation.Runtime
             bool urgent = false, double northHeading = π, bool gapClose = false)
             => MoveForMechanic(destination, arriveBy, holdUntil, urgent, northHeading, gapClose, null);
 
-        /// <summary>立即出发，依次经过指定的绝对坐标，再前往最终站位。赶时间时仍保留途经点。</summary>
+        /// <summary>依次经过指定的绝对坐标。默认立即出发，非紧急时按整条路线安排出发时间，赶路仍保留途经点。</summary>
         public void MoveForMechanic(SimPosition destination, IReadOnlyList<Vector2> waypoints, double arriveBy,
-            double? holdUntil = null, double northHeading = π)
-            => MoveForMechanic(destination, arriveBy, holdUntil, true, northHeading, false, waypoints);
+            double? holdUntil = null, double northHeading = π, bool urgent = true)
+            => MoveForMechanic(destination, arriveBy, holdUntil, urgent, northHeading, false, waypoints);
 
         private void MoveForMechanic(SimPosition destination, double arriveBy, double? holdUntil, bool urgent,
             double northHeading, bool gapClose, IReadOnlyList<Vector2> waypoints)

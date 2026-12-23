@@ -80,8 +80,11 @@ namespace Simulant.Simulation.Runtime
             set => _area = value;
         }
 
-        /// <summary>由施法者在每个实际命中者身上刷新的状态。</summary>
+        /// <summary>由施法者对每个实际命中者施加的状态。</summary>
         public StatusDef? HitStatus { get; set; }
+
+        /// <summary>已有同编号状态时保留其来源和剩余时间。</summary>
+        public bool KeepExistingHitStatus { get; set; }
 
         internal ActionTargeting ResolveTargeting(SimActor caster, SimActor target)
         {
@@ -120,12 +123,14 @@ namespace Simulant.Simulation.Runtime
                 return;
 
             var status = HitStatus.Value;
-            status.Apply(caster.Manager.Scheduler, RefreshHits);
+            var keepExisting = KeepExistingHitStatus;
+            status.Apply(caster.Manager.Scheduler, ApplyHits);
 
-            void RefreshHits()
+            void ApplyHits()
             {
                 foreach (var hit in hits)
-                    hit.RefreshStatusNow(status, 0, caster);
+                    if (!keepExisting || !hit.HasStatus(status))
+                        hit.RefreshStatusNow(status, 0, caster);
             }
         }
     }

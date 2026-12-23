@@ -18,8 +18,6 @@ namespace Simulant.Content.U6a.Presets
         protected override Scene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
 
         public override int TerritoryId => 968;
-        public override string Author => "阿洛";
-        public override DateTime LastUpdated => new DateTime(2026, 11, 27);
         public override PhaseData Phase => Scene.P7;
         public override int Level => 90;
 
