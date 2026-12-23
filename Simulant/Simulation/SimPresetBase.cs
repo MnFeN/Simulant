@@ -43,6 +43,8 @@ namespace Simulant.Simulation
         public abstract string Description { get; }
         /// <summary>占位预设设为 false，保留展示信息但禁止创建模拟会话。</summary>
         public virtual bool IsImplemented => true;
+        /// <summary>默认布置好场地后立即开战。设为 true 时，由玩家发起倒计时，归零时开战。</summary>
+        public virtual bool ManualStart => false;
 
         /// <summary> 全部 Option，包括纯 Label 这种仅用于显示 UI 的假 Option。</summary>
         public abstract List<SimOptionBase> Options { get; }
@@ -136,7 +138,7 @@ namespace Simulant.Simulation
             }
         }
 
-        /// <summary>在调度线程上同步准备本轮实体，就绪后再安排机制时间轴。</summary>
+        /// <summary>在调度线程上布置实体，通过 StartCombat 指定开战后执行的步骤。</summary>
         protected virtual void OnStart()
             => throw new NotSupportedException("本预设没有定义开场流程。");
 
@@ -189,7 +191,7 @@ namespace Simulant.Simulation
         /// <summary>当前机制子轴的经过时间，与 Move 的到达时刻共用一个起点。</summary>
         internal double Now => Scheduler.ElapsedSeconds - TimelineOrigin;
 
-        /// <summary>记录实体就绪后的实际起点；快进和开场准备通过偏移量共用这个零点。</summary>
+        /// <summary>记录时间轴的实际起点，快进和开场演出通过偏移量共用这个零点。</summary>
         protected void BeginTimeline(double offset = 0)
         {
             _timelineStartedAt = Scheduler.ElapsedSeconds;
@@ -208,10 +210,6 @@ namespace Simulant.Simulation
         /// <summary>在开场节点中展开子轴，保留它与已经入队的同刻节点的顺序。</summary>
         protected void QueueFromOrigin(SimTimeline timeline, string name)
             => Scheduler.Schedule(Origin, () => Play(timeline), name);
-
-        /// <summary>从实体实际就绪或到达时刻起等待，再开始播放机制。</summary>
-        protected void PlayAfterReady(SimTimeline timeline, double delaySeconds, string name)
-            => Scheduler.ScheduleAfter(delaySeconds, () => Play(timeline), name);
 
         /// <summary>只加载本预设列出的选项。按属性顺序解析随机值，调整界面顺序不改变抽签结果。</summary>
         internal void LoadOptions()
@@ -271,16 +269,36 @@ namespace Simulant.Simulation
             => Scene.Party[Self].ActorControlSelf(ActorControlCategory.DirectorUpdate,
                 Scene.EntityManager.DirectorId, (uint)DirectorCommand.ShowDialogue, textIndex, 2, nameId, speakerId);
 
-        /// <summary>按职能生成并放置全队，默认朝北。单练只借用本机，保留当前位置和面向。</summary>
-        protected void PrepareParty(Func<int, SimPosition> destination, Vector2? faceTowards = null)
+        /// <summary>开战时同步游戏和 ACT 的战斗状态，再设置开场仇恨并启动时间轴。</summary>
+        protected void StartCombat(Action start)
+        {
+            if (ManualStart)
+                Scene.EntityManager.StartAfterCountdown = Begin;
+            else
+                Begin();
+
+            void Begin()
+            {
+                Scene.EntityManager.EnterCombat(Scene.Party[Self].Entity);
+                start();
+            }
+        }
+
+        /// <summary>按职能生成模拟队员，单练只借用本机角色。</summary>
+        protected void PrepareParty()
         {
             if (IsSolo)
-            {
                 Scene.PrepareSoloParty();
-                return;
-            }
+            else
+                Scene.GeneratePartyMembers((int)PlayerSlot);
+        }
 
-            Scene.GeneratePartyMembers((int)PlayerSlot);
+        /// <summary>开场实体生成完毕后再放置全队，默认朝北。单练保留当前位置和面向。</summary>
+        protected void PositionParty(Func<int, SimPosition> destination, Vector2? faceTowards = null)
+        {
+            if (IsSolo)
+                return;
+
             for (var slot = 0; slot < Scene.Party.Count; slot++)
             {
                 var actor = Scene.Party[slot];

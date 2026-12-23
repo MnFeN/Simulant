@@ -62,7 +62,6 @@ namespace Simulant.Content.U5a.Presets
             timeline.At(6.1, BuildFlares());
 
             var myself = Scene.PrepareSoloParty();
-            boss.SetPartyEnmity(100);
             // 神圣大审判读条 2.7 秒，结束 3.5 秒后持续朝向玩家，直到株连开始读条。
             timeline.At(6.2, () => boss.FollowTopEnmity = EnmityFollowMode.FacingOnly, "完美亚历山大开始跟随一仇转向");
 
@@ -73,7 +72,11 @@ namespace Simulant.Content.U5a.Presets
             }, "株连分摊读条并锁定面向");
 
             timeline.At(20, Complete, "神圣大审判结束");
-            PlayAfterReady(timeline, 3, "实体就绪后开始神圣大审判");
+            StartCombat(() =>
+            {
+                boss.SetPartyEnmity(100);
+                Play(timeline, 3);
+            });
         }
 
         // 北起五行、西起五列。第 4 行中间三点依次对应左、中、右三组。

@@ -55,18 +55,23 @@ namespace Simulant.Content.Training
 
         protected override void OnStart()
         {
-            var player = Scene.PrepareSoloParty(enterCombatOnHostileAction: true);
+            var player = Scene.PrepareSoloParty();
             var sheep = Scene.EntityManager.PrepareNpcs(SheepSpecs(player.Pos).ToArray());
-            var followMode = FollowPlayer ? EnmityFollowMode.MoveAndFace : EnmityFollowMode.FacingOnly;
-            foreach (var actor in sheep)
-            {
-                actor.Entity.HitboxRadius = SheepHitboxRadius;
-                actor.SetPartyEnmity(alsoSetCombatTarget: false, 100);
-                actor.FollowTopEnmity = followMode;
-            }
-
             var attackTimes = new double?[sheep.Length];
-            CheckAttacks();
+            StartCombat(Begin);
+
+            void Begin()
+            {
+                var followMode = FollowPlayer ? EnmityFollowMode.MoveAndFace : EnmityFollowMode.FacingOnly;
+                foreach (var actor in sheep)
+                {
+                    actor.Entity.HitboxRadius = SheepHitboxRadius;
+                    actor.SetPartyEnmity(alsoSetCombatTarget: false, 100);
+                    actor.FollowTopEnmity = followMode;
+                }
+                Scene.SetCombatTarget(sheep[0]);
+                CheckAttacks();
+            }
 
             void CheckAttacks()
             {

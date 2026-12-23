@@ -49,11 +49,10 @@ namespace Simulant.Simulation
         }
 
         /// <summary>单人练习借用本机角色作为唯一队员。</summary>
-        internal SimActor PrepareSoloParty(bool enterCombatOnHostileAction = false)
+        internal SimActor PrepareSoloParty()
         {
             var player = EntityManager.Attach(_host.EntityProvider.GetMyself());
             Party.Add(player);
-            EntityManager.EnterCombatOnHostileAction = enterCombatOnHostileAction;
             return player;
         }
 

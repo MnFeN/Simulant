@@ -54,9 +54,14 @@ namespace Simulant.Content.U6b.Presets
 
         protected override void OnStart()
         {
-            PrepareParty(_ => SpawnArea, Center);
+            PrepareParty();
             Scene.PrepareOmega();
-            Scheduler.ScheduleAfter(3, StartMechanic, "实体就绪后开始宇宙天箭");
+            PositionParty(_ => SpawnArea, Center);
+            StartCombat(() =>
+            {
+                Scene.StartOmegaCombat();
+                Scheduler.ScheduleAfter(3, StartMechanic, "开始宇宙天箭");
+            });
         }
 
         private void StartMechanic()
@@ -65,7 +70,6 @@ namespace Simulant.Content.U6b.Presets
             _beamOrder = Enumerable.Range(0, 8).ToArray();
             AssignmentRandom.Shuffle(_beamOrder, Random);
             _chargeTarget = Random.Next(8);
-            Scene.StartOmegaCombat();
             _host.LogSim($"[宇宙天箭] 你的职能为 {Roles[Self]}；{(Occurrence == ArrowOccurrence.First ? "第一次，后接宇宙龙炎" : "第二次，后接波动炮")}；{(ArrowMode == ArrowMode.InsideFirst ? "先内侧" : "先外侧")}。");
             var timeline = 天箭直线.Build(this);
             var finish = FollowupHit(Occurrence);

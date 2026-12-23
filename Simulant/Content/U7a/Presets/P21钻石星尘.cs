@@ -54,11 +54,7 @@ namespace Simulant.Content.U7a.Presets
 
         protected override void BeforeMainTimeline()
         {
-            ScheduleAtOrNow(SouthernJumpAt, () =>
-            {
-                Scene.ShivaP2.SetModelState(Npcs.希瓦战斗姿态);
-                Scene.SetTankTarget(Scene.ShivaP2);
-            }, "冰巫女仇恨及初始形态");
+            ScheduleAtOrNow(SouthernJumpAt, () => Scene.ShivaP2.SetModelState(Npcs.希瓦战斗姿态), "冰巫女初始形态");
             ScheduleAtOrNow(SouthernJumpAt, () => Scene.ShivaP2.ExecuteAt(Actions.跳跃_光, Scene.Ground(SouthernLanding)),
                 "冰巫女跳向南侧");
             ScheduleAtOrNow(-0.567, () => Scene.FinishJump(Scene.ShivaP2, SouthernLanding, 0), "冰巫女在南侧落地");

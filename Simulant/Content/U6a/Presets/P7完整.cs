@@ -66,27 +66,30 @@ namespace Simulant.Content.U6a.Presets
 
         protected override void OnStart()
         {
+            PrepareParty();
             var previous = Scene.PrepareThordanTransition(InitialBossPosition);
-
-            // 由于碎屏动画属于一段 30 多秒动作，所以正常模拟时通过时间轴调度器调节，只播放最后两秒
-            // 此外也支持完整转场的时间轴，用于衔接其他阶段
-            if (SkipTransition)
-            {
-                PreparePhase(π);
-                // 在旧形态第 725 帧和新形态第 738 帧的斩击特效之前接入。
-                var startFrame = (float)((Elapsed - TransitionStart) * 30);
-                Scene.ThordanP7.PlayTimelineFromFrame(ThordanP7Timeline, startFrame);
-                previous.PlayTimelineFromFrame(PreviousThordanTimeline, startFrame);
-            }
-            else
-            {
+            if (!SkipTransition)
                 SetEnvironment(Scene.P6);
-                var (alphinaud, estinien, leftEye, rightEye) = Scene.PrepareDragonEyes();
-                PreparePhase(π, 26.690);
-                PlayTransition(previous, alphinaud, estinien, leftEye, rightEye);
+            var eyes = SkipTransition ? default : Scene.PrepareDragonEyes();
+            PreparePhase(π, SkipTransition ? 2 : 26.690, BeginTransition);
+
+            void BeginTransition()
+            {
+                if (SkipTransition)
+                {
+                    // 在旧形态第 725 帧和新形态第 738 帧的斩击特效之前接入。
+                    var startFrame = (float)((Elapsed - TransitionStart) * 30);
+                    Scene.ThordanP7.PlayTimelineFromFrame(ThordanP7Timeline, startFrame);
+                    previous.PlayTimelineFromFrame(PreviousThordanTimeline, startFrame);
+                }
+                else
+                {
+                    MoveAll(slot => Scene.Party[slot].Pos, Elapsed, 0, urgent: true);
+                    PlayTransition(previous, eyes.Alphinaud, eyes.Estinien, eyes.LeftEye, eyes.RightEye);
+                }
+                ScheduleAtOrNow(-1.166, () => SetBgm(1), "异史终结前音乐停止");
+                ScheduleAtOrNow(6.192, previous.Despawn, "骑神托尔丹退场");
             }
-            ScheduleAtOrNow(-1.166, () => SetBgm(1), "异史终结前音乐停止");
-            ScheduleAtOrNow(6.192, previous.Despawn, "骑神托尔丹退场");
         }
 
         private void PlayTransition(SimActor previous, SimActor alphinaud, SimActor estinien, SimActor leftEye, SimActor rightEye)

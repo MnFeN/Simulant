@@ -73,7 +73,6 @@ namespace Simulant.Content.U7a.Presets
 
         protected override void BeforeMainTimeline()
         {
-            ScheduleAtOrNow(-3.7, () => Scene.SetTankTarget(Boss), "绝命战士仇恨");
             ScheduleAtOrNow(-3.7, () => MoveAll(InitialPartyPosition, FirstLinkAt, 9, urgent: true), "罪壤断全队先排两列");
             foreach (var time in new[] { -3.615, -0.573 })
                 ScheduleAtOrNow(time, AutoAttack, "绝命战士普攻");

@@ -84,7 +84,6 @@ namespace Simulant.Content.U7b
         internal void PrepareKefka()
         {
             Kefka = SpawnEnemy(Npcs.凯夫卡, new Vector2(100, 100), πf);
-            Kefka.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
         }
 
         internal void StartKefkaCombat(int mainTank)

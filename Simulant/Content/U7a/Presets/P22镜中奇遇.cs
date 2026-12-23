@@ -66,7 +66,6 @@ namespace Simulant.Content.U7a.Presets
         protected override void BeforeMainTimeline()
         {
             HoldOpeningTank();
-            ScheduleAtOrNow(-0.82, () => Scene.SetTankTarget(Scene.ShivaP2), "冰巫女仇恨及初始形态");
             ScheduleAtOrNow(-0.789, () => AttackTopEnmity(Actions.AutoAttack_P2), "冰巫女普攻");
         }
 

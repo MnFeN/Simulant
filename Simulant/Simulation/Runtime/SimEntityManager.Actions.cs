@@ -160,9 +160,6 @@ namespace Simulant.Simulation.Runtime
             {
                 var position = request.GroundPosition ?? target?.Pos3D ?? source.Pos3D;
                 source.ReceiveActionResult(request, actionId, target, position, animationLock, requestEffects);
-                var encounter = PluginHost.Instance?.PlayerActions.EncounterEntities ?? this;
-                if (encounter.EnterCombatOnHostileAction)
-                    encounter.TryEnterCombatFromAction(source, target);
                 if (statuses != null)
                     ScheduleActionStatuses(statuses, job, actionId, null, resolvedAt, 0);
                 ConsumeSharedCastProc(source, request);
@@ -209,11 +206,6 @@ namespace Simulant.Simulation.Runtime
                     PlayerActionRules.Add浴血Healing(hit.Effects);
 
             source.ReceiveActionResults(request, actionId, animationTarget, position, animationLock, hits, facing);
-            var encounter = PluginHost.Instance?.PlayerActions.EncounterEntities ?? this;
-            if (encounter.EnterCombatOnHostileAction)
-                foreach (var hit in hits)
-                    if (encounter.TryEnterCombatFromAction(source, hit.Target))
-                        break;
             CombatLog?.AbilityResults(source, actionId, animationTarget, groundPosition, facing, animationLock, hits);
             if (statuses != null)
                 ScheduleActionStatuses(statuses, job, actionId, hits, resolvedAt, casterModelId);

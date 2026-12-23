@@ -28,7 +28,7 @@ namespace Simulant.Content.U7a.Presets
         protected static readonly IReadOnlyList<int> P2SpreadDir8 = new[] { 0, 6, 2, 4, 3, 5, 1, 7 };
         protected override Scene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
         internal SimActor Boss { get; private set; }
-        protected virtual double SceneReadyDelay => 2;
+        protected virtual double CombatLeadIn => 2;
         protected virtual double OpeningLeadIn => 0;
         protected override bool Passed => !WasMarkedWrong(Scene.Party[Self]);
         private readonly HashSet<MarkerType> _partyMarks = new HashSet<MarkerType>();
@@ -36,11 +36,26 @@ namespace Simulant.Content.U7a.Presets
         protected sealed override void OnStart()
         {
             PrepareExercise();
-            PrepareParty(InitialPartyPosition);
+            PrepareParty();
             Boss = PrepareBosses();
             PrepareAdditionalActors();
+            PositionParty(InitialPartyPosition);
 
-            Play(Scene.Opening.After(SceneReadyDelay, BeginExercise, "场景就绪后开始机制"));
+            StartCombat(() =>
+            {
+                SetOpeningEnmity();
+                Play(Scene.Opening.At(CombatLeadIn, BeginExercise, "开始阶段机制"));
+            });
+        }
+
+        protected virtual void SetOpeningEnmity()
+        {
+            if (Phase == Scene.P1 || Phase == Scene.P2)
+                Scene.SetTankTarget(Boss);
+            else if (Phase == Scene.P5)
+                Boss.SetPartyEnmity(IsSolo ? new[] { 100 } : new[] { 100, 32, 2, 2, 4, 4, 3, 3 });
+            else
+                Scene.SetCombatTarget(Boss);
         }
 
         protected virtual void PrepareExercise()
@@ -62,7 +77,6 @@ namespace Simulant.Content.U7a.Presets
         private void BeginExercise()
         {
             BeginTimeline(OpeningLeadIn);
-            Scene.SetCombatTarget(Phase == Scene.P4 ? Scene.ShivaP4 : Boss);
             if (Phase == Scene.P4)
                 Scene.PlayMapEffect(0x2E, 2);
             if (!IsSolo)

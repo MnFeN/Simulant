@@ -94,7 +94,7 @@ namespace Simulant.Content.U7a.Presets
 
         protected override void BeforeMainTimeline()
         {
-            ScheduleAtOrNow(-1.19, HoldOpening, "冰巫女仇恨及放逐站位");
+            ScheduleAtOrNow(-1.19, HoldOpening, "放逐站位");
             // 先播放冰巫女的回场动作，再于读条前 0.542 秒同步落点。
             ScheduleAtOrNow(-1.182, () => Scene.ShivaP2.ExecuteAt(Actions.跳跃_光, Scene.Ground(Center), InitialBossHeading),
                 "冰巫女跳回场中");
@@ -103,7 +103,6 @@ namespace Simulant.Content.U7a.Presets
 
             void HoldOpening()
             {
-                Scene.SetTankTarget(Scene.ShivaP2);
                 var hold = Math.Max(0, -Now);
                 for (var slot = 0; slot < Scene.Party.Count; slot++)
                     if (slot != Self)

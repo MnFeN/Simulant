@@ -115,7 +115,7 @@ namespace Simulant.Content.U7a.Presets
         // 为八个延迟点名、两组各四段光波、两只龙头和寂灭留出轮换余量。
         protected override int HelperCount => 19;
 
-        protected override double SceneReadyDelay => 3;
+        protected override double CombatLeadIn => 3;
         protected override double OpeningLeadIn => FastOpening ? -9 : 0;
 
         private const double DefaultHoldUntil = 120;
@@ -136,6 +136,12 @@ namespace Simulant.Content.U7a.Presets
         }
 
         protected override SimActor PrepareBosses() => Scene.PrepareCrystallizeTime(_sand, Hourglass);
+
+        protected override void SetOpeningEnmity()
+        {
+            Scene.ShivaP4.SetPartyEnmity(100, 40, 6, 6, 7, 7, 7, 7);
+            Scene.OracleP4.SetPartyEnmity(alsoSetCombatTarget: false, 63, 100, 5, 5, 10, 10, 10, 10);
+        }
 
         protected override void BeforeMainTimeline()
         {

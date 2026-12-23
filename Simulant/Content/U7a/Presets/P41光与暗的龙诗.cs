@@ -111,9 +111,16 @@ namespace Simulant.Content.U7a.Presets
         protected override void PrepareExercise() => AssignPositions(Self, Initial, Solution, HourglassSwap,
             SquareSwap, TankBait, Wing, Random);
 
+        protected override void SetOpeningEnmity()
+        {
+            Scene.SetCombatTarget(Scene.ShivaP4);
+            Scene.EntityManager.SetSecondaryBossEnmity(Scene.OracleP4);
+        }
+
         private void CastOpening()
         {
-            Scene.PrepareDarklitTargets();
+            Scene.OracleP4.FaceNetwork(0);
+            Scene.ShivaP4.FaceNetwork(πf);
             var dark = Actions.光与暗的龙诗_暗;
             var light = Actions.光与暗的龙诗_光;
             if (FastOpening)

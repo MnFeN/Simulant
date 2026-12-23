@@ -13,7 +13,7 @@ using System;
 
 namespace Simulant.Content.U7b.Presets
 {
-    /// <summary>为凯夫卡 P5练习准备小队和首领，在实体就绪后启动本段时间轴并处理结算反馈。</summary>
+    /// <summary>为凯夫卡 P5 练习准备小队和首领，开战后启动本段时间轴并处理结算反馈。</summary>
     internal abstract class U7bPreset : SimPresetBase<Scene>
     {
         protected override Scene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
@@ -34,15 +34,19 @@ namespace Simulant.Content.U7b.Presets
 
         protected sealed override void OnStart()
         {
-            PrepareParty(slot => SimPosition.Ellipse(InitialPartyPosition(slot), 0.22f), Center);
+            PrepareParty();
             Scene.PrepareKefka();
-            Scheduler.ScheduleAfter(2, BeginExercise, "凯夫卡与演出实体就绪");
+            PositionParty(slot => SimPosition.Ellipse(InitialPartyPosition(slot), 0.22f), Center);
+            StartCombat(() =>
+            {
+                Scene.StartKefkaCombat(InitialMainTank);
+                Scheduler.ScheduleAfter(2, BeginExercise, "凯夫卡开始机制");
+            });
         }
 
         private void BeginExercise()
         {
-            Scene.StartKefkaCombat(InitialMainTank);
-
+            Scene.Kefka.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
             var timeline = BuildExercise();
             BeginTimeline();
             PlayFromOrigin(timeline);

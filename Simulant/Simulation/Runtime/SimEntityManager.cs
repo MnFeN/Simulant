@@ -1,3 +1,4 @@
+using Advanced_Combat_Tracker;
 using Simulant.Core.Entity;
 using Simulant.Game;
 using Simulant.Game.FFCS.Client.Network;
@@ -30,7 +31,7 @@ namespace Simulant.Simulation.Runtime
         private volatile bool _castsEnabled;
         internal bool CastsEnabled => _castsEnabled;
         internal bool InCombat => _behaviors.InCombat;
-        internal bool EnterCombatOnHostileAction { get; set; }
+        internal Action StartAfterCountdown { get; set; }
         private bool _isClearing;
         private SimPartyService _partyService;
         private Character _combatPlayerToRestore;
@@ -272,39 +273,22 @@ namespace Simulant.Simulation.Runtime
             _behaviors.StopEnmityFollow();
         }
 
-        private bool TryEnterCombatFromAction(Character source, Character target)
+        internal void EnterCombat(Character player)
         {
-            if (target == null)
-                return false;
-
-            var fromPlayer = source.Identity.Slot == 0;
-            var player = fromPlayer ? source : target;
-            var enemy = fromPlayer ? target : source;
-            if (player.Identity.Slot != 0 || enemy.Identity.Slot == 0)
-                return false;
-
-            lock (_gate)
-            {
-                if (!_acceptingEntities || !_actors.TryGetValue(enemy.Identity, out var actor) ||
-                    !actor.IsActive || !_partyEnmity.ContainsKey(actor) || !enemy.Native.IsHostile)
-                    return false;
-
-                if (!player.Native.InCombat)
-                {
-                    // 入战调用可能部分成功后抛错，先登记退战责任。
-                    _combatPlayerToRestore = player;
-                    player.ActorControl(ActorControlCategory.SetBattle, 1);
-                }
-                if (!InCombat)
-                    SetCombatTarget(actor);
-                return true;
-            }
+            _combatPlayerToRestore = player;
+            player.ActorControl(ActorControlCategory.SetBattle, 1);
+            // OverlayPlugin 分别读取 ACT 与游戏的战斗状态，状态变化时自行写入 0x104。
+            ActGlobals.oFormActMain.SetEncounter(DateTime.Now, ActGlobals.charName, ActGlobals.charName);
         }
 
-        private void RestoreActionCombat()
+        private void RestoreCombat()
         {
-            if (_combatPlayerToRestore?.IsAlive == true)
+            if (_combatPlayerToRestore == null)
+                return;
+
+            if (_combatPlayerToRestore.IsAlive)
                 _combatPlayerToRestore.ActorControl(ActorControlCategory.SetBattle, 0);
+            ActGlobals.oFormActMain.EndCombat(false);
             _combatPlayerToRestore = null;
         }
 
@@ -597,6 +581,7 @@ namespace Simulant.Simulation.Runtime
                 movement = _movement;
                 _isClearing = true;
                 _acceptingEntities = false;
+                StartAfterCountdown = null;
                 _castsEnabled = false;
                 _partyEnmityPoll?.Cancel();
                 _partyEnmityPoll = null;
@@ -658,7 +643,7 @@ namespace Simulant.Simulation.Runtime
                 TryCleanup(() => ClearStatuses());
                 TryCleanup(() => RestoreNames());
                 var partyRestored = _partyService == null || TryCleanup(() => _partyService.Restore(this));
-                var combatRestored = TryCleanup(RestoreActionCombat);
+                var combatRestored = TryCleanup(RestoreCombat);
                 var enemyListRestored = EnemyList == null || TryCleanup(EnemyList.Restore);
 
                 if (partyRestored && combatRestored && enemyListRestored)

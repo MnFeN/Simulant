@@ -128,14 +128,7 @@ namespace Simulant.Content.U7a
             return OracleP4;
         }
 
-        internal void PrepareDarklitTargets()
-        {
-            EntityManager.SetSecondaryBossEnmity(OracleP4);
-            OracleP4.FaceNetwork(0);
-            ShivaP4.FaceNetwork(πf);
-        }
-
-        /// <summary>按时间结晶双读条的生成顺序、朝向、血量和仇恨布置同一组阶段实体。</summary>
+        /// <summary>按时间结晶双读条的生成顺序、朝向和血量布置同一组阶段实体。</summary>
         internal SimActor PrepareCrystallizeTime(SimActor[] sand, Func<int, Vector2> hourglass)
         {
             var south = Center + new Vector2(0, 5);
@@ -154,8 +147,6 @@ namespace Simulant.Content.U7a
             var actors = EntityManager.PrepareNpcs(specs);
             ShivaP4 = actors[0];
             OracleP4 = actors[1];
-            ShivaP4.SetPartyEnmity(alsoSetCombatTarget: false, 100, 40, 6, 6, 7, 7, 7, 7);
-            OracleP4.SetPartyEnmity(alsoSetCombatTarget: false, 63, 100, 5, 5, 10, 10, 10, 10);
             PrepareCrystal(actors[2], actors[3], actors[4], message => _host.LogVerbose("[时间结晶] " + message));
             Wyrm = actors[5];
             Wyrm.SetTargetable(false);
@@ -176,7 +167,6 @@ namespace Simulant.Content.U7a
             Pandora = SpawnEnemy(definition, Center, full ? 0 : πf);
             if (full)
                 Pandora.SetTargetable(false);
-            Pandora.SetPartyEnmity(Party.Count == 1 ? new[] { 100 } : new[] { 100, 32, 2, 2, 4, 4, 3, 3 });
             Pandora.FollowTopEnmity = EnmityFollowMode.FacingOnly;
             return Pandora;
         }

@@ -32,9 +32,7 @@ namespace Simulant.Core.Party
         private byte[] _hate;
         private int _worldVersion, _snapshotVersion;
         private readonly Dictionary<IntPtr, TargetEnmity> _targetEnmity = new Dictionary<IntPtr, TargetEnmity>();
-        private Entity.Character _combatPlayer;
         private IntPtr _targetSystem, _displayedEnmityTarget;
-        private bool _restoreCombat;
 
         private sealed class TargetEnmity
         {
@@ -338,35 +336,12 @@ namespace Simulant.Core.Party
                 for (var i = 0; i < sorted.Length; i++)
                     packet.SetMember(i, sorted[i]);
 
-                EnterCombat();
                 _targetSystem = TargetSystem.InstancePtr;
                 var address = target.Address;
                 _targetEnmity[address] = new TargetEnmity { Target = target, Packet = packet };
                 if (_displayedEnmityTarget == address)
                     _displayedEnmityTarget = IntPtr.Zero;
                 RefreshEnmity(owner);
-            }
-        }
-
-        private void EnterCombat()
-        {
-            if (_combatPlayer != null)
-                return;
-
-            var self = _host.EntityProvider.GetMyself();
-
-            if (self == null || !self.IsAlive)
-                throw new InvalidOperationException("无法取得当前玩家以进入模拟战斗。");
-
-            var wasInCombat = self.Native.InCombat.Get();
-            // Sapphire 的 SetBattle 使用 a1=1 入战；先登记责任，兼容调用部分成功后抛错。
-            _combatPlayer = self;
-            _restoreCombat = !wasInCombat;
-
-            if (_restoreCombat)
-            {
-                EnsureContext();
-                self.ActorControl(ActorControlCategory.SetBattle, 1);
             }
         }
 
@@ -446,9 +421,9 @@ namespace Simulant.Core.Party
                 if (!IsOwnedBy(owner))
                     return;
 
-                // 掉线或原角色消失后，旧小队和战斗状态已没有可恢复的对象。
+                // 小队首位是借用的本机角色。掉线或换角色后不再向客户端回写原名单。
                 var player = _host.EntityProvider.GetMyself();
-                if (player == null || (_combatPlayer != null && !_combatPlayer.IsAlive))
+                if (player == null || player.Identity != _shownActors[0].Entity.Identity)
                 {
                     Forget();
                     return;
@@ -495,12 +470,6 @@ namespace Simulant.Core.Party
 
                 WriteExact(_uiState + 8, _hate);
 
-                if (_restoreCombat && _combatPlayer.IsAlive)
-                {
-                    EnsureContext();
-                    _combatPlayer.ActorControl(ActorControlCategory.SetBattle, 0);
-                }
-
                 // 只有全部恢复成功后才能放弃责任；失败时可再次停止以重试。
                 Forget();
             }
@@ -535,8 +504,6 @@ namespace Simulant.Core.Party
             _shown = default;
             _shownActors = null;
             _targetEnmity.Clear();
-            _combatPlayer = null;
-            _restoreCombat = false;
             _targetSystem = IntPtr.Zero;
             _displayedEnmityTarget = IntPtr.Zero;
         }

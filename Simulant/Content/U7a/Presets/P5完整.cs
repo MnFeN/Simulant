@@ -57,6 +57,8 @@ namespace Simulant.Content.U7a.Presets
         private bool _clearTransitionActive;
 
         public bool ClearEnding { get; set; } = true;
+        // 开战时立即击倒全队，击倒解除后 0.223 秒潘多拉可选中。
+        protected override double CombatLeadIn => 0;
         protected override double OpeningLeadIn => Statuses.击倒.Seconds + TargetableAfterStun;
 
         protected override int HelperCount => 32;
