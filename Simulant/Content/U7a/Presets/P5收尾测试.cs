@@ -30,7 +30,6 @@ namespace Simulant.Content.U7a.Presets
 
         protected override int HelperCount => 1;
 
-        protected override double CombatLeadIn => 2;
         protected override double OpeningLeadIn => 0;
 
         protected override void BeforeMainTimeline()

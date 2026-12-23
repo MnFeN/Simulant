@@ -57,6 +57,7 @@ namespace Simulant.Content.U6a.Presets
         private static readonly Vector2 InitialBossPosition = Center + new Vector2(0, -12);
 
         protected override (int MT, int ST) InitialTankEnmity => (99, 100);
+        protected override double StartDelay => SkipTransition ? base.StartDelay : 26.690;
         protected override int HelperCount => 12;
 
         // 以异史终结为零点，两条转场动作同时起播。
@@ -71,7 +72,7 @@ namespace Simulant.Content.U6a.Presets
             if (!SkipTransition)
                 SetEnvironment(Scene.P6);
             var eyes = SkipTransition ? default : Scene.PrepareDragonEyes();
-            PreparePhase(π, SkipTransition ? 2 : 26.690, BeginTransition);
+            PreparePhase(π, BeginTransition);
 
             void BeginTransition()
             {

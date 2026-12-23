@@ -57,11 +57,7 @@ namespace Simulant.Content.U6b.Presets
             PrepareParty();
             Scene.PrepareOmega();
             PositionParty(_ => SpawnArea, Center);
-            StartCombat(() =>
-            {
-                Scene.StartOmegaCombat();
-                Scheduler.ScheduleAfter(3, StartMechanic, "开始宇宙天箭");
-            });
+            StartCombat(Scene.StartOmegaCombat, StartMechanic);
         }
 
         private void StartMechanic()

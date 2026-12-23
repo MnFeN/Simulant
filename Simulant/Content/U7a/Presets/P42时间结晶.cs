@@ -115,7 +115,6 @@ namespace Simulant.Content.U7a.Presets
         // 为八个延迟点名、两组各四段光波、两只龙头和寂灭留出轮换余量。
         protected override int HelperCount => 19;
 
-        protected override double CombatLeadIn => 3;
         protected override double OpeningLeadIn => FastOpening ? -9 : 0;
 
         private const double DefaultHoldUntil = 120;

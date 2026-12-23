@@ -72,11 +72,7 @@ namespace Simulant.Content.U5a.Presets
             }, "株连分摊读条并锁定面向");
 
             timeline.At(20, Complete, "神圣大审判结束");
-            StartCombat(() =>
-            {
-                boss.SetPartyEnmity(100);
-                Play(timeline, 3);
-            });
+            StartCombat(() => boss.SetPartyEnmity(100), () => Play(timeline));
         }
 
         // 北起五行、西起五列。第 4 行中间三点依次对应左、中、右三组。

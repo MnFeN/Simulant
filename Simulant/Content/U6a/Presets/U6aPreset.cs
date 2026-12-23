@@ -48,7 +48,7 @@ namespace Simulant.Content.U6a.Presets
             PreparePhase(front);
         }
 
-        protected void PreparePhase(double front, double leadIn = 2, Action transition = null)
+        protected void PreparePhase(double front, Action transition = null)
         {
             Scene.ThordanP7.FollowTopEnmity = EnmityFollowMode.FacingOnly;
             var radius = Scene.ThordanP7.Entity.HitboxRadius;
@@ -58,7 +58,7 @@ namespace Simulant.Content.U6a.Presets
             void Begin()
             {
                 Scene.StartThordanCombat(InitialTankEnmity);
-                BeginTimeline(leadIn);
+                BeginTimeline(StartDelay);
                 transition?.Invoke();
                 PlayFromOrigin(BuildExercise());
             }

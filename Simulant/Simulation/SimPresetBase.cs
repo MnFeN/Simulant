@@ -45,6 +45,8 @@ namespace Simulant.Simulation
         public virtual bool IsImplemented => true;
         /// <summary>默认布置好场地后立即开战。设为 true 时，由玩家发起倒计时，归零时开战。</summary>
         public virtual bool ManualStart => false;
+        /// <summary>开战到机制开始的间隔，单位为秒。</summary>
+        protected virtual double StartDelay => 2;
 
         /// <summary> 全部 Option，包括纯 Label 这种仅用于显示 UI 的假 Option。</summary>
         public abstract List<SimOptionBase> Options { get; }
@@ -269,8 +271,8 @@ namespace Simulant.Simulation
             => Scene.Party[Self].ActorControlSelf(ActorControlCategory.DirectorUpdate,
                 Scene.EntityManager.DirectorId, (uint)DirectorCommand.ShowDialogue, textIndex, 2, nameId, speakerId);
 
-        /// <summary>开战时同步游戏和 ACT 的战斗状态，再设置开场仇恨并启动时间轴。</summary>
-        protected void StartCombat(Action start)
+        /// <summary>开战时立即设置仇恨并播放开场演出，经过 StartDelay 秒后开始机制。</summary>
+        protected void StartCombat(Action onCombat, Action startMechanic = null)
         {
             if (ManualStart)
                 Scene.EntityManager.StartAfterCountdown = Begin;
@@ -280,7 +282,9 @@ namespace Simulant.Simulation
             void Begin()
             {
                 Scene.EntityManager.EnterCombat(Scene.Party[Self].Entity);
-                start();
+                onCombat();
+                if (startMechanic != null)
+                    Scheduler.ScheduleAfter(StartDelay, startMechanic, "开始阶段机制");
             }
         }
 

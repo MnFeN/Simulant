@@ -37,11 +37,7 @@ namespace Simulant.Content.U7b.Presets
             PrepareParty();
             Scene.PrepareKefka();
             PositionParty(slot => SimPosition.Ellipse(InitialPartyPosition(slot), 0.22f), Center);
-            StartCombat(() =>
-            {
-                Scene.StartKefkaCombat(InitialMainTank);
-                Scheduler.ScheduleAfter(2, BeginExercise, "凯夫卡开始机制");
-            });
+            StartCombat(() => Scene.StartKefkaCombat(InitialMainTank), BeginExercise);
         }
 
         private void BeginExercise()

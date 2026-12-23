@@ -55,6 +55,7 @@ namespace Simulant.Content.U7b.Presets
                 (true, "近战优化（分摊在前方）")),
         };
 
+        protected override double StartDelay => 3;
         protected override int HelperCount => 10;
         private readonly ForsakenMarker[] _markers = new ForsakenMarker[8];
         private readonly List<int>[] _triggered = new List<int>[8];
@@ -84,11 +85,7 @@ namespace Simulant.Content.U7b.Presets
             PrepareParty();
             Scene.PrepareForsakenCasters();
             PositionParty(slot => InitialPosition(slot, SimJobActions.For(Scene.Party[slot].Job)?.Melee == true), Center);
-            StartCombat(() =>
-            {
-                Scene.StartForsakenCombat();
-                Scheduler.ScheduleAfter(3, StartMechanic, "开始遗弃末世");
-            });
+            StartCombat(Scene.StartForsakenCombat, StartMechanic);
         }
 
         private void ApplyMarker(int slot, ForsakenMarker marker)

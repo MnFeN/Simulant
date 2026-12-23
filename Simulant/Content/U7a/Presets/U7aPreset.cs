@@ -28,7 +28,6 @@ namespace Simulant.Content.U7a.Presets
         protected static readonly IReadOnlyList<int> P2SpreadDir8 = new[] { 0, 6, 2, 4, 3, 5, 1, 7 };
         protected override Scene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
         internal SimActor Boss { get; private set; }
-        protected virtual double CombatLeadIn => 2;
         protected virtual double OpeningLeadIn => 0;
         protected override bool Passed => !WasMarkedWrong(Scene.Party[Self]);
         private readonly HashSet<MarkerType> _partyMarks = new HashSet<MarkerType>();
@@ -44,8 +43,8 @@ namespace Simulant.Content.U7a.Presets
             StartCombat(() =>
             {
                 SetOpeningEnmity();
-                Play(Scene.Opening.At(CombatLeadIn, BeginExercise, "开始阶段机制"));
-            });
+                Play(Scene.Opening);
+            }, BeginExercise);
         }
 
         protected virtual void SetOpeningEnmity()
