@@ -330,7 +330,7 @@ namespace Simulant.Content.U7a.Presets
                 Rule = members => slot != expected ? "该龙头应由 " + Roles[expected] + " 接触。" : null,
                 Failed = ReportExplosion,
                 Succeeded = ResolveContact,
-                Visual = result => result.ApplyUntargeted(Scene.NextDummy(center), Actions.圣龙气息)
+                Visual = result => Scene.NextDummy(center).ExecuteUntargeted(Actions.圣龙气息, result: result)
             };
             Scene.Run(ProtectCrystal(explosion, slot));
 

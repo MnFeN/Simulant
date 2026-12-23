@@ -118,8 +118,8 @@ namespace Simulant.Content.U6b.Presets
                 {
                     RequiredPlayers = tank ? 1 : 6,
                     FailureSeverity = MechanicFailureSeverity.Warning,
-                    Visual = result => result.Apply(Scene.NextDummy(Scene.Omega.Pos, (float)Scene.Omega.Pos.HeadingTo(result.Center)),
-                        action, target),
+                    Visual = result => Scene.NextDummy(Scene.Omega.Pos, (float)Scene.Omega.Pos.HeadingTo(result.Center))
+                        .Execute(action, target, result: result),
                     Failed = result => ReportFailure(result, slot, tank),
                     Rule = members => tank
                         ? (slot < 2 && members.All(member => member.Slot < 2) ? null : "死刑必须由双 T 在近点单独引导。")
@@ -151,7 +151,7 @@ namespace Simulant.Content.U6b.Presets
                     HeadingAtResolve = party => (float)Center.HeadingTo(party.Get(target).Position),
                     RequiredPlayers = 1,
                     FailureSeverity = MechanicFailureSeverity.Warning,
-                    Visual = result => result.ApplyUntargeted(Scene.NextDummy(Center, result.Heading), action),
+                    Visual = result => Scene.NextDummy(Center, result.Heading).ExecuteUntargeted(action, result: result),
                     Failed = result => ReportFailure(result, target)
                 });
             }

@@ -32,7 +32,7 @@ namespace Simulant.Content.U7a.Mechanics
                     void ResolveCone(CheckResult result)
                     {
                         var caster = scene.NextDummy(source, heading);
-                        result.Apply(caster, action, heading: heading);
+                        caster.Execute(action, heading: heading, result: result);
                         onHit?.Invoke(result, caster);
                     }
                 }

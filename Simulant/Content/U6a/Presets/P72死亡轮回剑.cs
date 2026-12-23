@@ -136,7 +136,7 @@ namespace Simulant.Content.U6a.Presets
 
                 void PlayTower(CheckResult result)
                 {
-                    result.Apply(scene.NextDummy(point), actions[index]);
+                    scene.NextDummy(point).Execute(actions[index], result: result);
                     if (result.Participants.Count == 0)
                         preset.Scheduler.ScheduleRelativeToNode(1.1, () => scene.NextDummy(point).Execute(Actions.死亡轮回剑_漏塔),
                             label + "漏塔爆炸", finishOnMechanicFailure: true);

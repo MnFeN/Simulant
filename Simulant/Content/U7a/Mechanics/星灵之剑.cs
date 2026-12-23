@@ -157,7 +157,7 @@ namespace Simulant.Content.U7a.Mechanics
             void HitStack(CheckResult result)
             {
                 var caster = Scene.NextDummy(Center, heading);
-                result.Apply(caster, Beams[side], heading: heading);
+                caster.Execute(Beams[side], heading: heading, result: result);
                 if (target.HasValue && result.Contains(target.Value))
                     Scene.Party[target.Value].SetStatus(ResistanceDown[side], source: caster);
             }

@@ -210,7 +210,7 @@ namespace Simulant.Content.U7a.Mechanics
                     caster.Execute(Actions.大爆炸, heading: heading, snapshot: result.Snapshot);
                     return;
                 }
-                result.Apply(caster, Actions.爆炸_塔, heading: heading);
+                caster.Execute(Actions.爆炸_塔, heading: heading, result: result);
             }
 
             void ReportTower(CheckResult result)

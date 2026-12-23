@@ -334,7 +334,7 @@ namespace Simulant.Simulation.Runtime
                 var player = _limitBreakPlayer;
                 _lastLimitBreakAction = action.RowId;
                 player.ActorControl(ActorControlCategory.LimitBreakStart, action.RowId, source == player ? 0u : 1u);
-                source.BeginCast(new ActionDef(action.RowId).Duration(duration), facing, target,
+                source.BeginCast(new ActionDef(action.RowId).Duration(duration), target, facing,
                     omenPosition: action.TargetArea ? (Vector3?)point : null);
 
                 _scheduler.ScheduleRelativeToNode(duration + 0.3,

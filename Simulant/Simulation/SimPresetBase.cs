@@ -344,7 +344,11 @@ namespace Simulant.Simulation
             var check = AvoidArea(name, action, center, heading, severity);
             if (caster == null)
                 return check.FromDummy(Scene);
-            check.Visual = result => result.ApplyFrom(caster, action, center, heading);
+            check.Visual = result =>
+            {
+                caster.ActorSetPos(new Vector3(center, 0), heading);
+                caster.Execute(action, heading: heading, result: result);
+            };
             return check;
         }
 
@@ -353,7 +357,8 @@ namespace Simulant.Simulation
             SimActor caster = null, MechanicFailureSeverity severity = MechanicFailureSeverity.Fatal)
         {
             var check = AvoidArea(name, action, center, heading, severity);
-            check.Visual = result => result.ApplyAt(caster ?? Scene.NextDummy(center, heading), action, new Vector3(center, 0), heading);
+            check.Visual = result => (caster ?? Scene.NextDummy(center, heading))
+                .ExecuteAt(action, new Vector3(center, 0), heading, result: result);
             return check;
         }
 

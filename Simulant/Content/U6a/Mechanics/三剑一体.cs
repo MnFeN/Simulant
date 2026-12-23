@@ -180,7 +180,7 @@ namespace Simulant.Content.U6a.Mechanics
                     var (point, heading) = index == 2 && centerHeading.HasValue
                         ? (Center, centerHeading.Value) : preset.SwordOrigins[2 - index];
                     var actor = scene.NextDummy(point, heading);
-                    result.Apply(actor, actions[index], scene.Party[target]);
+                    actor.Execute(actions[index], scene.Party[target], result: result);
                     foreach (var hit in result.Participants)
                     {
                         if (addsDark)

@@ -86,7 +86,7 @@ namespace Simulant.Simulation.Checks
         internal AreaCheck From(SimActor caster, SimActor target = null, float? heading = null)
         {
             var action = Action;
-            Visual = result => result.Apply(caster, action, target, heading);
+            Visual = result => caster.Execute(action, target, heading, result: result);
             return this;
         }
 
@@ -97,7 +97,7 @@ namespace Simulant.Simulation.Checks
             Visual = result =>
             {
                 var facing = heading ?? result.Heading;
-                result.Apply(scene.NextDummy(position ?? result.Center, facing), action, target, facing);
+                scene.NextDummy(position ?? result.Center, facing).Execute(action, target, facing, result: result);
             };
             return this;
         }
@@ -106,7 +106,7 @@ namespace Simulant.Simulation.Checks
         internal AreaCheck Untargeted(SimActor caster)
         {
             var action = Action;
-            Visual = result => result.ApplyUntargeted(caster, action);
+            Visual = result => caster.ExecuteUntargeted(action, result: result);
             return this;
         }
 
@@ -114,7 +114,7 @@ namespace Simulant.Simulation.Checks
         internal AreaCheck AtGround(SimActor caster, Vector3 position, float heading = 0)
         {
             var action = Action;
-            Visual = result => result.ApplyAt(caster, action, position, heading);
+            Visual = result => caster.ExecuteAt(action, position, heading, result: result);
             return this;
         }
 

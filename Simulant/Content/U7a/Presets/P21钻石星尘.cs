@@ -281,7 +281,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(12.979, () =>
             {
                 _reflection.ActorMove(_reflection.Pos3D, πf, 90);
-                _reflection.BeginCast(kick, πf);
+                _reflection.BeginCast(kick, heading: πf);
                 _reflection.NpcYell((ushort)(Axe ? 18187 : 18188));
                 _reflection.PlayVoice(Axe ? 8205519u : 8205520u);
             }, "分身斧踢或镰踢读条与喊话");
@@ -377,7 +377,7 @@ namespace Simulant.Content.U7a.Presets
                     Scene.NextDummy(center, (float)(dir8 + 4).Dir8ToRad())
                         .BeginCastUntargeted(Actions.冰柱冲击, new Vector3(center, 0));
                     var hit = AvoidArea("冰柱冲击", Actions.冰柱冲击, center, 0, MechanicFailureSeverity.Warning);
-                    hit.Visual = result => result.ApplyAt(Scene.NextDummy(center), Actions.冰柱冲击, Scene.Ground(center));
+                    hit.Visual = result => Scene.NextDummy(center).ExecuteAt(Actions.冰柱冲击, Scene.Ground(center), result: result);
                     hit.ResolveAfter = hitAt - castAt;
                     Scene.Run(hit);
                 }
@@ -466,7 +466,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(41.020, () => _reflection.SetModelAttributes(Npcs.希瓦双剑部件), "双剑技模型属性");
             timeline.At(41.083, () =>
             {
-                _reflection.BeginCast(firstAction, SwordHeading(front));
+                _reflection.BeginCast(firstAction, heading: SwordHeading(front));
                 _reflection.NpcYell((ushort)(front ? 18189 : 18190));
                 _reflection.PlayVoice(front ? 8205521u : 8205522u);
                 Scene.ShivaP2.PlayTimeline(4581);

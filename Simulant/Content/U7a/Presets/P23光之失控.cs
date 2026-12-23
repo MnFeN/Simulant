@@ -699,7 +699,7 @@ namespace Simulant.Content.U7a.Presets
             void ResolveLight(CheckResult result)
             {
                 var source = Scene.NextDummy(center);
-                result.ApplyAt(source, Actions.侵蚀光, point);
+                source.ExecuteAt(Actions.侵蚀光, point, result: result);
                 GrantStacks(result, source);
                 if (result.Participants.Count < expected.Length)
                     ApplyDamageDown(Scene.NextDummy(center).ExecuteAt(Actions.曝露光, point));
@@ -745,7 +745,7 @@ namespace Simulant.Content.U7a.Presets
                 void ResolveWeight(CheckResult result)
                 {
                     var source = Scene.NextDummy(result.Center);
-                    result.Apply(source, Actions.光爆, Scene.Party[slot], 0);
+                    source.Execute(Actions.光爆, Scene.Party[slot], 0, result: result);
                     死亡刻印.ApplyIfUnderfilled(result, 4, Scene.ShivaP2);
                     ClearStatus(slot, Statuses.强光之兆);
                     GrantStacks(result, source);

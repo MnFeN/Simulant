@@ -226,7 +226,7 @@ namespace Simulant.Content.U7a.Presets
         internal AreaCheck GroundHit(string name, ActionDef action, int centerSlot, params int[] expected)
         {
             var hit = AssignedArea(new AreaCheck(name, action, centerSlot), expected);
-            hit.Visual = result => result.ApplyAt(Scene.NextDummy(result.Center), action, Scene.Ground(result.Center));
+            hit.Visual = result => Scene.NextDummy(result.Center).ExecuteAt(action, Scene.Ground(result.Center), result: result);
             return hit;
         }
 

@@ -268,7 +268,7 @@ namespace Simulant.Content.U7b.Presets
                 if (result.Participants.Count == 0)
                     actor.Execute(element.Miss, snapshot: result.Snapshot);
                 else
-                    result.Apply(actor, element.Hit);
+                    actor.Execute(element.Hit, result: result);
                 // 各施法者的易伤独立计时，踩塔时保留其他来源的同名易伤。
                 foreach (var member in result.Participants)
                     member.Actor.SetStatus(element.Status, source: actor);

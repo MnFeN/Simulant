@@ -199,7 +199,7 @@ namespace Simulant.Content.U7b.Presets
             {
                 var caster = Scene.NextDummy(result.Center);
                 if (result.Success)
-                    result.ApplyUntargeted(caster, Actions.光之波动);
+                    caster.ExecuteUntargeted(Actions.光之波动, result: result);
                 else
                     caster.ExecuteUntargeted(Actions.光之大波动, snapshot: result.Snapshot);
             }
@@ -273,7 +273,7 @@ namespace Simulant.Content.U7b.Presets
             {
                 var center = Scene.Party[source].Pos;
                 var heading = baitSlot.HasValue ? (float)center.HeadingTo(Scene.Party[baitSlot.Value].Pos) : 0;
-                result.ApplyUntargeted(Scene.NextDummy(center, heading), action);
+                Scene.NextDummy(center, heading).ExecuteUntargeted(action, result: result);
 
                 // 人数也失败时，方向说明随 Failed 的中断提示一起发送。
                 if (fan && result.Success)
@@ -334,7 +334,7 @@ namespace Simulant.Content.U7b.Presets
                 actor.StopCasting();
                 actor.Entity.ResetBaseTimeline();
                 actor.FaceNetwork(heading);
-                result.Apply(actor, action, Scene.Party[target]);
+                actor.Execute(action, Scene.Party[target], result: result);
                 Scheduler.ScheduleAfter(0.65, () =>
                 {
                     if (actor.IsActive)

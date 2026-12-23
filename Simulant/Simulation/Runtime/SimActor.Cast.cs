@@ -64,7 +64,7 @@ namespace Simulant.Simulation.Runtime
             => StartCast(action, null, omenPosition, heading, true, omenDelay);
 
         /// <summary>只显示读条。由独立时间轴节点决定结算时刻或结算技能。</summary>
-        public void BeginCast(ActionDef action, float? heading = null, SimActor target = null,
+        public void BeginCast(ActionDef action, SimActor target = null, float? heading = null,
             Vector3? omenPosition = null, float omenDelay = 0)
             => StartCast(action, target ?? this, omenPosition, heading, false, omenDelay);
 

@@ -23,23 +23,6 @@ namespace Simulant.Simulation.Checks
         /// <summary>指定队员是否参与了本次判定。</summary>
         public bool Contains(int slot) => Participants.Any(member => member.Slot == slot);
 
-        /// <summary>使用本次判定的参与者结算技能，演出目标不影响命中名单。</summary>
-        internal ActionResult Apply(SimActor caster, ActionDef action, SimActor target = null, float? heading = null)
-            => new ActionResult(action, caster, target ?? caster, this).Apply(heading: heading ?? caster.Heading);
-
-        /// <summary>在指定落点播放无目标技能，复用本次判定。</summary>
-        internal ActionResult ApplyAt(SimActor caster, ActionDef action, Vector3 position, float heading = 0)
-            => new ActionResult(action, caster, null, this).Apply(position, heading);
-
-        internal ActionResult ApplyUntargeted(SimActor caster, ActionDef action, float? heading = null)
-            => caster.FinishUntargeted(() => ApplyAt(caster, action, caster.Pos3D, heading ?? caster.Heading));
-
-        internal ActionResult ApplyFrom(SimActor caster, ActionDef action, Vector2 position, float heading)
-        {
-            caster.ActorSetPos(new Vector3(position, 0), heading);
-            return Apply(caster, action, heading: heading);
-        }
-
         /// <summary>从本次判定的实际名单生成固定位置或固定点名描述，不重新读取实体，也不改变成功与否。</summary>
         public MechanicError DescribeFailure(string description, IEnumerable<int> expected, int? target = null)
             => target.HasValue
