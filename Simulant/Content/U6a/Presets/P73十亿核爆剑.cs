@@ -2,6 +2,7 @@ using Simulant.Content.U6a.ActionDefs;
 using Simulant.Content.U6a.Mechanics;
 using Simulant.Core.Environment;
 using Simulant.Simulation;
+using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
 using System;
 using System.Collections.Generic;
@@ -54,8 +55,7 @@ namespace Simulant.Content.U6a.Presets
             var actions = new[] { Actions.十亿核爆剑_第一击, Actions.十亿核爆剑_第二击, Actions.十亿核爆剑_第三击 };
             var omenDelays = new[] { 1.8f, 3.6f, 5.4f };
             var prepareTrinity = firstHit - 三剑一体.Lead;
-            timeline.At(0, () => scene.ThordanP7.BeginCast(Actions.十亿核爆剑_读条, heading), name + "本体读条");
-            timeline.At(7.96, () => scene.ThordanP7.Execute(Actions.十亿核爆剑_读条, heading: heading), name + "读条结算");
+            timeline.At(0, () => scene.ThordanP7.Cast(Actions.十亿核爆剑_读条, heading: heading), name + "本体读条");
             timeline.At(0, 阿斯卡隆冰焰.Build(preset, 9.12, ice, heading, name));
             for (var i = 0; i < 3; i++)
             {
@@ -68,21 +68,19 @@ namespace Simulant.Content.U6a.Presets
                 var moveStart = round == 0 ? 0.95 : hit - (round == 1 ? 3.7 : 3.85);
                 var safe = preset.SwordSector(-direction, round == 0 && ice, 20.Deg());
                 var hold = round == 2 ? prepareTrinity : hit + 0.22;
-                timeline.At(0, () => scene.NextDummy(impact).BeginCast(cast, omenDelay: omenDelays[round]),
-                    name + $"第 {round + 1} 颗核爆读条");
+                timeline.At(0, () => scene.NextDummy(impact).Cast(cast, omenDelay: omenDelays[round])
+                    .OnHit(ResolveFlare), name + $"第 {round + 1} 颗核爆读条");
                 timeline.At(moveStart, () => preset.MoveAll(safe, hit - 0.15, hold, urgent: round != 0),
                     name + $"远离第 {round + 1} 颗核爆");
-                timeline.At(hit, ResolveFlare, name + $"第 {round + 1} 颗核爆结算");
-                if (round == 2)
-                    timeline.At(hit, CrossCenter, name + "一仇穿场到对面正点");
 
-                void ResolveFlare()
+                void ResolveFlare(ActionResult result)
                 {
-                    var result = scene.NextDummy(impact).Execute(cast);
                     var distance = Vector2.Distance(result.Snapshot.Get(preset.Self).Position, impact);
                     // 21 米外伤害固定，向内每约 2.37 米增加一份最低伤害（数据源：宝宝椅触发器）。
                     var damage = (int)Math.Round(maxHp * minimumRatio * (1 + Math.Max(0, 21 - distance) / 2.37));
                     preset.ReportFlareDamage(name + $"／第 {round + 1} 颗核爆", damage, maxHp);
+                    if (round == 2)
+                        CrossCenter();
                 }
             }
             return timeline;

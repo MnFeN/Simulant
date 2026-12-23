@@ -104,14 +104,9 @@ namespace Simulant.Content.U6b.Presets
         /// <summary>两次近点死刑和远点分摊共用一次引导名单。</summary>
         private void ResolveDive()
         {
-            var snapshot = Scene.Snapshot();
-            var actualPositions = Positions(snapshot);
-            var targets = DiveTargets(actualPositions);
-            Scene.Run(snapshot, new CheckGroup(targets.Select(CreateDive))
-            {
-                Name = "宇宙龙炎",
-                Failed = ReportFailures
-            });
+            var targets = DiveTargets(Positions(Scene.Snapshot()));
+            for (var index = 0; index < targets.Length; index++)
+                Scene.Run(CreateDive(targets[index], index));
 
             AreaCheck CreateDive(int slot, int index)
             {
@@ -123,32 +118,25 @@ namespace Simulant.Content.U6b.Presets
                 {
                     RequiredPlayers = tank ? 1 : 6,
                     FailureSeverity = MechanicFailureSeverity.Warning,
-                    Visual = result => result.Apply(Scene.NextDummy(Scene.Omega.Pos, (float)Scene.Omega.Pos.HeadingTo(target.Pos)),
+                    Visual = result => result.Apply(Scene.NextDummy(Scene.Omega.Pos, (float)Scene.Omega.Pos.HeadingTo(result.Center)),
                         action, target),
+                    Failed = result => ReportFailure(result, slot, tank),
                     Rule = members => tank
                         ? (slot < 2 && members.All(member => member.Slot < 2) ? null : "死刑必须由双 T 在近点单独引导。")
                         : (slot >= 2 && members.All(member => member.Slot >= 2) ? null : "分摊必须由非坦克在远点引导，由六名非坦克共同承担。")
                 };
             }
 
-            void ReportFailures(CheckResult result)
+            void ReportFailure(CheckResult result, int target, bool tank)
             {
-                var offenders = FindOffenders(actualPositions, FollowupHit(Occurrence),
+                var offenders = FindOffenders(Positions(result.Snapshot), FollowupHit(Occurrence),
                     positions => ValidDive(positions, Actions.宇宙龙炎_死刑.Area, Actions.宇宙龙炎_分摊.Area));
-                for (var index = 0; index < result.Children.Count; index++)
-                {
-                    var child = result.Children[index];
-                    if (child.Success)
-                        continue;
-
-                    var target = targets[index];
-                    var error = index == 2
-                        ? child.DescribeFailure($"{Roles[target]} 引导的宇宙龙炎分摊", Enumerable.Range(2, 6), target)
-                        : target < 2
-                            ? child.DescribeFailure($"{Roles[target]} 引导的宇宙龙炎死刑", new[] { target }, target)
-                            : MechanicError.Rule($"{Roles[target]} 误引导宇宙龙炎死刑", child.Participants.Select(member => member.Slot), child.Reason);
-                    Report(error.WithAttribution(offenders, Self < 2 ? "自身未正确引导近点死刑，或与队友距离不足" : "自身未正确参与远点分摊，或误入近点死刑范围"));
-                }
+                var error = !tank
+                    ? result.DescribeFailure($"{Roles[target]} 引导的宇宙龙炎分摊", Enumerable.Range(2, 6), target)
+                    : target < 2
+                        ? result.DescribeFailure($"{Roles[target]} 引导的宇宙龙炎死刑", new[] { target }, target)
+                        : MechanicError.Rule($"{Roles[target]} 误引导宇宙龙炎死刑", result.Participants.Select(member => member.Slot), result.Reason);
+                Report(error.WithAttribution(offenders, Self < 2 ? "自身未正确引导近点死刑，或与队友距离不足" : "自身未正确参与远点分摊，或误入近点死刑范围"));
             }
         }
 
@@ -156,38 +144,23 @@ namespace Simulant.Content.U6b.Presets
         {
             var targets = _beamOrder.Skip(wave * 4).Take(4).ToArray();
             var action = Actions.波动炮_分散;
-            var snapshot = Scene.Snapshot();
-            var actualPositions = Positions(snapshot);
-            Scene.Run(snapshot, new CheckGroup(targets.Select(CreateBeam))
+            foreach (var target in targets)
             {
-                Name = $"第 {wave + 1} 组波动炮",
-                Failed = ReportFailures
-            });
-
-            AreaCheck CreateBeam(int target)
-            {
-                return new AreaCheck($"第 {wave + 1} 组 {Roles[target]} 的波动炮", action, Center)
+                Scene.Run(new AreaCheck($"第 {wave + 1} 组 {Roles[target]} 的波动炮", action, Center)
                 {
-                    Heading = TargetHeading(actualPositions, target),
+                    HeadingAtResolve = party => (float)Center.HeadingTo(party.Get(target).Position),
                     RequiredPlayers = 1,
                     FailureSeverity = MechanicFailureSeverity.Warning,
-                    Visual = result => result.ApplyUntargeted(Scene.NextDummy(Center, (float)Center.HeadingTo(Scene.Party[target].Pos)), action)
-                };
+                    Visual = result => result.ApplyUntargeted(Scene.NextDummy(Center, result.Heading), action),
+                    Failed = result => ReportFailure(result, target)
+                });
             }
 
-            void ReportFailures(CheckResult result)
+            void ReportFailure(CheckResult result, int target)
             {
-                var offenders = FindOffenders(actualPositions, BeamHit(wave), positions => ValidBeams(positions, targets, action.Area));
-                for (var index = 0; index < targets.Length; index++)
-                {
-                    var child = result.Children[index];
-                    if (child.Success)
-                        continue;
-
-                    var target = targets[index];
-                    Report(child.DescribeFailure($"第 {wave + 1} 组 {Roles[target]} 的波动炮分散", new[] { target }, target)
-                        .WithAttribution(offenders, "自身引导的直线波及队友，或自身进入队友的直线范围"));
-                }
+                var offenders = FindOffenders(Positions(result.Snapshot), BeamHit(wave), positions => ValidBeams(positions, targets, action.Area));
+                Report(result.DescribeFailure($"第 {wave + 1} 组 {Roles[target]} 的波动炮分散", new[] { target }, target)
+                    .WithAttribution(offenders, "自身引导的直线波及队友，或自身进入队友的直线范围"));
             }
         }
 

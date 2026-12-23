@@ -247,32 +247,27 @@ namespace Simulant.Content.U7a.Presets
 
         private void ResolveTowers()
         {
-            var towers = new List<SimCheck>();
             for (var half = 0; half < 2; half++)
             {
                 var expected = Soakers.Skip(half * TowerPlayers).Take(TowerPlayers).ToArray();
                 var point = Tower(half);
-                towers.Add(new AreaCheck(half == 0 ? "北侧双人塔" : "南侧双人塔", Actions.侵蚀光, point)
+                Scene.Run(new AreaCheck(half == 0 ? "北侧双人塔" : "南侧双人塔", Actions.侵蚀光, point)
                 {
                     RequiredPlayers = TowerPlayers,
                     Rule = members => members.Any(p => !Cycle.Contains(p.Slot)) ? "无连线玩家不应踩塔。" : null,
                     Failed = result => ReportSelfMismatch(result, "双人塔", expected)
                 }.FromDummy(Scene));
             }
-            Scene.Run(towers);
         }
 
         private void ResolveProteans()
         {
-            var snapshot = Scene.Snapshot();
-            var checks = new List<SimCheck>();
-            foreach (var target in snapshot.Nearest(Center, 4))
+            foreach (var target in Scene.Snapshot().Nearest(Center, 4))
             {
                 var bait = Bait(Roles[target.Slot] + "引导的光之波动", Actions.光之波动_引导, Center, target);
                 bait.Rule = _ => Cycle.Contains(target.Slot) ? "连线玩家不应引导光之波动。" : null;
-                checks.Add(bait);
+                Scene.Run(bait);
             }
-            Scene.Run(snapshot, checks);
         }
 
         private void ResolveDance(bool second)

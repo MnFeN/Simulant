@@ -18,7 +18,6 @@ namespace Simulant.Simulation.Checks
         public bool FailureReported { get; set; }
         public Vector2 Center { get; }
         public float Heading { get; }
-        public IReadOnlyList<CheckResult> Children { get; }
         internal IEnumerable<SimActor> HitActors => Participants.Select(member => member.Actor);
 
         /// <summary>指定队员是否参与了本次判定。</summary>
@@ -59,7 +58,7 @@ namespace Simulant.Simulation.Checks
 
         public CheckResult(PartySnapshot snapshot, IEnumerable<PartyMemberSnapshot> participants, bool success,
             string reason = null, Vector2 center = default(Vector2), float heading = 0,
-            IEnumerable<CheckResult> children = null, MechanicFailureSeverity failureSeverity = MechanicFailureSeverity.Fatal)
+            MechanicFailureSeverity failureSeverity = MechanicFailureSeverity.Fatal)
         {
             if (failureSeverity != MechanicFailureSeverity.Warning && failureSeverity != MechanicFailureSeverity.Fatal)
                 throw new ArgumentOutOfRangeException(nameof(failureSeverity), "机制失败级别无效。");
@@ -76,7 +75,6 @@ namespace Simulant.Simulation.Checks
             Reason = reason;
             Center = center;
             Heading = heading;
-            Children = Array.AsReadOnly((children ?? Enumerable.Empty<CheckResult>()).ToArray());
         }
     }
 }

@@ -64,7 +64,7 @@ namespace Simulant.Content.U7b.Presets
             var flare = 1 - holy;
             timeline.At(0, () =>
             {
-                scene.Kefka.BeginCast(Actions.癫狂交响曲_读条);
+                scene.Kefka.Cast(Actions.癫狂交响曲_读条);
                 if (!secondOrchestra)
                 {
                     scene.Kefka.NpcYell(19496);
@@ -74,7 +74,6 @@ namespace Simulant.Content.U7b.Presets
                 preset.MoveAll(slot => SpreadArea(spread, slot, slot < 2 ? 9 : 8.5),
                     Actions.癫狂交响曲_读条.CastTime - 2, 5.95, urgent: true);
             }, "癫狂交响曲读条与八方分散");
-            timeline.At(4.99, () => scene.Kefka.Execute(Actions.癫狂交响曲_读条), "癫狂交响曲起手");
             timeline.At(5.89, ResolveFirstHoly, "核爆与三人神圣分散结算");
             timeline.At(6.04, MoveForSecondHoly, "双坦集合，首轮神圣后退，另一组三人引导");
             timeline.At(6.49, () =>
@@ -105,14 +104,12 @@ namespace Simulant.Content.U7b.Presets
                     flare = scene.Party.IndexOf(enmity[0]);
                     holy = scene.Party.IndexOf(enmity[1]);
                 }
-                var checks = new List<SimCheck>();
                 foreach (var slot in new[] { flare, holy }.Concat(firstHoly))
                 {
                     var name = slot < 2 ? "癫狂交响曲／核爆点名" : "癫狂交响曲／第一轮神圣";
                     var action = slot == flare || slot == holy ? Actions.核爆 : Actions.神圣;
-                    checks.Add(preset.Targeted(name, action, slot));
+                    scene.Run(preset.Targeted(name, action, slot));
                 }
-                scene.Run(checks);
             }
 
             void MoveForSecondHoly()
@@ -133,15 +130,11 @@ namespace Simulant.Content.U7b.Presets
 
             void ResolveSecondHoly()
             {
-                var snapshot = scene.Snapshot();
-                var closest = snapshot.Nearest(scene.Kefka.Pos, 3).Select(member => member.Slot).ToArray();
-                var checks = new List<AreaCheck>
-                {
-                    preset.Targeted("癫狂交响曲／混沌核爆", Actions.混沌核爆_分摊, flare, 魔击.Tanks)
-                };
+                var closest = scene.Snapshot().Nearest(scene.Kefka.Pos, 3).Select(member => member.Slot).ToArray();
+                scene.Run(preset.Targeted("癫狂交响曲／混沌核爆", Actions.混沌核爆_分摊, flare, 魔击.Tanks));
                 foreach (var slot in closest)
-                    checks.Add(preset.Targeted("癫狂交响曲／第二轮神圣", Actions.神圣, slot));
-                scene.Run(snapshot, checks);
+                    scene.Run(preset.Targeted("癫狂交响曲／第二轮神圣", Actions.神圣, slot));
+
                 if (!closest.OrderBy(slot => slot).SequenceEqual(secondHoly.OrderBy(slot => slot)))
                 {
                     preset.Fail(MechanicError.Fixed("癫狂交响曲／第二轮神圣引导", secondHoly, closest,
@@ -165,18 +158,29 @@ namespace Simulant.Content.U7b.Presets
             {
                 // 神圣坦可以被核爆扩散波及，单吃混沌神圣时必须有无敌覆盖这次结算。
                 var solo = new[] { holy };
-                var flareCheck = preset.Targeted("癫狂交响曲／核爆扩散", Actions.核爆扩散, flare, optional: solo);
+                scene.Run(preset.Targeted("癫狂交响曲／核爆扩散", Actions.核爆扩散, flare, optional: solo));
                 var holyCheck = preset.Targeted("癫狂交响曲／混沌神圣", Actions.混沌神圣_分摊, holy, solo);
-                if (!scene.Party[holy].JudgementInvulnerable)
-                {
-                    holyCheck.Rule = _ => $"{Roles[holy]} 的无敌未覆盖混沌神圣，神圣坦应开无敌单吃。";
-                    holyCheck.Failed = result => preset.Report(result.DescribeFailure(holyCheck.Name, solo, holy)
-                        .WithAttribution(solo, "自身无敌未覆盖混沌神圣"), result);
-                }
-
-                scene.Run(new[] { flareCheck, holyCheck });
+                var invulnerable = false;
+                holyCheck.Rule = CheckHoly;
+                holyCheck.Failed = ReportHoly;
+                scene.Run(holyCheck);
                 scene.Party[flare].RemoveStatus(Statuses.顺手加个核爆);
                 scene.Party[holy].RemoveStatus(Statuses.顺手加个神圣);
+
+                string CheckHoly(IReadOnlyList<PartyMemberSnapshot> players)
+                {
+                    invulnerable = scene.Party[holy].JudgementInvulnerable;
+                    return invulnerable ? AreaCheck.CheckPartyAssignment(players, solo)
+                        : $"{Roles[holy]} 的无敌未覆盖混沌神圣，神圣坦应开无敌单吃。";
+                }
+
+                void ReportHoly(CheckResult result)
+                {
+                    var error = result.DescribeFailure(holyCheck.Name, solo, holy);
+                    if (!invulnerable)
+                        error.WithAttribution(solo, "自身无敌未覆盖混沌神圣");
+                    preset.Report(error, result);
+                }
             }
         }
 

@@ -21,14 +21,13 @@ namespace Simulant.Simulation.Checks
         public double ResolveAfter { get; set; }
         public Action<CheckContext> Started { get; set; }
         public Action<CheckContext> Cleanup { get; set; }
-        /// <summary>判定后先播放演出，无论成功失败；判定组会先播放全部子判定演出，再处理结果。</summary>
+        /// <summary>无论成功失败，先播放本次演出并施加命中效果，再处理结果。</summary>
         public Action<CheckResult> Visual { get; set; }
         public Action<CheckResult> Succeeded { get; set; }
         public Action<CheckResult> Failed { get; set; }
         public Action<CheckResult> Resolved { get; set; }
         public CheckResult Result { get; private set; }
         protected CheckContext Context { get; private set; }
-        protected virtual IReadOnlyList<SimCheck> Children => Array.Empty<SimCheck>();
         internal bool IsCleaning => _cleaning;
         internal bool HasFailedCleanup => _stopping && !_cleaning && !_completed;
 
@@ -47,7 +46,7 @@ namespace Simulant.Simulation.Checks
             }
         }
 
-        internal void Begin(bool scheduleResolution = true)
+        internal void Begin()
         {
             lock (_gate)
             {
@@ -64,20 +63,9 @@ namespace Simulant.Simulation.Checks
                         return;
                     }
 
-                    OnStart();
-
-                    if (_stopping)
-                        return;
-
-                    if (!Context.IsWorldValid)
-                    {
-                        Stop();
-                        return;
-                    }
-
                     Started?.Invoke(Context);
 
-                    if (!_stopping && scheduleResolution)
+                    if (!_stopping)
                         ScheduleAfter(ResolveAfter, Resolve, Name + "判定");
                 }
                 catch
@@ -92,13 +80,8 @@ namespace Simulant.Simulation.Checks
         {
         }
 
-        protected virtual void OnStart()
-        {
-        }
-
-        /// <summary>整组或单项判定使用的锁定站位。省略时在结算节点采集。</summary>
+        /// <summary>本次判定已锁定的站位。省略时在结算节点采集。</summary>
         public PartySnapshot LockedSnapshot { get; set; }
-        internal virtual PartySnapshot SharedSnapshot => LockedSnapshot;
 
         protected abstract CheckResult Evaluate(PartySnapshot snapshot);
 
@@ -143,25 +126,25 @@ namespace Simulant.Simulation.Checks
 
         private void Resolve()
         {
-            var snapshot = SharedSnapshot ?? PartySnapshot.Capture(Context.Candidates);
-            var result = EvaluateForGroup(snapshot);
-            PresentForGroup(result);
-            PublishForGroup(result);
+            var result = EvaluateAt();
+            Present(result);
+            Publish(result);
             Stop();
         }
 
-        internal CheckResult EvaluateForGroup(PartySnapshot snapshot)
+        internal CheckResult EvaluateAt(PartySnapshot snapshot = null)
         {
             lock (_gate)
             {
                 if (Context == null || _stopping)
                     throw new InvalidOperationException("已停止的判定不能继续执行。");
 
-                return Evaluate(LockedSnapshot ?? snapshot) ?? throw new InvalidOperationException("判定没有返回结果。");
+                var party = LockedSnapshot ?? snapshot ?? PartySnapshot.Capture(Context.Candidates);
+                return Evaluate(party) ?? throw new InvalidOperationException("判定没有返回结果。");
             }
         }
 
-        internal virtual void PresentForGroup(CheckResult result)
+        internal void Present(CheckResult result)
         {
             lock (_gate)
             {
@@ -178,7 +161,7 @@ namespace Simulant.Simulation.Checks
             }
         }
 
-        internal virtual void PublishForGroup(CheckResult result)
+        internal void Publish(CheckResult result)
         {
             lock (_gate)
             {
@@ -221,23 +204,6 @@ namespace Simulant.Simulation.Checks
                 try
                 {
                     CancelNodes();
-                    List<Exception> errors = null;
-
-                    foreach (var child in Children)
-                    {
-                        try
-                        {
-                            child.Stop();
-                        }
-                        catch (Exception error)
-                        {
-                            (errors ?? (errors = new List<Exception>())).Add(error);
-                        }
-                    }
-
-                    if (errors != null)
-                        throw new AggregateException("部分子判定清理失败，请重试停止。", errors);
-
                     if (_begun && Context.IsWorldValid)
                         Cleanup?.Invoke(Context);
 
@@ -261,9 +227,6 @@ namespace Simulant.Simulation.Checks
 
                 _stopping = true;
                 CancelNodes();
-
-                foreach (var child in Children)
-                    child.Interrupt();
             }
         }
 

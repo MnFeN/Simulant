@@ -138,8 +138,11 @@ namespace Simulant.Content.U7a.Presets
             }, "白镜退场");
             timeline.At(19.21, MoveToRedMirrors, "远程转镜，MT 第二次拉怪");
             timeline.At(RedBaitMoveBy, MoveOtherMeleeToRedBaits, "近战组最迟开始红镜分散");
-            timeline.At(27.148, () => Scene.Run(_mirrors.Skip(1).Select(actor =>
-                AvoidFrom("红镜月环", Actions.连锁反射镰形回旋踢_红镜, actor))), "两面红镜月环同时结算");
+            timeline.At(27.148, () =>
+            {
+                foreach (var mirror in _mirrors.Skip(1))
+                    Scene.Run(AvoidFrom("红镜月环", Actions.连锁反射镰形回旋踢_红镜, mirror));
+            }, "两面红镜月环结算");
             timeline.At(27.825, () => 光之海啸.Resolve(this,
                 (_mirrors[1].Pos, NearGroup), (_mirrors[2].Pos, FarGroup)), "两面红镜的八道扇形");
             timeline.At(RedHold, () => Scene.ShivaP2.FollowTopEnmity = EnmityFollowMode.Disabled, "红镜站位结束，首领停止追仇");

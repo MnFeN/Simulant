@@ -47,14 +47,10 @@ namespace Simulant.Content.U7b.Mechanics
                 void Resolve()
                 {
                     var first = scene.Party.IndexOf(scene.Kefka.GetPartyEnmityOrder()[0]);
-                    var canSolo = Tanks.Contains(first) && scene.Party[first].JudgementInvulnerable;
-
-                    // 三圈锁定同一份站位，逐个结算，让后面的圈能读到前一击的易伤。
-                    var snapshot = scene.Snapshot();
-                    scene.Run(snapshot, preset.Targeted($"第 {number} 次魔击（坦克）", Actions.魔击_T, first,
-                        expected: canSolo ? null : Tanks, optional: canSolo ? Tanks : null));
-                    scene.Run(snapshot, CheckOverlap(preset, $"第 {number} 次魔击（治疗）", Actions.魔击_H, healer));
-                    scene.Run(snapshot, CheckOverlap(preset, $"第 {number} 次魔击（输出）", Actions.魔击_D, damage));
+                    // 治疗和输出分摊检查此前各圈已经施加的易伤。
+                    scene.Run(CheckTanks(preset, $"第 {number} 次魔击（坦克）", first));
+                    scene.Run(CheckOverlap(preset, $"第 {number} 次魔击（治疗）", Actions.魔击_H, healer));
+                    scene.Run(CheckOverlap(preset, $"第 {number} 次魔击（输出）", Actions.魔击_D, damage));
                 }
             }
             return timeline;
@@ -68,6 +64,24 @@ namespace Simulant.Content.U7b.Mechanics
             }
 
             int Target(int[] group) => group.Contains(preset.Self) ? preset.Self : group[preset.Random.Next(group.Length)];
+        }
+
+        private static AreaCheck CheckTanks(U7bPreset preset, string name, int first)
+        {
+            var scene = preset.Scene;
+            var expected = Tanks;
+            return new AreaCheck(name, Actions.魔击_T, centerSlot: first)
+            {
+                Rule = Check,
+                Failed = result => preset.Report(result.DescribeFailure(name, expected, first), result)
+            }.FromDummy(scene, scene.Party[first], U7bPreset.Center, scene.Kefka.Heading);
+
+            string Check(IReadOnlyList<PartyMemberSnapshot> players)
+            {
+                if (Tanks.Contains(first) && scene.Party[first].JudgementInvulnerable && !players.Any(player => player.Slot == 1 - first))
+                    expected = new[] { first };
+                return AreaCheck.CheckPartyAssignment(players, expected);
+            }
         }
 
         private static AreaCheck CheckOverlap(U7bPreset preset, string name, ActionDef action, int target)

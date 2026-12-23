@@ -67,7 +67,6 @@ namespace Simulant.Content.U7a.Mechanics
                 timeline.At(0, () => preset.ShowDialogue(35, scene.Pandora), "ShowDialogue 潘多拉·米特隆：完美的理想乡……明明只差一步了！");
 
             timeline.At(0, paradise.StartParadise, "复乐园读条");
-            timeline.At(4.008, () => scene.Pandora.Execute(Actions.复乐园, heading: scene.PandoraHeading), "复乐园结算");
             timeline.At(4.803, () => paradise.ShowFirstTower(firstTowerHit), "第一塔出现");
             if (occurrence == 1)
             {
@@ -75,12 +74,11 @@ namespace Simulant.Content.U7a.Mechanics
                 timeline.At(11.015, () => preset.ShowDialogue(40, Npcs.盖娅), "ShowDialogue 盖娅：不好意思，我们的存在感可没那么低！");
             }
             timeline.At(7.014, () => paradise.StartFirstWing(firstMoveAt), "首翼亮起与连线");
-            timeline.At(7.117, () => scene.Pandora.BeginCast(opening, scene.PandoraHeading), "光与暗的孤翼读条");
+            timeline.At(7.117, () => scene.Pandora.Cast(opening, heading: scene.PandoraHeading), "光与暗的孤翼读条");
             timeline.At(8.300, () => paradise.ShowTower(1), "第二塔出现");
             timeline.At(11.4, paradise.Provoke, "另一名坦克挑衅");
             timeline.At(11.751, () => paradise.ShowTower(2), "第三塔出现");
             timeline.At(12.5, paradise.Shirk, "原一仇退避");
-            timeline.At(14.001, () => scene.Pandora.Execute(opening, heading: scene.PandoraHeading), "光与暗的孤翼读条结算");
             paradise.AddTowerResolution(timeline, 0, 14.249, firstTowerHit);
             timeline.At(firstCleave, () => paradise.ResolveCleave(0), "第一翼扇形");
             timeline.At(firstMoveAt, () => preset.MoveAll(paradise.SecondPosition, 17.62, thirdTowerHit, true),
@@ -109,7 +107,7 @@ namespace Simulant.Content.U7a.Mechanics
                 .FirstOrDefault(actor => actor == Scene.Party[0] || actor == Scene.Party[1]) ?? Scene.Party[0]);
             _openingHeading = Scene.PandoraHeading;
             Scene.LockPandoraFacing();
-            Scene.Pandora.BeginCast(Actions.复乐园, Scene.PandoraHeading);
+            Scene.Pandora.Cast(Actions.复乐园, heading: Scene.PandoraHeading);
         }
 
         private void ShowFirstTower(double hit)
@@ -259,10 +257,6 @@ namespace Simulant.Content.U7a.Mechanics
         {
             var snapshot = Scene.Snapshot();
             var target = wave == 0 ? _firstCleaveTarget : Scene.PandoraMainTank;
-            // 每翼先锁定扇形与连线的共同快照，连线死刑结算后才进入下一翼。
-            _lockedTether = (snapshot, FindTetherTarget(snapshot, wave, target));
-            ShowTether(wave, _lockedTether.Target);
-            _trackingWing = -1;
             var expected = TankForWing(wave);
             var dark = Dark(wave);
             var action = dark ? Actions.光与暗的孤翼_暗扇形 : Actions.光与暗的孤翼_光扇形;
@@ -275,9 +269,19 @@ namespace Simulant.Content.U7a.Mechanics
                 FailureSeverity = MechanicFailureSeverity.Warning,
                 MaxPlayers = 1,
                 Rule = _ => target == expected ? null : "本次扇形没有由应有的坦克承伤，请检查换仇时机。",
-                Failed = ReportCleave
+                Failed = ReportCleave,
+                Resolved = _ => LockTether()
             }.From(Scene.Pandora, heading: facing);
             Scene.Run(snapshot, check);
+
+            // 扇形结算后、穿场前锁定连线站位，稍后按该落点结算死刑。
+            void LockTether()
+            {
+                var party = Scene.Snapshot();
+                _lockedTether = (party, FindTetherTarget(party, wave, target));
+                ShowTether(wave, _lockedTether.Target);
+                _trackingWing = -1;
+            }
 
             void ReportCleave(CheckResult result)
             {

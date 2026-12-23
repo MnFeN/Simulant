@@ -5,6 +5,7 @@ using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using static Simulant.Utils.Maths;
 
@@ -31,7 +32,7 @@ namespace Simulant.Content.U6b.Mechanics
             }
         }
 
-        /// <summary>宽直线各自读条，每轮统一判定仍在推进的两组天箭。</summary>
+        /// <summary>宽直线各自读条，伤害按每轮的直线顺序结算。</summary>
         internal static SimTimeline Build(宇宙天箭 preset)
         {
             var scene = preset.Scene;
@@ -41,19 +42,15 @@ namespace Simulant.Content.U6b.Mechanics
             for (var wave = 0; wave < 8; wave++)
             {
                 var name = $"第 {wave + 1} 次天箭";
-                var lines = new List<AreaCheck>();
-                foreach (var shot in Wave(mode, wave))
+                var lines = Wave(mode, wave);
+                if (lines.Length == 0)
+                    continue;
+
+                foreach (var shot in lines)
                 {
-                    lines.Add(new AreaCheck(name, shot.Action, shot.Position)
-                    {
-                        Heading = shot.Heading,
-                        MaxPlayers = 0,
-                        FailureSeverity = MechanicFailureSeverity.Warning,
-                        Visual = result => result.ApplyUntargeted(scene.NextDummy(result.Center, result.Heading), shot.Action)
-                    });
                     if (shot.Action.Id == Actions.宇宙天箭_首段.Id)
                     {
-                        // 宽直线与预兆分别读条，伤害在本轮统一判定。
+                        // 宽直线与预兆分别读条。
                         timeline.At(wave * Interval, () =>
                         {
                             scene.NextDummy(shot.Position, shot.Heading)
@@ -63,20 +60,19 @@ namespace Simulant.Content.U6b.Mechanics
                         }, "天箭宽直条预兆");
                     }
                 }
-                if (lines.Count == 0)
-                    continue;
+                timeline.At(Hit(wave), ResolveLines, name + "判定");
 
-                var group = new CheckGroup(lines)
+                void ResolveLines()
                 {
-                    Name = name,
-                    Failed = ReportHit
-                };
-                timeline.At(Hit(wave), () => scene.Run(group), name + "判定");
+                    var hits = new List<int>();
+                    foreach (var shot in lines)
+                    {
+                        var line = scene.NextDummy(shot.Position, shot.Heading).ExecuteUntargeted(shot.Action, shot.Heading);
+                        hits.AddRange(line.Hits.Select(member => member.Slot));
+                    }
 
-                void ReportHit(CheckResult result)
-                {
-                    var error = result.DescribeFailure(name, Array.Empty<int>());
-                    preset.Report(error.WithAttribution(error.Actual, "自身进入天箭伤害范围"));
+                    if (hits.Count > 0)
+                        preset.Report(MechanicError.Fixed(name, Array.Empty<int>(), hits).WithAttribution(hits, "自身进入天箭伤害范围"));
                 }
             }
             return timeline;

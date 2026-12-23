@@ -64,11 +64,10 @@ namespace Simulant.Content.U7b.Presets
 
             timeline.At(0, () =>
             {
-                scene.Kefka.BeginCast(Actions.遗弃末世_读条);
+                scene.Kefka.Cast(Actions.遗弃末世_读条);
                 stackHeading = scene.Kefka.Heading;
                 preset.MoveAll(StackArea(StartDir8), 4.5, 10.05);
             }, "遗弃末世读条与集合");
-            timeline.At(9.99, () => scene.Kefka.Execute(Actions.遗弃末世_读条), "遗弃末世首次全屏");
             for (var i = 0; i < roundCount; i++)
             {
                 var round = i;
@@ -157,13 +156,10 @@ namespace Simulant.Content.U7b.Presets
 
                 void ResolveGround()
                 {
-                    scene.Run(new[]
-                    {
-                        preset.Avoid(name + "／遗弃末地（紫圈）", Actions.遗弃末地, first.Pos),
-                        preset.Avoid(name + "／遗弃末地（紫圈）", Actions.遗弃末地, second.Pos),
-                        preset.Avoid(name + "／遗弃末世（黄圈）", Actions.遗弃末世_橙圈, baitPosition),
-                        preset.Targeted(name + "／遗弃末狱（分摊）", Actions.遗弃末狱, target, AllSlots, heading: stackHeading)
-                    });
+                    scene.Run(preset.Avoid(name + "／遗弃末地（紫圈）", Actions.遗弃末地, first.Pos));
+                    scene.Run(preset.Avoid(name + "／遗弃末地（紫圈）", Actions.遗弃末地, second.Pos));
+                    scene.Run(preset.Avoid(name + "／遗弃末世（黄圈）", Actions.遗弃末世_橙圈, baitPosition));
+                    scene.Run(preset.Targeted(name + "／遗弃末狱（分摊）", Actions.遗弃末狱, target, AllSlots, heading: stackHeading));
                 }
             }
             timeline.At(15.75, () => preset.Poll(0.15, CheckHoles, "检查持续黑洞"), "开始检查持续黑洞");

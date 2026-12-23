@@ -1,9 +1,7 @@
 using Simulant.Content.U7a.ActionDefs;
 using Simulant.Content.U7a.Presets;
 using Simulant.Game;
-using Simulant.Simulation.Checks;
 using Simulant.Simulation.Timeline;
-using System.Collections.Generic;
 using System.Linq;
 
 namespace Simulant.Content.U7a.Mechanics
@@ -36,16 +34,13 @@ namespace Simulant.Content.U7a.Mechanics
 
             void ResolveCircles()
             {
-                var snapshot = scene.Snapshot();
                 var targets = spread ? Enumerable.Range(0, 8) : Enumerable.Range(4, 4);
                 var name = spread ? "放逐分散" : "放逐双人分摊";
-                var hits = new List<AreaCheck>();
                 foreach (var target in targets)
                 {
                     var assignment = spread ? new[] { target } : new[] { target, partners[target] };
-                    hits.Add(preset.GroundHit(name, circles, snapshot.Get(target).Position, assignment));
+                    scene.Run(preset.GroundHit(name, circles, target, assignment));
                 }
-                scene.Run(snapshot, hits);
             }
         }
     }

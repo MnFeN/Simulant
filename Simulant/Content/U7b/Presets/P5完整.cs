@@ -79,14 +79,13 @@ namespace Simulant.Content.U7b.Presets
             var timeline = new SimTimeline();
             timeline.At(0, () =>
             {
-                Scene.Kefka.BeginCast(Actions.连续究极_读条);
+                Scene.Kefka.Cast(Actions.连续究极_读条);
                 if (second)
                 {
                     Scene.Kefka.NpcYell(19497);
                     Scene.Kefka.PlayVoice(8206502);
                 }
             }, "连续究极读条");
-            timeline.At(3.98, () => Scene.Kefka.Execute(Actions.连续究极_读条), "连续究极起手");
             timeline.Repeat(5.1, 0.7, 4, _ => Scene.NextDummy(Center, Scene.Kefka.Heading)
                 .Execute(Actions.连续究极_结算), "连续究极结算");
             return timeline;

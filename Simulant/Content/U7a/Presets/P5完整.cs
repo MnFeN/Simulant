@@ -110,21 +110,19 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(0, () =>
             {
                 Scene.LockPandoraFacing();
-                Scene.Pandora.BeginCast(Actions.潘多拉魔盒, Scene.PandoraHeading);
+                Scene.Pandora.Cast(Actions.潘多拉魔盒, heading: Scene.PandoraHeading).OnHit(ResolveBox);
             }, "潘多拉魔盒读条");
             timeline.At(0.889, () => ShowDialogue(34, Scene.Pandora), "ShowDialogue 潘多拉·米特隆：吵死了……我的头都要裂开了！");
             timeline.At(4.446, () => Scene.SystemLogMessage(0x2975), "SystemLogMessage 系统：超越极限，跨越危机吧！");
             timeline.At(7.930, () => ShowDialogue(38, Scene.Pandora), "ShowDialogue 潘多拉·米特隆：你们两个，滚出我的记忆！");
             timeline.At(8.222, UseTankLimitBreakIfNeeded, "非坦克玩家由假坦克开启三级极限技");
-            timeline.At(12.017, ResolveBox, "潘多拉魔盒全屏结算");
             timeline.At(13.960, () => Scene.PlayMapEffect(Memories, 0x10, 8), "场外回忆画面暗下");
             timeline.At(18.12, () => Scene.Pandora.FollowTopEnmity = EnmityFollowMode.FacingOnly, "魔盒演出后恢复一仇转向");
             timeline.At(19.072, () => Scene.PlayMapEffect(Memories, 0x20, 1), "场外回忆画面恢复");
             return timeline;
 
-            void ResolveBox()
+            void ResolveBox(ActionResult _)
             {
-                Scene.Pandora.Execute(Actions.潘多拉魔盒, heading: Scene.PandoraHeading);
                 if (!Scene.EntityManager.TankLimitBreakActive)
                     throw new SimMechanicFailedException("潘多拉魔盒", "结算时需要坦克三级极限技减伤。");
             }
@@ -148,7 +146,6 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(0, StartEnrage, "失乐园本体与辅助施法者读条");
             timeline.At(5.429, () => ShowDialogue(49, Npcs.盖娅), "ShowDialogue 盖娅：你的感情太沉重了！");
             timeline.At(10.501, () => ShowDialogue(50, Npcs.琳), "ShowDialogue 琳：一定要获得胜利！");
-            timeline.At(12.035, () => Scene.Pandora.Execute(Actions.失乐园_读条, heading: Scene.PandoraHeading), "失乐园本体演出");
             timeline.At(12.454, () => Scene.EntityManager.GainLimitBreak(30000, 5), "失乐园读条中补满极限技槽");
             if (ClearEnding)
             {
@@ -169,18 +166,14 @@ namespace Simulant.Content.U7a.Presets
                 timeline.At(defeatAt + 9.917, () => Scene.Pandora.Despawn(), "回收潘多拉");
             }
             else
-            {
-                timeline.At(enrageAt, () => Scene.NextDummy(Center, Scene.PandoraHeading)
-                    .Execute(Actions.失乐园_预兆, heading: Scene.PandoraHeading), "失乐园狂暴结算");
                 timeline.At(enrageAt + 2.1, () => throw new SimMechanicFailedException("失乐园狂暴"), "狂暴结束");
-            }
             return timeline;
 
             void StartEnrage()
             {
                 Scene.LockPandoraFacing();
-                Scene.NextDummy(Center, Scene.PandoraHeading).BeginCast(Actions.失乐园_预兆);
-                Scene.Pandora.BeginCast(Actions.失乐园_读条, Scene.PandoraHeading);
+                Scene.NextDummy(Center, Scene.PandoraHeading).Cast(Actions.失乐园_预兆, heading: Scene.PandoraHeading);
+                Scene.Pandora.Cast(Actions.失乐园_读条, heading: Scene.PandoraHeading);
             }
         }
 

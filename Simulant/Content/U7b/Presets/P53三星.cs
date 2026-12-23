@@ -79,8 +79,8 @@ namespace Simulant.Content.U7b.Presets
             var scene = preset.Scene;
             var towers = new EventObject[9];
             var timeline = new SimTimeline();
-            timeline.At(0, () => scene.Kefka.BeginCast(Actions.三星_读条), "三星读条");
-            timeline.At(4.97, () => ShowTowers(scene, towers, colorByDirN9, statusBySlot), "出现三组元素塔并施加初始易伤");
+            timeline.At(0, () => scene.Kefka.Cast(Actions.三星_读条)
+                .OnHit(_ => ShowTowers(scene, towers, colorByDirN9, statusBySlot)), "三星读条");
             for (var round = 0; round < rounds.Length; round++)
             {
                 var dirN9BySlot = AssignTowers(rounds[round], doubleColors[round], statusBySlot, fireDebuffTowers[round], idleClockwise);
@@ -180,7 +180,6 @@ namespace Simulant.Content.U7b.Presets
 
         private static void ShowTowers(Scene scene, EventObject[] towers, TowerColor[] colorByDirN9, TowerColor?[] statusBySlot)
         {
-            scene.Kefka.Execute(Actions.三星_读条);
             for (var dirN9 = 0; dirN9 < towers.Length; dirN9++)
             {
                 var position = TowerPosition(dirN9);
@@ -230,8 +229,10 @@ namespace Simulant.Content.U7b.Presets
             {
                 // 本轮熄灭与下一轮发光同刻，按入队顺序先熄后亮。
                 foreach (var group in groups)
+                {
                     scene.PlayEObjAnimation(towers[group.Key], sharedTimelineState: 1, bitMask: 0x40);
-                scene.Run(groups.Select(group => CreateTowerCheck(preset, round, colorByDirN9, group)));
+                    scene.Run(CreateTowerCheck(preset, round, colorByDirN9, group));
+                }
             }
         }
 
@@ -241,8 +242,7 @@ namespace Simulant.Content.U7b.Presets
             var cast = isRing ? Actions.二选一的灾祟_龙卷读条 : Actions.二选一的灾祟_地震读条;
             var action = isRing ? Actions.龙卷 : Actions.地震;
             var name = isRing ? "龙卷（月环）" : "地震（钢铁）";
-            timeline.At(hitAt - 4.91, () => scene.Kefka.BeginCast(cast), "二选一的灾祟读条");
-            timeline.At(hitAt - 0.65, () => scene.Kefka.Execute(cast), "二选一的灾祟起手");
+            timeline.At(hitAt - 4.91, () => scene.Kefka.Cast(cast), "二选一的灾祟读条");
             timeline.At(hitAt + 0.18, () => scene.Run(preset.Avoid(name, action, Center, πf)), isRing ? "龙卷结算" : "地震结算");
         }
 

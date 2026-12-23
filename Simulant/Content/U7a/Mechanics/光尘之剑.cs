@@ -85,7 +85,6 @@ namespace Simulant.Content.U7a.Mechanics
             var timeline = new SimTimeline();
             timeline.At(0, StartCast, "光尘之剑读条");
             timeline.At(0.10, blade.SpawnLines, "生成六条地火线");
-            timeline.At(5.98, () => scene.Pandora.Execute(Actions.光尘之剑, heading: scene.PandoraHeading), "光尘之剑全屏分伤结算");
             timeline.At(FineLinesAt, ShowLines, "六条地火细线出现");
             timeline.At(9.10, FollowTank, "地火后跟随一仇转向");
 
@@ -95,7 +94,6 @@ namespace Simulant.Content.U7a.Mechanics
                 blade.AddPartyMovement(timeline);
 
             timeline.At(24.90, blade.CastStacks, "死亡轮回读条");
-            timeline.At(32.88, () => scene.Pandora.Execute(Actions.死亡轮回_潘多拉读条, heading: scene.PandoraHeading), "死亡轮回本体结算");
             timeline.At(SplitHit, blade.ResolveStacks, "两组四人分摊结算");
             timeline.At(35.95, FollowTank, "双分摊后恢复一仇转向");
 
@@ -121,7 +119,7 @@ namespace Simulant.Content.U7a.Mechanics
             void StartCast()
             {
                 scene.LockPandoraFacing();
-                scene.Pandora.BeginCast(Actions.光尘之剑, scene.PandoraHeading);
+                scene.Pandora.Cast(Actions.光尘之剑, heading: scene.PandoraHeading);
             }
 
             void ShowLines()
@@ -251,7 +249,7 @@ namespace Simulant.Content.U7a.Mechanics
             Scene.LockPandoraFacing();
             _stackCastOrigin = Scene.Pandora.Pos;
             _stackCastHeading = Scene.PandoraHeading;
-            Scene.Pandora.BeginCast(Actions.死亡轮回_潘多拉读条, _stackCastHeading);
+            Scene.Pandora.Cast(Actions.死亡轮回_潘多拉读条, heading: _stackCastHeading);
         }
 
         private void SetStackPositions()
@@ -372,28 +370,24 @@ namespace Simulant.Content.U7a.Mechanics
         {
             if (_preset.IsSolo)
                 SetStackPositions();
-            var snapshot = Scene.Snapshot();
-            var stacks = new List<SimCheck>(2);
-            var targets = SelectStackTargets(snapshot);
+            var targets = SelectStackTargets(Scene.Snapshot());
             for (var side = 0; side < targets.Length; side++)
-                AddStack(side, targets[side]);
-            Scene.Run(snapshot, stacks);
-
-            void AddStack(int side, PartyMemberSnapshot? target)
             {
+                var target = targets[side];
                 var location = target?.Position ?? _stackPositions[side];
                 var heading = (float)_stackCastOrigin.HeadingTo(location);
+                var name = $"双分摊第 {side + 1} 组";
                 if (!target.HasValue)
                 {
-                    Scene.NextDummy(Center, heading).Execute(Stacks[side], heading: heading, snapshot: PartySnapshot.Empty);
-                    return;
+                    Scene.Run(PartySnapshot.Empty, new AreaCheck(name, Stacks[side], location)
+                        .FromDummy(Scene, position: Center, heading: heading));
+                    continue;
                 }
 
                 var member = target.Value;
-                var name = $"双分摊第 {side + 1} 组";
                 var expected = _preset.IsSolo ? new[] { _preset.Self } :
                     Enumerable.Range(0, Scene.Party.Count).Where(slot => (slot & 1) == side).ToArray();
-                stacks.Add(new AreaCheck(name, Stacks[side], location)
+                Scene.Run(new AreaCheck(name, Stacks[side], centerSlot: member.Slot)
                 {
                     FailureSeverity = MechanicFailureSeverity.Warning
                 }.RequireSlots(expected)

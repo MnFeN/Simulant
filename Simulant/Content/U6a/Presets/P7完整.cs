@@ -285,11 +285,12 @@ namespace Simulant.Content.U6a.Presets
             var directions = P7SwordDirections(UnitVector(heading));
             var centers = directions.Select(SwordCenter).ToArray();
             var actions = new[] { Actions.无尽顿悟剑_左塔, Actions.无尽顿悟剑_右塔, Actions.无尽顿悟剑_后塔 };
+            var spent = new HashSet<SimActor>();
             timeline.At(0, () =>
             {
-                Scene.ThordanP7.BeginCast(Actions.无尽顿悟剑_读条, heading);
+                Scene.ThordanP7.Cast(Actions.无尽顿悟剑_读条, heading: heading);
                 for (var i = 0; i < 3; i++)
-                    Scene.NextDummy(centers[i]).BeginCast(actions[i], omenDelay: TowerOmenDelays[i]);
+                    Scene.NextDummy(centers[i]).Cast(actions[i], omenDelay: TowerOmenDelays[i]).OnHit(RecordSpent);
             }, "无尽顿悟剑读条");
             if (!PlayEnrage)
                 return timeline;
@@ -297,7 +298,6 @@ namespace Simulant.Content.U6a.Presets
             var positions = directions.Select(direction => TowerPosition(direction, inside: true)).ToArray();
             var firstSoakers = new[] { 2, 3, 4 };
             var secondSoakers = new[] { 5, 6, 7 };
-            var spent = new HashSet<SimActor>();
 
             timeline.At(0.93, () =>
             {
@@ -306,13 +306,6 @@ namespace Simulant.Content.U6a.Presets
                 foreach (var slot in AllSlots.Except(firstSoakers))
                     Move(slot, SimPosition.Ellipse(Center, 0.22f), 10.44, 13.92);
             }, "无尽顿悟剑安排三座单人塔");
-            timeline.At(9.99, () => Scene.ThordanP7.Execute(Actions.无尽顿悟剑_读条, heading: heading), "无尽顿悟剑起手");
-            timeline.At(10.69, () =>
-            {
-                var snapshot = Survivors();
-                for (var i = 0; i < centers.Length; i++)
-                    HitEnrageTower(snapshot, i, actions[i]);
-            }, "无尽顿悟剑三塔结算");
             timeline.At(10.8, () =>
             {
                 for (var i = 0; i < secondSoakers.Length; i++)
@@ -327,35 +320,31 @@ namespace Simulant.Content.U6a.Presets
                 timeline.At(timing.Swing, () => Scene.ThordanP7.Execute(Actions.无尽顿悟剑_挥剑, heading: heading), "无尽顿悟剑挥剑");
                 timeline.At(timing.Hit, () =>
                 {
-                    var snapshot = Survivors();
                     for (var i = 0; i < centers.Length; i++)
-                        if (!HitEnrageTower(snapshot, i, Actions.无尽顿悟剑_塔内攻击))
+                        if (!HitEnrageTower(i, Actions.无尽顿悟剑_塔内攻击))
                             empty.Add(i);
                 }, "无尽顿悟剑塔内攻击");
                 timeline.At(timing.Blast, ResolveMissedTowers, "无尽顿悟剑漏塔结算");
 
                 void ResolveMissedTowers()
                 {
-                    if (empty.Count != 0)
-                    {
-                        var snapshot = Survivors();
-                        foreach (var i in empty)
-                            HitEnrageTower(snapshot, i, Actions.无尽顿悟剑_狂暴);
-                    }
+                    foreach (var i in empty)
+                        HitEnrageTower(i, Actions.无尽顿悟剑_狂暴);
                     if (final)
                         throw new SimMechanicFailedException("无尽顿悟剑狂暴");
                 }
             }
             return timeline;
 
-            // 倒下的队员不计入后续波次，保留其他队员原有的槽位。
-            PartySnapshot Survivors()
-                => PartySnapshot.Capture(Scene.Party.Select(actor => spent.Contains(actor) ? null : actor));
+            void RecordSpent(ActionResult result)
+                => spent.UnionWith(result.HitActors.Where(actor => !actor.JudgementInvulnerable));
 
-            bool HitEnrageTower(PartySnapshot snapshot, int tower, ActionDef action)
+            bool HitEnrageTower(int tower, ActionDef action)
             {
+                // 每次攻击前排除已倒下的队员，保留其他队员原有的槽位。
+                var snapshot = PartySnapshot.Capture(Scene.Party.Select(actor => spent.Contains(actor) ? null : actor));
                 var result = Scene.NextDummy(centers[tower]).Execute(action, snapshot: snapshot);
-                spent.UnionWith(result.HitActors.Where(actor => !actor.JudgementInvulnerable));
+                RecordSpent(result);
                 return result.Hits.Count != 0;
             }
         }

@@ -366,9 +366,7 @@ namespace Simulant.Content.U7a.Presets
 
         private void AddIcicles(SimTimeline timeline, int first, int count, double castAt, double hitAt)
         {
-            var icicles = new AreaCheck[count];
             timeline.At(castAt, CastIcicles, "冰柱冲击预兆");
-            timeline.At(hitAt, () => Scene.Run(icicles), "冰柱冲击结算");
 
             void CastIcicles()
             {
@@ -380,7 +378,8 @@ namespace Simulant.Content.U7a.Presets
                         .BeginCastUntargeted(Actions.冰柱冲击, new Vector3(center, 0));
                     var hit = AvoidArea("冰柱冲击", Actions.冰柱冲击, center, 0, MechanicFailureSeverity.Warning);
                     hit.Visual = result => result.ApplyAt(Scene.NextDummy(center), Actions.冰柱冲击, Scene.Ground(center));
-                    icicles[i] = hit;
+                    hit.ResolveAfter = hitAt - castAt;
+                    Scene.Run(hit);
                 }
             }
         }
@@ -402,15 +401,14 @@ namespace Simulant.Content.U7a.Presets
 
         private void ResolveStack(int wave)
         {
-            var snapshot = Scene.Snapshot();
-            Scene.Run(snapshot, Stack(0), Stack(1));
+            Scene.Run(Stack(0));
+            Scene.Run(Stack(1));
 
             AreaCheck Stack(int side)
             {
                 var group = Enumerable.Range(0, 4).Select(index => side + 2 * index).ToArray();
-                var position = snapshot.Get(2 + side).Position;
-                var hit = GroundHit("罪神圣四人分摊", Actions.罪神圣_分摊, position, group);
-                hit.Visual += _ => _icePuddles.Add(this, 2 * wave + side, position,
+                var hit = GroundHit("罪神圣四人分摊", Actions.罪神圣_分摊, 2 + side, group);
+                hit.Visual += result => _icePuddles.Add(this, 2 * wave + side, result.Center,
                     PuddleSpawnAt(wave), PuddleFadeAt(wave), PuddleRemovalAt(wave));
                 return hit;
             }

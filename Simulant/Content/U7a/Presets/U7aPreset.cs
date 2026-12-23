@@ -207,24 +207,26 @@ namespace Simulant.Content.U7a.Presets
 
         /// <summary>按指定名单判定固定范围，漏接或多接时提示并继续。</summary>
         internal AreaCheck AssignedArea(string name, ActionDef action, Vector2 center, int[] expected, float heading = 0)
-            => new AreaCheck(name, action, center)
-            {
-                Heading = heading,
-                FailureSeverity = MechanicFailureSeverity.Warning,
-                Failed = result => ReportAssignment(name, expected, result)
-            }.RequireSlots(expected);
+            => AssignedArea(new AreaCheck(name, action, center) { Heading = heading }, expected);
 
-        private void ReportAssignment(string name, int[] expected, CheckResult result)
+        protected AreaCheck AssignedArea(AreaCheck hit, int[] expected)
         {
-            var error = result.DescribeFailure(name, expected);
-            Report(error.WithAttribution(error.Missing.Concat(error.Extra)), result);
+            hit.FailureSeverity = MechanicFailureSeverity.Warning;
+            hit.Failed = ReportAssignment;
+            return hit.RequireSlots(expected);
+
+            void ReportAssignment(CheckResult result)
+            {
+                var error = result.DescribeFailure(hit.Name, expected);
+                Report(error.WithAttribution(error.Missing.Concat(error.Extra)), result);
+            }
         }
 
-        /// <summary>在锁定的落点结算地面技能，按同一份站位检查参与者。</summary>
-        internal AreaCheck GroundHit(string name, ActionDef action, Vector2 center, params int[] expected)
+        /// <summary>按点名者结算时的位置判定地面技能，演出沿用本次落点。</summary>
+        internal AreaCheck GroundHit(string name, ActionDef action, int centerSlot, params int[] expected)
         {
-            var hit = AssignedArea(name, action, center, expected);
-            hit.Visual = result => result.ApplyAt(Scene.NextDummy(center), action, Scene.Ground(center));
+            var hit = AssignedArea(new AreaCheck(name, action, centerSlot), expected);
+            hit.Visual = result => result.ApplyAt(Scene.NextDummy(result.Center), action, Scene.Ground(result.Center));
             return hit;
         }
 

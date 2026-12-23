@@ -44,12 +44,9 @@ namespace Simulant.Content.U7a.Mechanics
 
             void Explode(int wave)
             {
-                var points = Plan(firstDir8, turn, wave);
-                scene.Run(points.Select(Explosion));
+                foreach (var point in Plan(firstDir8, turn, wave))
+                    scene.Run(preset.AvoidGround("启示地火", Actions.启示_地火, point, severity: MechanicFailureSeverity.Warning));
             }
-
-            AreaCheck Explosion(Vector2 point) => preset.AvoidGround("启示地火", Actions.启示_地火, point,
-                severity: MechanicFailureSeverity.Warning);
 
             void SpawnLights()
             {

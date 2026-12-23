@@ -10,20 +10,17 @@ namespace Simulant.Content.U7b.ActionDefs
 
         internal static readonly ActionDef 光之波动 = new ActionDef(47806, packetByHitCount: true);
         internal static readonly ActionDef 光之大波动 = new ActionDef(47807, packetByHitCount: true, targeting: ActionTargeting.Party);
-        internal static readonly ActionDef 咏唱危机ꞏ驱动 = new ActionDef(47808, packetByHitCount: true);
-        internal static readonly ActionDef 咏唱危机ꞏ散碎 = new ActionDef(47809, packetByHitCount: true);
-        internal static readonly ActionDef 咏唱危机ꞏ波动 = new ActionDef(47810, packetByHitCount: true)
-        {
-            ConeAngle = 90
-        };
+        internal static readonly ActionDef 咏唱危机ꞏ驱动 = MagicHit(47808, 1.96f);
+        internal static readonly ActionDef 咏唱危机ꞏ散碎 = MagicHit(47809, 1.96f);
+        internal static readonly ActionDef 咏唱危机ꞏ波动 = MagicHit(47810, 1.96f, coneAngle: 90);
 
         internal static readonly ActionDef 未来终结_读条 = new ActionDef(47826);
         internal static readonly ActionDef 过去终结_读条 = new ActionDef(47827);
 
-        internal static readonly ActionDef 未来终结_本体 = new ActionDef(47830, packetByHitCount: true);
-        internal static readonly ActionDef 过去终结_本体 = new ActionDef(47831, packetByHitCount: true);
-        internal static readonly ActionDef 未来终结_分身 = new ActionDef(47832, packetByHitCount: true);
-        internal static readonly ActionDef 过去终结_分身 = new ActionDef(47833, packetByHitCount: true);
+        internal static readonly ActionDef 未来终结_本体 = MagicHit(47830, 1.96f);
+        internal static readonly ActionDef 过去终结_本体 = MagicHit(47831, 1.96f);
+        internal static readonly ActionDef 未来终结_分身 = MagicHit(47832, 1.96f);
+        internal static readonly ActionDef 过去终结_分身 = MagicHit(47833, 1.96f);
         internal static readonly ActionDef 消灭之脚_前方 = new ActionDef(47836, packetByHitCount: true)
         {
             ConeAngle = 180

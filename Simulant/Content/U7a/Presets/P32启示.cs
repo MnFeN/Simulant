@@ -214,20 +214,21 @@ namespace Simulant.Content.U7a.Presets
 
         private void ResolveWater(int round)
         {
-            var checks = new List<SimCheck>();
             for (var group = 0; group < 2; group++)
             {
                 var target = Target(round, group);
-                checks.Add(延迟咏唱.DarkWater(this, $"第{round + 1}轮{Roles[target]}的黑暗狂水", target, Group(group)));
+                var water = 延迟咏唱.DarkWater(this, $"第{round + 1}轮{Roles[target]}的黑暗狂水", target, Group(group));
+                if (round == 2 && group == 1)
+                    water.Resolved += _ => ClearPartyMarks();
+                Scene.Run(water);
             }
-            var water = new CheckGroup(checks);
-            if (round == 2)
-                water.Resolved = _ => ClearPartyMarks();
-            Scene.Run(water);
         }
 
         private void ResolveEruptions()
-            => Scene.Run(Enumerable.Range(0, 8).Select(i => Spread(Roles[i] + "的暗炎喷发", i, Actions.暗炎喷发_结算)));
+        {
+            for (var i = 0; i < 8; i++)
+                Scene.Run(Spread(Roles[i] + "的暗炎喷发", i, Actions.暗炎喷发_结算));
+        }
 
         private void BeginDance()
         {

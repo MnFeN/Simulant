@@ -109,21 +109,18 @@ namespace Simulant.Content.U5a.Presets
             return timeline;
         }
 
-        /// <summary>整组共用判定快照，播放全部爆炸后只报告一次命中。</summary>
+        /// <summary>地火逐个爆炸，每轮只提示一次命中。</summary>
         private void ResolveFlares(string name, IEnumerable<Vector2> positions)
         {
-            var action = Actions.神圣大审判_结算;
-            var flares = positions.Select(position => new AreaCheck(name, action, position)
+            var hits = new List<int>();
+            foreach (var position in positions)
             {
-                MaxPlayers = 0,
-                FailureSeverity = MechanicFailureSeverity.Warning,
-                Visual = result => result.ApplyUntargeted(Scene.NextDummy(result.Center), action)
-            });
-            Scene.Run(new CheckGroup(flares)
-            {
-                Name = name,
-                Failed = result => Report(result.DescribeFailure(name, Array.Empty<int>()).WithAttribution(new[] { Self }), result)
-            });
+                var flare = Scene.NextDummy(position).ExecuteUntargeted(Actions.神圣大审判_结算);
+                hits.AddRange(flare.Hits.Select(member => member.Slot));
+            }
+
+            if (hits.Count > 0)
+                Report(MechanicError.Fixed(name, Array.Empty<int>(), hits).WithAttribution(new[] { Self }));
         }
 
         protected override string FormatFailure(MechanicError error) => "[神圣大审判] " + error.Format(null, slot => "自身");

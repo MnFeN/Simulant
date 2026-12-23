@@ -1,11 +1,9 @@
 using Simulant.Content.U7a.ActionDefs;
 using Simulant.Content.U7a.StatusDefs;
 using Simulant.Content.U7a.Presets;
-using Simulant.Simulation.Checks;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using static Simulant.Utils.Maths;
 
@@ -46,30 +44,24 @@ namespace Simulant.Content.U7a.Mechanics
             void LockLasers()
             {
                 var snapshot = preset.Scene.Snapshot();
-                var firstLasers = new List<SimCheck>();
                 foreach (var dir8 in directions)
                 {
                     var center = preset.Hourglass(dir8);
                     var target = snapshot.Nearest(center).Value;
                     var first = preset.Bait("沙漏初始激光", Actions.罪熔毁_初始, center, target);
-                    firstLasers.Add(first);
+                    preset.Scene.Run(first);
                     headings[dir8] = first.Heading;
                     preset.OnLaserLocked(wave, dir8, target.Slot, first.Heading);
                 }
-
-                // 首段共用锁定时的站位，旋转的九段各自在判定时重新取站位。
-                preset.Scene.Run(snapshot, firstLasers);
             }
 
             void Rotate(int step)
             {
-                var lasers = new List<AreaCheck>();
                 foreach (var dir8 in directions)
                 {
                     var heading = headings[dir8] + (preset.Spins[dir8] * (step + 1) * 15f).Deg();
-                    lasers.Add(preset.Avoid("沙漏旋转激光", Actions.罪熔毁_旋转, preset.Hourglass(dir8), heading));
+                    preset.Scene.Run(preset.Avoid("沙漏旋转激光", Actions.罪熔毁_旋转, preset.Hourglass(dir8), heading));
                 }
-                preset.Scene.Run(lasers);
             }
         }
     }

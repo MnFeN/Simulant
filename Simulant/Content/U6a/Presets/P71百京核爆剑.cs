@@ -3,7 +3,6 @@ using Simulant.Content.U6a.Mechanics;
 using Simulant.Core.Environment;
 using Simulant.Simulation;
 using Simulant.Simulation.Geometry;
-using Simulant.Simulation.Checks;
 using Simulant.Simulation.Timeline;
 using System;
 using System.Collections.Generic;
@@ -108,13 +107,12 @@ namespace Simulant.Content.U6a.Presets
             var name = $"第 {group / 3 + 1} 轮百京核爆剑";
             timeline.At(0, () =>
             {
-                scene.ThordanP7.BeginCast(Actions.百京核爆剑_读条, heading);
+                scene.ThordanP7.Cast(Actions.百京核爆剑_读条, heading: heading);
                 foreach (var blast in volleys[0])
                     scene.NextDummy(blast.Point, blast.Heading).BeginCast(Actions.百京核爆剑_初始地火);
             }, name + "本体与三向地火读条");
             timeline.At(0.95, () => preset.MoveAll(slot => routes[slot].Start, 6.68, 7.18),
                 name + "准备钢铁或月环并等候地火");
-            timeline.At(5.96, () => scene.ThordanP7.Execute(Actions.百京核爆剑_读条, heading: heading), name + "本体结算");
             timeline.At(0, 阿斯卡隆冰焰.Build(preset, 7.12, ice, heading, name));
             timeline.At(7.18, () => preset.MoveAll(slot => routes[slot].Cross, 8.65, 8.90, urgent: true),
                 name + "穿过已结算的地火");
@@ -125,7 +123,7 @@ namespace Simulant.Content.U6a.Presets
             for (var wave = 0; wave < volleys.Length; wave++)
             {
                 var beat = wave;
-                timeline.At(HitAt(beat), () => scene.Run(FlareWave(beat)), name + $"第 {beat + 1} 次地火结算");
+                timeline.At(HitAt(beat), () => FlareWave(beat), name + $"第 {beat + 1} 次地火结算");
             }
 
             // 同刻先结算地火，再按当前仇恨移动。
@@ -135,7 +133,7 @@ namespace Simulant.Content.U6a.Presets
 
             double HitAt(int beat) => beat == 0 ? 6.90 : 6.94 + beat * 1.87;
 
-            IEnumerable<SimCheck> FlareWave(int beat)
+            void FlareWave(int beat)
             {
                 var action = beat == 0 ? Actions.百京核爆剑_初始地火 : Actions.百京核爆剑_后续地火;
                 var label = $"{name}／第 {beat + 1} 次地火";
@@ -143,9 +141,9 @@ namespace Simulant.Content.U6a.Presets
                 {
                     if (!InRange(blast.Point))
                         continue;
-                    yield return beat == 0
+                    scene.Run(beat == 0
                         ? preset.Avoid(label, action, blast.Point, blast.Heading)
-                        : preset.AvoidGround(label, action, blast.Point, blast.Heading);
+                        : preset.AvoidGround(label, action, blast.Point, blast.Heading));
                 }
             }
         }

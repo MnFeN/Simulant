@@ -2,11 +2,9 @@ using Simulant.Content.U7a.EntityDefs;
 using Simulant.Content.U7a.ActionDefs;
 using Simulant.Content.U7a.StatusDefs;
 using Simulant.Content.U7a.Presets;
-using Simulant.Simulation.Checks;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using static Simulant.Utils.Maths;
@@ -72,17 +70,14 @@ namespace Simulant.Content.U7a.Mechanics
 
             void ResolveLightningCones()
             {
-                var snapshot = scene.Snapshot();
-                var cones = new List<AreaCheck>();
-                foreach (var member in snapshot.Nearest(position, 3, target))
+                foreach (var member in scene.Snapshot().Nearest(position, 3, target))
                 {
                     var facing = (float)position.HeadingTo(member.Position);
                     var expected = group.Contains(member.Slot) ? new[] { member.Slot } : Array.Empty<int>();
                     var cone = preset.AssignedArea("雷线扇形", Actions.弓形冲波, position, expected, facing).FromDummy(scene);
                     cone.Exclude = target;
-                    cones.Add(cone);
+                    scene.Run(cone);
                 }
-                scene.Run(snapshot, cones);
             }
         }
     }

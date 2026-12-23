@@ -21,7 +21,6 @@ namespace Simulant.Content.U7a.Mechanics
         private const int RoundCount = 4;
         private const double RoundInterval = 4.645;
         private static double BossCastAt(int round) => round == 0 ? 0 : 8.675 + RoundInterval * (round - 1);
-        private static double BossHitAt(int round) => 6.514 + RoundInterval * round;
         private static double BeamCastAt(int round) => 6.598 + RoundInterval * round;
         private static double BeamHitAt(int round) => 7.096 + RoundInterval * round;
         private static double AftershockAt(int round) => 9.204 + RoundInterval * round;
@@ -86,9 +85,7 @@ namespace Simulant.Content.U7a.Mechanics
         private void AddStrike(SimTimeline timeline, int round)
         {
             var action = round == 0 ? Actions.星灵之剑_首轮 : Actions.星灵之剑_后续;
-            timeline.At(BossCastAt(round), () => Scene.Pandora.BeginCast(action, Scene.PandoraHeading), $"第 {round + 1} 轮星灵之剑读条");
-            timeline.At(BossHitAt(round), () => Scene.Pandora.Execute(action, heading: Scene.PandoraHeading),
-                $"第 {round + 1} 轮星灵之剑结算");
+            timeline.At(BossCastAt(round), () => Scene.Pandora.Cast(action, heading: Scene.PandoraHeading), $"第 {round + 1} 轮星灵之剑读条");
             timeline.At(BeamCastAt(round), CastBeams, $"第 {round + 1} 轮光暗分摊锁定及读条");
             timeline.At(BeamHitAt(round), () => ResolveBeams(round), $"第 {round + 1} 轮光暗分摊结算");
             timeline.At(AftershockAt(round), () => ResolveAftershocks(round), $"第 {round + 1} 轮光暗无目标余波");
@@ -117,24 +114,22 @@ namespace Simulant.Content.U7a.Mechanics
 
         private void ResolveBeams(int round)
         {
-            var snapshot = Scene.Snapshot();
-            var light = snapshot.InArea(Beams[0].Area, Center, _beams[0].Heading);
-            var dark = snapshot.InArea(Beams[1].Area, Center, _beams[1].Heading);
-            var overlap = light.Select(m => m.Slot).Intersect(dark.Select(m => m.Slot)).ToArray();
-            Scene.Run(snapshot, BeamStack(round, 0, light, overlap), BeamStack(round, 1, dark, overlap));
+            var light = BeamStack(round, 0);
+            var dark = BeamStack(round, 1, light);
             var aftershock = AftershockAt(round);
-            _preset.MoveAll(Dodge, aftershock - 0.25, aftershock, true);
+            dark.Resolved = _ => _preset.MoveAll(Dodge, aftershock - 0.25, aftershock, true);
+            Scene.Run(light);
+            Scene.Run(dark);
         }
 
         /// <summary>按命中时的站位校验分摊，只有实际被击中的挡枪者获得对应耐性降低。</summary>
-        private AreaCheck BeamStack(int round, int side, IReadOnlyList<PartyMemberSnapshot> hits, int[] overlap)
+        private AreaCheck BeamStack(int round, int side, AreaCheck light = null)
         {
             var name = $"第 {round + 1} 轮{Colors[side]}之波涛";
             var front = Front(round, side);
             var (target, heading) = _beams[side];
             var expected = Enumerable.Range(0, 8).Where(slot => Side(round, slot) == side).ToArray();
-            var blocked = hits.Where(member => member.Actor.HasStatus(ResistanceDown[side]))
-                .Select(member => member.Slot).ToArray();
+            int[] blocked = null;
 
             return new AreaCheck(name, Beams[side], Center)
             {
@@ -146,10 +141,14 @@ namespace Simulant.Content.U7a.Mechanics
                 Failed = ReportStack
             };
 
-            string CheckStack(IReadOnlyList<PartyMemberSnapshot> _)
+            bool HitByLight(int slot) => light != null && light.Result.Contains(slot);
+
+            string CheckStack(IReadOnlyList<PartyMemberSnapshot> hits)
             {
-                if (overlap.Length != 0)
-                    return "有队员同时站在光暗两道直线内。";
+                blocked = hits.Where(member => member.Actor.HasStatus(ResistanceDown[side]))
+                    .Select(member => member.Slot).ToArray();
+                if (hits.Any(member => HitByLight(member.Slot)))
+                    return "有队员同时被光暗两道直线命中。";
                 if (blocked.Length != 0)
                     return "有队员带着同属性耐性降低参加分摊。";
                 return target == front ? null : "本轮最前方应由指定职能挡枪。";
@@ -169,7 +168,7 @@ namespace Simulant.Content.U7a.Mechanics
                 var inLine = result.Contains(self);
                 var ownBait = target != front && (target == self || front == self);
                 var ownPosition = inLine
-                    ? blocked.Contains(self) || overlap.Contains(self) || !expected.Contains(self) && result.Participants.Count > 4
+                    ? blocked.Contains(self) || HitByLight(self) || !expected.Contains(self) && result.Participants.Count > 4
                     : expected.Contains(self) && result.Participants.Count < 4;
                 _preset.ReportSelf(result, result.DescribeBaitFailure(name, expected, front, target), ownBait || ownPosition);
             }
@@ -177,9 +176,12 @@ namespace Simulant.Content.U7a.Mechanics
 
         private void ResolveAftershocks(int round)
         {
-            Scene.Run(Scene.Snapshot(), Aftershock(0), Aftershock(1));
+            var dark = Aftershock(1);
             if (round + 1 < RoundCount)
-                _preset.MoveAll(slot => Stack(round + 1, slot), BeamCastAt(round + 1) - 0.28, BeamHitAt(round + 1), true);
+                dark.Resolved = _ => _preset.MoveAll(slot => Stack(round + 1, slot),
+                    BeamCastAt(round + 1) - 0.28, BeamHitAt(round + 1), true);
+            Scene.Run(Aftershock(0));
+            Scene.Run(dark);
 
             AreaCheck Aftershock(int side)
             {

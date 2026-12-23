@@ -171,28 +171,14 @@ namespace Simulant.Simulation
             return actor;
         }
 
+        /// <summary>调度一次判定。同刻按入队顺序逐项结算并施加效果。</summary>
         internal void Run(SimCheck check) => EntityManager.RunCheck(check);
 
-        /// <summary>同批判定共用锁定站位，所有子判定完成后再播放演出。</summary>
+        /// <summary>沿用本次选人或引导时的站位完成这一次判定。</summary>
         internal void Run(PartySnapshot snapshot, SimCheck check)
         {
             check.LockedSnapshot = snapshot;
             Run(check);
-        }
-
-        internal void Run(PartySnapshot snapshot, params SimCheck[] checks)
-            => Run(snapshot, (IEnumerable<SimCheck>)checks);
-
-        internal void Run(IEnumerable<SimCheck> checks) => Run(null, checks);
-
-        internal void Run(PartySnapshot snapshot, IEnumerable<SimCheck> checks)
-        {
-            var group = checks as IReadOnlyList<SimCheck> ?? checks.ToArray();
-            if (group.Count == 0)
-                return;
-
-            var check = group.Count == 1 ? group[0] : new CheckGroup(group);
-            Run(snapshot ?? check.LockedSnapshot, check);
         }
 
         private static readonly AutoRole[] DefaultPartyRoles =

@@ -595,11 +595,9 @@ namespace Simulant.Content.U7a.Presets
 
         private void ResolveHammer(int wave)
         {
-            var snapshot = Scene.Snapshot();
-            var name = $"第 {wave + 1} 轮光锤引导";
-            Scene.Run(snapshot, Baits.Select(Hammer));
             for (var side = 0; side < 2; side++)
             {
+                Scene.Run(Hammer(Baits[side], side));
                 var last = wave == HammerRounds - 1;
                 var position = last ? OrbArea(Baits[side], false) : HammerArea(side, wave + 1);
                 var next = last ? PowerfulLightAt : HammerAt(wave + 1);
@@ -608,16 +606,15 @@ namespace Simulant.Content.U7a.Presets
 
             AreaCheck Hammer(int slot, int side)
             {
-                var position = snapshot.Get(slot).Position;
-                var check = new AreaCheck(name, Actions.光流侵蚀, position)
+                var name = $"第 {wave + 1} 轮{Roles[slot]}的光锤引导";
+                var check = new AreaCheck(name, Actions.光流侵蚀, centerSlot: slot)
                 {
                     FailureSeverity = MechanicFailureSeverity.Warning,
-                    // 两个圈半径相同，只需从一侧检查两名放圈者是否互相命中。
-                    Rule = members => side == 0 && members.Any(member => member.Slot == Baits[1])
-                        ? "两名光锤点名玩家站得过近，互相吃到了对方的圈。" : null,
+                    Rule = members => members.Any(member => member.Slot == Baits[1 - side])
+                        ? "光锤命中了另一名点名玩家。" : null,
                     Failed = result => Report(MechanicError.Rule(name, Baits, result.Reason), result)
                 }.FromDummy(Scene, Scene.Party[slot]);
-                check.Visual += _ => _icePuddles.Add(this, wave * 2 + side, position,
+                check.Visual += result => _icePuddles.Add(this, wave * 2 + side, result.Center,
                     PuddleSpawnAt(wave), PuddleFadeAt(wave), PuddleRemovalAt(wave));
                 return check;
             }
@@ -675,12 +672,11 @@ namespace Simulant.Content.U7a.Presets
 
         private void ResolveOuterTowers()
         {
-            Scene.Run(Enumerable.Range(0, 6).Select(tower =>
-                ResolveTower(TowerPosition(tower), new[] { TowerPlayers[tower] })));
             var hitAt = Origin + PowerfulLightAt;
             for (var tower = 0; tower < 6; tower++)
             {
                 var slot = TowerPlayers[tower];
+                Scene.Run(ResolveTower(TowerPosition(tower), new[] { slot }));
                 if (slot == Self)
                     continue;
                 var destination = OrbArea(slot, false);
@@ -704,9 +700,9 @@ namespace Simulant.Content.U7a.Presets
             {
                 var source = Scene.NextDummy(center);
                 result.ApplyAt(source, Actions.侵蚀光, point);
-                if (result.Participants.Count < expected.Length)
-                    ApplyDamageDown(Scene.NextDummy(center).ExecuteAt(Actions.曝露光, point, snapshot: result.Snapshot));
                 GrantStacks(result, source);
+                if (result.Participants.Count < expected.Length)
+                    ApplyDamageDown(Scene.NextDummy(center).ExecuteAt(Actions.曝露光, point));
             }
         }
 
@@ -735,21 +731,20 @@ namespace Simulant.Content.U7a.Presets
 
         private void ResolvePowerfulLight()
         {
-            var snapshot = Scene.Snapshot();
-            Scene.Run(snapshot, Weights.Select(Stack));
+            foreach (var slot in Weights)
+                Scene.Run(Stack(slot));
 
             AreaCheck Stack(int slot)
             {
                 var side = Side(slot);
-                var position = snapshot.Get(slot).Position;
                 var expected = Enumerable.Range(0, 8).Where(player => Side(player) == side).ToArray();
-                var check = AssignedArea("光之重负四人分摊", Actions.光爆, position, expected);
+                var check = AssignedArea(new AreaCheck("光之重负四人分摊", Actions.光爆, centerSlot: slot), expected);
                 check.Visual = ResolveWeight;
                 return check;
 
                 void ResolveWeight(CheckResult result)
                 {
-                    var source = Scene.NextDummy(position);
+                    var source = Scene.NextDummy(result.Center);
                     result.Apply(source, Actions.光爆, Scene.Party[slot], 0);
                     死亡刻印.ApplyIfUnderfilled(result, 4, Scene.ShivaP2);
                     ClearStatus(slot, Statuses.强光之兆);
@@ -776,11 +771,9 @@ namespace Simulant.Content.U7a.Presets
 
         private void ResolveOrbs(int parity)
         {
-            var hits = new List<AreaCheck>();
             for (var tower = parity; tower < 6; tower += 2)
-                hits.Add(AvoidArea("光球爆炸", Actions.爆炸_光球, TowerPosition(tower), 0, MechanicFailureSeverity.Warning)
+                Scene.Run(AvoidArea("光球爆炸", Actions.爆炸_光球, TowerPosition(tower), 0, MechanicFailureSeverity.Warning)
                     .From(_orbs[tower], heading: 0));
-            Scene.Run(hits);
         }
 
         private void DeleteOrbs(int parity)

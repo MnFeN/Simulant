@@ -5,9 +5,10 @@ namespace Simulant.Content.U7b.ActionDefs
 {
     internal static partial class Actions
     {
-        private static ActionDef MagicHit(uint id, float seconds)
+        private static ActionDef MagicHit(uint id, float seconds, float? coneAngle = null)
             => new ActionDef(id, packetByHitCount: true)
             {
+                ConeAngle = coneAngle,
                 HitStatus = Statuses.魔法受伤加重.Duration(seconds),
                 KeepExistingHitStatus = true
             };

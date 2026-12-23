@@ -71,7 +71,7 @@ namespace Simulant.Content.U6a.Presets
             {
                 // 连续挥剑期间不随换坦转向，三塔末击结算后恢复跟随。
                 scene.ThordanP7.SuspendBehavior(HitAt(count - 1));
-                scene.ThordanP7.BeginCast(Actions.死亡轮回剑_读条, heading);
+                scene.ThordanP7.Cast(Actions.死亡轮回剑_读条, heading: heading);
                 for (var i = 0; i < centers.Length; i++)
                     scene.NextDummy(centers[i]).BeginCast(casts[i], omenDelay: TowerOmenDelays[i]);
             }, name + "本体与三塔读条");
@@ -84,7 +84,6 @@ namespace Simulant.Content.U6a.Presets
                         preset.Move(slot, safe, 6.47, 6.75 + count * 1.07);
                 }
             }, name + "分组进入安全半侧塔");
-            timeline.At(5.99, () => scene.ThordanP7.Execute(Actions.死亡轮回剑_读条, heading: heading), name + "读条结算");
             if (soloTank.HasValue && soloTank.Value != preset.Self)
                 timeline.At(6.2, () => scene.Party[soloTank.Value].UseInvulnerability(), name + "单踩后塔的假坦开无敌");
             timeline.At(6.67, () => ResolveTowers(preset, name, centers, assignments, casts), name + "三塔首次结算");
@@ -107,7 +106,8 @@ namespace Simulant.Content.U6a.Presets
             ActionDef[] actions)
         {
             var scene = preset.Scene;
-            scene.Run(centers.Select(CreateTower));
+            for (var i = 0; i < centers.Length; i++)
+                scene.Run(CreateTower(centers[i], i));
 
             AreaCheck CreateTower(Vector2 point, int index)
             {

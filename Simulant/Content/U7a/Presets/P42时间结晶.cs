@@ -227,9 +227,10 @@ namespace Simulant.Content.U7a.Presets
         private void ResolveSand(int wave)
         {
             var name = $"第 {wave + 1} 组沙漏";
-            Scene.Run(Enumerable.Range(0, _sand.Length).Where(i => HourglassWave(i) == wave)
-                .Select(i => AvoidGround(name, Actions.巨漩涡, Hourglass(i),
-                    caster: _sand[i], severity: MechanicFailureSeverity.Warning)));
+            for (var i = 0; i < _sand.Length; i++)
+                if (HourglassWave(i) == wave)
+                    Scene.Run(AvoidGround(name, Actions.巨漩涡, Hourglass(i),
+                        caster: _sand[i], severity: MechanicFailureSeverity.Warning));
         }
 
         private void ResolveWater()
@@ -249,8 +250,6 @@ namespace Simulant.Content.U7a.Presets
             foreach (var slot in WaterGroup.Where(i => !IsRed(i) && i != Self))
                 Scene.Party[slot].StopMoving();
 
-            var checks = new List<SimCheck>();
-
             for (var slot = 0; slot < 8; slot++)
             {
                 var target = slot;
@@ -262,20 +261,18 @@ namespace Simulant.Content.U7a.Presets
                 ClearStatus(slot, DebuffStatus(debuff));
 
                 if (debuff == CrystalDebuff.BlueDark)
-                    checks.Add(Targeted("暗炎喷发分散", Actions.暗炎喷发_结算, slot, new[] { slot }));
+                    Scene.Run(Targeted("暗炎喷发分散", Actions.暗炎喷发_结算, slot, new[] { slot }));
                 else if (debuff == CrystalDebuff.RedWind)
                 {
                     var expected = RedSide[slot] == -NorthSlowSide ? WaterGroup : new[] { slot };
                     var check = Targeted("黑暗暴风击退", Actions.黑暗暴风, slot, expected);
                     check.Visual += result => SimKnockback.Resolve(Scheduler, result.HitActors,
-                        KnockbackEffect.Radial(Scene.Party[target].Pos, 30, 0.8f), exclude: Scene.Party[target], suspendFor: 0.9);
-                    checks.Add(check);
+                        KnockbackEffect.Radial(result.Center, 30, 0.8f), exclude: Scene.Party[target], suspendFor: 0.9);
+                    Scene.Run(check);
                 }
                 else
-                    checks.Add(延迟咏唱.DarkBlizzard(this, Roles[slot] + " 的黑暗冰封", target, MechanicFailureSeverity.Warning));
+                    Scene.Run(延迟咏唱.DarkBlizzard(this, Roles[slot] + " 的黑暗冰封", target, MechanicFailureSeverity.Warning));
             }
-
-            Scene.Run(checks);
         }
 
         private bool WatchHeads()
@@ -428,9 +425,8 @@ namespace Simulant.Content.U7a.Presets
                 .WithAttribution(missing, "自身没有及时撞龙头或吃白圈"));
         }
 
-        private void BeginWing(int wave)
+        private void BeginWing(int wave, ActionResult hit)
         {
-            var hit = Scene.ShivaP4.ExecuteUntargeted(Actions.神圣之翼_击退);
             var positions = Enumerable.Range(0, Scene.Party.Count).Select(slot => hit.Snapshot.Get(slot).Position).ToArray();
             var order = FrontFour(positions, wave, wave == 0 ? FirstSide : SecondSide);
             var front = order.Take(4).ToArray();
@@ -668,10 +664,8 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(ReturnDebuffEnd, PrepareReturn, "回返结束与眩晕");
             timeline.At(51.774, Return, "回返传送动画");
             timeline.At(52.758, () => WingCast(0), "第一次圣翼击退预备");
-            timeline.At(53.241, () => BeginWing(0), "第一次圣翼演出与判定锁定");
             timeline.At(55.343, () => Scene.ShivaP4.CastUntargeted(Actions.神圣之翼_后续), "第二次圣翼读条");
             timeline.At(57.264, () => WingCast(1), "第二次圣翼击退预备");
-            timeline.At(57.697, () => BeginWing(1), "第二次圣翼演出与判定锁定");
         }
 
         private void AddFinalStacks(SimTimeline timeline)
@@ -714,9 +708,8 @@ namespace Simulant.Content.U7a.Presets
             for (var hit = 0; hit < 4; hit++)
                 timeline.At(68.018 + hit * 1.1, () =>
                 {
-                    var snapshot = Scene.Snapshot();
-                    Scene.NextDummy(Scene.MT.Pos).Execute(Actions.死亡轮回_光结算, Scene.MT, snapshot: snapshot);
-                    Scene.NextDummy(Scene.ST.Pos).Execute(Actions.死亡轮回_暗结算, Scene.ST, snapshot: snapshot);
+                    Scene.NextDummy(Scene.MT.Pos).Execute(Actions.死亡轮回_光结算, Scene.MT);
+                    Scene.NextDummy(Scene.ST.Pos).Execute(Actions.死亡轮回_暗结算, Scene.ST);
                 }, $"死亡轮回第 {hit + 1} 次演出");
 
             timeline.At(71.418, () =>
@@ -763,7 +756,7 @@ namespace Simulant.Content.U7a.Presets
         private void WingCast(int wave)
         {
             Scene.ShivaP4.ActorMove(new Vector3(WaveStart(wave), 0), WaveHeading(wave), 0);
-            Scene.ShivaP4.BeginCastUntargeted(Actions.神圣之翼_击退);
+            Scene.ShivaP4.CastUntargeted(Actions.神圣之翼_击退).OnHit(hit => BeginWing(wave, hit));
         }
 
         private void SaveRewind()

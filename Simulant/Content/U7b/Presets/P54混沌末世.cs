@@ -217,11 +217,10 @@ namespace Simulant.Content.U7b.Presets
             var right = RoundsFor(rightOrder);
             timeline.At(0, () =>
             {
-                scene.Kefka.BeginCast(Actions.混沌末世_读条);
+                scene.Kefka.Cast(Actions.混沌末世_读条);
                 if (enableAuxiliaryLines)
                     CreateAuxiliaryLines(preset);
             }, "混沌末世读条与地火辅助线");
-            timeline.At(3.97, () => scene.Kefka.Execute(Actions.混沌末世_读条), "混沌末世本体结算");
 
             for (var i = 0; i < 6; i++)
             {
@@ -253,11 +252,8 @@ namespace Simulant.Content.U7b.Presets
 
                     void ResolveBlasts()
                     {
-                        scene.Run(new[]
-                        {
-                            preset.Avoid($"{label}（{pair.First} 列）", action, originA, effectHeading),
-                            preset.Avoid($"{label}（{pair.Second} 列）", action, originB, effectHeading)
-                        });
+                        scene.Run(preset.Avoid($"{label}（{pair.First} 列）", action, originA, effectHeading));
+                        scene.Run(preset.Avoid($"{label}（{pair.Second} 列）", action, originB, effectHeading));
                     }
                 }
             }
@@ -284,18 +280,19 @@ namespace Simulant.Content.U7b.Presets
 
             timeline.At(16.16, () =>
             {
-                scene.Kefka.BeginCast(Actions.混沌涡旋_读条);
+                scene.Kefka.Cast(Actions.混沌涡旋_读条);
                 scene.Kefka.NpcYell(19495);
                 scene.Kefka.PlayVoice(8206500);
             }, "混沌涡旋读条");
-            timeline.At(21.12, () => scene.Kefka.Execute(Actions.混沌涡旋_读条), "混沌涡旋起手");
             timeline.At(22.02, () =>
             {
                 // 分散从最后一组地火的后四跳共八处落点发出。
-                var origins = blasts.Skip(blasts.Count - 8).Take(scene.Party.Count);
-                scene.Run(origins.Select((blast, slot) =>
-                    preset.Targeted("混沌涡旋／八方分散", Actions.混沌涡旋_分散, slot, origin: blast.Position, heading: 0,
-                        severity: MechanicFailureSeverity.Warning)));
+                for (var slot = 0; slot < scene.Party.Count; slot++)
+                {
+                    var origin = blasts[blasts.Count - 8 + slot].Position;
+                    scene.Run(preset.Targeted("混沌涡旋／八方分散", Actions.混沌涡旋_分散, slot, origin: origin, heading: 0,
+                        severity: MechanicFailureSeverity.Warning));
+                }
                 VfxManager.Remove(preset);
             }, "混沌涡旋结算");
             return timeline;

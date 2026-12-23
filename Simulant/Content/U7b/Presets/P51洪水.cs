@@ -22,7 +22,6 @@ namespace Simulant.Content.U7b.Presets
             Role8Option()
         };
 
-        // 两组水波起读期间还会显示上一组的两条预兆。
         protected override int HelperCount => 6;
 
         protected override SimTimeline BuildExercise()
@@ -44,12 +43,11 @@ namespace Simulant.Content.U7b.Presets
             var last = Step(middleDir4 + turn);
             timeline.At(0, () =>
             {
-                scene.Kefka.BeginCast(Actions.洪水_读条);
+                scene.Kefka.Cast(Actions.洪水_读条);
                 scene.Kefka.NpcYell(19494);
                 scene.Kefka.PlayVoice(8206499);
                 preset.MoveAll(first, 5.75, 9.25);
             }, "洪水读条与四连水波起跑");
-            timeline.At(4.98, () => scene.Kefka.Execute(Actions.洪水_读条), "洪水本体结算");
 
             for (var wave = 0; wave < 4; wave++)
             {
@@ -77,16 +75,15 @@ namespace Simulant.Content.U7b.Presets
                     CastWave(inner);
                     CastWave(outer);
                 }, name + "预兆");
-                timeline.At(omen + 1.47, () =>
-                {
-                    scene.NextDummy(inner, heading).Execute(Actions.洪水_水波预兆, heading: heading);
-                    scene.NextDummy(outer, heading).Execute(Actions.洪水_水波预兆, heading: heading);
-                }, name + "显示");
                 timeline.At(hit - 0.09, () => scene.Run(preset.Targeted(stack, Actions.混沌洪水_分摊, target, AllSlots)), stack + "分摊");
-                timeline.At(hit, () => scene.Run(new[] { Wave(inner, "内侧"), Wave(outer, "外侧") }), name + "结算");
+                timeline.At(hit, () =>
+                {
+                    scene.Run(Wave(inner, "内侧"));
+                    scene.Run(Wave(outer, "外侧"));
+                }, name + "结算");
 
                 void CastWave(Vector2 position)
-                    => scene.NextDummy(position, heading).BeginCast(Actions.洪水_水波预兆, heading: heading,
+                    => scene.NextDummy(position, heading).Cast(Actions.洪水_水波预兆, heading: heading,
                         omenPosition: new Vector3(position - startOffset, 0));
 
                 AreaCheck Wave(Vector2 position, string side)

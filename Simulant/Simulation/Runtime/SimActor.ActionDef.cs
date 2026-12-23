@@ -6,10 +6,6 @@ namespace Simulant.Simulation.Runtime
 {
     public sealed partial class SimActor
     {
-        /// <summary>按同一份站位锁定范围命中，供多道技能交叉检查后再统一演出。</summary>
-        internal ActionResult LockHit(ActionDef action, Vector2 center, float heading, PartySnapshot snapshot)
-            => new ActionResult(action, this, this, new Vector3(center, 0), heading, snapshot);
-
         /// <summary>立即结算，默认以自身为演出目标。省略快照时使用当前站位。</summary>
         public ActionResult Execute(ActionDef action, SimActor target = null, float? heading = null, PartySnapshot snapshot = null)
             => ResolveAction(action, target ?? this, null, heading, snapshot);

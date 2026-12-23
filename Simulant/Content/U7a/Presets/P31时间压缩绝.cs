@@ -224,24 +224,22 @@ namespace Simulant.Content.U7a.Presets
 
         private void ResolveFire(int wave)
         {
-            var checks = new List<SimCheck>();
             for (var i = 0; i < 8; i++)
             {
                 if (HasFire(i, wave))
                 {
                     ClearStatus(i, Statuses.延迟咏唱黑暗爆炎);
-                    checks.Add(Spread($"{Roles[i]}的黑暗爆炎", i, Actions.黑暗爆炎));
+                    Scene.Run(Spread($"{Roles[i]}的黑暗爆炎", i, Actions.黑暗爆炎));
                 }
                 else if (wave == 1 && Kind(Codes[i]) == 0)
                 {
                     ClearStatus(i, Statuses.延迟咏唱黑暗冰封);
-                    checks.Add(延迟咏唱.DarkBlizzard(this, "黑暗冰封月环", i, MechanicFailureSeverity.Fatal, innerRadius: 4));
+                    Scene.Run(延迟咏唱.DarkBlizzard(this, "黑暗冰封月环", i, MechanicFailureSeverity.Fatal, innerRadius: 4));
                 }
             }
             var stack = StackTargets[wave];
             var expected = Enumerable.Range(0, 8).Where(i => !HasFire(i, wave)).ToArray();
-            checks.Add(延迟咏唱.DarkHoly(this, $"第{wave + 1}轮黑暗神圣", stack, expected, minimum: 5));
-            Scene.Run(checks);
+            Scene.Run(延迟咏唱.DarkHoly(this, $"第{wave + 1}轮黑暗神圣", stack, expected, minimum: 5));
         }
 
         internal void OnLaserLocked(int wave, int relativeDir8, int target, float heading)
@@ -289,26 +287,24 @@ namespace Simulant.Content.U7a.Presets
 
         private void ResolveRewinds()
         {
-            var checks = new List<SimCheck>();
             for (var i = 0; i < 8; i++)
             {
                 if (Gaze(i))
                 {
                     ClearStatus(i, Statuses.延迟咏唱暗影之眼);
-                    checks.Add(GazeHit(i));
+                    Scene.Run(GazeHit(i));
                 }
                 else if (Water(i))
                 {
                     var group = Enumerable.Range(0, 8).Where(s => Gaze(s) || Water(s)).ToArray();
-                    checks.Add(延迟咏唱.DarkWater(this, "回返黑暗狂水", i, group));
+                    Scene.Run(延迟咏唱.DarkWater(this, "回返黑暗狂水", i, group));
                 }
                 else
                 {
                     ClearStatus(i, Statuses.延迟咏唱暗炎喷发);
-                    checks.Add(Spread(Roles[i] + "的回返暗炎喷发", i, Actions.暗炎喷发_结算));
+                    Scene.Run(Spread(Roles[i] + "的回返暗炎喷发", i, Actions.暗炎喷发_结算));
                 }
             }
-            Scene.Run(checks);
         }
 
         internal int[] Codes;

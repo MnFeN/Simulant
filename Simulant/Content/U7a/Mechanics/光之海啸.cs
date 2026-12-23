@@ -3,7 +3,6 @@ using Simulant.Content.U7a.Presets;
 using Simulant.Simulation.Checks;
 using Simulant.Simulation.Runtime;
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using static Simulant.Utils.Maths;
@@ -21,7 +20,6 @@ namespace Simulant.Content.U7a.Mechanics
         {
             var scene = preset.Scene;
             var snapshot = scene.Snapshot();
-            var cones = new List<AreaCheck>();
             foreach (var (source, expected) in waves)
                 foreach (var target in snapshot.Nearest(source, expected.Length))
                 {
@@ -29,7 +27,7 @@ namespace Simulant.Content.U7a.Mechanics
                     var slots = expected.Contains(target.Slot) ? new[] { target.Slot } : Array.Empty<int>();
                     var cone = preset.AssignedArea("光之海啸扇形", action, source, slots, heading);
                     cone.Visual = ResolveCone;
-                    cones.Add(cone);
+                    scene.Run(cone);
 
                     void ResolveCone(CheckResult result)
                     {
@@ -38,7 +36,6 @@ namespace Simulant.Content.U7a.Mechanics
                         onHit?.Invoke(result, caster);
                     }
                 }
-            scene.Run(snapshot, cones);
         }
     }
 }
