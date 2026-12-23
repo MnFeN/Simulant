@@ -55,15 +55,17 @@ namespace Simulant.Simulation.Runtime
         internal ActionResult Apply(Vector3? origin = null, float? heading = null)
         {
             var facing = heading ?? Heading;
+            var hitTargets = HitActors.Where(actor => actor?.IsActive == true)
+                .Select(actor => actor.Entity).Distinct().ToArray();
             if (Target != null)
-                Caster.Entity.ExecuteActionEffect(Action.Id, Target.Entity, facing);
+                Caster.Entity.ExecuteActionEffect(Action.Id, Target.Entity, facing, hitTargets: hitTargets);
             else
             {
                 origin = origin ?? Caster.Pos3D;
-                Caster.Entity.ExecuteActionEffectAt(Action.Id, origin.Value, facing);
+                Caster.Entity.ExecuteActionEffectAt(Action.Id, origin.Value, facing, hitTargets: hitTargets);
             }
 
-            Caster.CombatLog?.Ability(Caster.Entity, Action.Id, Target?.Entity, origin, facing, 0, HitActors, Action.PacketCapacity(IsArea));
+            Caster.CombatLog?.Ability(Caster.Entity, Action.Id, Target?.Entity, origin, facing, 0, hitTargets, Action.PacketCapacity(IsArea));
             Action.ApplyHitStatus(Caster, HitActors);
             return this;
         }

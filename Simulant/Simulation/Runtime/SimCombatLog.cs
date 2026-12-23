@@ -65,14 +65,12 @@ namespace Simulant.Simulation.Runtime
 
         /// <summary>一次结算共用一个技能序号。15/16 依网络包的目标容量决定，实际命中人数单独记录。</summary>
         internal void Ability(Character source, uint actionId, Character animationTarget, Vector3? effectOrigin,
-            float? effectHeading, float animationLock, IEnumerable<SimActor> hitTargets, int? packetTargetCapacity,
+            float? effectHeading, float animationLock, IReadOnlyList<Character> hitTargets, int? packetTargetCapacity,
             ActionEffect[] effects = null)
         {
             Record(time =>
             {
-                var actualHits = hitTargets == null
-                    ? (animationTarget == null ? Array.Empty<Character>() : new[] { animationTarget })
-                    : hitTargets.Where(target => target?.IsActive == true).Select(target => target.Entity).Distinct().ToArray();
+                var actualHits = hitTargets ?? (animationTarget == null ? Array.Empty<Character>() : new[] { animationTarget });
                 WriteAbility(time, source, actionId, animationTarget, effectOrigin, effectHeading, animationLock,
                     actualHits, packetTargetCapacity, hitTargets != null, _ => effects);
             });

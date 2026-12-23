@@ -167,7 +167,7 @@ namespace Simulant.Simulation.Runtime
 
             var missed = target == null && request?.Kind == ActionRequestKind.Normal;
             CombatLog?.Ability(source, actionId, missed ? source : target, request?.GroundPosition, request?.Facing, animationLock,
-                missed ? Array.Empty<SimActor>() : null, null, request == null ? null : requestEffects);
+                missed ? Array.Empty<Character>() : null, null, request == null ? null : requestEffects);
 
             if (request?.ActionType == ActionType.Action && source.Identity.Slot == 0)
             {
