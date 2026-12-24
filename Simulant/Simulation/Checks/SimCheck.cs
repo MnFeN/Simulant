@@ -25,6 +25,7 @@ namespace Simulant.Simulation.Checks
         public Action<CheckResult> Visual { get; set; }
         public Action<CheckResult> Succeeded { get; set; }
         public Action<CheckResult> Failed { get; set; }
+        /// <summary>成功或失败回调结束后执行。团灭时仍可在此安排依赖本次结果的后续判定。</summary>
         public Action<CheckResult> Resolved { get; set; }
         public CheckResult Result { get; private set; }
         protected CheckContext Context { get; private set; }
@@ -179,15 +180,13 @@ namespace Simulant.Simulation.Checks
                 if (result.Success)
                     Succeeded?.Invoke(result);
                 else
-                {
                     Failed?.Invoke(result);
-
-                    if (result.FailureSeverity == MechanicFailureSeverity.Fatal)
-                        throw new SimMechanicFailedException(Name, result.Reason, result.FailureReported);
-                }
 
                 if (!_stopping && Context.IsWorldValid)
                     Resolved?.Invoke(result);
+
+                if (!result.Success && result.FailureSeverity == MechanicFailureSeverity.Fatal)
+                    throw new SimMechanicFailedException(Name, result.Reason, result.FailureReported);
             }
         }
 

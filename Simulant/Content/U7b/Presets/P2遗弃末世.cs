@@ -129,8 +129,8 @@ namespace Simulant.Content.U7b.Presets
             if (noStacks.Length != 0)
                 error.WithDetail("无层数踩塔：" + string.Join(" ", noStacks.Select(slot => Roles[slot])));
 
-            Fail(error.WithAttribution(missing.Concat(error.Extra).Concat(noStacks),
-                noStacks.Contains(Self) ? "自身无层数时踩塔" : null));
+            Report(error.WithAttribution(missing.Concat(error.Extra).Concat(noStacks),
+                noStacks.Contains(Self) ? "自身无层数时踩塔" : null), result);
         }
 
         private MechanicError DescribeMarkerFailure(int index, int source, string description, ActionArea area,
@@ -185,7 +185,7 @@ namespace Simulant.Content.U7b.Presets
                 Started = ShowTower,
                 Visual = PlayTower,
                 Failed = result => ReportTowerFailure(index, tower, result),
-                Resolved = RecordSoakers,
+                Succeeded = RecordSoakers,
                 Cleanup = _ => Scene.PlayMapEffect(mapIndex, 4)
             };
 
@@ -251,7 +251,7 @@ namespace Simulant.Content.U7b.Presets
                 RequiredPlayers = marker == ForsakenMarker.Stack ? 3 : 1,
                 Rule = CheckMagicHits,
                 Visual = ShowSpell,
-                Failed = result => Fail(DescribeMarkerFailure(index, source, name, action.Area, result, baitSlot))
+                Failed = result => Report(DescribeMarkerFailure(index, source, name, action.Area, result, baitSlot), result)
             };
             if (fan)
             {
@@ -320,7 +320,7 @@ namespace Simulant.Content.U7b.Presets
             {
                 RequiredPlayers = 1,
                 Rule = CheckMagicHits,
-                Failed = result => Fail(result.DescribeFailure(name, new[] { target }, target)),
+                Failed = result => Report(result.DescribeFailure(name, new[] { target }, target), result),
                 Visual = PlayJump
             });
 
