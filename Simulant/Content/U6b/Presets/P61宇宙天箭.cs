@@ -16,7 +16,7 @@ using static Simulant.Utils.Maths;
 namespace Simulant.Content.U6b.Presets
 {
     [PhaseSelectionOrder(6)]
-    internal class 宇宙天箭 : SimPresetBase<Scene>
+    internal class P61宇宙天箭 : SimPresetBase<Scene>
     {
         protected override Scene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
 
@@ -56,9 +56,9 @@ namespace Simulant.Content.U6b.Presets
         protected override void OnStart()
         {
             PrepareParty();
-            Scene.PrepareOmega();
+            Scene.PrepareP6Omega();
             PositionParty(_ => SpawnArea, Center);
-            StartCombat(Scene.StartOmegaCombat, StartMechanic);
+            StartCombat(Scene.StartP6Combat, StartMechanic);
         }
 
         private void StartMechanic()
@@ -82,7 +82,7 @@ namespace Simulant.Content.U6b.Presets
             }
 
             var followup = Occurrence == ArrowOccurrence.First ? Actions.宇宙龙炎_读条 : Actions.波动炮_读条;
-            timeline.At(FollowupCast(Occurrence), () => Scene.Omega.CastUntargeted(followup), "天箭后续读条");
+            timeline.At(FollowupCast(Occurrence), () => Scene.OmegaP6.CastUntargeted(followup), "天箭后续读条");
 
             if (Occurrence == ArrowOccurrence.Second)
                 timeline.AtEach(Enumerable.Range(0, 2), BeamHit, ResolveBeams, wave => $"第 {wave + 1} 组四人波动炮");
@@ -105,13 +105,13 @@ namespace Simulant.Content.U6b.Presets
         /// <summary>两次近点死刑和远点分摊共用一次引导名单。</summary>
         private void ResolveDive()
         {
-            var targets = DiveTargets(Positions(Scene.Snapshot()));
-            for (var index = 0; index < targets.Length; index++)
-                Scene.Run(CreateDive(targets[index], index));
+            var order = Scene.Snapshot().Nearest(Center, 8);
+            Scene.Run(CreateDive(order[0].Slot, true));
+            Scene.Run(CreateDive(order[1].Slot, true));
+            Scene.Run(CreateDive(order[7].Slot, false));
 
-            AreaCheck CreateDive(int slot, int index)
+            AreaCheck CreateDive(int slot, bool tank)
             {
-                var tank = index < 2;
                 var action = tank ? Actions.宇宙龙炎_死刑 : Actions.宇宙龙炎_分摊;
                 // 龙炎的完整特效需要指定引导者为目标。
                 var target = Scene.Party[slot];
@@ -119,7 +119,7 @@ namespace Simulant.Content.U6b.Presets
                 {
                     RequiredPlayers = tank ? 1 : 6,
                     FailureSeverity = MechanicFailureSeverity.Warning,
-                    Visual = result => Scene.NextDummy(Scene.Omega.Pos, (float)Scene.Omega.Pos.HeadingTo(result.Center))
+                    Visual = result => Scene.NextDummy(Scene.OmegaP6.Pos, (float)Scene.OmegaP6.Pos.HeadingTo(result.Center))
                         .Execute(action, target, result: result),
                     Failed = result => ReportFailure(result, slot, tank),
                     Rule = members => tank
@@ -130,77 +130,60 @@ namespace Simulant.Content.U6b.Presets
 
             void ReportFailure(CheckResult result, int target, bool tank)
             {
-                var offenders = FindOffenders(Positions(result.Snapshot), FollowupHit(Occurrence),
-                    positions => ValidDive(positions, Actions.宇宙龙炎_死刑.Area, Actions.宇宙龙炎_分摊.Area));
                 var error = !tank
                     ? result.DescribeFailure($"{Roles[target]} 引导的宇宙龙炎分摊", Enumerable.Range(2, 6), target)
                     : target < 2
                         ? result.DescribeFailure($"{Roles[target]} 引导的宇宙龙炎死刑", new[] { target }, target)
                         : MechanicError.Rule($"{Roles[target]} 误引导宇宙龙炎死刑", result.Participants.Select(member => member.Slot), result.Reason);
-                Report(error.WithAttribution(offenders, Self < 2 ? "自身未正确引导近点死刑，或与队友距离不足" : "自身未正确参与远点分摊，或误入近点死刑范围"));
+                if (tank ? target >= 2 : target < 2)
+                    error.WithAttribution(new[] { target }, tank ? "自身误引导了近点死刑" : "自身误引导了远点分摊");
+                Report(error, result);
             }
         }
 
         private void ResolveBeams(int wave)
         {
-            var targets = _beamOrder.Skip(wave * 4).Take(4).ToArray();
             var action = Actions.波动炮_分散;
-            foreach (var target in targets)
+            foreach (var target in _beamOrder.Skip(wave * 4).Take(4))
             {
-                Scene.Run(new AreaCheck($"第 {wave + 1} 组 {Roles[target]} 的波动炮", action, Center)
+                Scene.Run(new AreaCheck($"第 {wave + 1} 组 {Roles[target]} 的波动炮分散", action, Center)
                 {
                     HeadingAtResolve = party => (float)Center.HeadingTo(party.Get(target).Position),
-                    RequiredPlayers = 1,
                     FailureSeverity = MechanicFailureSeverity.Warning,
-                    Visual = result => Scene.NextDummy(Center, result.Heading).ExecuteUntargeted(action, result: result),
-                    Failed = result => ReportFailure(result, target)
-                });
-            }
-
-            void ReportFailure(CheckResult result, int target)
-            {
-                var offenders = FindOffenders(Positions(result.Snapshot), BeamHit(wave), positions => ValidBeams(positions, targets, action.Area));
-                Report(result.DescribeFailure($"第 {wave + 1} 组 {Roles[target]} 的波动炮分散", new[] { target }, target)
-                    .WithAttribution(offenders, "自身引导的直线波及队友，或自身进入队友的直线范围"));
+                    Visual = result => Scene.NextDummy(Center, result.Heading).ExecuteUntargeted(action, result: result)
+                }.RequireSlots(target).ReportTo(this, target));
             }
         }
 
         private void ResolveCharge()
         {
             var snapshot = Scene.Snapshot();
-            var actualPositions = Positions(snapshot);
-            var heading = TargetHeading(actualPositions, _chargeTarget);
-            var front = ChargeFront(actualPositions, heading);
-            var action = Actions.波动炮_分摊;
+            var heading = (float)Center.HeadingTo(snapshot.Get(_chargeTarget).Position);
+            var direction = UnitVector(heading);
+            var front = snapshot.Members.OrderBy(member => Vector2.Dot(member.Position - Center, direction))
+                .ThenBy(member => member.Slot).Take(2).Select(member => member.Slot).ToArray();
 
             var target = Scene.Party[_chargeTarget];
-            Scene.Omega.FaceNetwork((float)Center.HeadingTo(target.Pos));
-            Scene.Run(snapshot, new AreaCheck("波动炮八人分摊", action, Center)
+            Scene.OmegaP6.FaceNetwork((float)Center.HeadingTo(target.Pos));
+            Scene.Run(snapshot, new AreaCheck("波动炮八人分摊", Actions.波动炮_分摊, Center)
             {
                 Heading = heading,
                 RequiredPlayers = 8,
                 FailureSeverity = MechanicFailureSeverity.Warning,
                 Rule = members => front.All(slot => slot < 2) ? null : "双 T 必须站在分摊队列最前方挡枪。",
                 Failed = ReportFailure
-            }.From(Scene.Omega, target));
+            }.From(Scene.OmegaP6, target));
 
             void ReportFailure(CheckResult result)
             {
-                var error = result.DescribeFailure("波动炮八人分摊", Enumerable.Range(0, 8), _chargeTarget)
+                var error = result.DescribeFailure("波动炮八人分摊", AllSlots, _chargeTarget)
                     .WithDetail("最前两人：" + string.Join(" ", front.Select(slot => Roles[slot])));
-                var offenders = FindOffenders(actualPositions, FollowupHit(Occurrence),
-                    positions => ValidCharge(positions, _chargeTarget, action.Area));
-                Report(error.WithAttribution(offenders, Self < 2 ? "自身未在分摊前排挡枪" : "自身未进入分摊直线，或越过坦克站到前排"));
+                if (error.Missing.Count == 0)
+                    error.WithAttribution(front.Where(slot => slot >= 2), "自身越过坦克站到前排");
+                Report(error, result);
             }
         }
 
-        private int[] FindOffenders(Vector2[] actualPositions, double time, Func<Vector2[], bool> valid)
-            => Scene.FindOffenders(actualPositions, PositionsAt(ArrowMode, Occurrence, time), valid);
-
-        private static Vector2[] Positions(PartySnapshot snapshot)
-            => Enumerable.Range(0, 8).Select(slot => snapshot.Get(slot).Position).ToArray();
-
-        internal static readonly Vector2 Center = new Vector2(100, 100);
         // 从左上起，顺时针旋转；TH 最终到正点，DPS 最终留在斜点。
         private static readonly int[] Quadrants =
         {
@@ -222,7 +205,6 @@ namespace Simulant.Content.U6b.Presets
         {
             internal readonly double Start, Arrival;
             internal readonly SimPosition Area;
-            internal Vector2 Position => Area.Midpoint();
 
             internal RouteStep(double start, double arrival, SimPosition area)
             {
@@ -291,80 +273,6 @@ namespace Simulant.Content.U6b.Presets
             // 人群在左下分散站进同一个扇环；第二次收窄角度，保证任意队员被点名时全员仍在线内。
             return SimPosition.AnnularSector(Center, 12, (-45).Deg(), 1,
                 (occurrence == ArrowOccurrence.First ? 8 : 5).Deg());
-        }
-
-        /// <summary>用于归责的参考站位；只判断这些站位对应的技能范围，不按距导航点的距离画叉。</summary>
-        internal static Vector2[] PositionsAt(ArrowMode mode, ArrowOccurrence occurrence, double time)
-            => PositionsAt(Enumerable.Range(0, 8).Select(slot => Route(mode, occurrence, slot)).ToArray(), time);
-
-        internal static Vector2[] PositionsAt(RouteStep[][] routes, double time, double delay = 0.1)
-        {
-            var positions = new Vector2[8];
-            for (var slot = 0; slot < positions.Length; slot++)
-            {
-                var moves = routes[slot];
-                var position = moves[0].Position;
-
-                for (var i = 1; i < moves.Length; i++)
-                {
-                    var move = moves[i];
-
-                    if (time < move.Start)
-                        break;
-
-                    var delta = move.Position - position;
-                    var length = delta.Length();
-                    var end = i + 1 < moves.Length ? Math.Min(time, moves[i + 1].Start) : time;
-                    var distance = Math.Max(0, end - move.Start - delay) * 6;
-                    position = length <= distance ? move.Position : position + delta * (float)(distance / length);
-                }
-
-                positions[slot] = position;
-            }
-            return positions;
-        }
-
-        internal static int[] DiveTargets(Vector2[] positions)
-        {
-            var order = Enumerable.Range(0, 8).OrderBy(slot => Vector2.DistanceSquared(positions[slot], Center)).ThenBy(slot => slot).ToArray();
-            return new[]
-            {
-                order[0],
-                order[1],
-                order[7]
-            };
-        }
-
-        internal static float TargetHeading(Vector2[] positions, int target)
-            => (float)Center.HeadingTo(positions[target]);
-
-        internal static int[] ChargeFront(Vector2[] positions, float heading)
-        {
-            var direction = UnitVector(heading);
-            return Enumerable.Range(0, 8).OrderBy(slot => Vector2.Dot(positions[slot] - Center, direction)).ThenBy(slot => slot).Take(2).ToArray();
-        }
-
-        internal static bool ValidDive(Vector2[] positions, ActionArea tankArea, ActionArea stackArea)
-        {
-            var targets = DiveTargets(positions);
-            return targets[0] < 2 && targets[1] < 2 && targets[2] >= 2
-                && targets.Take(2).All(target => Hits(positions, tankArea, positions[target]).SequenceEqual(new[]
-            {
-                target
-            }))
-                && Hits(positions, stackArea, positions[targets[2]]).SequenceEqual(Enumerable.Range(2, 6));
-        }
-
-        internal static bool ValidBeams(Vector2[] positions, int[] targets, ActionArea area)
-            => targets.All(target => Hits(positions, area, Center, TargetHeading(positions, target)).SequenceEqual(new[]
-        {
-            target
-        }));
-
-        internal static bool ValidCharge(Vector2[] positions, int target, ActionArea area)
-        {
-            var heading = TargetHeading(positions, target);
-            return Hits(positions, area, Center, heading).Length == 8 && ChargeFront(positions, heading).All(slot => slot < 2);
         }
 
         private static int Quadrant(ArrowOccurrence occurrence, int slot)
