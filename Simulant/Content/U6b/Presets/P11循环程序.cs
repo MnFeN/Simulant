@@ -18,58 +18,31 @@ using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U6b.Presets
 {
-    internal enum ProgramLoopNumber
-    {
-        [RandomEnum(First, Second, Third, Fourth)]
-        Random = -1,
-        First, Second, Third, Fourth
-    }
-
     /// <summary>四轮各有两座塔和两根连线，每轮一个序号踩塔，另一个序号接线放冲击波，同号两人按优先级分工。</summary>
     [PhaseSelectionOrder(1.1)]
-    internal sealed class P11循环程序 : SimPresetBase<Scene>
+    internal sealed class P11循环程序 : U6bPreset
     {
-        protected override Scene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
-
-        public override int TerritoryId => 1122;
         public override string Name => "P1 循环程序";
         public override string Author => "Codaaaaaa, 阿洛";
         public override DateTime LastUpdated => new DateTime(2026, 12, 24);
         public override PhaseData Phase => Scene.P1;
-        public override WaymarkLayout Waymarks => Scene.Waymarks;
-        public override int Level => 90;
         public override string Description =>
             "严格遵守交规：\n开场在正南集合，非接线者在外侧，接线者在场中接线，延迟出圈以免拦路。";
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             Role8Option(),
-            // 按 MT、ST、H1、H2、D1～D4 顺序记录名次，数值越小越优先。
-            Choice(nameof(Priority), "同点名优先级", "23184567",
-                ("23184567", "国服：H1 MT ST D1–D4 H2"),
-                ("12345678", "MT ST H1 H2 D1–D4"),
-                ("45183627", "美服：H1 D3 D1 MT ST D2 D4 H2"),
-                ("34125678", "H1 H2 MT ST D1–D4")),
-            Choice(nameof(SelfNumber), "自身序号", ProgramLoopNumber.Random,
-                (ProgramLoopNumber.Random, "随机"),
-                (ProgramLoopNumber.First, "1 号"),
-                (ProgramLoopNumber.Second, "2 号"),
-                (ProgramLoopNumber.Third, "3 号"),
-                (ProgramLoopNumber.Fourth, "4 号")),
-            new CheckBoxOption(nameof(EqualGroups), "等概率练习高低优先级", true,
-                "开启此选项后，会调整全队点名的生成算法，使玩家当前所选职能被分到两组的概率相等。优先级最高和最低的职能不受影响。")
+            PriorityOption(),
+            NumberOption(),
+            EqualGroupsOption()
         };
-
-        internal string Priority { get; set; }
-        internal ProgramLoopNumber SelfNumber { get; set; }
-        internal bool EqualGroups { get; set; }
 
         // 每轮两座塔和两次冲击波各取一名木人。
         protected override int HelperCount => 4;
 
         private const double PullLead = 3.00;
         private static readonly double[] TowerSpawns = { 8.16, 17.38, 26.22, 35.42 };
-        private static readonly StatusDef[] NumberStatuses = { Statuses.第一目标, Statuses.第二目标, Statuses.第三目标, Statuses.第四目标 };
+        internal static readonly double 循环程序EndAt = RoundEnd(3);
 
         // 序号和轮次从 0 起，塔位按 dirN8 编号。每组两人、每轮两塔均按高低优先级排列。
         private int[] _number;
@@ -81,41 +54,23 @@ namespace Simulant.Content.U6b.Presets
         private readonly List<SimTether> _tethers = new List<SimTether>();
         internal IEnumerable<int> Holders => _tethers.Select(line => Scene.Party.IndexOf(line.Source));
 
-        protected override string FormatFailure(MechanicError error) => TimedFailure("循环程序", error);
-
-        protected override void OnStart()
+        internal override SimTimeline BuildExercise()
         {
-            PrepareParty();
-            Scene.PrepareP1Omega();
-            PositionParty(_ => SimPosition.Rectangle(Center + Polar(13, 0), 2, 0.25f), Center);
-            // 进战后保持集合点，避免近战在起读前自行靠近首领。
-            MoveAll(slot => Scene.Party[slot].Pos, Now, Now + StartDelay);
-            StartCombat(Scene.StartP1Combat, StartMechanic);
+            var timeline = BuildMechanic();
+            timeline.At(循环程序EndAt + 1.00, Complete, "循环程序结束");
+            return timeline;
         }
 
-        private void StartMechanic()
+        internal SimTimeline BuildMechanic()
         {
-            BeginTimeline();
-            QueueFromOrigin(BuildExercise(), "开始循环程序时间轴");
-        }
-
-        private void DrawAssignments()
-        {
-            var order = AllSlots.OrderBy(slot => Priority[slot]).ToArray();
-            _number = AssignmentRandom.Draw(new[] { 0, 0, 1, 1, 2, 2, 3, 3 }, Random, Self,
-                number => number == (int)SelfNumber, EqualGroups ? order : null);
-            _pairs = order.GroupBy(slot => _number[slot]).OrderBy(pair => pair.Key).Select(pair => pair.ToArray()).ToArray();
+            (_number, _pairs) = DrawNumbers();
 
             // 同奇偶的塔位两两相隔 90° 或 180°。每组随机配成两对，再打乱四轮顺序。
             var spots = Random.Shuffled(0, 2, 4, 6).Concat(Random.Shuffled(1, 3, 5, 7)).ToArray();
             _towers = Random.Shuffled(0, 2, 4, 6)
                 .Select(i => new[] { spots[i], spots[i + 1] }.OrderBy(tower => Mod(-TowerDir4(tower), 4)).ToArray())
                 .ToArray();
-        }
 
-        internal SimTimeline BuildExercise()
-        {
-            DrawAssignments();
             var rounds = Enumerable.Range(0, 4);
             var timeline = new SimTimeline();
             timeline.At(0.00, StartCast, "循环程序读条");
@@ -132,13 +87,11 @@ namespace Simulant.Content.U6b.Presets
             timeline.AtEach(rounds, RoundEnd, ResolveTethers, round => $"第 {round + 1} 轮冲击波");
             timeline.AtEach(rounds, RoundEnd, round => ResolveTower(round, 0), round => $"第 {round + 1} 轮踩塔");
             timeline.AtEach(rounds.Skip(1), round => RoundEnd(round - 1) + 0.10, MoveParty, round => $"第 {round + 1} 轮走位");
-            timeline.At(RoundEnd(3) + 1.00, Complete, "循环程序结束");
             return timeline;
 
             void StartCast()
             {
-                var groups = _pairs.Select((pair, number) => $"#{number + 1} {Roles[pair[0]]} {Roles[pair[1]]}");
-                _host.LogSim("[循环程序] " + string.Join("；", groups));
+                LogGroups("循环程序", _pairs);
                 MoveAll(slot => Position(slot), 0.00, RoundEnd(0));
                 Scene.OmegaP1.Cast(Actions.循环程序);
                 Scheduler.ScheduleAfter(Actions.循环程序.CastTime, CheckStack, "检查循环程序集合站位");
@@ -162,15 +115,13 @@ namespace Simulant.Content.U6b.Presets
 
         private static double RoundEnd(int round) => 18.17 + 9.00 * round;
 
-        private void AutoAttack() => Scene.OmegaP1.Execute(Actions.AutoAttack_P1, Scene.OmegaP1.GetPartyEnmityOrder()[0]);
-
         private void AssignNumbers()
         {
             for (var slot = 0; slot < 8; slot++)
             {
                 var number = _number[slot];
                 Scene.Party[slot].SetStatus(Statuses.循环程序.Duration(16.00f + 9.00f * number));
-                Scene.Party[slot].SetStatus(NumberStatuses[number]);
+                Scene.Party[slot].SetStatus(Statuses.目标序号[number]);
 
                 // 3 号在人群前方接线，高优先级靠东。
                 if (number == 2)
@@ -229,7 +180,7 @@ namespace Simulant.Content.U6b.Presets
                 helper.Execute(Actions.清除记忆污染, result: result);
                 foreach (var member in result.Participants)
                 {
-                    member.Actor.RemoveStatus(NumberStatuses[_number[member.Slot]]);
+                    member.Actor.RemoveStatus(Statuses.目标序号[_number[member.Slot]]);
                     member.Actor.RemoveStatus(Statuses.循环程序);
                     ApplyDoom(member.Actor, helper);
                 }

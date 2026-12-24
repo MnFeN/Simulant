@@ -43,11 +43,11 @@ namespace Simulant.Content.U6a.Mechanics
 
         private static bool IsMelee(int slot) => slot == 4 || slot == 5;
 
-        internal static void MoveInside(U6aPreset preset, int group, Vector2 front, double fourthWave)
+        internal static void MoveInside(U6aPreset preset, Vector2 front, double fourthWave)
         {
             var scene = preset.Scene;
             var (first, second) = scene.EnmitySlots();
-            var bait = preset.BaitSlot(group);
+            var bait = preset.BaitSlot;
             foreach (var slot in U6aPreset.AllSlots)
             {
                 double heading;
@@ -72,7 +72,7 @@ namespace Simulant.Content.U6a.Mechanics
         {
             var scene = preset.Scene;
             var timeline = new SimTimeline();
-            var firstBait = preset.BaitSlot(group);
+            var firstBait = preset.BaitSlot;
             (int First, int Second) tanks = default;
             var name = $"第 {group + 1} 组三剑一体";
             Vector2 front = default;

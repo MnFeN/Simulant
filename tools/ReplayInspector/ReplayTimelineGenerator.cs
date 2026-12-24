@@ -48,7 +48,7 @@ namespace Simulant.Replay
                 }
             }
 
-            _writer.WriteLine("// 回放时间轴底稿。接入时提供小队对应关系，复核点名、命中与随机逻辑。");
+            _writer.WriteLine("// 回放时间轴底稿。接入时传入场景、小队对应关系和天气设置方法，复核点名、命中与随机逻辑。");
             _writer.WriteLine($"// 区域 {_document.TerritoryId}，窗口 {_document.StartMs}–{_document.EndMs} ms。");
             var usesDummies = _entities.Values.Any(IsDummy);
             if (usesDummies)
@@ -59,8 +59,7 @@ namespace Simulant.Replay
             _writer.WriteLine("using Simulant.Core.Entity;");
             _writer.WriteLine("using Simulant.Game;");
             _writer.WriteLine("using Simulant.Game.FFCS.Client.Game.Network;");
-            if (usesDummies)
-                _writer.WriteLine("using Simulant.Simulation;");
+            _writer.WriteLine("using Simulant.Simulation;");
             _writer.WriteLine("using Simulant.Simulation.Checks;");
             _writer.WriteLine("using Simulant.Simulation.Runtime;");
             _writer.WriteLine("using Simulant.Simulation.Timeline;");
@@ -79,28 +78,16 @@ namespace Simulant.Replay
                 _writer.WriteLine($"        private static readonly ActionDef {action.Key} = new ActionDef({Hex(id)}{argument}, targeting: ActionTargeting.Party);");
             }
             _writer.WriteLine();
-            if (usesDummies)
-                _writer.WriteLine("        private readonly SimScene _scene;");
-            _writer.WriteLine("        private readonly SimEntityManager _entities;");
+            _writer.WriteLine("        private readonly SimScene _scene;");
             _writer.WriteLine("        private readonly Func<int, SimActor> _partyMember;");
-            _writer.WriteLine("        private readonly Action<uint, ushort, ushort> _mapEffect;");
             _writer.WriteLine("        private readonly Action<byte, float> _weather;");
             _writer.WriteLine("        private readonly Dictionary<int, SimActor> _actors = new Dictionary<int, SimActor>();");
             _writer.WriteLine("        private readonly Dictionary<int, EventObject> _objects = new Dictionary<int, EventObject>();");
             _writer.WriteLine();
-            var context = usesDummies ? "SimScene scene" : "SimEntityManager entities";
-            _writer.WriteLine($"        internal ReplayTimelineDraft({context}, Func<int, SimActor> partyMember,");
-            _writer.WriteLine("            Action<uint, ushort, ushort> mapEffect, Action<byte, float> weather)");
+            _writer.WriteLine("        internal ReplayTimelineDraft(SimScene scene, Func<int, SimActor> partyMember, Action<byte, float> weather)");
             _writer.WriteLine("        {");
-            if (usesDummies)
-            {
-                _writer.WriteLine("            _scene = scene;");
-                _writer.WriteLine("            _entities = scene.EntityManager;");
-            }
-            else
-                _writer.WriteLine("            _entities = entities;");
+            _writer.WriteLine("            _scene = scene;");
             _writer.WriteLine("            _partyMember = partyMember;");
-            _writer.WriteLine("            _mapEffect = mapEffect;");
             _writer.WriteLine("            _weather = weather;");
             _writer.WriteLine("        }");
             _writer.WriteLine();
@@ -111,11 +98,17 @@ namespace Simulant.Replay
             _writer.WriteLine("        private void Despawn(int id, bool owned)");
             _writer.WriteLine("        {");
             _writer.WriteLine("            if (owned && Actor(id) is SimActor actor)");
-            _writer.WriteLine("                _entities.Delete(actor);");
+            _writer.WriteLine("                actor.Despawn();");
             _writer.WriteLine("            if (_objects.TryGetValue(id, out var obj))");
-            _writer.WriteLine("                _entities.Delete(obj);");
+            _writer.WriteLine("                _scene.RemoveEObj(obj);");
             _writer.WriteLine("            _actors.Remove(id);");
             _writer.WriteLine("            _objects.Remove(id);");
+            _writer.WriteLine("        }");
+            _writer.WriteLine();
+            _writer.WriteLine("        private void PlayEObjAnimation(int id, ushort sharedTimelineState, ushort bitMask)");
+            _writer.WriteLine("        {");
+            _writer.WriteLine("            if (_objects.TryGetValue(id, out var obj))");
+            _writer.WriteLine("                _scene.PlayEObjAnimation(obj, sharedTimelineState, bitMask);");
             _writer.WriteLine("        }");
             _writer.WriteLine();
             _writer.WriteLine("        private static void SetStatus(SimActor actor, ushort id, float seconds, ushort param, SimActor caster)");
@@ -158,7 +151,7 @@ namespace Simulant.Replay
                 case "MapEffect":
                 case "MapEffectState":
                     return e.MapSlot.HasValue && e.SharedTimelineState.HasValue
-                        ? $"_mapEffect({e.MapSlot}, {Hex(e.PlaybackTimeline ?? e.SharedTimelineState.Value)}, {Hex(e.SharedTimelineState.Value)})" : null;
+                        ? $"_scene.PlayMapEffect({e.MapSlot}, {Hex(e.PlaybackTimeline ?? e.SharedTimelineState.Value)}, {Hex(e.SharedTimelineState.Value)})" : null;
                 case "Weather":
                     return e.WeatherId.HasValue && e.WeatherId <= byte.MaxValue
                         ? $"_weather({e.WeatherId}, {Float(e.TransitionTime ?? 1f)})" : null;
@@ -251,10 +244,10 @@ namespace Simulant.Replay
                             return entity.PartySlot.HasValue ? $"_actors[{id}] = _partyMember({entity.PartySlot})" : null;
                         case "Npc":
                             return entity.BaseId != 0 && pos != null && heading != null
-                                ? $"_actors[{id}] = _entities.SpawnBNpc(new CharacterSpawnSpec {{ BNpcBaseId = {entity.BaseId}, BNpcNameId = {entity.NameId}, Level = {Math.Max(1, (int)entity.Level)}, Pos = {pos}, Heading = {heading} }})" : null;
+                                ? $"_actors[{id}] = _scene.EntityManager.SpawnBNpc(new CharacterSpawnSpec {{ BNpcBaseId = {entity.BaseId}, BNpcNameId = {entity.NameId}, Level = {Math.Max(1, (int)entity.Level)}, Pos = {pos}, Heading = {heading} }})" : null;
                         case "EventObject":
                             return entity.SpawnSlot < 40 && entity.BaseId != 0 && pos != null && heading != null
-                                ? $"_objects[{id}] = _entities.SpawnEObj(new EventObjectSpawnSpec {{ Index = {entity.SpawnSlot}, BaseId = {entity.BaseId}, LayoutId = {entity.LayoutId}u, EventId = {entity.EventId}u, GimmickId = {entity.GimmickId}u, TargetableFlags = {entity.TargetableFlags}, Hidden = {Bool(entity.Hidden)}, Scale = {Float(entity.Scale ?? 1f)}, FateId = {entity.FateId}, EventState = {entity.EventState}, SharedTimelineState = {Hex(entity.SharedTimelineState)}, Arg = {entity.Arg}u, Pos = {pos}, Heading = {heading} }})" : null;
+                                ? $"_objects[{id}] = _scene.SpawnEObj(new EventObjectSpawnSpec {{ Index = {entity.SpawnSlot}, BaseId = {entity.BaseId}, LayoutId = {entity.LayoutId}u, EventId = {entity.EventId}u, GimmickId = {entity.GimmickId}u, TargetableFlags = {entity.TargetableFlags}, Hidden = {Bool(entity.Hidden)}, Scale = {Float(entity.Scale ?? 1f)}, FateId = {entity.FateId}, EventState = {entity.EventState}, SharedTimelineState = {Hex(entity.SharedTimelineState)}, Arg = {entity.Arg}u, Pos = {pos}, Heading = {heading} }})" : null;
                         default:
                             return null;
                     }
@@ -295,8 +288,8 @@ namespace Simulant.Replay
                 case "EventState":
                     return e.Values?.Length >= 1 && e.Values[0] <= byte.MaxValue ? $"{nativeEntity}?.SetEventState({e.Values[0]})" : null;
                 case "EventObjectAnimation":
-                    return e.PlaybackTimeline.HasValue && e.SharedTimelineState.HasValue
-                        ? $"({nativeEntity} as EventObject)?.PlayAnimation({Hex(e.SharedTimelineState.Value)}, {Hex(e.PlaybackTimeline.Value)})" : null;
+                    return entity.Kind == "EventObject" && e.SharedTimelineState.HasValue && e.PlaybackTimeline.HasValue
+                        ? $"PlayEObjAnimation({id}, {Hex(e.SharedTimelineState.Value)}, {Hex(e.PlaybackTimeline.Value)})" : null;
                 case "SetSharedTimelineState":
                     return e.Values?.Length >= 1 && e.Values[0] <= ushort.MaxValue
                         ? $"({nativeEntity} as EventObject)?.SetSharedTimelineState({Hex(e.Values[0])})" : null;

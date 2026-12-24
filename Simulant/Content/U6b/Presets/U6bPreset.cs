@@ -1,0 +1,113 @@
+using Simulant.Content.U6b.ActionDefs;
+using Simulant.Core;
+using Simulant.Core.Environment;
+using Simulant.Simulation;
+using Simulant.Simulation.Checks;
+using Simulant.Simulation.Geometry;
+using Simulant.Simulation.Options;
+using Simulant.Simulation.Runtime;
+using Simulant.Simulation.Timeline;
+using System.Linq;
+using static Simulant.Content.U6b.Scene;
+using static Simulant.Utils.Maths;
+
+namespace Simulant.Content.U6b.Presets
+{
+    internal enum TargetNumber
+    {
+        [RandomEnum(First, Second, Third, Fourth)]
+        Random = -1,
+        First, Second, Third, Fourth
+    }
+
+    /// <summary>绝欧练习共用的小队、场地和开战流程。</summary>
+    internal abstract class U6bPreset : SimPresetBase<Scene>
+    {
+        protected override Scene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
+
+        public override int TerritoryId => 1122;
+        public override WaymarkLayout Waymarks => Scene.Waymarks;
+        public override int Level => 90;
+
+        protected const string DefaultPriority = "23184567";
+        protected const bool DefaultEqualGroups = true;
+
+        internal string Priority { get; set; }
+        internal TargetNumber SelfNumber { get; set; }
+        internal bool EqualGroups { get; set; }
+
+        // 按 MT、ST、H1、H2、D1～D4 顺序记录名次，数值越小越优先。
+        protected static ComboBoxOption<string> PriorityOption()
+            => Choice(nameof(Priority), "同点名优先级", DefaultPriority,
+                (DefaultPriority, "国服：H1 MT ST D1–D4 H2"),
+                ("12345678", "MT ST H1 H2 D1–D4"),
+                ("45183627", "美服：H1 D3 D1 MT ST D2 D4 H2"),
+                ("34125678", "H1 H2 MT ST D1–D4"));
+
+        protected static ComboBoxOption<TargetNumber> NumberOption()
+            => Choice(nameof(SelfNumber), "自身序号", TargetNumber.Random,
+                (TargetNumber.Random, "随机"),
+                (TargetNumber.First, "1 号"),
+                (TargetNumber.Second, "2 号"),
+                (TargetNumber.Third, "3 号"),
+                (TargetNumber.Fourth, "4 号"));
+
+        protected static CheckBoxOption EqualGroupsOption()
+            => new CheckBoxOption(nameof(EqualGroups), "等概率练习高低优先级", DefaultEqualGroups,
+                "使本人被分到高、低优先级的概率相等。优先级最高和最低的职能不受影响。");
+
+        protected override string FormatFailure(MechanicError error) => TimedFailure(_preset.Name, error);
+
+        protected sealed override void OnStart()
+        {
+            PrepareParty();
+            PrepareBosses();
+            PositionParty(InitialPartyPosition, Center);
+            StartCombat(SetOpeningEnmity, BeginExercise);
+        }
+
+        protected virtual void PrepareBosses() => Scene.PrepareP1Omega();
+
+        protected virtual SimPosition InitialPartyPosition(int slot)
+            => SimPosition.Rectangle(Center + Polar(13, 0), 2, 0.25f);
+
+        private void BeginExercise()
+        {
+            BeginTimeline();
+            PlayFromOrigin(BuildExercise());
+        }
+
+        internal abstract SimTimeline BuildExercise();
+
+        protected void AutoAttack() => Scene.OmegaP1.Execute(Actions.AutoAttack_P1, Scene.OmegaP1.GetPartyEnmityOrder()[0]);
+
+        protected virtual void SetOpeningEnmity()
+        {
+            Scene.StartP1Combat();
+            // 保持开场站位，避免近战在读条前自行靠近欧米茄。
+            MoveAll(slot => Scene.Party[slot].Pos, Now, Now + StartDelay);
+        }
+
+        protected override void LoadSubPresetOptions(PresetConfiguration options)
+        {
+            Priority = options.Read(nameof(Priority), DefaultPriority);
+            EqualGroups = options.Read(nameof(EqualGroups), DefaultEqualGroups);
+            SelfNumber = TargetNumber.Random.ResolveRandom(Random);
+        }
+
+        protected (int[] Numbers, int[][] Pairs) DrawNumbers()
+        {
+            var order = AllSlots.OrderBy(slot => Priority[slot]).ToArray();
+            var numbers = AssignmentRandom.Draw(new[] { 0, 0, 1, 1, 2, 2, 3, 3 }, Random, Self,
+                number => number == (int)SelfNumber, EqualGroups ? order : null);
+            var pairs = order.GroupBy(slot => numbers[slot]).OrderBy(pair => pair.Key).Select(pair => pair.ToArray()).ToArray();
+            return (numbers, pairs);
+        }
+
+        protected void LogGroups(string name, int[][] pairs)
+        {
+            var groups = pairs.Select((pair, number) => $"#{number + 1} {Roles[pair[0]]} {Roles[pair[1]]}");
+            _host.LogSim($"[{name}] " + string.Join("；", groups));
+        }
+    }
+}

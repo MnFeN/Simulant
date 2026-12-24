@@ -78,6 +78,8 @@ namespace Simulant.Content.U7b
         }
 
         internal SimActor Kefka { get; private set; }
+        // 遗弃末世最后一次分摊点名后，坦克可以把凯夫卡带离场中。
+        internal bool AllowBossOffCenter { get; set; }
 
         internal void PrepareKefka()
         {

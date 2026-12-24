@@ -32,7 +32,7 @@ namespace Simulant.Content.U6a.Presets
         {
             var timeline = new SimTimeline();
             timeline.At(0, () => MoveAll(slot => Scene.Party[slot].Pos, 0, 3), "保持地火起始站位");
-            timeline.At(3, () => Play(Build(this, 0, 15.17)), "第 1 轮百京核爆剑");
+            timeline.At(3, () => Play(BuildMechanic(0, 15.17)), "第 1 轮百京核爆剑");
             timeline.At(24, Complete, "百京核爆剑结束");
             return timeline;
         }
@@ -92,32 +92,31 @@ namespace Simulant.Content.U6a.Presets
             }
         }
 
-        internal static SimTimeline Build(U6aPreset preset, int group, double firstHit)
+        internal SimTimeline BuildMechanic(int group, double firstHit)
         {
-            var scene = preset.Scene;
-            var heading = scene.ThordanP7.Heading;
+            var heading = Scene.ThordanP7.Heading;
             var front = UnitVector(heading);
             var timeline = new SimTimeline();
-            var ice = preset.Random.Next(2) == 0;
-            var fireDir8 = Enumerable.Range(0, 3).Select(_ => preset.Random.Next(8)).ToArray();
+            var ice = Random.Next(2) == 0;
+            var fireDir8 = Enumerable.Range(0, 3).Select(_ => Random.Next(8)).ToArray();
             var volleys = Blasts(front, fireDir8);
             // 第四波的三路左转地火都在场中 32 米内，取这三个落点作为接刀演出的代表位置。
-            preset.SwordOrigins = volleys[3].Take(3).ToArray();
+            SwordOrigins = volleys[3].Take(3).ToArray();
             var routes = Routes(front, fireDir8[2], ice);
             var name = $"第 {group / 3 + 1} 轮百京核爆剑";
             timeline.At(0, () =>
             {
-                scene.ThordanP7.Cast(Actions.百京核爆剑_读条, heading: heading);
+                Scene.ThordanP7.Cast(Actions.百京核爆剑_读条, heading: heading);
                 foreach (var blast in volleys[0])
-                    scene.NextDummy(blast.Point, blast.Heading).BeginCast(Actions.百京核爆剑_初始地火);
+                    Scene.NextDummy(blast.Point, blast.Heading).BeginCast(Actions.百京核爆剑_初始地火);
             }, name + "本体与三向地火读条");
-            timeline.At(0.95, () => preset.MoveAll(slot => routes[slot].Start, 6.68, 7.18),
+            timeline.At(0.95, () => MoveAll(slot => routes[slot].Start, 6.68, 7.18),
                 name + "准备钢铁或月环并等候地火");
-            timeline.At(0, 阿斯卡隆冰焰.Build(preset, 7.12, ice, heading, name));
-            timeline.At(7.18, () => preset.MoveAll(slot => routes[slot].Cross, 8.65, 8.90, urgent: true),
+            timeline.At(0, 阿斯卡隆冰焰.Build(this, 7.12, ice, heading, name));
+            timeline.At(7.18, () => MoveAll(slot => routes[slot].Cross, 8.65, 8.90, urgent: true),
                 name + "穿过已结算的地火");
             // 远程保持第二步落点，轮到自己接刀时由三剑一体接管移动。
-            timeline.At(8.90, () => preset.MoveAll(slot => routes[slot].Exit, 10.52,
+            timeline.At(8.90, () => MoveAll(slot => routes[slot].Exit, 10.52,
                 firstHit + 三剑一体.SecondHitDelay + 0.12, urgent: true), name + "两步火转移至末次安全区");
 
             for (var wave = 0; wave < volleys.Length; wave++)
@@ -127,8 +126,8 @@ namespace Simulant.Content.U6a.Presets
             }
 
             // 同刻先结算地火，再按当前仇恨移动。
-            timeline.At(HitAt(2), () => 三剑一体.MoveInside(preset, group, front, HitAt(3)), name + "双坦和近战进入目标圈");
-            timeline.At(HitAt(3), 三剑一体.Build(preset, group, firstHit - HitAt(3), heading));
+            timeline.At(HitAt(2), () => 三剑一体.MoveInside(this, front, HitAt(3)), name + "双坦和近战进入目标圈");
+            timeline.At(HitAt(3), 三剑一体.Build(this, group, firstHit - HitAt(3), heading));
             return timeline;
 
             double HitAt(int beat) => beat == 0 ? 6.90 : 6.94 + beat * 1.87;
@@ -141,9 +140,9 @@ namespace Simulant.Content.U6a.Presets
                 {
                     if (!InRange(blast.Point))
                         continue;
-                    scene.Run(beat == 0
-                        ? preset.Avoid(label, action, blast.Point, blast.Heading)
-                        : preset.AvoidGround(label, action, blast.Point, blast.Heading));
+                    Scene.Run(beat == 0
+                        ? Avoid(label, action, blast.Point, blast.Heading)
+                        : AvoidGround(label, action, blast.Point, blast.Heading));
                 }
             }
         }

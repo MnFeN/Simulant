@@ -76,28 +76,52 @@ namespace Simulant.Simulation
         /// <summary>开始模拟时应用到本机角色的等级。</summary>
         public abstract int Level { get; }
 
-        /// <summary>本轮运行使用的插件宿主。</summary>
-        protected PluginHost _host { get; private set; }
-        /// <summary>界面选中的预设实例，提供本轮的配置值。</summary>
-        protected SimPresetBase _preset { get; private set; }
+        // 完整阶段与每次机制共用同一场战斗。各次点名、走位和临时物件留在对应的子预设实例中。
+        private protected sealed class RunState
+        {
+            internal PluginHost Host;
+            internal int World;
+            internal SimPresetBase Preset;
+            internal SimScheduler Scheduler;
+            internal Random Random;
+            internal Role8 PlayerSlot = Role8.MT;
+            internal double TimelineStartedAt;
+            internal double Origin;
+            internal bool WeatherChanged;
+            internal bool BgmChanged;
+            internal bool IsComplete;
+            internal int Mistakes;
+            internal readonly HashSet<EntityIdentity> MarkedWrong = new HashSet<EntityIdentity>();
+        }
 
-        internal SimScheduler Scheduler { get; set; }
-        internal bool IsComplete { get; private protected set; }
-        private int _world;
-        private bool _weatherChanged;
-        private bool _bgmChanged;
-        protected bool IsCurrentWorld => _world == _host.WorldGeneration;
+        private protected RunState _state = new RunState();
+
+        protected PluginHost _host => _state.Host;
+        /// <summary>界面选中的预设，子预设报告整场练习的名称时也使用它。</summary>
+        protected SimPresetBase _preset => _state.Preset;
+
+        protected bool IsCurrentWorld => _state.World == _host.WorldGeneration;
+        internal bool IsComplete => _state.IsComplete;
+        internal SimScheduler Scheduler
+        {
+            get => _state.Scheduler;
+            set => _state.Scheduler = value;
+        }
 
         /// <summary>本场模拟的机制随机源。在加载选项、构建时间轴和执行节点时可用。</summary>
-        protected internal Random Random { get; internal set; }
+        protected internal Random Random
+        {
+            get => _state.Random;
+            internal set => _state.Random = value;
+        }
 
         /// <summary>为会话创建独立的执行实例，界面保存的选项在每轮开始时读入。</summary>
         internal SimPresetBase CreateRun(PluginHost host)
         {
             var run = (SimPresetBase)Activator.CreateInstance(GetType());
-            run._host = host ?? throw new ArgumentNullException(nameof(host));
-            run._world = host.WorldGeneration;
-            run._preset = this;
+            run._state.Host = host ?? throw new ArgumentNullException(nameof(host));
+            run._state.World = host.WorldGeneration;
+            run._state.Preset = this;
             return run;
         }
 
@@ -121,9 +145,9 @@ namespace Simulant.Simulation
         {
             _host.LogSim($"正在停止模拟：{_preset.Name}（{_preset.Phase.Name}）");
             TryStop(OnStop);
-            if (_weatherChanged && IsCurrentWorld)
+            if (_state.WeatherChanged && IsCurrentWorld)
                 TryStop(() => _host.EnvironmentService.SetWeather(Phase.Weather, 0));
-            if (_bgmChanged && IsCurrentWorld)
+            if (_state.BgmChanged && IsCurrentWorld)
                 TryStop(() => _host.EnvironmentService.SetBgm(Phase.BGM));
         }
 
@@ -157,13 +181,13 @@ namespace Simulant.Simulation
 
         protected void SetWeather(byte weather, float transition)
         {
-            _weatherChanged = weather != Phase.Weather;
+            _state.WeatherChanged = weather != Phase.Weather;
             _host.EnvironmentService.SetWeather(weather, transition);
         }
 
         protected void SetBgm(ushort bgm)
         {
-            _bgmChanged = bgm != Phase.BGM;
+            _state.BgmChanged = bgm != Phase.BGM;
             _host.EnvironmentService.SetBgm(bgm);
         }
 
@@ -185,8 +209,7 @@ namespace Simulant.Simulation
                 Scheduler.ScheduleAfter(firstDelay, Check, name);
         }
 
-        private double _timelineStartedAt;
-        internal double Origin { get; private set; }
+        internal double Origin => _state.Origin;
         /// <summary>整轮练习的经过时间，用于比较跨机制的时间戳。</summary>
         internal double Elapsed => Scheduler.ElapsedSeconds - Origin;
         internal double TimelineOrigin => Scheduler.CurrentTimelineOrigin ?? Origin;
@@ -196,14 +219,14 @@ namespace Simulant.Simulation
         /// <summary>记录时间轴的实际起点，快进和开场演出通过偏移量共用这个零点。</summary>
         protected void BeginTimeline(double offset = 0)
         {
-            _timelineStartedAt = Scheduler.ElapsedSeconds;
-            Origin = _timelineStartedAt + offset;
+            _state.TimelineStartedAt = Scheduler.ElapsedSeconds;
+            _state.Origin = _state.TimelineStartedAt + offset;
             Scheduler.CurrentTimelineOrigin = Origin;
         }
 
         /// <summary>按本轮零点排入节点；快进跳过的时段在实际开场时按原顺序处理。</summary>
         internal void PlayFromOrigin(SimTimeline timeline)
-            => Scheduler.PlayAt(timeline, Origin, _timelineStartedAt);
+            => Scheduler.PlayAt(timeline, Origin, _state.TimelineStartedAt);
 
         /// <summary>按机制零点安排一个步骤。开场前可用负偏移，已到期的步骤从当前实际时刻入队。</summary>
         protected void ScheduleAtOrNow(double relativeTime, Action action, string name)
@@ -239,11 +262,32 @@ namespace Simulant.Simulation
         /// <summary>本轮练习共享的场景，在加载预设选项前创建。</summary>
         internal TScene Scene { get; private set; }
 
+        /// <summary>在当前场景中为一次机制创建独立实例，只读取本轮解法，不重复布置小队、开怪或启动时间轴。</summary>
+        protected T CreateSubPreset<T>() where T : SimPresetBase<TScene>, new()
+        {
+            var child = new T
+            {
+                _state = _state,
+                Scene = Scene
+            };
+            child.LoadSubPresetOptions(_host.Configuration.OptionsFor<T>());
+            return child;
+        }
+
+        /// <summary>完整阶段复用单练的解法时，在这里选择沿用的选项及本轮独立随机的条件。</summary>
+        protected virtual void LoadSubPresetOptions(PresetConfiguration options)
+        {
+        }
+
         /// <summary>副本需要声明的假实体的数量。需要确保足够假实体轮换使用。</summary>
         protected virtual int HelperCount => 0;
 
         /// <summary>八人队练习选择的职能。预设在 Options 中加入 Role8Option() 时才显示。</summary>
-        public Role8 PlayerSlot { get; set; } = Role8.MT;
+        public Role8 PlayerSlot
+        {
+            get => _state.PlayerSlot;
+            set => _state.PlayerSlot = value;
+        }
 
         protected static ComboBoxOption<Role8> Role8Option() => RoleOption<Role8>(nameof(PlayerSlot));
 
@@ -373,9 +417,8 @@ namespace Simulant.Simulation
                     .WithAttribution(result.Participants.Select(member => member.Slot)), result)
             };
 
-        private readonly HashSet<EntityIdentity> _markedWrong = new HashSet<EntityIdentity>();
-        protected int Mistakes { get; private set; }
-        protected int MarkedCount => _markedWrong.Count;
+        protected int Mistakes => _state.Mistakes;
+        protected int MarkedCount => _state.MarkedWrong.Count;
         protected virtual bool Passed => Mistakes == 0;
 
         /// <summary>标记本轮完成并提示本人结果，保留现场和后续演出，直到停止或重开。</summary>
@@ -385,7 +428,7 @@ namespace Simulant.Simulation
             if (Scheduler.HasFailed)
                 return;
 
-            IsComplete = true;
+            _state.IsComplete = true;
             Scene.EntityManager.EndCombat();
             if (Passed)
                 MarkCorrect(Scene.Party[Self]);
@@ -395,7 +438,7 @@ namespace Simulant.Simulation
         /// <summary>每次失误都计数，只有机制明确归责的角色才画叉。</summary>
         protected string RecordMistake(MechanicError error)
         {
-            Mistakes++;
+            _state.Mistakes++;
             foreach (var slot in error.Offenders)
                 MarkWrong(Scene.Party[slot]);
             return FormatFailure(error);
@@ -448,13 +491,13 @@ namespace Simulant.Simulation
         /// <summary>在指定实体头顶显示错号，同一轮练习中每个实体只标记一次。</summary>
         protected void MarkWrong(SimActor actor)
         {
-            if (actor?.IsActive == true && _markedWrong.Add(actor.Entity.Identity))
+            if (actor?.IsActive == true && _state.MarkedWrong.Add(actor.Entity.Identity))
                 ShowMarker(actor, "m0489trg_b0c");
         }
 
         protected void MarkWrong(uint entityId) => MarkWrong(Scene.EntityManager.FindActor(entityId));
 
-        protected bool WasMarkedWrong(SimActor actor) => _markedWrong.Contains(actor.Entity.Identity);
+        protected bool WasMarkedWrong(SimActor actor) => _state.MarkedWrong.Contains(actor.Entity.Identity);
 
         private void ShowMarker(SimActor actor, string marker)
         {

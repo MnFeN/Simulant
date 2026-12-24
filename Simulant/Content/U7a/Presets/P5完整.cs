@@ -83,16 +83,14 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(1.023, () => ShowDialogue(36, Scene.Pandora), "ShowDialogue 潘多拉·米特隆：我还可以从头再来，直到成功为止！");
             timeline.At(3.159, 潘多拉普攻.Build(Scene));
 
-            var towers = P52复乐园.ConfiguredAssignment(_host.Configuration);
-            var order = P53星灵之剑.ConfiguredOrder(_host.Configuration);
-            timeline.At(PullLeadIn, 光尘之剑.Build(this, 1));
-            timeline.At(PullLeadIn + 37.149, 复乐园.Build(this, 1, towers));
-            timeline.At(PullLeadIn + 66.071, 星灵之剑.Build(this, 1, order));
+            timeline.At(PullLeadIn, CreateSubPreset<P51光尘之剑>().BuildMechanic(1));
+            timeline.At(PullLeadIn + 37.149, CreateSubPreset<P52复乐园>().BuildMechanic(1));
+            timeline.At(PullLeadIn + 66.071, CreateSubPreset<P53星灵之剑>().BuildMechanic(1));
             timeline.At(PullLeadIn + 94.969, PandorasBox());
-            timeline.At(PullLeadIn + 113.150, 光尘之剑.Build(this, 2));
-            timeline.At(PullLeadIn + 154.464, 复乐园.Build(this, 2, towers));
-            timeline.At(PullLeadIn + 178.302, 星灵之剑.Build(this, 2, order));
-            timeline.At(PullLeadIn + 203.974, 光尘之剑.Build(this, 3));
+            timeline.At(PullLeadIn + 113.150, CreateSubPreset<P51光尘之剑>().BuildMechanic(2));
+            timeline.At(PullLeadIn + 154.464, CreateSubPreset<P52复乐园>().BuildMechanic(2));
+            timeline.At(PullLeadIn + 178.302, CreateSubPreset<P53星灵之剑>().BuildMechanic(2));
+            timeline.At(PullLeadIn + 203.974, CreateSubPreset<P51光尘之剑>().BuildMechanic(3));
             timeline.At(PullLeadIn + 245.343, ParadiseLost());
             return timeline;
         }

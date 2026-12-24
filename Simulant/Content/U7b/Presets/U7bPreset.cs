@@ -26,7 +26,6 @@ namespace Simulant.Content.U7b.Presets
 
         internal static readonly Vector2 Center = new Vector2(100, 100);
 
-        internal bool AllowBossOffCenter { get; set; }
         protected virtual int InitialMainTank => 0;
         protected virtual SimPosition InitialPartyPosition(int slot) => 魔击.Position(slot);
 
@@ -50,7 +49,7 @@ namespace Simulant.Content.U7b.Presets
 
         private bool CheckBossPosition()
         {
-            if (AllowBossOffCenter)
+            if (Scene.AllowBossOffCenter)
                 return false;
 
             // 100.1f 与场心相减约为 0.099998，消除坐标相减在阈值上的舍入误差。
@@ -79,7 +78,5 @@ namespace Simulant.Content.U7b.Presets
             IEnumerable<int> Expected(IReadOnlyList<PartyMemberSnapshot> players)
                 => optional == null ? expected : expected.Union(players.Select(player => player.Slot).Intersect(optional));
         }
-
-        protected override void OnStop() => VfxManager.Remove(this);
     }
 }

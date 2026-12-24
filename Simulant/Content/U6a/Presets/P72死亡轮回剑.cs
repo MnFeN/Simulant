@@ -36,26 +36,36 @@ namespace Simulant.Content.U6a.Presets
 
         protected override int HelperCount => 6;
 
+        // 托尔丹在读条前 0.1 秒举剑。
+        internal const double RaiseLead = 0.1;
+
         protected override SimTimeline BuildExercise()
         {
             var timeline = new SimTimeline();
-            timeline.At(2.9, () => Scene.ThordanP7.SetModelState(Npcs.托尔丹举剑), "死亡轮回剑举剑");
-            timeline.At(3, () => Play(Build(this, 1, TowerMode)), "第 1 轮死亡轮回剑");
-            timeline.At(21.49 - 三剑一体.Lead, 三剑一体.Build(this, 1));
+            timeline.At(3 - RaiseLead, BuildMechanic(1, 21.49 - 3));
             timeline.At(27.3, Complete, "死亡轮回剑结束");
             return timeline;
         }
 
-        internal static SimTimeline Build(U6aPreset preset, int occurrence, BackTower mode)
+        internal SimTimeline BuildMechanic(int group, double firstHit)
         {
-            var scene = preset.Scene;
-            var heading = scene.ThordanP7.Heading;
+            var occurrence = group / 3 + 1;
             var timeline = new SimTimeline();
-            var ice = preset.Random.Next(2) == 0;
+            timeline.At(0, () => Scene.ThordanP7.SetModelState(Npcs.托尔丹举剑), $"第 {occurrence} 轮死亡轮回剑举剑");
+            timeline.At(RaiseLead, () => Play(BuildTowers(occurrence)), $"第 {occurrence} 轮死亡轮回剑");
+            timeline.At(RaiseLead + firstHit - 三剑一体.Lead, 三剑一体.Build(this, group));
+            return timeline;
+        }
+
+        private SimTimeline BuildTowers(int occurrence)
+        {
+            var heading = Scene.ThordanP7.Heading;
+            var timeline = new SimTimeline();
+            var ice = Random.Next(2) == 0;
             var directions = P7SwordDirections(UnitVector(heading));
             var centers = directions.Select(SwordCenter).ToArray();
-            preset.SwordOrigins = centers.Select(point => (point, 0f)).ToArray();
-            var soloTank = mode == BackTower.Shared ? (int?)null : mode == BackTower.MT ? 0 : 1;
+            SwordOrigins = centers.Select(point => (point, 0f)).ToArray();
+            var soloTank = TowerMode == BackTower.Shared ? (int?)null : TowerMode == BackTower.MT ? 0 : 1;
             var assignments = soloTank.HasValue ? new[]
             {
                 new[] { 2, 3, 4, 5, 6, 7 }, new[] { 1 - soloTank.Value }, new[] { soloTank.Value }
@@ -70,44 +80,42 @@ namespace Simulant.Content.U6a.Presets
             timeline.At(0, () =>
             {
                 // 连续挥剑期间不随换坦转向，三塔末击后仍受本体最后一击的动画锁限制。
-                scene.ThordanP7.SuspendBehavior(HitAt(count - 1));
-                scene.ThordanP7.Cast(Actions.死亡轮回剑_读条, heading: heading);
+                Scene.ThordanP7.SuspendBehavior(HitAt(count - 1));
+                Scene.ThordanP7.Cast(Actions.死亡轮回剑_读条, heading: heading);
                 for (var i = 0; i < centers.Length; i++)
-                    scene.NextDummy(centers[i]).BeginCast(casts[i], omenDelay: TowerOmenDelays[i]);
+                    Scene.NextDummy(centers[i]).BeginCast(casts[i], omenDelay: TowerOmenDelays[i]);
             }, name + "本体与三塔读条");
             timeline.At(0.94, () =>
             {
                 for (var i = 0; i < centers.Length; i++)
                 {
-                    var safe = preset.TowerPosition(directions[i], ice);
+                    var safe = TowerPosition(directions[i], ice);
                     foreach (var slot in assignments[i])
-                        preset.Move(slot, safe, 6.47, 6.75 + count * 1.07);
+                        Move(slot, safe, 6.47, 6.75 + count * 1.07);
                 }
             }, name + "分组进入安全半侧塔");
-            if (soloTank.HasValue && soloTank.Value != preset.Self)
-                timeline.At(6.2, () => scene.Party[soloTank.Value].UseInvulnerability(), name + "单踩后塔的假坦开无敌");
-            timeline.At(6.67, () => ResolveTowers(preset, name, centers, assignments, casts), name + "三塔首次结算");
-            timeline.At(0, 阿斯卡隆冰焰.Build(preset, 6.79, ice, heading, name));
-            timeline.At(HitAt(count - 1) - 0.85, () => scene.ThordanP7.SetModelState(Npcs.龙威骑神托尔丹.ModelState),
+            if (soloTank.HasValue && soloTank.Value != Self)
+                timeline.At(6.2, () => Scene.Party[soloTank.Value].UseInvulnerability(), name + "单踩后塔的假坦开无敌");
+            timeline.At(6.67, () => ResolveTowers(name, centers, assignments, casts), name + "三塔首次结算");
+            timeline.At(0, 阿斯卡隆冰焰.Build(this, 6.79, ice, heading, name));
+            timeline.At(HitAt(count - 1) - 0.85, () => Scene.ThordanP7.SetModelState(Npcs.龙威骑神托尔丹.ModelState),
                 name + "末击前恢复姿态");
             var followups = new[] { Actions.死亡轮回剑_左右塔连击, Actions.死亡轮回剑_左右塔连击, Actions.死亡轮回剑_后塔连击 };
             for (var i = 1; i < count; i++)
             {
                 var pulse = i;
                 var swing = pulse == count - 1 ? Actions.死亡轮回剑_最后一击 : Actions.死亡轮回剑_挥剑;
-                timeline.At(HitAt(pulse) - 0.80, () => scene.ThordanP7.Execute(swing, heading: heading), name + "连续挥剑");
-                timeline.At(HitAt(pulse), () => ResolveTowers(preset, $"{name}／第 {pulse + 1} 击", centers, assignments,
+                timeline.At(HitAt(pulse) - 0.80, () => Scene.ThordanP7.Execute(swing, heading: heading), name + "连续挥剑");
+                timeline.At(HitAt(pulse), () => ResolveTowers($"{name}／第 {pulse + 1} 击", centers, assignments,
                     followups), name + "连续分摊");
             }
             return timeline;
         }
 
-        private static void ResolveTowers(U6aPreset preset, string name, Vector2[] centers, int[][] assignments,
-            ActionDef[] actions)
+        private void ResolveTowers(string name, Vector2[] centers, int[][] assignments, ActionDef[] actions)
         {
-            var scene = preset.Scene;
             for (var i = 0; i < centers.Length; i++)
-                scene.Run(CreateTower(centers[i], i));
+                Scene.Run(CreateTower(centers[i], i));
 
             AreaCheck CreateTower(Vector2 point, int index)
             {
@@ -118,7 +126,7 @@ namespace Simulant.Content.U6a.Presets
                     Visual = PlayTower
                 }.RequireSlots(expected);
                 if (index != 2 || expected.Length != 1)
-                    return tower.ReportTo(preset);
+                    return tower.ReportTo(this);
 
                 var tank = expected[0];
                 tower.Rule = members => members.Any(member => member.Slot == tank && !member.Actor.JudgementInvulnerable)
@@ -131,14 +139,14 @@ namespace Simulant.Content.U6a.Presets
                     var error = result.DescribeFailure(label, expected);
                     if (error.Missing.Count == 0 && error.Extra.Count == 0)
                         error.WithAttribution(expected, "自身无敌未覆盖本次后塔判定");
-                    preset.Report(error, result);
+                    Report(error, result);
                 }
 
                 void PlayTower(CheckResult result)
                 {
-                    scene.NextDummy(point).Execute(actions[index], result: result);
+                    Scene.NextDummy(point).Execute(actions[index], result: result);
                     if (result.Participants.Count == 0)
-                        preset.Scheduler.ScheduleRelativeToNode(1.1, () => scene.NextDummy(point).Execute(Actions.死亡轮回剑_漏塔),
+                        Scheduler.ScheduleRelativeToNode(1.1, () => Scene.NextDummy(point).Execute(Actions.死亡轮回剑_漏塔),
                             label + "漏塔爆炸", finishOnMechanicFailure: true);
                 }
             }

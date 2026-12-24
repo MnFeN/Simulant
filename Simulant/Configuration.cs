@@ -160,13 +160,25 @@ namespace Simulant
         [XmlElement("Option")]
         public List<PresetOptionConfiguration> Options { get; set; } = new List<PresetOptionConfiguration>();
 
-        internal T Read<T>(string name, T fallback) where T : struct, Enum
-            => Enum.TryParse(Value(name), out T value) && Enum.IsDefined(typeof(T), value) ? value : fallback;
+        internal T Read<T>(string name, T fallback)
+        {
+            var text = Options.Find(option => option.Name == name)?.Value;
+            if (text == null)
+                return fallback;
 
-        internal bool Read(string name, bool fallback)
-            => bool.TryParse(Value(name), out var value) ? value : fallback;
+            T value;
+            try
+            {
+                value = SimOption<T>.DeserializeValue(text);
+            }
+            catch (Exception)
+            {
+                // .NET Framework 的数值转换器会把格式和溢出错误包装为 Exception。
+                return fallback;
+            }
 
-        private string Value(string name) => Options.Find(option => option.Name == name)?.Value;
+            return typeof(T).IsEnum && !Enum.IsDefined(typeof(T), value) ? fallback : value;
+        }
     }
 
     public sealed class PresetOptionConfiguration

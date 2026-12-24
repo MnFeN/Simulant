@@ -64,13 +64,27 @@ namespace Simulant.Content.U7b.Presets
         // 地火读条 3.7 秒内，两组预兆和十对地火结算共取用 24 次。
         protected override int HelperCount => 24;
 
+        protected override void LoadSubPresetOptions(PresetConfiguration options)
+        {
+            LeftExaFlareOrder = ExaFlareOrder.Random.ResolveRandom(Random);
+            RightExaFlareOrder = ExaFlareOrder.Random.ResolveRandom(Random);
+        }
+
         protected override SimTimeline BuildExercise()
         {
-            var timeline = Build(this, LeftExaFlareOrder, RightExaFlareOrder, EnableAuxiliaryLines);
+            var timeline = BuildMechanic();
+            if (EnableAuxiliaryLines)
+            {
+                timeline.At(0, CreateAuxiliaryLines, "显示地火辅助线");
+                timeline.At(VortexHit, () => VfxManager.Remove(this), "移除地火辅助线");
+            }
             timeline.At(24, Complete, "混沌末世结束");
             return timeline;
         }
 
+        protected override void OnStop() => VfxManager.Remove(this);
+
+        private const double VortexHit = 22.02;
         private const double Interval = 0.25;
         private const int LastTick = 87;
         private const int Span = 8;
@@ -189,16 +203,16 @@ namespace Simulant.Content.U7b.Presets
             return true;
         }
 
-        private static void CreateAuxiliaryLines(U7bPreset preset)
+        private void CreateAuxiliaryLines()
         {
             var scale = new Vector3(0.03f, 35 * (float)Math.Sqrt(2), 0.05f);
             var color = new Vector4(1, 1, 1, 0.5f);
             for (var line = 1; line <= 6; line++)
             {
                 VfxManager.ShowOmen("m131om_setu0f", new Vector3(LineStart(line, true), 0),
-                    πf / 4, scale, 22, preset, color);
+                    πf / 4, scale, 22, this, color);
                 VfxManager.ShowOmen("m131om_setu0f", new Vector3(LineStart(line, false), 0),
-                    -πf / 4, scale, 22, preset, color);
+                    -πf / 4, scale, 22, this, color);
             }
         }
 
@@ -208,21 +222,17 @@ namespace Simulant.Content.U7b.Presets
             Vector2.Zero, Vector2.Zero, new Vector2(0, -10), new Vector2(0, 10)
         };
 
-        internal static SimTimeline Build(U7bPreset preset,
-            ExaFlareOrder leftOrder, ExaFlareOrder rightOrder, bool enableAuxiliaryLines)
+        internal SimTimeline BuildMechanic()
         {
-            var scene = preset.Scene;
             var timeline = new SimTimeline();
             var blasts = new List<ExaflareBlast>();
-            var left = RoundsFor(leftOrder);
-            var right = RoundsFor(rightOrder);
+            var left = RoundsFor(LeftExaFlareOrder);
+            var right = RoundsFor(RightExaFlareOrder);
             timeline.At(0, () =>
             {
-                scene.Kefka.FollowTopEnmity = EnmityFollowMode.Disabled;
-                scene.Kefka.Cast(Actions.混沌末世_读条);
-                if (enableAuxiliaryLines)
-                    CreateAuxiliaryLines(preset);
-            }, "混沌末世读条与地火辅助线");
+                Scene.Kefka.FollowTopEnmity = EnmityFollowMode.Disabled;
+                Scene.Kefka.Cast(Actions.混沌末世_读条);
+            }, "混沌末世读条");
 
             for (var i = 0; i < 6; i++)
             {
@@ -236,8 +246,8 @@ namespace Simulant.Content.U7b.Presets
                 var at = WaveInterval * wave;
                 timeline.At(at, () =>
                 {
-                    scene.NextDummy(lineA, heading).BeginCast(Actions.混沌末世_地火预兆);
-                    scene.NextDummy(lineB, heading).BeginCast(Actions.混沌末世_地火预兆);
+                    Scene.NextDummy(lineA, heading).BeginCast(Actions.混沌末世_地火预兆);
+                    Scene.NextDummy(lineB, heading).BeginCast(Actions.混沌末世_地火预兆);
                 }, $"第 {wave + 1} 组地火预兆");
                 for (var j = 0; j < 7; j++)
                 {
@@ -254,27 +264,27 @@ namespace Simulant.Content.U7b.Presets
 
                     void ResolveBlasts()
                     {
-                        scene.Run(preset.Avoid($"{label}（{pair.First} 列）", action, originA, effectHeading));
-                        scene.Run(preset.Avoid($"{label}（{pair.Second} 列）", action, originB, effectHeading));
+                        Scene.Run(Avoid($"{label}（{pair.First} 列）", action, originA, effectHeading));
+                        Scene.Run(Avoid($"{label}（{pair.Second} 列）", action, originB, effectHeading));
                     }
                 }
             }
 
-            if (!preset.IsSolo)
+            if (!IsSolo)
             {
-                foreach (var member in AllSlots.Where(i => i != preset.Self))
+                foreach (var member in AllSlots.Where(i => i != Self))
                 {
                     var preferred = Center + PartyOffsets[member];
                     var spread = ExaflareSpread(member);
-                    var route = Find(blasts, preferred, spread, preset.Random);
+                    var route = Find(blasts, preferred, spread, Random);
                     var first = route[0];
-                    timeline.At(0, () => preset.Move(member, SimPosition.Ellipse(first.Position, 0.14f), 3.66, first.Arrival),
+                    timeline.At(0, () => Move(member, SimPosition.Ellipse(first.Position, 0.14f), 3.66, first.Arrival),
                         "假队员进入各职能地火安全区");
                     for (var i = 1; i < route.Count; i++)
                     {
                         var leg = route[i];
                         var until = i + 1 < route.Count ? route[i + 1].Start : 21.97;
-                        timeline.At(leg.Start, () => preset.Move(member, SimPosition.Ellipse(leg.Position, 0.14f),
+                        timeline.At(leg.Start, () => Move(member, SimPosition.Ellipse(leg.Position, 0.14f),
                             leg.Arrival, until, urgent: true), "假队员转移到下一处安全区");
                     }
                 }
@@ -282,21 +292,20 @@ namespace Simulant.Content.U7b.Presets
 
             timeline.At(16.16, () =>
             {
-                scene.Kefka.Cast(Actions.混沌涡旋_读条);
-                scene.Kefka.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
-                scene.Kefka.NpcYell(19495);
-                scene.Kefka.PlayVoice(8206500);
+                Scene.Kefka.Cast(Actions.混沌涡旋_读条);
+                Scene.Kefka.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
+                Scene.Kefka.NpcYell(19495);
+                Scene.Kefka.PlayVoice(8206500);
             }, "混沌涡旋读条");
-            timeline.At(22.02, () =>
+            timeline.At(VortexHit, () =>
             {
                 // 分散从最后一组地火的后四跳共八处落点发出。
-                for (var slot = 0; slot < scene.Party.Count; slot++)
+                for (var slot = 0; slot < Scene.Party.Count; slot++)
                 {
                     var origin = blasts[blasts.Count - 8 + slot].Position;
-                    scene.Run(preset.Targeted("混沌涡旋／八方分散", Actions.混沌涡旋_分散, slot, origin: origin, heading: 0,
+                    Scene.Run(Targeted("混沌涡旋／八方分散", Actions.混沌涡旋_分散, slot, origin: origin, heading: 0,
                         severity: MechanicFailureSeverity.Warning));
                 }
-                VfxManager.Remove(preset);
             }, "混沌涡旋结算");
             return timeline;
         }

@@ -26,27 +26,26 @@ namespace Simulant.Content.U7b.Presets
 
         protected override SimTimeline BuildExercise()
         {
-            var timeline = Build(this);
+            var timeline = BuildMechanic();
             timeline.At(11, Complete, "洪水结束");
             return timeline;
         }
 
-        internal static SimTimeline Build(U7bPreset preset)
+        internal SimTimeline BuildMechanic()
         {
-            var scene = preset.Scene;
             var timeline = new SimTimeline();
             // 随机选中间的正点和旋向。例如中点为北、顺时针时，依次走西、北、东。
-            var middleDir4 = -preset.Random.Next(4);
-            var turn = preset.Random.Next(2) == 0 ? -1 : 1;
+            var middleDir4 = -Random.Next(4);
+            var turn = Random.Next(2) == 0 ? -1 : 1;
             var first = Step(middleDir4 - turn);
             var middle = Step(middleDir4);
             var last = Step(middleDir4 + turn);
             timeline.At(0, () =>
             {
-                scene.Kefka.Cast(Actions.洪水_读条);
-                scene.Kefka.NpcYell(19494);
-                scene.Kefka.PlayVoice(8206499);
-                preset.MoveAll(first, 5.75, 9.25);
+                Scene.Kefka.Cast(Actions.洪水_读条);
+                Scene.Kefka.NpcYell(19494);
+                Scene.Kefka.PlayVoice(8206499);
+                MoveAll(first, 5.75, 9.25);
             }, "洪水读条与四连水波起跑");
 
             for (var wave = 0; wave < 4; wave++)
@@ -67,7 +66,7 @@ namespace Simulant.Content.U7b.Presets
                 var name = $"第 {wave + 1} 组水波";
                 var stack = $"第 {wave + 1} 次混沌洪水";
                 // 每次从治疗和输出中独立点名，可以连续点到同一人。
-                var target = preset.Random.Next(2, 8);
+                var target = Random.Next(2, 8);
                 var omen = 0.1 + wave * 1.01;
                 var hit = 6.10 + wave * 1.02;
                 timeline.At(omen, () =>
@@ -75,24 +74,24 @@ namespace Simulant.Content.U7b.Presets
                     CastWave(inner);
                     CastWave(outer);
                 }, name + "预兆");
-                timeline.At(hit - 0.09, () => scene.Run(preset.Targeted(stack, Actions.混沌洪水_分摊, target, AllSlots)), stack + "分摊");
+                timeline.At(hit - 0.09, () => Scene.Run(Targeted(stack, Actions.混沌洪水_分摊, target, AllSlots)), stack + "分摊");
                 timeline.At(hit, () =>
                 {
-                    scene.Run(Wave(inner, "内侧"));
-                    scene.Run(Wave(outer, "外侧"));
+                    Scene.Run(Wave(inner, "内侧"));
+                    Scene.Run(Wave(outer, "外侧"));
                 }, name + "结算");
 
                 void CastWave(Vector2 position)
-                    => scene.NextDummy(position, heading).Cast(Actions.洪水_水波预兆, heading: heading,
+                    => Scene.NextDummy(position, heading).Cast(Actions.洪水_水波预兆, heading: heading,
                         omenPosition: new Vector3(position - startOffset, 0));
 
                 AreaCheck Wave(Vector2 position, string side)
-                    => preset.AvoidArea($"{name}（{side}）", Actions.洪水_水波, position - startOffset, heading,
-                        MechanicFailureSeverity.Warning).FromDummy(scene, position: position);
+                    => AvoidArea($"{name}（{side}）", Actions.洪水_水波, position - startOffset, heading,
+                        MechanicFailureSeverity.Warning).FromDummy(Scene, position: position);
             }
 
-            timeline.At(6.23, () => preset.MoveAll(middle, 7.91, 9.25, urgent: true), "穿过第一组水波");
-            timeline.At(7.25, () => preset.MoveAll(last, 8.96, 9.35, urgent: true), "穿过第二组水波");
+            timeline.At(6.23, () => MoveAll(middle, 7.91, 9.25, urgent: true), "穿过第一组水波");
+            timeline.At(7.25, () => MoveAll(last, 8.96, 9.35, urgent: true), "穿过第二组水波");
             return timeline;
         }
 

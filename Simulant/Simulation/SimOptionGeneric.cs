@@ -32,8 +32,10 @@ namespace Simulant.Simulation
                 TypeDescriptor.GetConverter(typeof(T)).ConvertToInvariantString(value);
         }
 
-        internal override void RestoreValue(string value)
-            => SetValue((T)TypeDescriptor.GetConverter(typeof(T)).ConvertFromInvariantString(value));
+        internal static T DeserializeValue(string value)
+            => (T)TypeDescriptor.GetConverter(typeof(T)).ConvertFromInvariantString(value);
+
+        internal override void RestoreValue(string value) => SetValue(DeserializeValue(value));
 
         internal override void ApplyValue(object target, PropertyInfo property, Random random)
         {

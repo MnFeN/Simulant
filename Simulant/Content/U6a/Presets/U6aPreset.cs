@@ -34,7 +34,7 @@ namespace Simulant.Content.U6a.Presets
         internal (Vector2 Point, float Heading)[] SwordOrigins { get; set; }
 
         public Role8 FirstBait { get; set; }
-        internal virtual int BaitSlot(int group) => (int)FirstBait - 1;
+        internal int BaitSlot => (int)FirstBait - 1;
 
         protected virtual (int MT, int ST) InitialTankEnmity => (100, 92);
 

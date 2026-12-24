@@ -1,11 +1,9 @@
 using Simulant.Content.U7b.ActionDefs;
 using Simulant.Content.U7b.EntityDefs;
 using Simulant.Content.U7b.Mechanics;
-using Simulant.Core;
 using Simulant.Core.Environment;
 using Simulant.Simulation;
 using Simulant.Simulation.Runtime;
-using Simulant.Simulation.Options;
 using Simulant.Simulation.Timeline;
 using System;
 using System.Collections.Generic;
@@ -43,14 +41,11 @@ namespace Simulant.Content.U7b.Presets
 
         protected override SimTimeline BuildExercise()
         {
-            var configuration = _host.Configuration;
-            var spread = configuration.OptionsFor<P52癫狂交响曲>().Read(nameof(P52癫狂交响曲.Spread), OrchestraSpread.Eden);
-            var towerOptions = configuration.OptionsFor<P53三星>();
-            var towerAssignment = TowerAssignment.Random.ResolveRandom(Random);
-            var towerOrder = towerOptions.Read(nameof(P53三星.TowerOrder), TowerRotation.Clockwise);
-            var idleClockwise = towerOptions.Read(nameof(P53三星.IdleClockwise), true);
-            var leftOrder = ExaFlareOrder.Random.ResolveRandom(Random);
-            var rightOrder = ExaFlareOrder.Random.ResolveRandom(Random);
+            const double forsakenAt = 149.68;
+            const double end = 214.30;
+            // 先抽取三星点名和两侧地火顺序，再按时间轴抽取各次技能目标。
+            var stars = CreateSubPreset<P53三星>();
+            var exaflares = CreateSubPreset<P54混沌末世>();
             var firstTank = (int)FirstInvulnerableTank - 1;
             var secondTank = 1 - firstTank;
             var timeline = new SimTimeline();
@@ -59,18 +54,24 @@ namespace Simulant.Content.U7b.Presets
             // 时间轴以本体可选中为零点。
             timeline.At(3.13, BuildUltima(second: false));
             timeline.At(9.08, 魔击.Build(this, 4.00, 7.17, 10.29));
-            timeline.At(19.69, P51洪水.Build(this));
-            timeline.At(32.87, P52癫狂交响曲.Build(this, spread, firstTank, magicAt: 13.20));
-            timeline.At(54.63, P53三星.Build(this, towerAssignment, towerOrder, idleClockwise));
+            timeline.At(19.69, CreateSubPreset<P51洪水>().BuildMechanic());
+            timeline.At(32.87, CreateSubPreset<P52癫狂交响曲>().BuildMechanic(firstTank, magicAt: 13.20));
+            timeline.At(54.63, stars.BuildMechanic());
             // 三星最后一次钢铁或月环在 80.87 秒结算，2 秒后开始就位，连续究极期间保持魔击站位。
             timeline.At(82.87, 魔击.Build(this, 12.15, 15.31));
             timeline.At(85.09, BuildUltima(second: true));
-            timeline.At(99.61, P54混沌末世.Build(this, leftOrder, rightOrder, enableAuxiliaryLines: false));
-            timeline.At(124.93, P52癫狂交响曲.Build(this, spread, secondTank, secondOrchestra: true));
-            timeline.At(149.68, P55遗弃末世.Build(this, completePhase: true));
+            timeline.At(99.61, exaflares.BuildMechanic());
+            timeline.At(124.93, CreateSubPreset<P52癫狂交响曲>().BuildMechanic(secondTank, secondOrchestra: true));
+            timeline.At(forsakenAt, CreateSubPreset<P55遗弃末世>().BuildMechanic(end - forsakenAt));
             timeline.At(194.25, () => Scene.Kefka.BeginCast(Actions.遗弃末点), "遗弃末点读条");
+            timeline.At(195.15, () =>
+            {
+                for (uint slot = 0x1D; slot <= 0x20; slot++)
+                    Scene.PlayMapEffect(slot, 8, 4);
+                Scene.PlayMapEffect(0x21, 0x10, 8);
+            }, "软狂暴瓦砾之塔切换至最终演出");
             timeline.At(212.913, () => Scene.DefeatBoss(Scene.Kefka), "完成阶段，凯夫卡倒下");
-            timeline.At(214.3, Complete, "凯夫卡战斗结束");
+            timeline.At(end, Complete, "凯夫卡战斗结束");
             return timeline;
         }
 

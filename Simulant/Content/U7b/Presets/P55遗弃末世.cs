@@ -33,14 +33,15 @@ namespace Simulant.Content.U7b.Presets
 
         protected override SimTimeline BuildExercise()
         {
-            var timeline = Build(this);
-            timeline.At(43, Complete, "遗弃末世结束");
+            const double end = 43;
+            var timeline = BuildMechanic(end);
+            timeline.At(end, Complete, "遗弃末世结束");
             return timeline;
         }
 
-        internal static SimTimeline Build(U7bPreset preset, bool completePhase = false)
+        /// <summary>每次分摊后保持站位，直到收到下一条移动指令或到达指定的结束时刻。</summary>
+        internal SimTimeline BuildMechanic(double holdUntil)
         {
-            var scene = preset.Scene;
             var timeline = new SimTimeline();
             var center = (Slot: 0x14u, Pos: Center);
 
@@ -54,19 +55,17 @@ namespace Simulant.Content.U7b.Presets
             const double interval = 8.16;
             const int roundCount = 4;
             // 整场只抽一次，50% 概率从第 2～4 轮中选一轮抢跑。轮次下标从 0 开始，-1 表示全程无人抢跑。
-            var falseStartRound = preset.Random.Next(2) == 0 ? preset.Random.Next(1, roundCount) : -1;
-            var teammates = AllSlots.Where(slot => slot != preset.Self);
+            var falseStartRound = Random.Next(2) == 0 ? Random.Next(1, roundCount) : -1;
+            var teammates = AllSlots.Where(slot => slot != Self);
             var holes = new List<Vector2>();
             var holeArea = Actions.遗弃末地.Area;
-            // 每轮分摊后保持站位，直到收到下一条移动指令或阶段结束。
-            var holdUntil = completePhase ? 64.62 : 43;
             float stackHeading = 0;
 
             timeline.At(0, () =>
             {
-                scene.Kefka.Cast(Actions.遗弃末世_读条);
-                stackHeading = scene.Kefka.Heading;
-                preset.MoveAll(StackArea(StartDir8), 4.5, 10.05);
+                Scene.Kefka.Cast(Actions.遗弃末世_读条);
+                stackHeading = Scene.Kefka.Heading;
+                MoveAll(StackArea(StartDir8), 4.5, 10.05);
             }, "遗弃末世读条与集合");
             for (var i = 0; i < roundCount; i++)
             {
@@ -77,14 +76,14 @@ namespace Simulant.Content.U7b.Presets
 
                 var fromDir8 = StartDir8 - 2 * round;
                 var dir8 = fromDir8 - 2;
-                var target = preset.Random.Next(8);
+                var target = Random.Next(8);
                 var appear = 10.04 + i * interval;
                 var hit = appear + 5;
 
                 // 故意选几个人随机一轮抢跑：从 MT、ST、D1、D2、D3 中排除本机，再随机选 1～3 名模拟队员。
                 var runners = round == falseStartRound
-                    ? preset.Random.Shuffled(0, 1, 4, 5, 6).Where(slot => slot != preset.Self)
-                        .Take(preset.Random.Next(1, 4)).ToArray()
+                    ? Random.Shuffled(0, 1, 4, 5, 6).Where(slot => slot != Self)
+                        .Take(Random.Next(1, 4)).ToArray()
                     : Array.Empty<int>();
 
                 // 上一轮分摊在 hit - interval + 0.01 秒结算。再过 0.25 秒，抢跑者立即沿本轮路线前往下一集合区。
@@ -93,43 +92,43 @@ namespace Simulant.Content.U7b.Presets
                     timeline.At(hit - interval + 0.26, () => MoveToStack(runners, urgent: true), name + "抢跑");
                 timeline.At(appear - 0.06, () =>
                 {
-                    preset.Icon(target, 0xA1);
+                    Icon(target, 0xA1);
                     if (round == roundCount - 1)
-                        preset.AllowBossOffCenter = true;
+                        Scene.AllowBossOffCenter = true;
 
                     // 点名时间不变。只给其余队员下达普通移动指令，避免抢跑者折回第一个转折点。
                     MoveToStack(teammates.Except(runners), urgent: false);
                 }, name + "分摊点名");
                 timeline.At(appear, CastGround, name + "地面预兆");
-                timeline.At(appear + 1.92, () => scene.PlayMapEffect((uint)(0x1D + round), 0x20, 0x10), "瓦砾之塔变色");
+                timeline.At(appear + 1.92, () => Scene.PlayMapEffect((uint)(0x1D + round), 0x20, 0x10), "瓦砾之塔变色");
                 timeline.At(hit + 0.01, ResolveGround, name + "地面与分摊结算");
                 timeline.At(hit + 0.60, () =>
                 {
-                    scene.PlayMapEffect(first.Slot, 0x20, 0x10);
-                    scene.PlayMapEffect(second.Slot, 0x20, 0x10);
+                    Scene.PlayMapEffect(first.Slot, 0x20, 0x10);
+                    Scene.PlayMapEffect(second.Slot, 0x20, 0x10);
                     holes.Add(first.Pos);
                     holes.Add(second.Pos);
                 }, "紫圈变为黑洞");
                 if (round + 1 < roundCount)
-                    timeline.At(hit + 3.1, () => scene.Kefka.Execute(Actions.遗弃末世_追加全屏), "遗弃末世追加全屏");
+                    timeline.At(hit + 3.1, () => Scene.Kefka.Execute(Actions.遗弃末世_追加全屏), "遗弃末世追加全屏");
 
                 void MoveToStack(IEnumerable<int> slots, bool urgent)
                 {
                     var firstTurn = StackArea(fromDir8, 30);
                     var secondTurn = StackArea(fromDir8, 60);
                     var destination = StackArea(dir8);
-                    var origin = preset.TimelineOrigin;
+                    var origin = TimelineOrigin;
                     foreach (var slot in slots)
                     {
-                        var via = new[] { firstTurn.Sample(preset.Random), secondTurn.Sample(preset.Random) };
-                        scene.Party[slot].MoveForMechanic(destination, via, origin + hit - 0.2, origin + holdUntil, urgent: urgent);
+                        var via = new[] { firstTurn.Sample(Random), secondTurn.Sample(Random) };
+                        Scene.Party[slot].MoveForMechanic(destination, via, origin + hit - 0.2, origin + holdUntil, urgent: urgent);
                     }
                 }
 
                 void CastGround()
                 {
                     // 预兆出现时锁定本机脚下的黄圈，紫圈按同一判定位置从未陷落的地板中选点。
-                    baitPosition = scene.Party[preset.Self].JudgementPosition;
+                    baitPosition = Scene.Party[Self].JudgementPosition;
                     var remaining = (round < 2 ? diagonals : cardinals)
                         .Where(point => !holes.Contains(point.Pos))
                         .OrderBy(point => Vector2.DistanceSquared(baitPosition, point.Pos)).ToArray();
@@ -139,7 +138,7 @@ namespace Simulant.Content.U7b.Presets
                             (first, second) = (center, remaining[0]);
                             break;
                         case 1:
-                            (first, second) = (remaining[0], remaining[preset.Random.Next(1, remaining.Length)]);
+                            (first, second) = (remaining[0], remaining[Random.Next(1, remaining.Length)]);
                             break;
                         case 2:
                             (first, second) = (remaining[0], diagonals.Single(point => !holes.Contains(point.Pos)));
@@ -149,38 +148,29 @@ namespace Simulant.Content.U7b.Presets
                             break;
                     }
 
-                    scene.NextDummy(first.Pos).BeginCast(Actions.遗弃末地);
-                    scene.NextDummy(second.Pos).BeginCast(Actions.遗弃末地);
-                    scene.NextDummy(baitPosition).BeginCast(Actions.遗弃末世_橙圈);
+                    Scene.NextDummy(first.Pos).BeginCast(Actions.遗弃末地);
+                    Scene.NextDummy(second.Pos).BeginCast(Actions.遗弃末地);
+                    Scene.NextDummy(baitPosition).BeginCast(Actions.遗弃末世_橙圈);
                 }
 
                 void ResolveGround()
                 {
-                    scene.Run(preset.Avoid(name + "／遗弃末地（紫圈）", Actions.遗弃末地, first.Pos));
-                    scene.Run(preset.Avoid(name + "／遗弃末地（紫圈）", Actions.遗弃末地, second.Pos));
-                    scene.Run(preset.Avoid(name + "／遗弃末世（黄圈）", Actions.遗弃末世_橙圈, baitPosition));
-                    scene.Run(preset.Targeted(name + "／遗弃末狱（分摊）", Actions.遗弃末狱, target, AllSlots, heading: stackHeading));
+                    Scene.Run(Avoid(name + "／遗弃末地（紫圈）", Actions.遗弃末地, first.Pos));
+                    Scene.Run(Avoid(name + "／遗弃末地（紫圈）", Actions.遗弃末地, second.Pos));
+                    Scene.Run(Avoid(name + "／遗弃末世（黄圈）", Actions.遗弃末世_橙圈, baitPosition));
+                    Scene.Run(Targeted(name + "／遗弃末狱（分摊）", Actions.遗弃末狱, target, AllSlots, heading: stackHeading));
                 }
             }
-            timeline.At(15.75, () => preset.Poll(0.15, CheckHoles, "检查持续黑洞"), "开始检查持续黑洞");
-            if (completePhase)
-            {
-                timeline.At(45.47, () =>
-                {
-                    for (uint slot = 0x1D; slot <= 0x20; slot++)
-                        scene.PlayMapEffect(slot, 8, 4);
-                    scene.PlayMapEffect(0x21, 0x10, 8);
-                }, "软狂暴瓦砾之塔切换至最终演出");
-            }
+            timeline.At(15.75, () => Poll(0.15, CheckHoles, "检查持续黑洞"), "开始检查持续黑洞");
             return timeline;
 
             bool CheckHoles()
             {
-                var snapshot = scene.Snapshot();
+                var snapshot = Scene.Snapshot();
                 var fallen = snapshot.Members.Where(member => holes.Any(hole => holeArea.Contains(member.Position, hole, 0)))
                     .Select(member => member.Slot).ToArray();
                 if (fallen.Length > 0)
-                    preset.Fail(MechanicError.Rule("遗弃末世／黑洞", fallen, "角色进入已形成的黑洞。").WithAttribution(fallen));
+                    Fail(MechanicError.Rule("遗弃末世／黑洞", fallen, "角色进入已形成的黑洞。").WithAttribution(fallen));
                 return true;
             }
         }

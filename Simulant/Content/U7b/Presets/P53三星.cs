@@ -46,9 +46,16 @@ namespace Simulant.Content.U7b.Presets
 
         protected override int HelperCount => 6;
 
+        protected override void LoadSubPresetOptions(PresetConfiguration options)
+        {
+            Assignment = TowerAssignment.Random.ResolveRandom(Random);
+            TowerOrder = options.Read(nameof(TowerOrder), TowerRotation.Clockwise);
+            IdleClockwise = options.Read(nameof(IdleClockwise), true);
+        }
+
         protected override SimTimeline BuildExercise()
         {
-            var timeline = Build(this, Assignment, TowerOrder, IdleClockwise);
+            var timeline = BuildMechanic();
             timeline.At(29, Complete, "三星结束");
             return timeline;
         }
@@ -63,35 +70,35 @@ namespace Simulant.Content.U7b.Presets
 
         private static readonly double[] TowerTimes = { 7.97, 14.00, 20.03, 26.06 };
 
-        internal static SimTimeline Build(U7bPreset preset, TowerAssignment assignment, TowerRotation order, bool idleClockwise)
+        private readonly EventObject[] _towers = new EventObject[9];
+        private TowerColor[] _colorByDirN9;
+
+        internal SimTimeline BuildMechanic()
         {
-            var random = preset.Random;
             // 正北逆时针每个塔的类型: [火,火,火,冰,冰,冰,雷,雷,雷]
-            var colorByDirN9 = ShuffleColorsByDirN9(random);
+            _colorByDirN9 = ShuffleColorsByDirN9(Random);
             // 每轮双塔的类型: [火,雷,冰]
-            var doubleColors = random.Shuffled(火, 雷, 冰);
+            var doubleColors = Random.Shuffled(火, 雷, 冰);
             // 抽选结果: [[火1, 雷1, 冰1, 额外1], [火2, 雷2, 冰2, 额外2], [火3, 雷3, 冰3, 额外3]]
-            var rounds = ShuffleTowerRounds(random, colorByDirN9, doubleColors);
+            var rounds = ShuffleTowerRounds(Random, _colorByDirN9, doubleColors);
 
-            var statusBySlot = DrawStatuses(random, preset.Self, assignment);
-            var fireDebuffTowers = FireDebuffTowers(colorByDirN9, order);
+            var statusBySlot = DrawStatuses(Random, Self, Assignment);
+            var fireDebuffTowers = FireDebuffTowers(_colorByDirN9, TowerOrder);
 
-            var scene = preset.Scene;
-            var towers = new EventObject[9];
             var timeline = new SimTimeline();
             timeline.At(0, () =>
             {
                 // 两次灾祟之间也保持位置和朝向，完整阶段到连续究极起读时恢复追仇。
-                scene.Kefka.FollowTopEnmity = EnmityFollowMode.Disabled;
-                scene.Kefka.Cast(Actions.三星_读条)
-                    .OnHit(_ => ShowTowers(scene, towers, colorByDirN9, statusBySlot));
+                Scene.Kefka.FollowTopEnmity = EnmityFollowMode.Disabled;
+                Scene.Kefka.Cast(Actions.三星_读条)
+                    .OnHit(_ => ShowTowers(statusBySlot));
             }, "三星读条");
             for (var round = 0; round < rounds.Length; round++)
             {
-                var dirN9BySlot = AssignTowers(rounds[round], doubleColors[round], statusBySlot, fireDebuffTowers[round], idleClockwise);
-                AddRound(timeline, preset, towers, colorByDirN9, round, dirN9BySlot);
+                var dirN9BySlot = AssignTowers(rounds[round], doubleColors[round], statusBySlot, fireDebuffTowers[round], IdleClockwise);
+                AddRound(timeline, round, dirN9BySlot);
             }
-            timeline.At(27.1, () => RemoveTowers(scene, towers), "移除三星塔与练习用元素易伤");
+            timeline.At(27.1, RemoveTowers, "移除三星塔与练习用元素易伤");
             return timeline;
         }
 
@@ -183,15 +190,15 @@ namespace Simulant.Content.U7b.Presets
                 : SimPosition.AnnularSector(Center, 11.1f, heading, 0.9f, 10.Deg());
         }
 
-        private static void ShowTowers(Scene scene, EventObject[] towers, TowerColor[] colorByDirN9, TowerColor?[] statusBySlot)
+        private void ShowTowers(TowerColor?[] statusBySlot)
         {
-            for (var dirN9 = 0; dirN9 < towers.Length; dirN9++)
+            for (var dirN9 = 0; dirN9 < _towers.Length; dirN9++)
             {
                 var position = TowerPosition(dirN9);
-                towers[dirN9] = scene.SpawnEObj(new EventObjectSpawnSpec
+                _towers[dirN9] = Scene.SpawnEObj(new EventObjectSpawnSpec
                 {
                     Index = (byte)dirN9,
-                    BaseId = Elements[colorByDirN9[dirN9]].BaseId,
+                    BaseId = Elements[_colorByDirN9[dirN9]].BaseId,
                     Pos = new Vector3(position, 0),
                     Heading = (float)position.HeadingTo(Center),
                     SharedTimelineState = 2
@@ -200,21 +207,19 @@ namespace Simulant.Content.U7b.Presets
 
             foreach (var slot in AllSlots)
                 if (statusBySlot[slot] is TowerColor color)
-                    scene.Party[slot].SetStatus(Elements[color].Status, source: scene.Kefka);
+                    Scene.Party[slot].SetStatus(Elements[color].Status, source: Scene.Kefka);
         }
 
-        private static void AddRound(SimTimeline timeline, U7bPreset preset, EventObject[] towers, TowerColor[] colorByDirN9,
-            int round, int[] dirN9BySlot)
+        private void AddRound(SimTimeline timeline, int round, int[] dirN9BySlot)
         {
-            var scene = preset.Scene;
             var hitAt = TowerTimes[round + 1];
             // 第二轮没有钢铁月环，按月环站内侧。
-            var isRing = round == 1 || preset.Random.Next(2) == 0;
+            var isRing = round == 1 || Random.Next(2) == 0;
             var groups = AllSlots.GroupBy(slot => dirN9BySlot[slot]).OrderBy(group => group.Key).ToArray();
             timeline.At(TowerTimes[round], LightTowers, $"第 {round + 1} 轮三色塔发光");
 
             if (round != 1)
-                Add二选一的灾祟(timeline, preset, hitAt, isRing);
+                Add二选一的灾祟(timeline, hitAt, isRing);
 
             timeline.At(hitAt - 4.35, MoveToTowers, $"第 {round + 1} 轮走向分配塔");
             timeline.At(hitAt, ResolveTowers, $"第 {round + 1} 轮三星踩塔");
@@ -222,12 +227,12 @@ namespace Simulant.Content.U7b.Presets
             void LightTowers()
             {
                 foreach (var group in groups)
-                    scene.PlayEObjAnimation(towers[group.Key], sharedTimelineState: 0x10, bitMask: 0x20);
+                    Scene.PlayEObjAnimation(_towers[group.Key], sharedTimelineState: 0x10, bitMask: 0x20);
             }
 
             void MoveToTowers()
             {
-                preset.MoveAll(slot => TowerArea(dirN9BySlot[slot], isRing, slot < 2), hitAt - 0.24, hitAt + 0.35);
+                MoveAll(slot => TowerArea(dirN9BySlot[slot], isRing, slot < 2), hitAt - 0.24, hitAt + 0.35);
             }
 
             void ResolveTowers()
@@ -235,36 +240,35 @@ namespace Simulant.Content.U7b.Presets
                 // 本轮熄灭与下一轮发光同刻，按入队顺序先熄后亮。
                 foreach (var group in groups)
                 {
-                    scene.PlayEObjAnimation(towers[group.Key], sharedTimelineState: 1, bitMask: 0x40);
-                    scene.Run(CreateTowerCheck(preset, round, colorByDirN9, group));
+                    Scene.PlayEObjAnimation(_towers[group.Key], sharedTimelineState: 1, bitMask: 0x40);
+                    Scene.Run(CreateTowerCheck(round, group));
                 }
             }
         }
 
-        private static void Add二选一的灾祟(SimTimeline timeline, U7bPreset preset, double hitAt, bool isRing)
+        private void Add二选一的灾祟(SimTimeline timeline, double hitAt, bool isRing)
         {
-            var scene = preset.Scene;
             var cast = isRing ? Actions.二选一的灾祟_龙卷读条 : Actions.二选一的灾祟_地震读条;
             var action = isRing ? Actions.龙卷 : Actions.地震;
             var name = isRing ? "龙卷（月环）" : "地震（钢铁）";
-            timeline.At(hitAt - 4.91, () => scene.Kefka.Cast(cast), "二选一的灾祟读条");
-            timeline.At(hitAt + 0.18, () => scene.Run(preset.Avoid(name, action, Center, πf)), isRing ? "龙卷结算" : "地震结算");
+            timeline.At(hitAt - 4.91, () => Scene.Kefka.Cast(cast), "二选一的灾祟读条");
+            timeline.At(hitAt + 0.18, () => Scene.Run(Avoid(name, action, Center, πf)), isRing ? "龙卷结算" : "地震结算");
         }
 
-        private static AreaCheck CreateTowerCheck(U7bPreset preset, int round, TowerColor[] colorByDirN9, IGrouping<int, int> group)
+        private AreaCheck CreateTowerCheck(int round, IGrouping<int, int> group)
         {
             var dirN9 = group.Key;
-            var element = Elements[colorByDirN9[dirN9]];
+            var element = Elements[_colorByDirN9[dirN9]];
             var name = $"三星第 {round + 1} 轮／{element.Name}";
             var position = TowerPosition(dirN9);
             return new AreaCheck(name, element.Hit, position)
             {
                 Visual = PlayTower
-            }.RequireSlots(group.ToArray()).ReportTo(preset);
+            }.RequireSlots(group.ToArray()).ReportTo(this);
 
             void PlayTower(CheckResult result)
             {
-                var actor = preset.Scene.NextDummy(position);
+                var actor = Scene.NextDummy(position);
                 if (result.Participants.Count == 0)
                     actor.Execute(element.Miss, snapshot: result.Snapshot);
                 else
@@ -275,11 +279,11 @@ namespace Simulant.Content.U7b.Presets
             }
         }
 
-        private static void RemoveTowers(Scene scene, EventObject[] towers)
+        private void RemoveTowers()
         {
-            foreach (var tower in towers)
-                scene.RemoveEObj(tower);
-            foreach (var actor in scene.Party)
+            foreach (var tower in _towers)
+                Scene.RemoveEObj(tower);
+            foreach (var actor in Scene.Party)
                 foreach (var element in Elements.Values)
                     actor.RemoveStatus(element.Status);
         }

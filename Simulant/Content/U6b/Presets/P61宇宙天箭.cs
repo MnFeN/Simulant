@@ -5,7 +5,7 @@ using Simulant.Simulation;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Checks;
 using Simulant.Simulation.Options;
-using Simulant.Simulation.Runtime;
+using Simulant.Simulation.Timeline;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -16,17 +16,12 @@ using static Simulant.Utils.Maths;
 namespace Simulant.Content.U6b.Presets
 {
     [PhaseSelectionOrder(6)]
-    internal class P61宇宙天箭 : SimPresetBase<Scene>
+    internal sealed class P61宇宙天箭 : U6bPreset
     {
-        protected override Scene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
-
-        public override int TerritoryId => 1122;
         public override string Name => "P6 宇宙天箭";
         public override string Author => "阿洛";
         public override DateTime LastUpdated => new DateTime(2026, 11, 14);
         public override PhaseData Phase => Scene.P6;
-        public override WaymarkLayout Waymarks => Scene.Waymarks;
-        public override int Level => 90;
         public override string Description =>
             "第一次：T 按第二次路径，其余人左下起步；治疗按第二次路径走位到正点，最后回左下分摊。\n\n" +
             "第二次：TH 正点、DPS 斜点分散，两组波动炮后左下集合，双 T 站在人群前挡枪。";
@@ -53,17 +48,12 @@ namespace Simulant.Content.U6b.Presets
         private int[] _beamOrder;
         private int _chargeTarget;
 
-        protected override void OnStart()
-        {
-            PrepareParty();
-            Scene.PrepareP6Omega();
-            PositionParty(_ => SpawnArea, Center);
-            StartCombat(Scene.StartP6Combat, StartMechanic);
-        }
+        protected override void PrepareBosses() => Scene.PrepareP6Omega();
+        protected override SimPosition InitialPartyPosition(int slot) => SpawnArea;
+        protected override void SetOpeningEnmity() => Scene.StartP6Combat();
 
-        private void StartMechanic()
+        internal override SimTimeline BuildExercise()
         {
-            BeginTimeline();
             _beamOrder = Enumerable.Range(0, 8).ToArray();
             AssignmentRandom.Shuffle(_beamOrder, Random);
             _chargeTarget = Random.Next(8);
@@ -96,8 +86,7 @@ namespace Simulant.Content.U6b.Presets
             }, "天箭后续分摊判定");
 
             timeline.At(finish + 1, Complete, "宇宙天箭结束");
-
-            QueueFromOrigin(timeline, "开始天箭时间轴");
+            return timeline;
         }
 
         protected override string FormatFailure(MechanicError error) => TimedFailure("宇宙天箭", error);
