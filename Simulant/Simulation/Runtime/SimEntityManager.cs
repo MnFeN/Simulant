@@ -83,7 +83,7 @@ namespace Simulant.Simulation.Runtime
             get
             {
                 lock (_gate)
-                    return _isClearing || _movementLockPlayer != null || _limitBreakPlayer != null || _owned.Count != 0 || _playerPet.HasValue || _networkSpawns.Count != 0 || _groundEffects.Count != 0 || _statuses.Count != 0 || _checks.Count != 0 || _names.Count != 0 ||
+                    return _isClearing || _movementLockPlayer != null || _limitBreakPlayer != null || _owned.Count != 0 || _playerPet.HasValue || _networkSpawns.Count != 0 || _groundEffects.Count != 0 || _statuses.Count != 0 || _checks.Count != 0 || _names.Count != 0 || Tethers.Count != 0 ||
                         _spawner.HasPendingCreationCleanup || _movement?.HasPendingCleanup == true ||
                         _partyService?.IsOwnedBy(this) == true || _combatPlayerToRestore != null || EnemyList?.HasPendingCleanup == true;
             }
@@ -269,6 +269,7 @@ namespace Simulant.Simulation.Runtime
         /// <summary>结束自动攻击和首领追仇，保留场上的实体与已排定的演出。</summary>
         internal void EndCombat()
         {
+            StopTetherUpdates();
             SetCombatTarget(null);
             _behaviors.StopEnmityFollow();
         }
@@ -497,6 +498,8 @@ namespace Simulant.Simulation.Runtime
                 if (!_isClearing && _checks.Any(check => check.HasFailedCleanup))
                     throw new InvalidOperationException("仍有判定尚未清理，不能提前解除角色关联，请重试停止模拟。");
 
+                foreach (var line in Tethers.Where(line => line.Source == actor || line.Target == actor).ToArray())
+                    line.Cancel();
                 ClearStatuses(actor.Entity);
                 RestoreNames(actor.Entity);
                 _partyService?.RemoveMember(this, actor.Id);
@@ -583,6 +586,7 @@ namespace Simulant.Simulation.Runtime
                 _acceptingEntities = false;
                 StartAfterCountdown = null;
                 _castsEnabled = false;
+                StopTetherUpdates();
                 _partyEnmityPoll?.Cancel();
                 _partyEnmityPoll = null;
                 _enemyListPoll?.Cancel();
@@ -627,6 +631,11 @@ namespace Simulant.Simulation.Runtime
 
                     return;
                 }
+
+                foreach (var line in Tethers.ToArray())
+                    TryCleanup(line.Cancel);
+                if (Tethers.Count != 0)
+                    return;
 
                 lock (_gate)
                 {

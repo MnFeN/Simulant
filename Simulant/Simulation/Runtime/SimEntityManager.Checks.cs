@@ -47,6 +47,7 @@ namespace Simulant.Simulation.Runtime
                 _partyEnmityPoll = null;
                 _enemyListPoll?.Cancel();
                 _enemyListPoll = null;
+                StopTetherUpdates();
                 StopLimitBreakCharge();
                 _networkGeneration++;
                 _networkPoll?.Cancel();
