@@ -12,12 +12,18 @@ namespace Simulant.Content.U6b.StatusDefs
 
         internal static readonly StatusDef 破灭之印_贰 = new StatusDef(2534)
         {
-            Seconds = 11
+            Seconds = 11.00f
+        };
+
+        internal static readonly StatusDef 死亡宣告 = new StatusDef(2519)
+        {
+            Seconds = 3.00f
         };
 
         internal static readonly StatusDef 体力衰减 = new StatusDef(3401)
         {
-            Seconds = 9
+            Seconds = 9.00f,
+            DelaySeconds = 0.63
         };
     }
 }

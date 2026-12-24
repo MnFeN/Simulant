@@ -45,11 +45,11 @@ namespace Simulant.Simulation.Runtime
         /// <summary>本条连线是否仍登记在当前会话中。断线或被同槽新线替换后为 false。</summary>
         public bool IsActive => Source.Manager.Tethers.Contains(this);
 
-        /// <summary>允许接线人替换的端点。为 null 时禁止接线，仍可按距离换线。</summary>
+        /// <summary>接线人替换的端点。Source 替换来源，Target 替换目标，null 禁止接线。</summary>
         public TetherEnd? PickupEnd { get; private set; }
 
-        /// <summary>启用接线或距离换线时，由会话定期刷新此线。</summary>
-        internal bool NeedsUpdate => PickupEnd.HasValue || _dynamicRule.HasValue;
+        /// <summary>是否需要按两端距离刷新连线编号。</summary>
+        internal bool IsDynamic => _dynamicRule.HasValue;
 
         /// <summary>随距离变化的连线的规则，常用于距离衰减连线、远近线等。</summary>
         private (uint NearId, uint FarId, float Threshold)? _dynamicRule;
@@ -57,11 +57,8 @@ namespace Simulant.Simulation.Runtime
         /// <summary>同轮多根线共用的已接线角色集合。转手后仍保留记录，为 null 时允许重复接线。</summary>
         private ISet<SimActor> _taken;
 
-        /// <summary>用当前连线、站位快照和队员下标检查副本额外规定的接线资格。</summary>
-        private Func<SimTether, PartySnapshot, int, bool> _canTake;
-
-        /// <summary>接线成功后通知机制，依次传入原端点角色和接线人。</summary>
-        private Action<SimActor, SimActor> _onTransfer;
+        /// <summary>接线成功后通知机制，依次传入更新后的连线、原端点角色和接线人。</summary>
+        private Action<SimTether, SimActor, SimActor> _onTransfer;
 
         internal SimTether(SimActor source, SimActor target, uint slot = 0, byte visualWidth = 15)
         {
@@ -90,17 +87,15 @@ namespace Simulant.Simulation.Runtime
             return this;
         }
 
-        /// <summary>允许队员接走指定端点。同轮多根线共用 taken 时，每人只能接一次。</summary>
+        /// <summary>允许队员接走指定端点，每秒判定三次。同轮多根线共用 taken 时，每人只能接一次。</summary>
         /// <param name="end">接线人替换来源或目标。</param>
         /// <param name="taken">本轮已接线的角色，线转走后仍保留。</param>
-        /// <param name="canTake">按当前连线、站位快照和候选队员下标筛选。</param>
-        /// <param name="onTransfer">换线后依次传入被替换的角色和接线人。</param>
+        /// <param name="onTransfer">接线成功时依次传入更新后的连线、被替换的角色和接线人。</param>
         public SimTether AllowPickup(TetherEnd end, ISet<SimActor> taken = null,
-            Func<SimTether, PartySnapshot, int, bool> canTake = null, Action<SimActor, SimActor> onTransfer = null)
+            Action<SimTether, SimActor, SimActor> onTransfer = null)
         {
             PickupEnd = end;
             _taken = taken;
-            _canTake = canTake;
             _onTransfer = onTransfer;
             Source.Manager.ScheduleTetherUpdates();
             return this;
@@ -110,7 +105,9 @@ namespace Simulant.Simulation.Runtime
         public void DisablePickup() => PickupEnd = null;
 
         /// <summary>按指定快照立即检查接线和距离，供结算前使用。</summary>
-        public void Refresh(PartySnapshot snapshot)
+        public void Refresh(PartySnapshot snapshot) => Refresh(snapshot, checkPickup: true);
+
+        internal void Refresh(PartySnapshot snapshot, bool checkPickup)
         {
             if (!IsActive)
                 return;
@@ -122,7 +119,7 @@ namespace Simulant.Simulation.Runtime
 
             var source = snapshot.PositionOf(Source);
             var target = snapshot.PositionOf(Target);
-            if (PickupEnd is TetherEnd end)
+            if (checkPickup && PickupEnd is TetherEnd end)
             {
                 var replaceSource = end == TetherEnd.Source;
                 var anchor = replaceSource ? target : source;
@@ -133,7 +130,7 @@ namespace Simulant.Simulation.Runtime
                         continue;
                     if (replaceSource && actor.GetTether(Slot) != null)
                         continue;
-                    if (!IsInRange(member.Position, source, target) || _canTake?.Invoke(this, snapshot, member.Slot) == false)
+                    if (!IsInRange(member.Position, source, target))
                         continue;
 
                     var previous = replaceSource ? Source : Target;
@@ -142,7 +139,7 @@ namespace Simulant.Simulation.Runtime
                     else
                         Apply(Source, actor, IdAt(source, member.Position));
                     _taken?.Add(actor);
-                    _onTransfer?.Invoke(previous, actor);
+                    _onTransfer?.Invoke(this, previous, actor);
                     return;
                 }
             }

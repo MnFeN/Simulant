@@ -33,12 +33,12 @@ namespace Simulant.Content.U6b.Mechanics
         }
 
         /// <summary>宽直线各自读条，伤害按每轮的直线顺序结算。</summary>
-        internal static SimTimeline Build(宇宙天箭 preset)
+        internal static SimTimeline Build(P61宇宙天箭 preset)
         {
             var scene = preset.Scene;
             var timeline = new SimTimeline();
             var mode = preset.ArrowMode;
-            timeline.At(0, () => scene.Omega.CastUntargeted(Actions.宇宙天箭_读条), "宇宙天箭读条");
+            timeline.At(0, () => scene.OmegaP6.CastUntargeted(Actions.宇宙天箭_读条), "宇宙天箭读条");
             for (var wave = 0; wave < 8; wave++)
             {
                 var name = $"第 {wave + 1} 次天箭";
