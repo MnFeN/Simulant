@@ -8,8 +8,6 @@ namespace Simulant.Content.U7a.Mechanics
 {
     internal static class 强放逐
     {
-        internal static readonly int[] Partners = { 4, 5, 6, 7, 0, 1, 2, 3 };
-
         internal const double HitAt = 5.06;
 
         internal static SimTimeline Build(U7aPreset preset, bool spread, int[] partners)

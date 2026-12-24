@@ -53,7 +53,7 @@ namespace Simulant.Content.U6a.Presets
             var timeline = new SimTimeline();
             timeline.At(0, () => Scene.ThordanP7.SetModelState(Npcs.托尔丹举剑), $"第 {occurrence} 轮死亡轮回剑举剑");
             timeline.At(RaiseLead, () => Play(BuildTowers(occurrence)), $"第 {occurrence} 轮死亡轮回剑");
-            timeline.At(RaiseLead + firstHit - 三剑一体.Lead, 三剑一体.Build(this, group));
+            timeline.At(RaiseLead + firstHit - TrinityLead, BuildTrinity(group));
             return timeline;
         }
 

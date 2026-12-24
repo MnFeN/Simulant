@@ -128,8 +128,8 @@ namespace Simulant.Content.U7a.Presets
                 _mirrors[1].BeginCast(Actions.连锁反射镰形回旋踢_红镜);
                 _mirrors[2].BeginCast(Actions.连锁反射镰形回旋踢_红镜);
             }, "白镜月环与红镜读条");
-            timeline.At(17.807, () => 光之海啸.Resolve(this, (_mirrors[0].Pos, FarGroup)), "白镜四道扇形");
-            timeline.At(17.944, () => 光之海啸.Resolve(this, (Scene.ShivaP2.Pos, NearGroup)), "首领四道扇形");
+            timeline.At(17.807, () => 光之海啸.Resolve(this, _mirrors[0].Pos, FarGroup), "白镜四道扇形");
+            timeline.At(17.944, () => 光之海啸.Resolve(this, Scene.ShivaP2.Pos, NearGroup), "首领四道扇形");
             timeline.At(18.476, () => Scene.ShivaP2.SetModelAttributes(Npcs.光巫女.ModelAttributeFlags), "恢复首领模型属性");
             timeline.At(19.180, () =>
             {
@@ -143,8 +143,11 @@ namespace Simulant.Content.U7a.Presets
                 foreach (var mirror in _mirrors.Skip(1))
                     Scene.Run(AvoidFrom("红镜月环", Actions.连锁反射镰形回旋踢_红镜, mirror));
             }, "两面红镜月环结算");
-            timeline.At(27.825, () => 光之海啸.Resolve(this,
-                (_mirrors[1].Pos, NearGroup), (_mirrors[2].Pos, FarGroup)), "两面红镜的八道扇形");
+            timeline.At(27.825, () =>
+            {
+                光之海啸.Resolve(this, _mirrors[1].Pos, NearGroup);
+                光之海啸.Resolve(this, _mirrors[2].Pos, FarGroup);
+            }, "两面红镜的八道扇形");
             timeline.At(RedHold, () => Scene.ShivaP2.FollowTopEnmity = EnmityFollowMode.Disabled, "红镜站位结束，首领停止追仇");
             timeline.At(29.224, () =>
             {
@@ -155,7 +158,7 @@ namespace Simulant.Content.U7a.Presets
             }, "红镜退场");
             const double banishCast = 28.259;
             const double banishHit = banishCast + 强放逐.HitAt;
-            timeline.At(banishCast, 强放逐.Build(this, _layout.Spread, 强放逐.Partners));
+            timeline.At(banishCast, 强放逐.Build(this, _layout.Spread, MirrorLayout.BanishPartners));
             timeline.At(banishCast, () => MoveForBanish(banishHit - 0.3, banishHit + 0.2), "移动到放逐站位");
             timeline.At(35.2, Complete, "镜中奇遇结束");
             return timeline;
@@ -250,13 +253,14 @@ namespace Simulant.Content.U7a.Presets
         }
 
         private void MoveForBanish(double arrive, double hold)
-            => MoveAll(_layout.BanishPositions(强放逐.Partners, Scene.ShivaP2.Pos, Scene.ShivaP2.Entity.HitboxRadius),
+            => MoveAll(_layout.BanishPositions(Scene.ShivaP2.Pos, Scene.ShivaP2.Entity.HitboxRadius),
                 arrive, hold, urgent: true);
     }
 
     /// <summary>镜中奇遇的镜面布局，同时提供光之失控开场沿用的上一轮站位。</summary>
     internal sealed class MirrorLayout
     {
+        internal static readonly int[] BanishPartners = { 4, 5, 6, 7, 0, 1, 2, 3 };
         private const float NearSpreadTolerance = 2;
         private const float FarSpreadTolerance = 1;
         private const float FarSpreadRadius = 18.9f;
@@ -352,7 +356,7 @@ namespace Simulant.Content.U7a.Presets
                 : SecondPull;
         }
 
-        internal Func<int, SimPosition> BanishPositions(int[] partners, Vector2 boss, float hitboxRadius)
+        internal Func<int, SimPosition> BanishPositions(Vector2 boss, float hitboxRadius)
         {
             var near = Spread ? NearBanishSpread(boss, hitboxRadius) : NearBanishStack(boss);
             return slot =>
@@ -363,7 +367,7 @@ namespace Simulant.Content.U7a.Presets
                 if (Spread)
                     return SimPosition.Ellipse(spreadCenter, FarSpreadTolerance);
 
-                var midpoint = (spreadCenter + FarBanishSpreadCenter(partners[slot])) * 0.5f;
+                var midpoint = (spreadCenter + FarBanishSpreadCenter(BanishPartners[slot])) * 0.5f;
                 return SimPosition.Ellipse(midpoint, 0.2f);
             };
         }

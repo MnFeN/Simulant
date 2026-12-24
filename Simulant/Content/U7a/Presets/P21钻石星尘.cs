@@ -302,7 +302,7 @@ namespace Simulant.Content.U7a.Presets
             }, "斧踢或镰踢结算与冰石外放");
             timeline.At(19.751, () =>
             {
-                光之海啸.Resolve(this, (Center, Unmarked));
+                光之海啸.Resolve(this, Center, Unmarked);
                 foreach (var slot in Unmarked)
                     Move(slot, IceMarkerArea(Center, slot),
                         21.52, 21.72, urgent: true);
@@ -318,7 +318,8 @@ namespace Simulant.Content.U7a.Presets
                 (float)Reflection.Dir8ToRad()), "镜像跳向场边");
             timeline.At(23.138, () => _reflection.ActorSetPos(new Vector3(ReflectionPoint, 0), ReflectionHeading), "镜像跳跃落地");
             timeline.At(23.361, () => Scene.ShivaP2.ActorSetPos(new Vector3(Center, 0), 0), "本体回到场中");
-            timeline.At(21.288, 冰花.Build(this, Marked));
+            foreach (var slot in Marked)
+                timeline.At(21.288, 冰花.Build(this, slot));
             timeline.At(23.447, () => Scene.ShivaP2.PlayTimeline(7747), "本体在中央显现");
             timeline.At(23.768, () => _reflection.Cast(Actions.罪神圣_读条, heading: ReflectionHeading), "罪神圣读条");
             timeline.At(25.582, HeavenlyStrike, "天降一击结算");

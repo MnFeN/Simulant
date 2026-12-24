@@ -1,6 +1,5 @@
 using Simulant.Content.U6a.EntityDefs;
 using Simulant.Content.U6a.ActionDefs;
-using Simulant.Content.U6a.Mechanics;
 using Simulant.Core;
 using Simulant.Core.Environment;
 using Simulant.Game;
@@ -212,7 +211,7 @@ namespace Simulant.Content.U6a.Presets
                 var occurrence = i / 3 + 1;
                 var nextCast = i + 1 < starts.Length ? starts[i + 1] : enrage;
                 var nextTank = 0;
-                timeline.At(trinity[i] + 三剑一体.SecondHitDelay + 0.12, HoldCardinal, $"第 {i + 1} 组三剑一体后保持正点");
+                timeline.At(trinity[i] + TrinityInterval + 0.12, HoldCardinal, $"第 {i + 1} 组三剑一体后保持正点");
                 if (i + 1 < starts.Length)
                     timeline.At(nextCast + 0.1, SwapTanks, $"第 {i + 1} 组三剑一体后换坦");
 

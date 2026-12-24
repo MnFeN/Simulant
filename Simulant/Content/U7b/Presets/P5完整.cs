@@ -1,6 +1,5 @@
 using Simulant.Content.U7b.ActionDefs;
 using Simulant.Content.U7b.EntityDefs;
-using Simulant.Content.U7b.Mechanics;
 using Simulant.Core.Environment;
 using Simulant.Simulation;
 using Simulant.Simulation.Runtime;
@@ -53,12 +52,12 @@ namespace Simulant.Content.U7b.Presets
 
             // 时间轴以本体可选中为零点。
             timeline.At(3.13, BuildUltima(second: false));
-            timeline.At(9.08, 魔击.Build(this, 4.00, 7.17, 10.29));
+            timeline.At(9.08, BuildMagic(MagicPosition, 4.00, 7.17, 10.29));
             timeline.At(19.69, CreateSubPreset<P51洪水>().BuildMechanic());
             timeline.At(32.87, CreateSubPreset<P52癫狂交响曲>().BuildMechanic(firstTank, magicAt: 13.20));
             timeline.At(54.63, stars.BuildMechanic());
             // 三星最后一次钢铁或月环在 80.87 秒结算，2 秒后开始就位，连续究极期间保持魔击站位。
-            timeline.At(82.87, 魔击.Build(this, 12.15, 15.31));
+            timeline.At(82.87, BuildMagic(MagicPosition, 12.15, 15.31));
             timeline.At(85.09, BuildUltima(second: true));
             timeline.At(99.61, exaflares.BuildMechanic());
             timeline.At(124.93, CreateSubPreset<P52癫狂交响曲>().BuildMechanic(secondTank, secondOrchestra: true));

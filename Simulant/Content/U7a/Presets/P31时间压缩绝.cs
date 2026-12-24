@@ -112,8 +112,15 @@ namespace Simulant.Content.U7a.Presets
                 var hitAt = laserHits[wave];
                 timeline.At(FireAt(round), () => ResolveFire(wave), $"第 {round + 1} 次火与分摊");
                 timeline.At(FireAt(round) + 0.2, () => MoveAll(i => Between(i, wave), hitAt - 0.65, hitAt + 0.15), "引导激光或记录回返");
-                timeline.At(20.798 + 5.005 * round, () => HourglassMaps(0x80, wave), "沙漏就绪场地效果");
-                timeline.At(hitAt - 罪熔毁.HitAt, 罪熔毁.Build(this, _hourglasses, wave));
+
+                foreach (var dir8 in Enumerable.Range(0, _hourglasses.Length).Where(i => HourglassWave(i) == wave))
+                {
+                    timeline.At(20.798 + 5.005 * wave, () => Scene.PlayMapEffect(HourglassMapSlot(dir8), 0x80), "沙漏就绪场地效果");
+                    timeline.At(hitAt - 4.13, () => MarkHourglass(dir8), "沙漏标记旋转方向");
+                    timeline.At(hitAt - 4.00, () => _hourglasses[dir8].Cast(Actions.罪熔毁_读条), "沙漏罪熔毁读条");
+                    timeline.At(hitAt, () => FireLaser(wave, dir8), "锁定最近玩家并引导激光");
+                }
+
                 // 第一段之后固定等两秒，再让下一轮分散者穿出；不检测激光是否已经离开。
                 if (round < 2)
                 {
@@ -208,11 +215,10 @@ namespace Simulant.Content.U7a.Presets
             }
         }
 
-        private void HourglassMaps(ushort state, int? wave = null)
+        private void HourglassMaps(ushort state)
         {
-            for (var relativeDir8 = 0; relativeDir8 < 8; relativeDir8++)
-                if (!wave.HasValue || HourglassWave(relativeDir8) == wave.Value)
-                    Scene.PlayMapEffect(HourglassMapSlot(relativeDir8), state);
+            for (var relativeDir8 = 0; relativeDir8 < _hourglasses.Length; relativeDir8++)
+                Scene.PlayMapEffect(HourglassMapSlot(relativeDir8), state);
         }
 
         private void TetherHourglasses()
@@ -242,18 +248,26 @@ namespace Simulant.Content.U7a.Presets
             Scene.Run(延迟咏唱.DarkHoly(this, $"第{wave + 1}轮黑暗神圣", stack, expected, minimum: 5));
         }
 
-        internal void OnLaserLocked(int wave, int relativeDir8, int target, float heading)
+        private void MarkHourglass(int relativeDir8)
         {
-            var angle = AngleBetween((_northDir8 + relativeDir8).Dir8ToRad(), heading).ToDeg();
+            Scene.PlayMapEffect(HourglassMapSlot(relativeDir8), 0x200);
+            _hourglasses[relativeDir8].SetStatus(Statuses.沙漏_旋转, (ushort)(Spins[relativeDir8] < 0 ? 0x15C : 0x10D));
+        }
+
+        private void FireLaser(int wave, int relativeDir8)
+        {
+            var dir8 = _northDir8 + relativeDir8;
+            var (target, heading) = 罪熔毁.Fire(this, dir8, Spins[relativeDir8]);
+            var angle = AngleBetween(dir8.Dir8ToRad(), heading).ToDeg();
             if (target == Self && angle < 70)
                 Report(MechanicError.Rule("激光引导", new[] { Self },
                     FormattableString.Invariant($"自身激光引导过于偏向场外（{angle:0}°），应控制在 80° 附近。"))
                     .WithAttribution(new[] { Self }));
 
             if (wave == 2)
-                Move(target, LastLaserRetreat(relativeDir8), 罪熔毁.HitAt + 1.1, 罪熔毁.HitAt + 6.84, true);
+                Move(target, LastLaserRetreat(relativeDir8), 49.00, 54.74, true);
             else
-                Move(target, Spot(Center, 0.7f), Now + 1.75, Now + 4.7, true);
+                Move(target, Spot(Center, 0.7f), Now + 1.75, Now + 4.70, true);
         }
 
         private void RecordReturn(bool early)
@@ -351,7 +365,7 @@ namespace Simulant.Content.U7a.Presets
         }
 
         internal int MemberDir8(int slot) => _northDir8 + RelativeDir8(slot);
-        internal Vector2 Hourglass(int relativeDir8) => Center + PolarDir8(9.5f, _northDir8 + relativeDir8);
+        internal Vector2 Hourglass(int relativeDir8) => 罪熔毁.Origin(_northDir8 + relativeDir8);
         internal SimPosition LastLaserRetreat(int relativeDir8)
             => SimPosition.Ellipse(Center + PolarDir8(7, _northDir8 + relativeDir8), 0.5f);
         internal static int HourglassWave(int relativeDir8) => relativeDir8 == 0 || relativeDir8 == 3 || relativeDir8 == 5 ? 0 :

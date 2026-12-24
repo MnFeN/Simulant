@@ -43,7 +43,7 @@ namespace Simulant.Content.U6a.Presets
             var occurrence = group / 3 + 1;
             var timeline = new SimTimeline();
             timeline.At(0, () => Play(BuildFlares(occurrence, firstHit)), $"第 {occurrence} 轮十亿核爆剑");
-            timeline.At(firstHit - 三剑一体.Lead, 三剑一体.Build(this, group));
+            timeline.At(firstHit - TrinityLead, BuildTrinity(group));
             return timeline;
         }
 
@@ -60,7 +60,7 @@ namespace Simulant.Content.U6a.Presets
             var (maxHp, minimumRatio) = Self < 2 ? (TankHp, 0.45) : (NonTankHp, 1.0);
             var actions = new[] { Actions.十亿核爆剑_第一击, Actions.十亿核爆剑_第二击, Actions.十亿核爆剑_第三击 };
             var omenDelays = new[] { 1.8f, 3.6f, 5.4f };
-            var prepareTrinity = firstHit - 三剑一体.Lead;
+            var prepareTrinity = firstHit - TrinityLead;
             timeline.At(0, () => Scene.ThordanP7.Cast(Actions.十亿核爆剑_读条, heading: heading), name + "本体读条");
             timeline.At(0, 阿斯卡隆冰焰.Build(this, 9.12, ice, heading, name));
             for (var i = 0; i < 3; i++)

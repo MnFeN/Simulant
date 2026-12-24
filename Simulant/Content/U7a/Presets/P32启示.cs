@@ -1,5 +1,6 @@
 using Simulant.Content.U7a.ActionDefs;
 using Simulant.Content.U7a.Mechanics;
+using Simulant.Core.Entity;
 using Simulant.Core.Environment;
 using Simulant.Game.FFCS.Client.Game.UI;
 using Simulant.Simulation.Geometry;
@@ -130,7 +131,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(10.52, () => ShowWater(0), "延迟水分摊标记");
             timeline.At(28.52, () => ShowWater(1), "延迟水分摊标记");
             timeline.At(38.55, () => ShowWater(2), "延迟水分摊标记");
-            timeline.At(ApocalypseAt, 启示地火.Build(this, FirstLightDir8, Turn));
+            timeline.At(ApocalypseAt, BuildApocalypse());
             timeline.At(SpiritTakerAt, 碎灵一击.Build(this));
             timeline.At(15.56, () => ResolveWater(0), "第一轮四人水分摊");
             timeline.At(15.61, () =>
@@ -173,6 +174,57 @@ namespace Simulant.Content.U7a.Presets
             }, "脉冲星震波读条及语音");
             timeline.At(49.1, Complete, "完成启示练习");
             return timeline;
+        }
+
+        private SimTimeline BuildApocalypse()
+        {
+            var lights = new EventObject[10];
+            return new SimTimeline()
+                .At(0, () => ShowDialogue(11, Scene.OracleP3), "ShowDialogue 暗之巫女：混沌的黑暗！从天而降，熄灭光明！")
+                .At(0, () => Scene.OracleP3.Cast(Actions.启示_读条), "启示读条")
+                .At(0.37, SpawnLights, "生成启示地火光点")
+                .At(4.72, () => Scene.PlayMapEffect(0x29, 0x20), "启示场地魔法阵")
+                .Repeat(6.766, 2.003, 5, AnimateLights, "启示光点步进演出")
+                .AtEach(Enumerable.Range(0, 6), 启示地火.ExplosionAt, Explode, wave => $"第 {wave + 1} 轮启示地火")
+                .At(29.91, () => Scene.PlayMapEffect(0x29, 8), "启示地火场地效果结束");
+
+            void Explode(int wave)
+            {
+                foreach (var point in Explosions(wave))
+                    Scene.Run(AvoidGround("启示地火", Actions.启示_地火, point, severity: MechanicFailureSeverity.Warning));
+            }
+
+            void SpawnLights()
+            {
+                for (var i = 0; i < lights.Length; i++)
+                {
+                    var dir8 = i < 8 ? i : FirstLightDir8 + (i == 8 ? 0 : 4);
+                    var point = i < 8 ? Scene.Center + PolarDir8(14, dir8) : Scene.Center;
+                    lights[i] = Scene.SpawnEObj(new EventObjectSpawnSpec
+                    {
+                        Index = (byte)(20 + i),
+                        BaseId = 0x1EB0FF,
+                        Pos = new Vector3(point, 0),
+                        // 场中光点直接朝起始方向，外围 EObj 按切线朝向播放圆弧动画。
+                        Heading = (float)(dir8 - (i < 8 ? Turn * 2 : 0)).Dir8ToRad(),
+                        SharedTimelineState = 4
+                    });
+                }
+            }
+
+            void AnimateLights(int beat)
+            {
+                if (beat <= 1)
+                {
+                    Scene.PlayEObjAnimation(lights[8], 4, 1);
+                    Scene.PlayEObjAnimation(lights[9], 4, 1);
+                }
+                foreach (var (dir8, animation) in 启示地火.Arcs(FirstLightDir8, Turn, beat))
+                {
+                    Scene.PlayEObjAnimation(lights[dir8], 4, animation);
+                    Scene.PlayEObjAnimation(lights[(dir8 + 4) % 8], 4, animation);
+                }
+            }
         }
 
         private void CastWater()
@@ -527,6 +579,14 @@ namespace Simulant.Content.U7a.Presets
         internal SimPosition AfterFinalStack(Vector2 landing)
             => SimPosition.Ellipse(landing + Polar(7, landing.HeadingTo(Center)), 3);
 
-        internal Vector2[] Explosions(int volley) => 启示地火.Plan(FirstLightDir8, Turn, volley);
+        // 两路以场中为中心对称，每一步依次判定两侧。即使落点都在场中，也各结算一次。
+        internal IEnumerable<Vector2> Explosions(int volley)
+        {
+            foreach (var point in 启示地火.Plan(FirstLightDir8, Turn, volley))
+            {
+                yield return point;
+                yield return 2 * Center - point;
+            }
+        }
     }
 }

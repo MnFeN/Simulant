@@ -1,5 +1,4 @@
 using Simulant.Content.U7b.ActionDefs;
-using Simulant.Content.U7b.Mechanics;
 using Simulant.Content.U7b.StatusDefs;
 using Simulant.Core;
 using Simulant.Core.Environment;
@@ -25,15 +24,15 @@ namespace Simulant.Content.U7b.Presets
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             Role8Option(),
-            Choice(nameof(Spread), "八方站位", OrchestraSpread.Eden,
-                (OrchestraSpread.Eden, "同绝伊甸 P1 雾龙站位（正八方）"),
-                (OrchestraSpread.Omega, "同绝欧米茄 P1 分散站位（斜八方）")),
+            Choice(nameof(Spread八方), "八方站位", OrchestraSpread.正八方,
+                (OrchestraSpread.正八方, "正八方：同绝伊甸 P1 雾龙站位"),
+                (OrchestraSpread.斜八方, "斜八方：同绝欧米茄 P1 分散站位")),
             Choice(nameof(InvulnerableTank), "本轮无敌者（初始二仇）", Role8.MT,
                 (Role8.MT, "MT"),
                 (Role8.ST, "ST"))
         };
 
-        public OrchestraSpread Spread { get; set; }
+        public OrchestraSpread Spread八方 { get; set; }
         public Role8 InvulnerableTank { get; set; } = Role8.ST;
 
         protected override double StartDelay => 4;
@@ -43,7 +42,7 @@ namespace Simulant.Content.U7b.Presets
         protected override int HelperCount => 5;
 
         protected override void LoadSubPresetOptions(PresetConfiguration options)
-            => Spread = options.Read(nameof(Spread), OrchestraSpread.Eden);
+            => Spread八方 = options.Read(nameof(Spread八方), OrchestraSpread.正八方);
 
         protected override SimTimeline BuildExercise()
         {
@@ -53,8 +52,8 @@ namespace Simulant.Content.U7b.Presets
             return timeline;
         }
 
-        private static readonly int[] EdenDirs16 = { 0, 14, 4, 8, 6, 10, 2, 12 };
-        private static readonly int[] OmegaDirs16 = { 1, 15, 5, 11, 7, 9, 3, 13 };
+        private static readonly int[] 正八方Dir16s = { 0, 14, 4, 8, 6, 10, 2, 12 };
+        private static readonly int[] 斜八方Dir16s = { 1, 15, 5, 11, 7, 9, 3, 13 };
 
         internal SimTimeline BuildMechanic(int invulnerableTank, bool secondOrchestra = false, double magicAt = 13.16)
         {
@@ -91,11 +90,18 @@ namespace Simulant.Content.U7b.Presets
                     Scene.Party[holy].UseInvulnerability();
             }, "模拟神圣坦开无敌");
             timeline.At(12.56, ResolveTankMarkers, "核爆扩散与神圣分摊");
-            // 核爆坦由第一轮点名时的仇恨确定，魔击就位时再取实际槽位。
-            timeline.At(magicAt, secondOrchestra
-                ? 魔击.Build(this, () => flare, 4.00, 7.13, 10.26)
-                : 魔击.Build(this, () => flare, 4.00, 7.13));
+
+            var hits = secondOrchestra ? new[] { 4.00, 7.13, 10.26 } : new[] { 4.00, 7.13 };
+            var magic = BuildMagic(MagicStart, hits);
+            if (secondOrchestra)
+                magic.At(hits[1] + 0.10, () => Move(flare, MagicPosition(flare), hits[2] - 0.12, hits[2] + 0.10, urgent: true),
+                    "核爆坦回正北分摊第三次魔击");
+            timeline.At(magicAt, magic);
             return timeline;
+
+            // 第一轮点名时才按仇恨确定核爆坦。前两击由神圣坦开无敌单吃，核爆坦在西北（MT）或东北（ST）等候。
+            SimPosition MagicStart(int slot)
+                => slot == flare ? SimPosition.Ellipse(Center + PolarDir8(9, slot == 0 ? 1 : -1), 1.5f) : MagicPosition(slot);
 
             void ResolveFirstHoly()
             {
@@ -116,14 +122,14 @@ namespace Simulant.Content.U7b.Presets
             void MoveForSecondHoly()
             {
                 // 引导点距场中 8 米，相邻两人各浮动 0.5 米后仍相距超过 5 米。
-                foreach (var slot in 魔击.Tanks)
+                foreach (var slot in Tanks)
                     Move(slot, SimPosition.Ellipse(Center + PolarDir4(9.5, 0), 0.5f), 8.88, 9.12, urgent: true);
                 foreach (var slot in secondHoly)
                     Move(slot, SpreadArea(slot, 8), 8.88, 9.12, urgent: true);
                 foreach (var slot in firstHoly)
                 {
                     // 正八方 D3 退到正西引导点外侧。
-                    var area = Spread == OrchestraSpread.Eden && slot == (int)Role8.D3 - 1
+                    var area = Spread八方 == OrchestraSpread.正八方 && slot == (int)Role8.D3 - 1
                         ? SimPosition.Ellipse(Center + PolarDir4(14.5, 1), 0.5f) : SpreadArea(slot, 14.5);
                     Move(slot, area, 8.88, 9.12, urgent: true);
                 }
@@ -132,7 +138,7 @@ namespace Simulant.Content.U7b.Presets
             void ResolveSecondHoly()
             {
                 var closest = Scene.Snapshot().Nearest(Scene.Kefka.Pos, 3).Select(member => member.Slot).ToArray();
-                Scene.Run(Targeted("癫狂交响曲／混沌核爆", Actions.混沌核爆_分摊, flare, 魔击.Tanks));
+                Scene.Run(Targeted("癫狂交响曲／混沌核爆", Actions.混沌核爆_分摊, flare, Tanks));
                 foreach (var slot in closest)
                     Scene.Run(Targeted("癫狂交响曲／第二轮神圣", Actions.神圣, slot));
 
@@ -187,14 +193,14 @@ namespace Simulant.Content.U7b.Presets
 
         private SimPosition SpreadArea(int slot, double radius)
         {
-            var dir16 = (Spread == OrchestraSpread.Eden ? EdenDirs16 : OmegaDirs16)[slot];
+            var dir16 = (Spread八方 == OrchestraSpread.正八方 ? 正八方Dir16s : 斜八方Dir16s)[slot];
             return SimPosition.Ellipse(Center + PolarDir16(radius, dir16), 0.5f);
         }
     }
 
     internal enum OrchestraSpread
     {
-        Eden,
-        Omega
+        正八方,
+        斜八方
     }
 }

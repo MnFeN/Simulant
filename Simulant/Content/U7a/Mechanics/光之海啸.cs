@@ -11,31 +11,29 @@ namespace Simulant.Content.U7a.Mechanics
 {
     internal static class 光之海啸
     {
-        internal static void Resolve(U7aPreset preset, params (Vector2 source, int[] expected)[] waves)
-            => Resolve(preset, Actions.光之海啸_扇形, null, waves);
+        internal static void Resolve(U7aPreset preset, Vector2 source, int[] expected)
+            => Resolve(preset, source, expected, Actions.光之海啸_扇形, null);
 
-        /// <summary>各施法点按同一份站位选取最近的队员，每道扇形独立结算。</summary>
-        internal static void Resolve(U7aPreset preset, ActionDef action, Action<CheckResult, SimActor> onHit,
-            params (Vector2 source, int[] expected)[] waves)
+        /// <summary>一个施法点一次选出距离最近的几名队员，每道扇形独立结算。</summary>
+        internal static void Resolve(U7aPreset preset, Vector2 source, int[] expected, ActionDef action,
+            Action<CheckResult, SimActor> onHit)
         {
             var scene = preset.Scene;
-            var snapshot = scene.Snapshot();
-            foreach (var (source, expected) in waves)
-                foreach (var target in snapshot.Nearest(source, expected.Length))
-                {
-                    var heading = (float)source.HeadingTo(target.Position);
-                    var slots = expected.Contains(target.Slot) ? new[] { target.Slot } : Array.Empty<int>();
-                    var cone = preset.AssignedArea("光之海啸扇形", action, source, slots, heading);
-                    cone.Visual = ResolveCone;
-                    scene.Run(cone);
+            foreach (var target in scene.Snapshot().Nearest(source, expected.Length))
+            {
+                var heading = (float)source.HeadingTo(target.Position);
+                var slots = expected.Contains(target.Slot) ? new[] { target.Slot } : Array.Empty<int>();
+                var cone = preset.AssignedArea("光之海啸扇形", action, source, slots, heading);
+                cone.Visual = ResolveCone;
+                scene.Run(cone);
 
-                    void ResolveCone(CheckResult result)
-                    {
-                        var caster = scene.NextDummy(source, heading);
-                        caster.Execute(action, heading: heading, result: result);
-                        onHit?.Invoke(result, caster);
-                    }
+                void ResolveCone(CheckResult result)
+                {
+                    var caster = scene.NextDummy(source, heading);
+                    caster.Execute(action, heading: heading, result: result);
+                    onHit?.Invoke(result, caster);
                 }
+            }
         }
     }
 }

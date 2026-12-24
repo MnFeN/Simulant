@@ -58,7 +58,9 @@ namespace Simulant.Content.U6b.Presets
             AssignmentRandom.Shuffle(_beamOrder, Random);
             _chargeTarget = Random.Next(8);
             _host.LogSim($"[宇宙天箭] 你的职能为 {Roles[Self]}；{(Occurrence == ArrowOccurrence.First ? "第一次，后接宇宙龙炎" : "第二次，后接波动炮")}；{(ArrowMode == ArrowMode.InsideFirst ? "先内侧" : "先外侧")}。");
-            var timeline = 天箭直线.Build(this);
+            var timeline = new SimTimeline();
+            timeline.At(0, () => Scene.OmegaP6.CastUntargeted(Actions.宇宙天箭_读条), "宇宙天箭读条");
+            AddArrows(timeline);
             var finish = FollowupHit(Occurrence);
 
             foreach (var slot in Enumerable.Range(0, 8))
@@ -87,6 +89,54 @@ namespace Simulant.Content.U6b.Presets
 
             timeline.At(finish + 1, Complete, "宇宙天箭结束");
             return timeline;
+        }
+
+        private void AddArrows(SimTimeline timeline)
+        {
+            var waves = ArrowWaves(ArrowMode);
+            for (var wave = 0; wave < waves.Length; wave++)
+            {
+                var name = $"第 {wave + 1} 次天箭";
+                var shots = waves[wave];
+                foreach (var shot in shots)
+                    if (shot.Step == 0)
+                        timeline.At(wave * 天箭直线.Interval, () => shot.Cast(Scene), "天箭宽直条预兆");
+
+                timeline.At(天箭直线.Hit(wave), ResolveLines, name + "判定");
+
+                void ResolveLines()
+                {
+                    var hits = new List<int>();
+                    foreach (var shot in shots)
+                        hits.AddRange(shot.Resolve(Scene).Hits.Select(member => member.Slot));
+
+                    if (hits.Count > 0)
+                        Report(MechanicError.Fixed(name, Array.Empty<int>(), hits).WithAttribution(hits, "自身进入天箭伤害范围"));
+                }
+            }
+        }
+
+        /// <summary>内外两组相隔一轮起手。同轮按组别、起始侧以及先横后竖的顺序结算。</summary>
+        internal static List<天箭直线.Shot>[] ArrowWaves(ArrowMode mode)
+        {
+            var waves = Enumerable.Range(0, mode == ArrowMode.InsideFirst ? 8 : 7)
+                .Select(_ => new List<天箭直线.Shot>()).ToArray();
+            for (var group = 0; group < 2; group++)
+            {
+                var inside = (mode == ArrowMode.InsideFirst) == (group == 0);
+                foreach (var side in inside ? new[] { 0 } : new[] { -1, 1 })
+                {
+                    var horizontal = 天箭直线.Plan(side, horizontal: true);
+                    var vertical = 天箭直线.Plan(side, horizontal: false);
+                    for (var i = 0; i < horizontal.Count; i++)
+                    {
+                        var shots = waves[group + horizontal[i].Step];
+                        shots.Add(horizontal[i]);
+                        shots.Add(vertical[i]);
+                    }
+                }
+            }
+            return waves;
         }
 
         protected override string FormatFailure(MechanicError error) => TimedFailure("宇宙天箭", error);

@@ -85,7 +85,7 @@ namespace Simulant.Content.U7a.Presets
             _spread = Random.Next(2) == 0;
             var mirrors = new MirrorLayout(Random, ExerciseDirection.Random, RedMirrorAssignment.RangedLeft);
             _initialBossPosition = Vector2.Lerp(Center, MirrorLayout.MirrorPosition(mirrors.NearRed), 0.6f);
-            _initialPartyPositions = mirrors.BanishPositions(强放逐.Partners, _initialBossPosition, 0);
+            _initialPartyPositions = mirrors.BanishPositions(_initialBossPosition, 0);
         }
 
         // 单独练习时没有上一轮的首领状态，取近红镜方向的代表位置，并使用分散的最小间距。
@@ -509,7 +509,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(35.0, () => MoveAll(slot => Spot(Center + SpreadOffset(slot), PositionTolerance), 40, 43.3), "八方分散准备光之波动");
             timeline.At(37.13, () => Scene.ShivaP2.SetTargetable(true), "冰巫女恢复可选中");
             timeline.At(37.223, () => Scene.ShivaP2.Cast(Actions.光之海啸_读条), "光之波动读条");
-            timeline.At(43.119, () => 光之海啸.Resolve(this, Actions.光之海啸_失控扇形, GrantStacks, (Center, AllSlots)), "最后八道光之波动及光层");
+            timeline.At(43.119, () => 光之海啸.Resolve(this, Center, AllSlots, Actions.光之海啸_失控扇形, GrantStacks), "最后八道光之波动及光层");
             timeline.At(44.5, () =>
             {
                 for (var slot = 0; slot < 8; slot++)

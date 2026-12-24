@@ -92,6 +92,29 @@ namespace Simulant.Content.U6a.Presets
             }
         }
 
+        private void MoveInside(Vector2 front, double fourthWave)
+        {
+            var (first, second) = Scene.EnmitySlots();
+            var bait = FirstBaitSlot;
+            foreach (var slot in AllSlots)
+            {
+                double heading;
+                if (slot == first)
+                    heading = front.Heading();
+                else if (slot == second)
+                    heading = OffTankHeading(front, Scene.Party[slot].Pos);
+                else if (IsMelee(slot))
+                    // 向背后多留 4°，让半径 0.4 米的整个圆都在背后 120° 内。
+                    heading = slot == bait ? (-front).Heading() : front.Heading() + (slot == 4 ? 124 : -124).Deg();
+                else
+                    continue;
+
+                // 第四波火心最近距场中 3 × 7 - 8 = 13 米，六米火圈内沿距场中七米。
+                var inside = SimPosition.Ellipse(Center + Polar(6.5, heading), 0.4f);
+                Move(slot, inside, fourthWave - 0.12, fourthWave, urgent: true);
+            }
+        }
+
         internal SimTimeline BuildMechanic(int group, double firstHit)
         {
             var heading = Scene.ThordanP7.Heading;
@@ -115,9 +138,9 @@ namespace Simulant.Content.U6a.Presets
             timeline.At(0, 阿斯卡隆冰焰.Build(this, 7.12, ice, heading, name));
             timeline.At(7.18, () => MoveAll(slot => routes[slot].Cross, 8.65, 8.90, urgent: true),
                 name + "穿过已结算的地火");
-            // 远程保持第二步落点，轮到自己接刀时由三剑一体接管移动。
+            // 远程保持第二步落点，轮到自己接刀时再进场中。
             timeline.At(8.90, () => MoveAll(slot => routes[slot].Exit, 10.52,
-                firstHit + 三剑一体.SecondHitDelay + 0.12, urgent: true), name + "两步火转移至末次安全区");
+                firstHit + TrinityInterval + 0.12, urgent: true), name + "两步火转移至末次安全区");
 
             for (var wave = 0; wave < volleys.Length; wave++)
             {
@@ -126,8 +149,9 @@ namespace Simulant.Content.U6a.Presets
             }
 
             // 同刻先结算地火，再按当前仇恨移动。
-            timeline.At(HitAt(2), () => 三剑一体.MoveInside(this, front, HitAt(3)), name + "双坦和近战进入目标圈");
-            timeline.At(HitAt(3), 三剑一体.Build(this, group, firstHit - HitAt(3), heading));
+            timeline.At(HitAt(2), () => MoveInside(front, HitAt(3)), name + "双坦和近战进入目标圈");
+            // 第一刀的最近引导从场中发出，沿用读条时的朝向。除双坦和接刀者外，只有近战重新就位。
+            timeline.At(HitAt(3), BuildTrinity(group, firstHit - HitAt(3), (Center, heading), moveOutside: IsMelee));
             return timeline;
 
             double HitAt(int beat) => beat == 0 ? 6.90 : 6.94 + beat * 1.87;
