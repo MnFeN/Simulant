@@ -45,7 +45,11 @@ namespace Simulant.Simulation.Runtime
             for (var i = 0; i < specs.Count; i++)
             {
                 CheckPreparation();
-                batch[i] = QueueNpc(specs[i], null, 5);
+                var spec = specs[i];
+                var deferCombat = _enemiesAwaitingCombat != null && spec.SpawnsInCombat;
+                batch[i] = QueueNpc(deferCombat ? spec.OutOfCombat() : spec, null, 5);
+                if (deferCombat)
+                    batch[i].OnSpawned += _enemiesAwaitingCombat.Add;
             }
             return WaitForSpawns(batch);
         }

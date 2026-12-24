@@ -35,6 +35,7 @@ namespace Simulant.Simulation.Runtime
         private bool _isClearing;
         private SimPartyService _partyService;
         private Character _combatPlayerToRestore;
+        private List<SimActor> _enemiesAwaitingCombat;
         private SimScheduledAction _partyEnmityPoll;
         private SimScheduledAction _enemyListPoll;
         private readonly List<EnemyListEntry> _enemyEntries = new List<EnemyListEntry>();
@@ -274,10 +275,20 @@ namespace Simulant.Simulation.Runtime
             _behaviors.StopEnmityFollow();
         }
 
+        /// <summary>手动开怪时，开场敌人等倒计时归零后再进战并按原有规则加入敌对列表。</summary>
+        internal void DeferEnemyCombat() => _enemiesAwaitingCombat = new List<SimActor>();
+
         internal void EnterCombat(Character player)
         {
             _combatPlayerToRestore = player;
             player.ActorControl(ActorControlCategory.SetBattle, 1);
+            if (_enemiesAwaitingCombat != null)
+            {
+                foreach (var enemy in _enemiesAwaitingCombat)
+                    enemy.ActorControl(ActorControlCategory.SetBattle, 1);
+                _enemiesAwaitingCombat = null;
+            }
+
             // OverlayPlugin 分别读取 ACT 与游戏的战斗状态，状态变化时自行写入 0x104。
             ActGlobals.oFormActMain.SetEncounter(DateTime.Now, ActGlobals.charName, ActGlobals.charName);
         }
@@ -358,7 +369,7 @@ namespace Simulant.Simulation.Runtime
                     foreach (var entry in _enemyEntries)
                     {
                         var actor = entry.Actor;
-                        if (!actor.IsActive || actor.Entity.Hp == 0)
+                        if (_enemiesAwaitingCombat != null || !actor.IsActive || actor.Entity.Hp == 0)
                             continue;
 
                         // 原生 HUD 独立判断可选中状态与行的亮度。辅助施法者的读条也不会使其入列。
@@ -512,6 +523,7 @@ namespace Simulant.Simulation.Runtime
                 {
                     _actors.Remove(actor.Entity.Identity);
                     _enemyEntries.RemoveAll(entry => entry.Actor == actor);
+                    _enemiesAwaitingCombat?.Remove(actor);
                     _partyEnmity.Remove(actor);
                     foreach (var scores in _partyEnmity.Values)
                         scores.Remove(actor);
@@ -585,6 +597,7 @@ namespace Simulant.Simulation.Runtime
                 _isClearing = true;
                 _acceptingEntities = false;
                 StartAfterCountdown = null;
+                _enemiesAwaitingCombat = null;
                 _castsEnabled = false;
                 StopTetherUpdates();
                 _partyEnmityPoll?.Cancel();

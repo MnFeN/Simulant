@@ -483,6 +483,8 @@ namespace Simulant.Simulation
             Scene.EntityManager.Attach(_host.EntityProvider.GetMyself());
             if (HelperCount > 0)
                 Scene.SpawnHelpers(HelperCount);
+            if (ManualStart)
+                Scene.EntityManager.DeferEnemyCombat();
             OnStart();
             _host.LogSim("模拟已开始。");
         }

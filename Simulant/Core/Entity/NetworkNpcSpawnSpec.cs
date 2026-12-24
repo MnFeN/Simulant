@@ -15,6 +15,7 @@ namespace Simulant.Core.Entity
     {
         internal const uint DefaultMaxHp = 10000;
         internal const uint DefaultDisplayFlags = 0x4000B;
+        private const byte InCombatFlag = 0x02;
         internal const byte DefaultCharacterDataFlags = 3;
         private const uint NoTarget = 0xE0000000;
 
@@ -68,6 +69,16 @@ namespace Simulant.Core.Entity
         public byte[] Customize;
         /// <summary>随生成包初始化的状态，最多 30 条；永久状态的 RemainingTime 可以为 0。</summary>
         public CommonSpawnData.StatusEffect[] InitialStatuses;
+
+        internal bool SpawnsInCombat => (CharacterDataFlags & InCombatFlag) != 0;
+
+        /// <summary>保留敌对和可选中状态，只移除本次生成包的进战标志。</summary>
+        internal NetworkNpcSpawnSpec OutOfCombat()
+        {
+            var spec = (NetworkNpcSpawnSpec)MemberwiseClone();
+            spec.CharacterDataFlags = (byte)(CharacterDataFlags & ~InCombatFlag);
+            return spec;
+        }
 
         internal unsafe SpawnNpcPacket ToPacket(byte spawnIndex, uint? petOwnerId = null)
         {
