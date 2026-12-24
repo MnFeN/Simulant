@@ -330,8 +330,7 @@ namespace Simulant.Game
         /// a1：连线槽索引。<br />
         /// a2：Channeling 编号；0 取消该槽连线。<br />
         /// a3：连线对端角色 ID。<br />
-        /// a4：连线宽度，数值÷100。<br />
-        /// a3 是参数内角色 ID，不是独立 targetId。
+        /// a4：连线宽度，数值 ÷ 100，覆盖连线特效的 Polyline 粒子宽度。
         /// </summary>
         Tether = 0x0023,
 
