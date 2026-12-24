@@ -1,4 +1,5 @@
 using Simulant.Core.Entity;
+using Simulant.Core.Environment;
 using Simulant.Game;
 using Simulant.Game.Data;
 using Simulant.Game.FFCS.Client.Game.Network;
@@ -173,6 +174,15 @@ namespace Simulant.Simulation.Runtime
 
         internal void Icon(uint targetId, Character target, uint icon, uint a2, uint a3, uint a4)
             => Record(time => Write(27, time, $"{Actor(targetId, target)}|0000|0000|{icon:X4}|{a2:X4}|{a3:X4}|{a4:X4}"));
+
+        /// <summary>开场公开标点按原槽号同刻记录。标点包不含标点者信息，ACT 28 行的 ID 和名称使用固定占位值。</summary>
+        internal void Waymarks(WaymarkLayout layout)
+            => Record(time =>
+            {
+                for (var slot = 0; slot < 8; slot++)
+                    if (layout.Position(slot) is Vector3 point)
+                        Write(28, time, $"Add|{slot}|10000000|Player|{point.X:F2}|{point.Y:F2}|{point.Z:F2}");
+            });
 
         internal void Mark(bool add, int marker, Character source, uint targetId, Character target)
             => Record(time => Write(29, time, $"{(add ? "Add" : "Delete")}|{marker}|{Actor(source?.Id ?? NoTarget, source)}|{Actor(targetId, target)}"));

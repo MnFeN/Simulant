@@ -110,6 +110,7 @@ namespace Simulant.Simulation.Runtime
                         // 写入中途失败也要清理标点。
                         _waymarksPendingCleanup = true;
                         GameMarkers.PlaceWaymarks(waymarks);
+                        _entityManager.CombatLog.Waymarks(waymarks);
                     }
 
                     _host.PlayerActions.BeginSimulation(_entityManager, checked((byte)_preset.Level));
