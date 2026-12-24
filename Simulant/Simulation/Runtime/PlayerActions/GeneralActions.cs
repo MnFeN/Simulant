@@ -8,7 +8,6 @@ using System.Collections.Generic;
 using System.Linq;
 using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandler.Effect;
 using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
-using static Simulant.Utils.Maths;
 
 namespace Simulant.Simulation.Runtime.PlayerActions
 {
@@ -71,7 +70,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             真北 = 1250
         }
 
-        // 营救的吸引效果类型为 0x20，Value 为 Attract 表行号。
+        // 国服营救的 ActionEffect 使用 0x20，Value 指向 Attract 表的第 72 行。
         private const ushort 营救AttractId = 72;
 
         private static readonly IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays =
@@ -101,140 +100,132 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 action = ActionId.冲刺;
             }
 
-            var packets = new ActionEffectPackets(player, request);
-            var main = packets.Add(0);
-            main.ActionId = (uint)action;
-            var result = BuildAction(main, action);
-            if (result == true)
-            {
-                Entities.ResolveActionEffects(packets, JobActionsBase.For(player.Job));
-                if (action == ActionId.营救)
-                    PullToPlayer(player, main.AnimationTarget);
-            }
-            return result.HasValue;
-        }
-
-        /// <summary>填写职能技能的结算包。返回空值表示未处理，返回 false 表示已拒绝本次请求。</summary>
-        private static bool? BuildAction(ActionEffects main, ActionId action)
-        {
-            var player = main.Caster;
-            var request = main.Request;
+            var effects = new List<ActionEffect>();
             var target = player;
+            (Character Target, List<ActionEffect> Effects)[] hits = null;
             switch (action)
             {
                 case ActionId.冲刺:
                     // 状态参数 30 表示冲刺的加速百分比。
-                    main.AddStatus(player, StatusId.冲刺, 10, param: 30);
+                    AddSelfStatus(player, effects, StatusId.冲刺, 10, param: 30);
                     break;
                 case ActionId.亲疏自行:
-                    main.AddStatus(player, StatusId.亲疏自行, 6, effectParam: 67, param: 100, atSource: true);
+                    AddSourceStatus(player, effects, StatusId.亲疏自行, 6, param: 100, effectParam: 67);
                     break;
                 case ActionId.沉稳咏唱:
-                    main.AddStatus(player, StatusId.沉稳咏唱, 6);
+                    AddSelfStatus(player, effects, StatusId.沉稳咏唱, 6);
                     break;
                 case ActionId.即刻咏唱:
-                    main.AddStatus(player, StatusId.即刻咏唱, 10);
+                    AddSelfStatus(player, effects, StatusId.即刻咏唱, 10);
                     break;
                 case ActionId.醒梦:
-                    main.AddStatus(player, StatusId.醒梦, 21, effectParam: 38);
+                    AddSelfStatus(player, effects, StatusId.醒梦, 21, effectParam: 38);
+                    ObserveStatus(player, StatusId.醒梦, onTick: member =>
+                    {
+                        if (!HasAstralFire(member))
+                            ChangeMp(member, 550);
+                    });
                     break;
                 case ActionId.铁壁:
-                    // 状态参数的低字节为减伤 -20。94 级特性将高字节的受治疗提高量设为 15。
-                    main.AddStatus(player, StatusId.铁壁, 20, effectParam: player.Level >= 94 ? (ushort)0x0FEC : (ushort)0x00EC);
+                    // 国服效果参数低字节为减伤 -20。94 级特性把高字节的受治疗提高量设为 15。
+                    AddSelfStatus(player, effects, StatusId.铁壁, 20, effectParam: player.Level >= 94 ? (ushort)0x0FEC : (ushort)0x00EC);
                     break;
                 case ActionId.雪仇:
-                    foreach (var enemy in GetAreaEnemyTargets(player, request))
-                        main.AddStatus(enemy, StatusId.雪仇, player.Level >= 98 ? 15 : 10, effectParam: 0xF6);
+                    hits = CreateHits(GetAreaEnemyTargets(player, request));
+                    foreach (var hit in hits)
+                        AddTargetStatus(player, hit.Target, hit.Effects, StatusId.雪仇, player.Level >= 98 ? 15 : 10, effectParam: 0xF6);
                     break;
                 case ActionId.下踢:
                 case ActionId.扫腿:
                     if (!TryGetEnemyInRange(player, request, out target))
-                        return false;
-                    AddControlStatus(main, target, StatusId.眩晕, action == ActionId.下踢 ? 5 : 3);
+                        return true;
+                    AddControlStatus(player, target, effects, StatusId.眩晕, action == ActionId.下踢 ? 5 : 3);
                     break;
                 case ActionId.插言:
                 case ActionId.伤头:
                     if (!TryGetEnemyInRange(player, request, out target))
-                        return false;
+                        return true;
                     var interrupted = FindEncounterActor(target)?.StopActiveCast(interruptibleOnly: true) == true;
-                    main.EffectsFor(target).Add(new ActionEffect { Type = interrupted ? (byte)0x4C : (byte)0x08 });
+                    effects.Add(new ActionEffect { Type = interrupted ? (byte)0x4C : (byte)0x08 });
                     break;
                 case ActionId.内丹:
-                    main.AddHeal(player, player.Level >= 94 ? 10000u : 6250u);
+                    AddHealing(effects, player.Level >= 94 ? 10000u : 6250u);
                     break;
                 case ActionId.浴血:
-                    main.AddStatus(player, StatusId.浴血, 20, effectParam: 25);
+                    AddSelfStatus(player, effects, StatusId.浴血, 20, effectParam: 25);
                     break;
                 case ActionId.真北:
-                    main.AddStatus(player, StatusId.真北, 10);
+                    AddSelfStatus(player, effects, StatusId.真北, 10);
                     break;
                 case ActionId.牵制:
                 case ActionId.昏乱:
                     if (!TryGetEnemyInRange(player, request, out target))
-                        return false;
+                        return true;
                     var physical = action == ActionId.牵制;
-                    // 参数的低字节为物理减伤，高字节为魔法减伤。两者均按有符号数解释。
-                    main.AddStatus(target, physical ? StatusId.牵制 : StatusId.昏乱,
+                    // 国服效果参数低字节是物理减伤，高字节是魔法减伤，按有符号数解释。
+                    AddTargetStatus(player, target, effects, physical ? StatusId.牵制 : StatusId.昏乱,
                         player.Level >= 98 ? 15 : 10, effectParam: physical ? (ushort)0xFBF6 : (ushort)0xF6FB);
                     break;
                 case ActionId.伤腿:
                 case ActionId.伤足:
                     if (!TryGetEnemyInRange(player, request, out target))
-                        return false;
+                        return true;
                     if (action == ActionId.伤腿)
-                        AddControlStatus(main, target, StatusId.加重, 10, param: 40);
+                        AddControlStatus(player, target, effects, StatusId.加重, 10, param: 40);
                     else
                     {
-                        AddControlStatus(main, target, StatusId.止步, 10);
+                        AddControlStatus(player, target, effects, StatusId.止步, 10);
                         player.ActorControl(ActorControlCategory.AutoAttack, 0);
                     }
                     break;
                 case ActionId.速行:
-                    // 战斗中使用时只发送施放者的空目标槽。
                     if (player.Native.InCombat.Get())
-                    {
-                        main.EffectsFor(player);
                         break;
+                    hits = CreateHits(GetPartyInRange(player, request).Where(member => !member.Native.InCombat.Get()));
+                    foreach (var hit in hits)
+                    {
+                        AddTargetStatus(player, hit.Target, hit.Effects, StatusId.速行, 30, param: 20);
+                        ObserveStatus(hit.Target, StatusId.速行, player, onTick: member =>
+                        {
+                            if (member.Native.InCombat.Get())
+                                RemoveStatus(member, StatusId.速行, player);
+                        });
                     }
-                    var hasteHits = CreateHits(GetPartyInRange(player, request).Where(member => !member.Native.InCombat.Get()));
-                    main.AddHits(hasteHits);
-                    foreach (var hit in hasteHits)
-                        main.AddStatus(hit.Target, StatusId.速行, 30, param: 20);
                     break;
                 case ActionId.沉静:
                 case ActionId.催眠:
                     if (!TryGetEnemyInRange(player, request, out target) || !TryGetMpCost(player, request, out var sleepCost))
-                        return false;
+                        return true;
                     if (action == ActionId.催眠)
                     {
-                        foreach (var enemy in GetAreaEnemyTargets(player, request, target))
-                            AddControlStatus(main, enemy, StatusId.睡眠, 30);
+                        hits = CreateHits(GetAreaEnemyTargets(player, request, target));
+                        foreach (var hit in hits)
+                            AddControlStatus(player, hit.Target, hit.Effects, StatusId.睡眠, 30);
                     }
                     else
-                        AddControlStatus(main, target, StatusId.睡眠, 30);
+                        AddControlStatus(player, target, effects, StatusId.睡眠, 30);
                     ChangeMp(player, -sleepCost);
                     player.ActorControl(ActorControlCategory.AutoAttack, 0);
                     break;
                 case ActionId.康复:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true) ||
                         !TryGetMpCost(player, request, out var dispelCost))
-                        return false;
-                    var dispelEffects = main.EffectsFor(target);
-                    if (!AddDispel(target, dispelEffects))
-                        dispelEffects.Add(new ActionEffect { Type = 0x08 });
-                    main.AddCombo(target);
+                        return true;
+                    if (!AddDispel(target, effects))
+                        effects.Add(new ActionEffect { Type = 0x08 });
+                    AddWeaponCombo(effects, action);
                     ChangeMp(player, -dispelCost);
                     break;
                 case ActionId.营救:
                     if (!TryGetPartyTarget(player, request, out target))
-                        return false;
+                        return true;
                     // 假队友的客户端战斗位由行为更新同步，营救按其所在会话是否入战结算。
                     if (!player.Native.InCombat.Get() || PluginHost.Instance.PlayerActions.EncounterEntities?.InCombat != true)
                     {
                         player.RejectActionResult(request, 572);
-                        return false;
+                        return true;
                     }
-                    main.EffectsFor(target).Add(new ActionEffect
+                    effects.Add(new ActionEffect
                     {
                         Type = 0x20,
                         Value = 营救AttractId
@@ -242,28 +233,31 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     break;
                 case ActionId.挑衅:
                     UseEnmityAction(player, request, is挑衅: true);
-                    return false;
+                    return true;
                 case ActionId.退避:
                     UseEnmityAction(player, request, is挑衅: false);
-                    return false;
+                    return true;
                 default:
-                    return null;
+                    return false;
             }
 
-            main.AnimationTarget = target;
+            ResolvePlayerAction(player, request, target, effects, action, hits);
+            if (action == ActionId.营救)
+                PullToPlayer(player, target);
             return true;
         }
 
         private static SimActor FindEncounterActor(Character target)
             => PluginHost.Instance.PlayerActions.EncounterEntities?.FindActor(target);
 
-        internal static void AddControlStatus(ActionEffects packet, Character target, StatusId status, float duration,
-            byte param = 0)
+        internal static void AddControlStatus(Character player, Character target, List<ActionEffect> effects,
+            StatusId status, float duration, byte param = 0)
         {
-            if (FindEncounterActor(target)?.BossBehaviorController != null)
+            var actor = FindEncounterActor(target);
+            if (actor?.BossBehaviorController != null)
             {
-                // 首领免疫控制，结算时记录对应状态的抵抗效果。
-                packet.EffectsFor(target).Add(new ActionEffect
+                // 首领的控制免疫沿用国服下踢结算中的状态抵抗效果。
+                effects.Add(new ActionEffect
                 {
                     Type = 0x37,
                     Value = (ushort)status
@@ -271,37 +265,16 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                 return;
             }
 
-            packet.AddStatus(target, status, duration, param: param);
-        }
+            Action onApply = actor != null && (status == StatusId.睡眠 || status == StatusId.眩晕)
+                ? (Action)(() => actor.StopActiveCast()) : null;
+            AddTargetStatus(player, target, effects, status, duration, param: param, onApply: onApply);
 
-        /// <summary>处理本机玩家施加的控制和职能状态。</summary>
-        internal static void HandleStatusEvent(StatusEvent kind, Character player, Character holder, StatusId status,
-            PlayerActionResult result)
-        {
-            switch (kind)
-            {
-                case StatusEvent.Applied:
-                    // 睡眠和眩晕生效时打断非首领的读条。首领免疫时不会施加这两个状态。
-                    if (status == StatusId.睡眠 || status == StatusId.眩晕)
-                    {
-                        var actor = FindEncounterActor(holder);
-                        if (actor != null && actor.BossBehaviorController == null)
-                            actor.StopActiveCast();
-                    }
-                    break;
-                case StatusEvent.Tick:
-                    if (status == StatusId.醒梦 && !HasAstralFire(holder))
-                        ChangeMp(holder, 550);
-                    else if (status == StatusId.速行 && holder.Native.InCombat.Get())
-                        RemoveStatus(holder, StatusId.速行, player);
-                    break;
-                case StatusEvent.SourceAction:
-                    // 施放者的伤害解除睡眠和止步。
-                    if ((status == StatusId.睡眠 || status == StatusId.止步) &&
-                        result.DamagedTargets.Any(damaged => damaged.Identity == holder.Identity))
-                        RemoveStatus(holder, status, player);
-                    break;
-            }
+            if (status == StatusId.睡眠 || status == StatusId.止步)
+                ObserveStatus(target, status, player, onAction: (member, result) =>
+                {
+                    if (result.DamagedTargets.Any(damaged => damaged.Identity == member.Identity))
+                        RemoveStatus(member, status, player);
+                });
         }
 
         private static void PullToPlayer(Character player, Character target)
@@ -310,10 +283,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             if (actor == null)
                 return;
 
-            // 营救结算后延迟启动目标的吸引位移。
-            actor.Manager.Scheduler.ScheduleAfter(0.5, ApplyPull, "营救移动");
-
-            void ApplyPull()
+            // 国服三个样本的远端移动包将起步夹在结算后的 0.493 至 0.527 秒之间。
+            actor.Manager.Scheduler.ScheduleAfter(0.5, () =>
             {
                 if (!actor.IsActive || actor.IsKnockbackImmune)
                     return;
@@ -325,8 +296,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                     distance -= player.HitboxRadius + target.HitboxRadius;
                 distance = Math.Min(distance, row.MaxDistance);
                 if (distance > 0)
-                    actor.ApplyKnockback((float)delta.Heading(), null, distance, distance / row.Speed);
-            }
+                    actor.ApplyKnockback((float)Math.Atan2(delta.X, delta.Y), null, distance, distance / row.Speed);
+            }, "营救移动");
         }
 
         private static void UseEnmityAction(Character player, ActionRequest request, bool is挑衅)

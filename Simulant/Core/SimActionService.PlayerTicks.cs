@@ -9,7 +9,6 @@ using System;
 using System.Linq;
 using System.Numerics;
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
-using static Simulant.Utils.Maths;
 
 namespace Simulant.Core
 {
@@ -34,7 +33,7 @@ namespace Simulant.Core
                     nextAttack = now;
                 }
 
-                if (player != null && player.Hp != 0)
+                if (player != null && player.HP != 0)
                 {
                     var actions = ReferenceEquals(PluginHost.Instance, _host) ? JobActionsBase.For(player.Job) : null;
                     actions?.OnUpdate(player);
@@ -50,7 +49,7 @@ namespace Simulant.Core
             {
                 if (Enabled && _host.EntityProvider.GetMyself() is Character player)
                 {
-                    if (player.Hp != 0)
+                    if (player.HP != 0)
                         RecoverVitals(entities, player);
                     entities.TickPeriodicEffects();
                     var encounter = EncounterEntities;
@@ -89,7 +88,7 @@ namespace Simulant.Core
             var ranged = job == Job.BRD || job == Job.MCH || job == Job.DNC;
             var action = ranged ? GeneralActions.ActionId.远程自动攻击 : GeneralActions.ActionId.近战自动攻击;
             var range = ActionManager.GetActionRange((uint)action);
-            if (Distance(player.Pos, target.Pos) > range + target.HitboxRadius + player.HitboxRadius ||
+            if (Vector2.Distance(player.Pos, target.Pos) > range + target.HitboxRadius + player.HitboxRadius ||
                 player.AreActionsLocked())
                 return false;
 
@@ -109,14 +108,16 @@ namespace Simulant.Core
         private static void RecoverVitals(SimEntityManager entities, Character player)
         {
             var inCombat = player.Native.InCombat.Get();
-            var currentHp = player.Hp;
-            var maxHp = player.MaxHp;
-            var currentMp = player.Mp;
+            var currentHp = player.HP;
+            var maxHp = player.MaxHP;
+            var currentMp = player.MP;
             var maxMp = player.MaxMp;
 
             // 战斗中每次恢复 1% HP 和 200 MP，脱战 10% HP 和 600 MP。
             // todo: 治疗职业回蓝关联信仰（或直接用配置选项）
-            var hp = (uint)Math.Min(maxHp, (ulong)currentHp + maxHp / (inCombat ? 100u : 10u));
+            var encounter = PluginHost.Instance?.PlayerActions.EncounterEntities;
+            var limit = encounter?.PracticeHealCap?.Invoke(player) ?? maxHp;
+            var hp = Math.Max(currentHp,(uint)Math.Min(limit, (ulong)currentHp + maxHp / (inCombat || encounter?.PracticeHealCap != null ? 100u : 10u)));
             var mp = currentMp;
             if (!PlayerActionRules.HasAstralFire(player))
                 mp = (uint)Math.Min(maxMp, (ulong)currentMp + (inCombat ? 200u : 600u));
@@ -124,7 +125,7 @@ namespace Simulant.Core
                 return;
 
             player.SetNetworkVitals(hp, checked((ushort)mp));
-            entities.CombatLog?.HpAndMp(player);
+            entities.CombatLog?.HealthAndMana(player);
         }
     }
 }

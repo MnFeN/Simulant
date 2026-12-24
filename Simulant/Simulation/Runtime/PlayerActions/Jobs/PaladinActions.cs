@@ -10,7 +10,6 @@ using System.Collections.Generic;
 using System.Linq;
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
 using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
-using static Simulant.Utils.Maths;
 
 namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
@@ -83,13 +82,12 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             沥血剑预备 = 3847
         }
 
-        // 技能表以 -1 表示使用武器伤害类型，骑士剑技使用斩击。
+        // 技能表以 -1 表示采用武器伤害类型，国服回放中的骑士剑技为斩击。
         private const byte WeaponAttackType = 1;
         private const ushort SpellHealing = 10000;
         private const ushort ClemencyHealing = 25000;
 
-        private readonly StationaryStatus<StatusId> _武装戍卫 = new StationaryStatus<StatusId>(StatusId.武装戍卫, interval: 1);
-        private ActionArea _武装戍卫Area;
+        private readonly StationaryStatus<StatusId> _武装戍卫 = new StationaryStatus<StatusId>(StatusId.武装戍卫);
         private SimScheduledAction _悔罪ComboExpiry;
 
         protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
@@ -199,7 +197,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         return false;
 
                     main.AddDamage(target, WeaponAttackType);
-                    GeneralActions.AddControlStatus(main, target, GeneralActions.StatusId.眩晕, 6);
+                    GeneralActions.AddControlStatus(player, target, main.EffectsFor(target), GeneralActions.StatusId.眩晕, 6);
                     var combo = ActionManager.Instance.Combo;
                     combo.Timer.Set(0);
                     combo.Action.Set(0);
@@ -214,7 +212,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         return false;
 
                     main.AddDamage(target, WeaponAttackType);
-                    main.AfterResolution = _ => RemoveStatus(player, StatusId.沥血剑预备);
+                    main.AfterResolution = () => RemoveStatus(player, StatusId.沥血剑预备);
                     break;
                 case ActionId.赎罪剑:
                     return Build赎罪Combo(main, StatusId.赎罪剑预备, StatusId.祈告剑预备);
@@ -286,7 +284,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         return false;
 
                     main.AddDamage(GetAreaEnemyTargets(player, request, target), WeaponAttackType);
-                    main.AfterResolution = _ => RemoveStatus(player, StatusId.荣耀之剑预备);
+                    main.AfterResolution = () => RemoveStatus(player, StatusId.荣耀之剑预备);
                     break;
                 case ActionId.神圣领域:
                     main.AddStatus(player, StatusId.神圣领域, 10);
@@ -295,8 +293,10 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     main.AddStatus(player, StatusId.壁垒, 10, effectParam: 100, atSource: true);
                     break;
                 case ActionId.武装戍卫:
-                    _武装戍卫Area = ActionArea.Cone(GetAction(request).EffectRange, 120);
-                    _武装戍卫.ApplyAfterAction(main, player, 18, param: 0x1444, effectParam: 100);
+                    var area = ActionArea.Cone(GetAction(request).EffectRange, 120);
+                    Action refresh武装戍卫 = () => Refresh武装戍卫(player, area);
+                    _武装戍卫.ApplyAfterAction(player, main.EffectsFor(player), 18, refresh武装戍卫,
+                        interval: 1, param: 0x1444, effectParam: 100, onApply: refresh武装戍卫);
                     break;
                 case ActionId.极致防御:
                     main.AddStatus(player, StatusId.极致防御, 15, effectParam: 0xD8);
@@ -346,33 +346,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             return true;
         }
 
-        protected override void OnStatusApplied(Character player, Character holder, StatusId status)
-        {
-            if (status != StatusId.武装戍卫)
-                return;
-
-            _武装戍卫.OnApplied(player);
-            Refresh武装戍卫(player, _武装戍卫Area);
-        }
-
-        protected override void OnStatusTick(Character player, Character holder, StatusId status)
-        {
-            if (status == StatusId.武装戍卫 && _武装戍卫.Tick(player))
-                Refresh武装戍卫(player, _武装戍卫Area);
-        }
-
-        protected override void OnStatusExpired(Character player, Character holder, StatusId status, uint value)
-        {
-            if (status == StatusId.武装戍卫)
-                _武装戍卫.Reset();
-        }
-
-        protected override void OnSourceAction(Character player, Character holder, StatusId status, PlayerActionResult result)
-        {
-            if (status == StatusId.武装戍卫)
-                _武装戍卫.OnSourceAction(player, result);
-        }
-
         private static bool Build赎罪Combo(ActionEffects packet, StatusId required, StatusId next = 0)
         {
             var player = packet.Caster;
@@ -385,7 +358,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             packet.AddMpRecovery(target, 400);
             if (next != 0)
                 packet.AddStatus(target, next, 30, atSource: true);
-            packet.AfterResolution = _ => RemoveStatus(player, required);
+            packet.AfterResolution = () => RemoveStatus(player, required);
             return true;
         }
 
@@ -415,7 +388,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         private static void Refresh武装戍卫(Character player, ActionArea area)
         {
             var origin = player.Pos;
-            var rearHeading = player.Heading + πf;
+            var rearHeading = player.Heading + (float)Math.PI;
             foreach (var member in GetPartyCandidates(player))
                 if (member.Identity != player.Identity && area.Contains(member.Pos, origin, rearHeading))
                     ApplyStatus(member, StatusId.武装, 5, source: player);
@@ -450,7 +423,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             if (next == 0 && gauge.ConfiteorComboStep == 0)
                 return;
 
-            // 悔罪、信念之剑、真理之剑分别同步阶段 1、2、3，并刷新 30 秒计时。英勇之剑清空阶段和计时。
+            // 国服回放中，悔罪、信念之剑、真理之剑各同步 30 秒及阶段 1、2、3，英勇之剑归零。
             // 从 JobGaugeManager 的骑士对象沿技能可用性虚函数可见只比较连段阶段，忠义值无需修改。
             gauge.ConfiteorComboTimer.Set(next == 0 ? (ushort)0 : ComboDurationMilliseconds);
             gauge.ConfiteorComboStep.Set(next);

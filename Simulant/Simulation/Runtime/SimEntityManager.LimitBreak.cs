@@ -15,7 +15,6 @@ using ActionRow = Lumina.Excel.Sheets.Action;
 using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandler.Effect;
 using ClassJob = Lumina.Excel.Sheets.ClassJob;
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
-using static Simulant.Utils.Maths;
 
 namespace Simulant.Simulation.Runtime
 {
@@ -60,7 +59,7 @@ namespace Simulant.Simulation.Runtime
             赋彩幻想 = 34867 // 画家 3
         }
 
-        // 坦克极限技结算时写入确认包的减伤状态参数，时长单位为秒。
+        // 国服 7.58 回放中坦克极限技确认包的减伤状态、名义时长和效果参数。
         private static readonly IReadOnlyDictionary<LimitBreakActionId, (ushort Status, float Duration, ushort EffectParam)> TankLimitBreakEffects =
             new Dictionary<LimitBreakActionId, (ushort Status, float Duration, ushort EffectParam)>
             {
@@ -74,7 +73,7 @@ namespace Simulant.Simulation.Runtime
 
         private const byte LimitBreakReviveEffectType = 0x32;
 
-        /// <summary>极限技结算包的动画锁时长，单位为秒。</summary>
+        /// <summary>国服极限技结算包实测动画锁，单位为秒。</summary>
         private static readonly IReadOnlyDictionary<LimitBreakActionId, float> LimitBreakAnimationLocks =
             new Dictionary<LimitBreakActionId, float>
             {
@@ -125,6 +124,8 @@ namespace Simulant.Simulation.Runtime
         private uint _limitBreakUnits;
         private bool _limitBreakPending;
         private uint _lastLimitBreakAction;
+        // Optional scenario observer. Fired only once after a committed LB and after the gauge is consumed.
+        internal event Action<SimActor, int, uint[]> LimitBreakResolved;
         private ushort _tankLimitBreakStatus;
         private SimScheduledAction _limitBreakChargeTick;
 
@@ -255,17 +256,17 @@ namespace Simulant.Simulation.Runtime
             }
         }
 
-        internal bool UsePartyLimitBreak(SimActor actor, int requiredLevel)
+        internal bool UsePartyLimitBreak(SimActor actor, int requiredLevel, SimActor preferredTarget = null)
         {
             lock (_gate)
-                return QueueLimitBreak(actor, 0, requiredLevel);
+                return QueueLimitBreak(actor, 0, requiredLevel, preferredTarget: preferredTarget);
         }
 
-        private bool QueueLimitBreak(SimActor source, uint requestedAction, int requiredLevel, ActionRequest request = null)
+        private bool QueueLimitBreak(SimActor source, uint requestedAction, int requiredLevel, ActionRequest request = null, SimActor preferredTarget = null)
         {
             var level = (int)(_limitBreakUnits / LimitBreakBarUnits);
             if (!_acceptingEntities || !_scheduler.IsRunning || _limitBreakPending || level < requiredLevel ||
-                source?.IsActive != true || source.Entity.Hp == 0 || !Party.Contains(source))
+                source?.IsActive != true || source.Entity.HP == 0 || !Party.Contains(source))
                 return false;
 
             var data = GameDataService.Instance;
@@ -281,7 +282,7 @@ namespace Simulant.Simulation.Runtime
             SimActor target = source;
             if (hostile)
             {
-                var enemies = _partyEnmity.Keys.Where(actor => actor.IsActive && actor.Entity.Hp != 0 && actor.Entity.IsTargetable).ToArray();
+                var enemies = _partyEnmity.Keys.Where(actor => actor.IsActive && actor.Entity.HP != 0 && actor.Entity.IsTargetable).ToArray();
                 if (request != null)
                 {
                     target = enemies.FirstOrDefault(actor => request.TargetId == actor.Id);
@@ -292,7 +293,8 @@ namespace Simulant.Simulation.Runtime
                 {
                     var softTarget = SimPartyService.GetSelectedTarget(preferSoftTarget: true);
                     var hardTarget = SimPartyService.GetSelectedTarget();
-                    target = enemies.FirstOrDefault(actor => actor.Address == softTarget) ??
+                    target = enemies.FirstOrDefault(actor => actor == preferredTarget) ??
+                        enemies.FirstOrDefault(actor => actor.Address == softTarget) ??
                         enemies.FirstOrDefault(actor => actor.Address == hardTarget) ?? enemies.FirstOrDefault();
                 }
                 if (target == null)
@@ -308,8 +310,8 @@ namespace Simulant.Simulation.Runtime
         {
             lock (_gate)
             {
-                if (!source.IsActive || source.Entity.Hp == 0 ||
-                    hostile && (!target.IsActive || target.Entity.Hp == 0 || !target.Entity.IsTargetable))
+                if (!source.IsActive || source.Entity.HP == 0 ||
+                    hostile && (!target.IsActive || target.Entity.HP == 0 || !target.Entity.IsTargetable))
                 {
                     _limitBreakPending = false;
                     return;
@@ -323,7 +325,7 @@ namespace Simulant.Simulation.Runtime
                 }
 
                 var point = request?.GroundPosition ?? target.Pos3D;
-                var facing = request?.Facing ?? (hostile ? (float)(new Vector2(point.X, point.Y) - source.Pos).Heading() : source.Heading);
+                var facing = request?.Facing ?? (hostile ? (float)Math.Atan2(point.X - source.Pos.X, point.Y - source.Pos.Y) : source.Heading);
                 var duration = SimActor.CastDuration(action.Cast100ms);
                 if (request != null || duration <= 0)
                 {
@@ -334,9 +336,8 @@ namespace Simulant.Simulation.Runtime
                 var player = _limitBreakPlayer;
                 _lastLimitBreakAction = action.RowId;
                 player.ActorControl(ActorControlCategory.LimitBreakStart, action.RowId, source == player ? 0u : 1u);
-                source.BeginCast(new ActionDef(action.RowId).Duration(duration), target, facing,
-                    omenPosition: action.TargetArea ? (Vector3?)point : null);
-
+                source.Cast(action.RowId, target: target, castTime: duration, omenPosition: action.TargetArea ? (Vector3?)point : null,
+                    omenHeading: facing, executeOnFinish: false);
                 _scheduler.ScheduleRelativeToNode(duration + 0.3,
                     () => FinishLimitBreak(source, target, action, level, point, facing, hostile), "模拟极限技结算");
             }
@@ -348,8 +349,8 @@ namespace Simulant.Simulation.Runtime
             lock (_gate)
             {
                 _limitBreakPending = false;
-                if (!source.IsActive || source.Entity.Hp == 0 ||
-                    hostile && (!target.IsActive || target.Entity.Hp == 0 || !target.Entity.IsTargetable))
+                if (!source.IsActive || source.Entity.HP == 0 ||
+                    hostile && (!target.IsActive || target.Entity.HP == 0 || !target.Entity.IsTargetable))
                 {
                     _limitBreakPlayer.ActorControl(ActorControlCategory.EndLimitBreakHud, action.RowId);
                     return;
@@ -357,11 +358,15 @@ namespace Simulant.Simulation.Runtime
 
                 var animationLock = LimitBreakAnimationLocks[(LimitBreakActionId)action.RowId];
                 var resolvedAt = _scheduler.ElapsedSeconds;
-                var statuses = new List<ActionStatus>();
-                var hits = hostile ? BuildDamageLimitBreakHits(source, target, action, point, heading) :
-                    BuildPartyLimitBreakHits(source, action, level, statuses);
-                ResolveActionResults(source.Entity, request, action.TargetArea ? null : target.Entity, action.RowId,
-                    hits, animationLock, action.TargetArea ? (Vector3?)point : null, resolvedAt, heading, statuses: statuses);
+                uint[] resolvedTargets = null;
+                CollectActionStatuses(request, null, () =>
+                {
+                    var hits = hostile ? BuildDamageLimitBreakHits(source, target, action, point, heading) :
+                        BuildPartyLimitBreakHits(source, action, level);
+                    if (LimitBreakResolved != null) resolvedTargets = hits.Select(hit => hit.Target.Id).ToArray();
+                    ResolveActionResults(source.Entity, request, action.TargetArea ? null : target.Entity, action.RowId,
+                        hits, animationLock, action.TargetArea ? (Vector3?)point : null, resolvedAt, heading);
+                });
 
                 if (source == _limitBreakPlayer)
                     source.Entity.PlayBlendTimeline((ushort)action.AnimationEnd.RowId);
@@ -377,6 +382,7 @@ namespace Simulant.Simulation.Runtime
                 });
                 foreach (var member in Party.Where(member => member != player && member.IsActive))
                     member.ActorControl(ActorControlCategory.LimitBreakPartyStart, action.RowId, member == source ? 0u : 1u, LimitBreakHudTenths);
+                if (resolvedTargets != null) LimitBreakResolved?.Invoke(source, level, resolvedTargets);
             }
         }
 
@@ -386,14 +392,13 @@ namespace Simulant.Simulation.Runtime
             return TankLimitBreakEffects.TryGetValue((LimitBreakActionId)action, out var effect) && effect.Status == status;
         }
 
-        private (Character Target, List<ActionEffect> Effects)[] BuildPartyLimitBreakHits(SimActor source, ActionRow action, int level,
-            List<ActionStatus> statuses)
+        private (Character Target, List<ActionEffect> Effects)[] BuildPartyLimitBreakHits(SimActor source, ActionRow action, int level)
         {
             var tank = TankLimitBreakEffects.TryGetValue((LimitBreakActionId)action.RowId, out var effect);
             var area = ActionArea.FromAction(action.RowId);
             var origin = source.Pos;
             var targets = new[] { source }.Concat(Party.Where(member => member != source && member.IsActive &&
-                (member.Entity.Hp != 0 || !tank && level == 3) && area.Contains(member.Pos, origin, 0)));
+                (member.Entity.HP != 0 || !tank && level == 3) && area.Contains(member.Pos, origin, 0)));
             var hits = PlayerActionRules.CreateHits(targets.Select(member => member.Entity), origin);
             if (tank && level == 3)
                 _tankLimitBreakStatus = effect.Status;
@@ -401,23 +406,14 @@ namespace Simulant.Simulation.Runtime
             foreach (var hit in hits)
             {
                 if (tank)
-                {
-                    statuses.Add(new ActionStatus
-                    {
-                        Source = source,
-                        Target = Attach(hit.Target),
-                        Id = effect.Status,
-                        Seconds = effect.Duration,
-                        HitEffects = hit.Effects
-                    });
-                    hit.Effects.Add(PlayerActionRules.CreateStatusEffect(effect.Status, effectParam: effect.EffectParam));
-                }
-                else if (hit.Target.Hp == 0)
+                    hit.Effects.Add(SetActionStatus(source, Attach(hit.Target), effect.Status, effect.Duration, 0,
+                        effect.EffectParam, hitEffects: hit.Effects));
+                else if (hit.Target.HP == 0)
                     hit.Effects.Add(new ActionEffect { Type = LimitBreakReviveEffectType, Value = 1 });
                 else
                 {
                     var multiplier = level == 1 ? 25u : level == 2 ? 60u : 100u;
-                    PlayerActionRules.AddHealing(hit.Effects, (uint)((ulong)hit.Target.MaxHp * multiplier / 100));
+                    PlayerActionRules.AddHealing(hit.Effects, (uint)((ulong)hit.Target.MaxHP * multiplier / 100));
                 }
             }
             return hits;
@@ -460,6 +456,7 @@ namespace Simulant.Simulation.Runtime
                 _limitBreakPlayer = null;
                 _limitBreakActions = null;
                 _tankLimitBreakStatus = 0;
+                LimitBreakResolved = null;
                 LimitBreakAutoChargeEnabled = true;
             }
         }

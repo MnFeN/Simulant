@@ -1,6 +1,6 @@
 using Lumina;
 using Lumina.Data;
-using Simulant.Utils;
+using Simulant.Utils.Maths;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -56,8 +56,7 @@ namespace Simulant.Game.Data
             // 使用独立读取器，插件重新初始化或切换客户端时不会释放本次后台读取正在使用的资源。
             using (var data = new GameData(sqPackPath, new LuminaOptions
             {
-                DefaultExcelLanguage = language,
-                RsvResolver = ReservedData.ResolveText
+                DefaultExcelLanguage = language
             }))
             {
                 var timelines = new Dictionary<string, (string[] VfxPaths, bool HasAnimation)>(StringComparer.OrdinalIgnoreCase);

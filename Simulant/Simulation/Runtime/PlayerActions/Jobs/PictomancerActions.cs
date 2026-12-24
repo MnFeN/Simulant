@@ -136,36 +136,34 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         private static byte HammerCapacity(byte level) => level >= 86 ? (byte)3 : (byte)1;
 
-        protected override bool? BuildAction(ActionEffects main, ActionEffectPackets packets)
+        internal override bool TryHandleAction(Character player, ActionRequest request)
         {
-            var action = (ActionId)main.ActionId;
+            var action = (ActionId)request.ActionId;
             if (action == ActionId.天星棱光治疗 || !Enum.IsDefined(typeof(ActionId), action))
-                return null;
+                return false;
 
-            var player = main.Caster;
-            var request = main.Request;
             var row = GetAction(request);
             var target = player;
             if (row.Range > 0 && !TryGetEnemyInRange(player, request, out target))
-                return false;
+                return true;
 
             var gauge = GetGauge();
             var before = ReadGauge(gauge);
             var after = before;
             int mpCost;
+            // 国服/国际服 7.58。
             // Action 表以类型 96 或 92 保存绘灵色魔法的魔力消耗，每单位为 100 MP。
             if (row.PrimaryCostType == 96 || row.PrimaryCostType == 92)
             {
                 mpCost = row.PrimaryCostValue * 100;
-                if (player.Mp < mpCost)
+                if (player.MP < mpCost)
                     return Reject(player, request, 568);
             }
             else if (!TryGetMpCost(player, request, out mpCost))
-                return false;
+                return true;
 
-            var hits = AddHits(main, target, row);
-            // 来源效果随第一个目标槽发送。范围打空时没有目标槽，不获得这些状态。
-            var slot = hits.Length == 0 ? null : hits[0].Target;
+            var hits = GetHits(player, request, target, row);
+            var effects = hits.FirstOrDefault().Effects ?? new List<ActionEffect>();
             var subtractive = HasStatus(player, StatusId.减色混合);
 
             if (action >= ActionId.火炎之红 && action <= ActionId.震雷之品红)
@@ -177,11 +175,11 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     return Reject(player, request, 572);
 
                 if (step == 0)
-                    AddReadyStatus(main, slot, StatusId.以太色调, 30);
+                    AddSourceStatus(player, effects, StatusId.以太色调, 30);
                 else if (step == 1)
                 {
                     RemoveStatus(player, StatusId.以太色调);
-                    AddReadyStatus(main, slot, StatusId.以太色调II, 30);
+                    AddSourceStatus(player, effects, StatusId.以太色调II, 30);
                 }
                 else
                 {
@@ -194,7 +192,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
                 if (subtractive)
                     ConsumeStatusStack(player, StatusId.减色混合);
-                ConsumeInspiration(main, slot);
+                ConsumeInspiration(player, effects);
             }
             else
             {
@@ -208,7 +206,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         after.Paint--;
                         if (black)
                             RemoveStatus(player, StatusId.色调反转);
-                        ConsumeInspiration(main, slot);
+                        ConsumeInspiration(player, effects);
                         break;
                     case ActionId.减色混合:
                         var free = HasStatus(player, StatusId.减色混合预备);
@@ -218,9 +216,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                             RemoveStatus(player, StatusId.减色混合预备);
                         else
                             after.Palette = (byte)(before.Palette - row.PrimaryCostValue);
-                        main.AddStatus(slot, StatusId.减色混合, 9999, param: 3, atSource: true);
+                        AddSourceStatus(player, effects, StatusId.减色混合, 9999, param: 3);
                         if (player.Level >= 90 && !HasStatus(player, StatusId.色调反转))
-                            main.AddStatus(slot, StatusId.色调反转, 9999, atSource: true);
+                            AddSourceStatus(player, effects, StatusId.色调反转, 9999);
                         break;
                     case ActionId.绒球彩绘:
                     case ActionId.翅膀彩绘:
@@ -273,8 +271,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         if ((before.Canvases & CanvasFlags.Weapon) == 0 || HasStatus(player, StatusId.重锤连击))
                             return Reject(player, request, 572);
                         after.Canvases &= ~CanvasFlags.Weapon;
-                        main.AddStatus(slot, StatusId.重锤连击, 30, param: HammerCapacity(player.Level), atSource: true);
-                        main.AddCombo(slot);
+                        AddSourceStatus(player, effects, StatusId.重锤连击, 30, param: HammerCapacity(player.Level));
+                        AddWeaponCombo(effects, action);
                         break;
                     case ActionId.重锤敲章:
                     case ActionId.重锤掠刷:
@@ -284,24 +282,19 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         if (expectedStacks <= 0 || GetStacks(player, StatusId.重锤连击) != expectedStacks)
                             return Reject(player, request, 572);
                         ConsumeStatusStack(player, StatusId.重锤连击);
-                        if (slot != null)
-                            main.AddCombo(slot, succeeded: hammerStep > 0);
+                        AddWeaponCombo(effects, action, comboSucceeded: hammerStep > 0);
                         break;
                     case ActionId.星空构想:
                         if ((before.Canvases & CanvasFlags.Landscape) == 0 || !player.Native.InCombat.Get())
                             return Reject(player, request, 572);
                         after.Canvases &= ~CanvasFlags.Landscape;
-                        ConferStarryMuse(main, hits);
-                        main.AfterResolution = _ => PlaceStarryField(player, request);
+                        ConferStarryMuse(player, hits);
                         break;
                     case ActionId.天星棱光:
                         if (!RequireStatus(player, request, StatusId.天星棱光预备))
-                            return false;
+                            return true;
                         RemoveStatus(player, StatusId.天星棱光预备);
-                        ConsumeInspiration(main, slot);
-                        // 天星棱光主效果结算后，再单独结算治疗。
-                        main.AfterResolution = resolvedAt =>
-                            Entities.Scheduler.Schedule(resolvedAt + 1.252, () => Resolve天星棱光治疗(player, target), "结算天星棱光治疗");
+                        ConsumeInspiration(player, effects);
                         break;
                     case ActionId.彩虹点滴:
                         after.Paint = (byte)Math.Min(5, before.Paint + 1);
@@ -310,62 +303,52 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         break;
                     case ActionId.速涂:
                         if (player.Level >= 84)
-                            main.AddStatus(slot, StatusId.速涂, 5, param: 30, atSource: true);
+                            AddSourceStatus(player, effects, StatusId.速涂, 5, param: 30);
                         break;
                     case ActionId.坦培拉涂层:
-                        main.AddStatus(slot, StatusId.坦培拉涂层, 10, breaksOnDamage: true, atSource: true);
+                        AddSourceStatus(player, effects, StatusId.坦培拉涂层, 10, breaksOnDamage: true);
+                        ObserveStatus(player, StatusId.坦培拉涂层,
+                            onBreak: _ => ReduceCooldown(ActionId.坦培拉涂层, 60));
                         break;
                     case ActionId.油性坦培拉涂层:
                         if (!RequireStatus(player, request, StatusId.坦培拉涂层))
-                            return false;
+                            return true;
                         RemoveStatus(player, StatusId.坦培拉涂层);
                         foreach (var hit in hits)
-                            main.AddStatus(hit.Target, StatusId.油性坦培拉涂层, 10, breaksOnDamage: true);
+                            AddTargetStatus(player, hit.Target, hit.Effects, StatusId.油性坦培拉涂层, 10, breaksOnDamage: true);
+                        ObserveStatus(player, StatusId.油性坦培拉涂层,
+                            onBreak: _ => ReduceCooldown(ActionId.坦培拉涂层, 30));
                         break;
                 }
             }
 
             SetGauge(gauge, before, after);
             ChangeMp(player, -mpCost);
-            main.AnimationTarget = target;
+            var resolvedAt = ResolvePlayerAction(player, request, target, effects, hits);
+            if (action == ActionId.星空构想)
+                PlaceStarryField(player, request);
+            if (action == ActionId.天星棱光)
+                // 国服 7.58 的 52 次配对中，治疗包在主包后 1252 ms 发出。
+                Entities.Scheduler.Schedule(resolvedAt + 1.252, () => Resolve天星棱光治疗(player, target), "结算天星棱光治疗");
             return true;
         }
 
-        protected override void OnStatusBroken(Character player, Character holder, StatusId status)
+        private static (Character Target, List<ActionEffect> Effects)[] GetHits(
+            Character player, ActionRequest request, Character target, ActionRow row)
         {
-            // 坦培拉涂层被完全击破时缩短其冷却，油性涂层只按施放者自身的护盾计算。
-            if (status == StatusId.坦培拉涂层)
-                ReduceCooldown(ActionId.坦培拉涂层, 60);
-            else if (status == StatusId.油性坦培拉涂层 && holder.Identity == player.Identity)
-                ReduceCooldown(ActionId.坦培拉涂层, 30);
-        }
-
-        /// <summary>在第一个目标槽附加自身状态。范围打空时不获得。</summary>
-        private static void AddReadyStatus(ActionEffects packet, Character slot, StatusId status, float seconds)
-        {
-            if (slot != null)
-                packet.AddStatus(slot, status, seconds, atSource: true);
-        }
-
-        /// <summary>在结算包中登记本次技能的目标槽及伤害，返回登记的目标槽。</summary>
-        private static (Character Target, List<ActionEffect> Effects)[] AddHits(ActionEffects packet, Character target, ActionRow row)
-        {
-            var player = packet.Caster;
-            var request = packet.Request;
             if (target.Identity == player.Identity && row.EffectRange > 0)
             {
                 // 来源自己始终是第一项，以便合并星空构想的职业触发状态。
-                var partyHits = CreateHits(GetPartyInRange(player, request, firstTarget: player));
-                packet.AddHits(partyHits);
-                return partyHits;
+                return CreateHits(GetPartyInRange(player, request, firstTarget: player));
             }
 
             var action = (ActionId)request.ActionId;
             if (row.EffectRange == 0)
             {
+                var singleHit = CreateHits(new[] { target });
                 if (row.Range > 0)
-                    packet.AddDamage(target, MagicAttack);
-                return new[] { (target, packet.EffectsFor(target)) };
+                    AddDamage(singleHit[0].Effects, request, MagicAttack);
+                return singleHit;
             }
 
             var hits = AddAreaDamage(player, request, MagicAttack, decayPercent: GetDamageFalloff(action), selectedTarget: target);
@@ -373,13 +356,12 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             {
                 foreach (var hit in hits)
                 {
-                    // 伤害标志 0x60 表示暴击且直击。
+                    // 国服技能记录的伤害标志 0x60 表示暴击且直击。
                     var damage = hit.Effects[0];
                     damage.Param0 = 0x60;
                     hit.Effects[0] = damage;
                 }
             }
-            packet.AddHits(hits);
             return hits;
         }
 
@@ -408,17 +390,17 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             }
         }
 
-        private static void ConferStarryMuse(ActionEffects packet, (Character Target, List<ActionEffect> Effects)[] hits)
+        private static void ConferStarryMuse(Character player,
+            (Character Target, List<ActionEffect> Effects)[] hits)
         {
-            var player = packet.Caster;
             foreach (var hit in hits)
-                packet.AddStatus(hit.Target, StatusId.星空构想, StarryFieldDuration, effectParam: 5);
-            var first = hits[0].Target;
-            packet.AddStatus(first, StatusId.减色混合预备, 30, atSource: true);
+                AddTargetStatus(player, hit.Target, hit.Effects, StatusId.星空构想, StarryFieldDuration, effectParam: 5);
+            var sourceEffects = hits[0].Effects;
+            AddSourceStatus(player, sourceEffects, StatusId.减色混合预备, 30);
             if (player.Level >= 82)
-                packet.AddStatus(first, StatusId.绘灵幻景, 30, param: 5, atSource: true);
+                AddSourceStatus(player, sourceEffects, StatusId.绘灵幻景, 30, param: 5);
             if (player.Level >= 100)
-                packet.AddStatus(first, StatusId.天星棱光预备, 20, atSource: true);
+                AddSourceStatus(player, sourceEffects, StatusId.天星棱光预备, 20);
         }
 
         private static void PlaceStarryField(Character player, ActionRequest request)
@@ -446,16 +428,16 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 return;
             }
 
-            if (!TryGetStatus(player, StatusId.绘画装置, out var device) || device.RemainingTime < 0.5f)
-                ApplyStatus(player, StatusId.绘画装置, 5);
+            var actor = Entities.Attach(player);
+            if (!Entities.TryGetOwnedStatus(actor, StatusId.绘画装置, out _, out var seconds) || seconds < 0.5f)
+                actor.SetStatus(StatusId.绘画装置, 5);
         }
 
         private static void RemoveInspiration(Character player)
             => RemoveStatus(player, StatusId.绘画装置);
 
-        private static void ConsumeInspiration(ActionEffects packet, Character slot)
+        private static void ConsumeInspiration(Character player, List<ActionEffect> effects)
         {
-            var player = packet.Caster;
             if (!Entities.TryGetGroundEffect(player, ActionId.星空构想, out var field) || !field.Contains(player))
                 return;
 
@@ -467,16 +449,16 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             {
                 RemoveInspiration(player);
                 if (player.Level >= 92)
-                    AddReadyStatus(packet, slot, StatusId.彩虹点滴效果提高, 30);
+                    AddSourceStatus(player, effects, StatusId.彩虹点滴效果提高, 30);
             }
         }
 
         private static void Resolve天星棱光治疗(Character player, Character target)
         {
-            if (!player.IsAlive || !target.IsAlive || player.Hp == 0)
+            if (!player.IsAlive || !target.IsAlive || player.HP == 0)
                 return;
 
-            var area = ActionArea.FromAction((uint)ActionId.天星棱光治疗);
+            var area = ActionArea.FromAction(ActionId.天星棱光治疗);
             var center = target.Pos;
             var hits = CreateHits(GetPartyInRange(player, area, center));
             if (hits.Length == 0)
@@ -509,7 +491,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         private static bool Reject(Character player, ActionRequest request, uint message)
         {
             player.RejectActionResult(request, message);
-            return false;
+            return true;
         }
     }
 }

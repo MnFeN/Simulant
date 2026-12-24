@@ -12,12 +12,16 @@ namespace Simulant.Core.Entity
 {
     public sealed partial class Character
     {
+        public void ExecuteActionEffectAt<TActionEnum>(TActionEnum actionId, Vector3 position, float heading,
+            float animationLock = 0)
+            where TActionEnum : struct, Enum
+            => ExecuteActionEffectAt(Convert.ToUInt32(actionId), position, heading, animationLock);
+
         /// <summary>
-        /// 播放无主目标、带落点的原生技能演出。坐标采用 ACT XYZ（Z 为高度），不修改实体位置或面向。
+        /// 播放无目标、带落点的原生技能演出。坐标采用 ACT XYZ（Z 为高度），不修改实体位置或面向。
         /// heading 仅写入技能包；依赖施法者面向的动画，调用前还需通过 ActorMove 同步实体面向。
         /// </summary>
-        public void ExecuteActionEffectAt(uint actionId, Vector3 position, float heading, float animationLock = 0,
-            IReadOnlyList<Character> hitTargets = null)
+        public void ExecuteActionEffectAt(uint actionId, Vector3 position, float heading, float animationLock = 0)
         {
             var native = Native;
             var index = native.ObjectIndex;
@@ -28,12 +32,31 @@ namespace Simulant.Core.Entity
                 new Vector3(position.X, position.Z, position.Y), new GameObjectId
                 {
                     ObjectId = 0xE0000000
-                }, animationLock, hitTargets);
+                }, animationLock);
         }
 
-        /// <summary>播放带目标的原生技能包。省略受击名单时仅命中动画目标，传入空名单表示无人命中。</summary>
-        public void ExecuteActionEffect(uint actionId, Character target, float? heading = null, float animationLock = 0,
-            IReadOnlyList<Character> hitTargets = null)
+        public void ExecuteActionEffect<TActionEnum>(TActionEnum actionId, Character target)
+            where TActionEnum : struct, Enum
+            => ExecuteActionEffect(Convert.ToUInt32(actionId), target);
+
+        /// <summary>播放带目标的原生技能演出，不产生伤害或状态。调用前应结束对应读条；瞬发演出可以与移动并行。</summary>
+        public void ExecuteActionEffect(uint actionId, Character target)
+            => ExecuteActionEffect(actionId, target, null);
+
+        public void ExecuteActionEffect<TActionEnum>(TActionEnum actionId, Character target, float? heading)
+            where TActionEnum : struct, Enum
+            => ExecuteActionEffect(Convert.ToUInt32(actionId), target, heading);
+
+        /// <summary>显式指定演出面向，避免转向包尚在插值时，把上一刻的面向再次写入技能包；不代替 ActorMove。</summary>
+        public void ExecuteActionEffect(uint actionId, Character target, float? heading)
+            => ExecuteActionEffect(actionId, target, heading, 0);
+
+        internal void ExecuteActionEffect<TActionEnum>(TActionEnum actionId, Character target, float? heading,
+            float animationLock)
+            where TActionEnum : struct, Enum
+            => ExecuteActionEffect(Convert.ToUInt32(actionId), target, heading, animationLock);
+
+        internal void ExecuteActionEffect(uint actionId, Character target, float? heading, float animationLock)
         {
             if (target == null)
                 throw new ArgumentNullException(nameof(target));
@@ -52,30 +75,16 @@ namespace Simulant.Core.Entity
                 targetNative.Position, new GameObjectId
                 {
                     ObjectId = target.Id
-                }, animationLock, hitTargets);
+                }, animationLock);
         }
 
         private static int _globalSequence;
 
-        /// <summary>动画目标与受击名单独立。按命中顺序为每人提供一个空效果块，坐标采用游戏原生 XYZ（Y 为高度）。</summary>
+        /// <summary>向原生入口提供演出坐标及空的八项效果；目标 0xE0000000 表示无目标。坐标采用游戏原生 XYZ（Y 为高度）。</summary>
         internal static void ReceiveVisual(uint casterEntityId, IntPtr casterPtr, uint actionId, float heading,
-            Vector3 targetPosition, GameObjectId animationTargetId, float animationLock = 0,
-            IReadOnlyList<Character> hitTargets = null)
-        {
-            if (hitTargets == null)
-            {
-                ReceiveSingleTargetEffect(casterEntityId, casterPtr, actionId, heading, targetPosition,
-                    animationTargetId, animationTargetId, animationLock, 0, null);
-                return;
-            }
-
-            var targetIds = new GameObjectId[hitTargets.Count];
-            for (var i = 0; i < targetIds.Length; i++)
-                targetIds[i] = hitTargets[i].Id;
-
-            ReceiveActionEffect(casterEntityId, casterPtr, actionId, heading, targetPosition, animationTargetId,
-                animationLock, 0, new ActionEffectHandler.TargetEffects[targetIds.Length], targetIds);
-        }
+            Vector3 targetPosition, GameObjectId targetId, float animationLock = 0)
+            => ReceiveSingleTargetEffect(casterEntityId, casterPtr, actionId, heading, targetPosition,
+                targetId, targetId, animationLock, 0, null);
 
         /// <summary>沿原生收包入口确认本机请求，携带该请求的 SourceSequence 和实际效果项。</summary>
         internal void ReceiveActionResult(ActionRequest request, uint actionId, Character target, Vector3 position,

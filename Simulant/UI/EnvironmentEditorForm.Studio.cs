@@ -1,5 +1,5 @@
 using Simulant.Core.Environment;
-using static Simulant.Utils.Maths;
+using Simulant.Utils.Maths;
 using System;
 using System.Drawing;
 using System.Globalization;
@@ -374,9 +374,9 @@ namespace Simulant.UI
                 number.MinimumSize = new Size(width + number.LogicalToDeviceUnits(9), 0);
                 number.Width = number.MinimumSize.Width;
             }
-            number.HandleCreated += (_, __) => FitInput();
             number.FontChanged += (_, __) => FitInput();
             number.DpiChangedAfterParent += (_, __) => FitInput();
+            FitInput();
             return number;
         }
 
@@ -392,7 +392,7 @@ namespace Simulant.UI
                 AutoSize = false,
                 TickStyle = TickStyle.None,
                 Margin = new Padding(0, 3, 3, 3),
-                Size = new Size(76, 25),
+                Size = new Size(LogicalToDeviceUnits(76), LogicalToDeviceUnits(25)),
                 Minimum = ToSlider(number.Minimum),
                 Maximum = ToSlider(number.Maximum),
                 SmallChange = logarithmic ? 10 : 1,
@@ -526,7 +526,7 @@ namespace Simulant.UI
             {
                 if (_host.TryGetStudioPlayerTransform(out var position, out var heading))
                 {
-                    var reference = new[] { position.X, position.Y, position.Z, heading.ToDeg() };
+                    var reference = new[] { position.X, position.Y, position.Z, (float)Angles.ToDegrees(heading) };
                     if (capture)
                         button.Checked = false;
 
@@ -535,7 +535,7 @@ namespace Simulant.UI
                         var current = (float)_studioPosition[index].Value;
                         var value = capture ? reference[index] : current + (button.Checked ? -reference[index] : reference[index]);
                         if (index == 3)
-                            value = (float)Mod(value, 360, -180);
+                            value = (float)Math.IEEERemainder(value, 360);
 
                         SetStudioValue(_studioPosition[index], value);
                     }

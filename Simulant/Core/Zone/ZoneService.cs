@@ -4,11 +4,8 @@ using Lumina.Excel.Sheets;
 using Simulant.Game.FFCS.Client.Game;
 using Simulant.Game.FFCS.Client.Game.Character;
 using Simulant.Game.FFCS.Client.Game.Event;
-using Simulant.Game.FFCS.Client.Game.Network;
 using Simulant.Game.FFCS.Client.Game.Object;
 using Simulant.Game.FFCS.Client.LayoutEngine;
-using Simulant.Game.FFCS.Client.System.Framework;
-using Simulant.Game.FFCS.Client.UI;
 using System;
 using System.Diagnostics;
 using System.Numerics;
@@ -372,7 +369,7 @@ namespace Simulant.Core.Zone
                 ?? throw new InvalidOperationException("无法获取玩家实体，不能恢复真实位置。");
 
             EnsureWorld(worldVersion);
-            // 用 ActorSetPos 同步位置，避免角色停在半空。
+            // 这里直接设置 Pos 可能卡在半空中，实测 ActorSetPos 可以防止角色卡住
             me.ActorSetPos(initialPosition, me.Heading);
             EnsureWorld(worldVersion);
             var actual = me.Pos3D;
@@ -477,14 +474,6 @@ namespace Simulant.Core.Zone
             _host.LogVerbose($"SetTerritoryTypeId: {territoryId}");
             EnsureWorld(worldVersion);
             EventFramework.Instance.ThrowIfNull().SetTerritoryTypeId((ushort)territoryId);
-
-            // 原生 ZoneInit 也会通知 UIModule，卫月在此更新当前区域。
-            _host.LogVerbose($"UIModule ZoneInit: {territoryId}");
-            EnsureWorld(worldVersion);
-            Framework.Instance.UIModule.Ptr.As<UIModuleInterface>().HandleZoneInitPacket(new ZoneInitPacket
-            {
-                TerritoryTypeId = (ushort)territoryId
-            });
         }
 
         private static void ClearOtherCharacters(IntPtr player)

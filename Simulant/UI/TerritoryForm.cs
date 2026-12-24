@@ -32,8 +32,6 @@ namespace Simulant.UI
         public TerritoryForm()
         {
             InitializeComponent();
-            dgvTerritory.SetRowHeights(1.5);
-            dgvTerritory.SetColumnWidthSamples((colId, "00000"));
 
             if (components == null)
                 components = new System.ComponentModel.Container();

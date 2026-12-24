@@ -72,7 +72,7 @@ namespace Simulant.Core
 
             GameInterop.Connection.RunInFrame(() =>
             {
-                SetSimLevel(player, level, player.MaxHp, checked((ushort)player.MaxMp));
+                SetSimLevel(player, level, player.MaxHP, checked((ushort)player.MaxMp));
                 actions?.OnSimStart();
             });
         }

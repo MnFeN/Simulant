@@ -17,10 +17,10 @@ namespace Simulant.UI
         private readonly LabelEx _region = MakeLabel("等待游戏区域", LabelTone.Heading);
         private readonly LabelEx _feedback = MakeLabel(string.Empty, LabelTone.Muted);
         private readonly LabelEx _weatherNow = MakeLabel(string.Empty, LabelTone.Muted);
-        private readonly DataGridViewEx _weather = ConfigureGrid(new DataGridViewEx(), 2.2);
+        private readonly DataGridViewEx _weather = ConfigureGrid(new DataGridViewEx(), 40);
         private readonly TabControlEx _tabs = new TabControlEx
         {
-            Dock = DockStyle.Fill, Margin = Padding.Empty
+            Dock = DockStyle.Fill, Margin = Padding.Empty, SizeMode = TabSizeMode.Fixed, ItemSize = new Size(118, 31)
         };
         private readonly CheckBoxEx _keepOnTop = new CheckBoxEx
         {
@@ -51,8 +51,7 @@ namespace Simulant.UI
             StartPosition = FormStartPosition.CenterScreen;
             ShowInTaskbar = true;
             Icon = PluginWindowIcon;
-            AutoScaleDimensions = new SizeF(96F, 96F);
-            AutoScaleMode = AutoScaleMode.Dpi;
+            AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(1100, 800);
             MinimumSize = new Size(300, 200);
             Padding = new Padding(16);
@@ -71,8 +70,6 @@ namespace Simulant.UI
             });
             _sceneVariants.Controls.Add(_sceneVariant);
             _sceneVariant.SelectionChangeCommitted += ApplySceneVariant;
-            _sceneVariant.FontChanged += (_, __) => FitSceneVariant();
-            _sceneVariant.DpiChangedAfterParent += (_, __) => FitSceneVariant();
 
             _tabs.TabPages.Add(BuildWeatherTab());
             _tabs.TabPages.Add(BuildMapTab());
@@ -109,18 +106,16 @@ namespace Simulant.UI
 
         private TabPageEx BuildWeatherTab()
         {
-            var icon = new DataGridViewImageColumn
+            _weather.Columns.Add(new DataGridViewImageColumn
             {
                 HeaderText = "",
-                Width = _weather.LogicalToDeviceUnits(56),
+                Width = 56,
                 ImageLayout = DataGridViewImageCellLayout.Zoom,
                 DefaultCellStyle = new DataGridViewCellStyle { NullValue = null, Padding = new Padding(8, 4, 8, 4) }
-            };
-            _weather.DpiChangedAfterParent += (_, __) => icon.Width = _weather.LogicalToDeviceUnits(56);
-            _weather.Columns.Add(icon);
-            _weather.Columns.Add(MakeColumn("天气", DataGridViewAutoSizeColumnMode.Fill));
-            _weather.Columns.Add(MakeColumn("ID"));
-            _weather.Columns.Add(MakeColumn("状态"));
+            });
+            _weather.Columns.Add(MakeColumn("天气", 0));
+            _weather.Columns.Add(MakeContentColumn("ID"));
+            _weather.Columns.Add(MakeContentColumn("状态"));
             _weather.CellMouseClick += (_, e) =>
             {
                 if (e.Button == MouseButtons.Left && e.RowIndex >= 0)
@@ -154,7 +149,7 @@ namespace Simulant.UI
 
         private static TableLayoutPanel MakeBar(LabelEx status, Control action)
         {
-            var panel = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = Padding.Empty, ColumnCount = 2, RowCount = 1 };
+            var panel = new TableLayoutPanel { Dock = DockStyle.Fill, Margin = Padding.Empty, ColumnCount = 2, RowCount = 1 };
             panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             panel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -174,7 +169,7 @@ namespace Simulant.UI
             Margin = Padding.Empty
         };
 
-        private static T ConfigureGrid<T>(T grid, double rowHeightFactor) where T : DataGridViewEx
+        private static T ConfigureGrid<T>(T grid, int rowHeight) where T : DataGridViewEx
         {
             grid.Dock = DockStyle.Fill;
             grid.Margin = Padding.Empty;
@@ -187,20 +182,21 @@ namespace Simulant.UI
             grid.MultiSelect = false;
             grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             grid.ScrollBars = ScrollBars.Vertical;
+            grid.ColumnHeadersHeight = 29;
             grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-            grid.SetRowHeights(rowHeightFactor, headerHeight: 29);
+            grid.RowTemplate.Height = rowHeight;
             return grid;
         }
 
-        private static DataGridViewTextBoxColumn MakeColumn(string title,
-            DataGridViewAutoSizeColumnMode sizeMode = DataGridViewAutoSizeColumnMode.AllCells)
-            => new DataGridViewTextBoxColumn
-            {
-                HeaderText = title,
-                SortMode = DataGridViewColumnSortMode.NotSortable,
-                ReadOnly = true,
-                AutoSizeMode = sizeMode
-            };
+        private static DataGridViewTextBoxColumn MakeColumn(string title, int width)
+        {
+            var column = new DataGridViewTextBoxColumn { HeaderText = title, SortMode = DataGridViewColumnSortMode.NotSortable, ReadOnly = true };
+            if (width > 0)
+                column.Width = width;
+            else
+                column.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+            return column;
+        }
 
         protected override void OnLoad(EventArgs e)
         {
@@ -417,16 +413,10 @@ namespace Simulant.UI
             for (var index = 0; index < keys.Length; index++)
                 _sceneVariant.Items.Add(index == 0 ? $"{keys[index]} （默认）" : keys[index].ToString());
 
-            FitSceneVariant();
+            var textWidth = _sceneVariant.Items.Cast<string>().Max(text => TextRenderer.MeasureText(text, _sceneVariant.Font).Width);
+            _sceneVariant.Width = Math.Max(128, textWidth + 30);
+            _sceneVariant.DropDownWidth = Math.Max(_sceneVariant.Width, textWidth + SystemInformation.VerticalScrollBarWidth + 16);
             _sceneVariant.SelectedIndex = CurrentSceneVariant(keys);
-        }
-
-        private void FitSceneVariant()
-        {
-            if (_sceneVariant.Items.Count == 0)
-                return;
-
-            _sceneVariant.Width = Math.Max(_sceneVariant.LogicalToDeviceUnits(128), _sceneVariant.PreferredFieldWidth);
         }
 
         private int CurrentSceneVariant(uint[] keys)

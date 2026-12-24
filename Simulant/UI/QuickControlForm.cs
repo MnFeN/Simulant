@@ -210,12 +210,8 @@ namespace Simulant.UI
                         e.Graphics.DrawImage(_jobSelectionIcon, new RectangleF(x - iconSize / 2, y - iconSize / 2, iconSize, iconSize));
                     }
                     else
-                    {
-                        using (var font = new Font(WorkbenchTheme.SmallFont.FontFamily, side * 0.55f, GraphicsUnit.Pixel))
-                            TextRenderer.DrawText(e.Graphics, "职", font, Rectangle.Round(bounds), accent,
-                                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding |
-                                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-                    }
+                        TextRenderer.DrawText(e.Graphics, "职", WorkbenchTheme.SmallFont, Rectangle.Round(bounds), accent,
+                            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                     continue;
                 }
 

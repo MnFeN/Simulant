@@ -7,7 +7,6 @@ using Simulant.Game.FFCS.Client.Network;
 using Simulant.Simulation.Runtime;
 using System;
 using System.Numerics;
-using static Simulant.Utils.Maths;
 
 namespace Simulant
 {
@@ -26,8 +25,8 @@ namespace Simulant
 
             var origin = source.Pos3D;
             var heading = source.Heading;
-            var forward = UnitVector(heading);
-            var right = forward.RotateDir(-1, 4);
+            var forward = new Vector2((float)Math.Sin(heading), (float)Math.Cos(heading));
+            var right = new Vector2(-forward.Y, forward.X);
             var members = new SimActor[8];
             members[0] = run.Entities.Attach(source);
             var jobs = new[]
@@ -74,8 +73,8 @@ namespace Simulant
                     AppearanceSource = source,
                     Pos = new Vector3(position, origin.Z),
                     Heading = heading,
-                    MaxHp = 10000,
-                    Hp = 10000
+                    MaxHealthPoints = 10000,
+                    HealthPoints = 10000
                 }, actor =>
                 {
                     members[index] = actor;
@@ -137,8 +136,8 @@ namespace Simulant
             {
                 first.Entity.SetNetworkVitals(2500);
                 second.Entity.SetNetworkVitals(5000);
-                first.SetStatus(PartyTestRegen, 30, source: first);
-                second.SetStatus(PartyTestWeakness, 30, source: second);
+                first.SetStatus(PartyTestRegen, 30);
+                second.SetStatus(PartyTestWeakness, 30);
                 LogEntityTest(run, "第一阶段：测试骑士降至 25% 血并获得“再生”，测试白魔降至 50% 血并获得“衰弱”。请观察小队血条和状态图标。");
                 CheckPartyTestVitals(run, first, second, 2500, 5000, PartyTestRegen, PartyTestWeakness,
                     "首次血量和状态已写入模拟玩家");
@@ -150,7 +149,7 @@ namespace Simulant
                 second.Entity.SetNetworkVitals(2000);
                 first.RemoveStatus(PartyTestRegen);
                 second.RemoveStatus(PartyTestWeakness);
-                second.SetStatus(PartyTestRegen, 30, source: second);
+                second.SetStatus(PartyTestRegen, 30);
                 SetPartyTestBossTarget(boss, second);
                 run.Entities.SetPartyEnmity(boss, 10, 40, 100, 90, 80, 70, 60, 50);
                 LogEntityTest(run, "第二阶段：测试骑士改为 75% 血且移除状态，测试白魔改为 20% 血并换成“再生”；测试白魔的仇恨变为 100，测试骑士变为 40。");
@@ -160,8 +159,8 @@ namespace Simulant
 
             run.Scheduler.ScheduleAfter(23, () =>
             {
-                first.Entity.SetNetworkVitals(first.Entity.MaxHp);
-                second.Entity.SetNetworkVitals(second.Entity.MaxHp);
+                first.Entity.SetNetworkVitals(first.Entity.MaxHP);
+                second.Entity.SetNetworkVitals(second.Entity.MaxHP);
                 second.RemoveStatus(PartyTestRegen);
                 LogEntityTest(run, "第三阶段：两名测试玩家恢复满血，本次添加的状态已移除；三十秒时恢复原小队并回收测试角色。");
                 CheckPartyTestVitals(run, first, second, 10000, 10000, 0, 0,
@@ -178,7 +177,7 @@ namespace Simulant
         private void CheckPartyTestVitals(EntityBehaviorRun run, SimActor first, SimActor second,
             uint firstHp, uint secondHp, ushort firstStatus, ushort secondStatus, string description)
         {
-            CheckEntityTest(run, first.Entity.Hp == firstHp && second.Entity.Hp == secondHp &&
+            CheckEntityTest(run, first.Entity.HP == firstHp && second.Entity.HP == secondHp &&
                 PartyTestStatusMatches(first.Entity.Native.StatusManager, firstStatus) &&
                 PartyTestStatusMatches(second.Entity.Native.StatusManager, secondStatus), description);
             var group = GroupManager.Instance().MainGroup;

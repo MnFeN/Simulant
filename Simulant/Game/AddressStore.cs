@@ -33,38 +33,18 @@ namespace Simulant.Game
         [Patch(15)]
         public static IntPtr OnSendPacketFuncPtr { get; set; }
 
-        // FFCS 未声明。国服/国际服 7.59。
-        // 下列四个 SendZonePacket 用于在离线状态下接收客户端请求。
-        // 离线时 ZoneClient 为空，多数请求在上游判空后被拦截，故需要额外 Hook 以下四个上游函数。
-
-        // 从构包函数的 call 追到 NetworkModuleProxy，再沿代理的 call 进入 NetworkModule。
-        // 四个入口都以 rdx 传递发送描述符，在 ZoneClient 判空后调用 ZoneClient.SendPacket。
-        // 离线采集须在判空前进行。普通发送末参为 0，立即发送为 1，编号仅区分三个普通入口。
-        // 各代理的直接调用指令相同。三个普通入口用前一函数的 ret 和对齐填充区分，Patch 偏移跳过这段前缀。
-
-        // GameMain.ExecuteCommand 写入命令参数并清零尾部字段后发送。
-        [SigPattern("C3 CC CC CC CC CC CC CC CC CC 48 83 EC 38 48 8B 89 ?? ?? ?? ?? 48 85 C9 74 ?? C6 44 24 ?? 00")]
-        [Patch(14, offset: 10)]
+        // FFCS 未声明。国服/国际服 7.58。
+        // 从 ActionManager.UseActionLocation 的构包函数沿 NetworkModuleProxy 转发进入 NetworkModule，
+        // 确认 rdx 仍是发包描述符，两个入口传给 ZoneClient.SendPacket 的末参分别为 0 和 1。
+        // 普通发送的签名用紧随其后的立即发送入口区分其他同形函数。
+        [SigPattern("48 83 EC 38 48 8B 89 ?? ?? ?? ?? 48 85 C9 74 0F C6 44 24 20 00 E8 ?? ?? ?? ?? 48 83 C4 38 C3 32 C0 48 83 C4 38 C3 " +
+            "CC CC CC CC CC CC CC CC CC CC 48 83 EC 38 48 8B 89 ?? ?? ?? ?? 48 85 C9 74 0F C6 44 24 20 01")]
+        [Patch(14)]
         internal static IntPtr SendZonePacketFuncPtr { get; set; }
 
-        // ActionManager.UseActionLocation 的普通技能构包函数检查立即发送标志后，第一处 call 立即发送，第二处普通发送。
-        [SigPattern("48 83 EC 38 48 8B 89 ?? ?? ?? ?? 48 85 C9 74 ?? C6 44 24 ?? 01")]
+        [SigPattern("48 83 EC 38 48 8B 89 ?? ?? ?? ?? 48 85 C9 74 0F C6 44 24 20 01 E8 ?? ?? ?? ?? 48 83 C4 38 C3 32 C0 48 83 C4 38 C3")]
         [Patch(14)]
         internal static IntPtr SendZonePacketImmediateFuncPtr { get; set; }
-
-        // 从 AgentCountDownSettingDialog 确认事件追到开始倒计时的构包函数，写入两个标记后发送。
-        // InfoProxyPartyInvite.InviteToPartyInInstanceByEntityId 也走此入口。
-        [SigPattern("C3 CC CC CC 48 83 EC 38 48 8B 89 ?? ?? ?? ?? 48 85 C9 74 ?? C6 44 24 ?? 00")]
-        [Patch(14, offset: 4)]
-        internal static IntPtr SendZonePacket2FuncPtr { get; set; }
-
-        // CharaCard.RequestCharaCardForGameObject 写入冒险者铭牌请求的两个标记后发送。
-        [SigPattern("C3 CC CC CC CC CC CC CC CC CC CC CC CC CC CC 48 83 EC 38 48 8B 89 ?? ?? ?? ?? 48 85 C9 74 ?? C6 44 24 ?? 00")]
-        [Patch(14, offset: 15)]
-        internal static IntPtr SendZonePacket3FuncPtr { get; set; }
-
-        // 从 ZoneClient.SendPacket 的交叉引用还能找到两个同形的普通入口。
-        // 对应的 NetworkModuleProxy 转发函数均未发现调用者或地址引用，未安装 Hook。
 
         // Hyperborea
         //                      ↓ ↓ ↓ ↓
@@ -123,15 +103,6 @@ namespace Simulant.Game
         //                       ↓ ↓ ↓  ↓
         [SigPattern("C7 44 24 20 ? ? 00 00 48 C7 44 24 28 30 00 00 00 89 ? 24 40 89 ? 24 44 89 ? 24 48 89 ? 24 50")]
         internal static IntPtr ExecuteLocationCommandOpcodeLocatePtr { get; set; }
-
-        // FFCS 未声明。国服/国际服 7.59。
-        // 从 AgentCountDownSettingDialog 的确认事件沿 Active 两个分支追到构包函数。
-        // opcode 在指令 +4，开始写入 16 位秒数，取消在同一位置写入单字节 0。
-        [SigPattern("C7 44 24 ?? ?? ?? ?? ?? 48 8B C8 48 C7 44 24 ?? 38 00 00 00 0F 11 44 24 ?? 66 89 74 24 ??")]
-        internal static IntPtr CountdownOpcodeLocatePtr { get; set; }
-
-        [SigPattern("C7 44 24 ?? ?? ?? ?? ?? 48 8B C8 48 C7 44 24 ?? 38 00 00 00 0F 11 44 24 ?? C6 44 24 ?? 00")]
-        internal static IntPtr CountdownCancelOpcodeLocatePtr { get; set; }
 
     }
 

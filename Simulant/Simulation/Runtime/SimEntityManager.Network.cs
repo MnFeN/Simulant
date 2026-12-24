@@ -10,6 +10,7 @@ using Simulant.Simulation.Timeline;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using CharacterModes = Simulant.Game.FFCS.Client.Game.Character.CharacterModes;
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
 using Pet = Lumina.Excel.Sheets.Pet;
@@ -18,7 +19,6 @@ namespace Simulant.Simulation.Runtime
 {
     public sealed partial class SimEntityManager
     {
-        private const int NetworkPollMilliseconds = 16;
         private delegate void BeginNetworkSpawn(out NetworkCharacterSpawnRequest request);
 
         private sealed class PendingNetworkSpawn
@@ -35,46 +35,23 @@ namespace Simulant.Simulation.Runtime
         private long _networkGeneration;
         private (Character Owner, SimActor Actor, byte PetId)? _playerPet;
 
-        internal SimActor PrepareNpc(NetworkNpcSpawnSpec spec)
-            => PrepareNpcs(new[] { spec })[0];
-
-        /// <summary>开场先提交整批请求，再按提交顺序返回角色。时间轴中的动态生成使用 SpawnNetworkBNpc。</summary>
-        internal SimActor[] PrepareNpcs(IReadOnlyList<NetworkNpcSpawnSpec> specs)
-        {
-            var batch = new PendingNetworkSpawn[specs.Count];
-            for (var i = 0; i < specs.Count; i++)
-            {
-                CheckPreparation();
-                batch[i] = QueueNpc(specs[i], null, 5);
-            }
-            return WaitForSpawns(batch);
-        }
-
         /// <summary>
         /// 通过网络包生成战斗实体。实体进入战斗列表后，在本会话调度线程执行一次回调。
         /// 停止会话会取消尚未领取的回调和原生生成队列；已领取的回调可以完成。
         /// </summary>
         public void SpawnNetworkBNpc(NetworkNpcSpawnSpec spec, Action<SimActor> onReady, double timeoutSeconds = 5)
         {
-            SimTimeline.ValidateAction(onReady, nameof(onReady));
-            QueueNpc(spec, onReady, timeoutSeconds);
-        }
-
-        private PendingNetworkSpawn QueueNpc(NetworkNpcSpawnSpec spec, Action<SimActor> onReady, double timeoutSeconds)
-        {
             if (spec == null)
                 throw new ArgumentNullException(nameof(spec));
 
-            var nameId = spec.BNpcNameId;
             // OverlayPlugin 的 272 行读取生成包 0x58、0x7C 和 0x95；这里对应连接对端、连线类型和动画状态。
             var parent = spec.TetherTargetId;
             var tether = spec.TetherId;
             var animation = spec.AnimationState;
             var enemyListVisibility = spec.EnemyListVisibility;
-            return QueueNetworkSpawn((out NetworkCharacterSpawnRequest request) => _spawner.BeginSpawnNetworkBNpc(spec, out request),
+            QueueNetworkSpawn((out NetworkCharacterSpawnRequest request) => _spawner.BeginSpawnNetworkBNpc(spec, out request),
                 onReady, timeoutSeconds, actor =>
                 {
-                    actor.BNpcNameId = nameId;
                     RegisterEnemy(actor, enemyListVisibility);
                     CombatLog?.SpawnNpc(actor.Id, parent, tether, animation);
                 });
@@ -84,31 +61,25 @@ namespace Simulant.Simulation.Runtime
         internal void SpawnPet(Character owner, NetworkNpcSpawnSpec spec, Action<SimActor> onReady, double duration = 0)
         {
             SimTimeline.ValidateSeconds(duration, nameof(duration));
-            QueueNetworkSpawn(Spawn, Ready, timeoutSeconds: 5, onSpawned: Register);
-
-            void Spawn(out NetworkCharacterSpawnRequest request) => _spawner.BeginSpawnNetworkBNpc(spec, out request, owner.Id);
-
-            void Register(SimActor actor)
-            {
-                actor.BNpcNameId = spec.BNpcNameId;
-                actor.PetOwner = owner.Identity;
-                actor.BossBehaviorController = null;
-                actor.Entity.Native.IsHostile.Set(false);
-                CombatLog?.SpawnNpc(actor.Id, spec.TetherTargetId, spec.TetherId, spec.AnimationState);
-            }
-
-            void Ready(SimActor actor)
-            {
-                if (!owner.IsAlive)
+            QueueNetworkSpawn((out NetworkCharacterSpawnRequest request) => _spawner.BeginSpawnNetworkBNpc(spec, out request, owner.Id),
+                actor =>
                 {
-                    Delete(actor);
-                    return;
-                }
+                    if (!owner.IsAlive)
+                    {
+                        Delete(actor);
+                        return;
+                    }
 
-                if (duration > 0)
-                    _scheduler.ScheduleAfter(duration, () => Delete(actor), "回收召唤物");
-                onReady?.Invoke(actor);
-            }
+                    if (duration > 0)
+                        _scheduler.ScheduleAfter(duration, () => Delete(actor), "回收召唤物");
+                    onReady?.Invoke(actor);
+                }, timeoutSeconds: 5, onSpawned: actor =>
+                {
+                    actor.PetOwner = owner.Identity;
+                    actor.BossBehaviorController = null;
+                    actor.Entity.Native.IsHostile.Set(false);
+                    CombatLog?.SpawnNpc(actor.Id, spec.TetherTargetId, spec.TetherId, spec.AnimationState);
+                });
         }
 
         /// <summary>停止宠物技能和命令，保留实体直到退场演出完成。</summary>
@@ -118,8 +89,8 @@ namespace Simulant.Simulation.Runtime
             pet.PetOwner = null;
             pet.StopMoving();
 
-            // 重新召唤宝石兽时，旧实体先播放死亡动作并切到死亡模式。
-            // 2 秒后开始淡出，4 秒后从角色表回收。
+            // 回放中重新召唤宝石兽时，旧实体先播放死亡动作并切到死亡模式，
+            // 约 2 秒后收到 DeadFadeOut，约 4 秒后才从角色表回收。
             pet.ActorControl(ActorControlCategory.DeathAnimation);
             pet.ActorControl(ActorControlCategory.SetStatus, (uint)CharacterModes.Dead);
             _scheduler.ScheduleAfter(2, () =>
@@ -210,7 +181,7 @@ namespace Simulant.Simulation.Runtime
                         GameChat.SendEcho($"<se.11> 暂未实现召唤兽{command}");
                         return true;
                     case PetCommand.移动 when destination is Vector3 position:
-                        // 宝石兽的跑动速度参数 60 对应约 6 米/秒。
+                        // 国服 7.58 回放中宝石兽常规跑动使用的速度参数为 60，约 6 米/秒。
                         // 沿用网络移动的水平路径，到达后同步落点高度和停止状态。
                         actor.MoveNetworkTo(new Vector2(position.X, position.Y), speedParam: 60, onArrived: () =>
                             actor.ActorMove(position, actor.Heading, 0));
@@ -267,20 +238,20 @@ namespace Simulant.Simulation.Runtime
             if (spec == null)
                 throw new ArgumentNullException(nameof(spec));
 
-            SimTimeline.ValidateAction(onReady, nameof(onReady));
             QueueNetworkSpawn((out NetworkCharacterSpawnRequest request) => _spawner.BeginSpawnNetworkPlayer(spec, out request),
                 onReady, timeoutSeconds);
         }
 
         /// <summary>先预留整队槽位和实际 ID，在发送第一个生成包之前交付名单。</summary>
-        internal SimActor[] PrepareNetworkParty(IReadOnlyList<NetworkPlayerSpawnSpec> specs, Action<uint[]> beforeDispatch)
+        internal void SpawnNetworkParty(IReadOnlyList<NetworkPlayerSpawnSpec> specs, Action<uint[]> beforeDispatch,
+            Action<int, SimActor> onReady)
         {
-            var batch = new PendingNetworkSpawn[specs.Count];
             lock (_gate)
             {
                 EnsureAcceptingEntities();
                 const double timeoutSeconds = 5;
                 var ids = new uint[specs.Count];
+                var prepared = new List<PendingNetworkSpawn>(specs.Count);
 
                 try
                 {
@@ -290,29 +261,27 @@ namespace Simulant.Simulation.Runtime
                         if (spec == null)
                             continue;
 
-                        CheckPreparation();
-                        batch[i] = QueueNetworkSpawn(
+                        var slot = i;
+                        var pending = QueueNetworkSpawn(
                             (out NetworkCharacterSpawnRequest request) => _spawner.BeginSpawnNetworkPlayer(spec, out request, deferDispatch: true),
-                            null, timeoutSeconds);
-                        ids[i] = batch[i].Request.EntityId;
+                            actor => onReady(slot, actor), timeoutSeconds, deferDispatch: true);
+                        prepared.Add(pending);
+                        ids[slot] = pending.Request.EntityId;
                     }
 
                     beforeDispatch(ids);
-                    foreach (var pending in batch)
+                    foreach (var pending in prepared)
                     {
-                        if (pending == null)
-                            continue;
-                        CheckPreparation();
                         pending.Deadline = _scheduler.ElapsedSeconds + timeoutSeconds;
                         _spawner.DispatchNetworkCharacter(pending.Request);
                     }
+                    ScheduleNetworkPoll();
                 }
                 catch
                 {
-                    foreach (var pending in batch)
+                    foreach (var pending in prepared)
                     {
-                        if (pending == null)
-                            continue;
+                        pending.OnReady = null;
                         if (TryCleanup(() => _spawner.CancelNetworkCharacter(pending.Request)))
                             _networkSpawns.Remove(pending);
                         else
@@ -326,13 +295,18 @@ namespace Simulant.Simulation.Runtime
                     throw;
                 }
             }
-
-            return WaitForSpawns(batch);
         }
 
         private PendingNetworkSpawn QueueNetworkSpawn(BeginNetworkSpawn begin, Action<SimActor> onReady, double timeoutSeconds,
-            Action<SimActor> onSpawned = null)
+            Action<SimActor> onSpawned = null, bool deferDispatch = false)
         {
+            if (onReady == null)
+                throw new ArgumentNullException(nameof(onReady));
+
+            foreach (var callback in onReady.GetInvocationList())
+                if (callback.Method.IsDefined(typeof(AsyncStateMachineAttribute), false))
+                    throw new ArgumentException("生成完成回调必须同步执行；延迟操作请另排时间轴节点。", nameof(onReady));
+
             if (double.IsNaN(timeoutSeconds) || double.IsInfinity(timeoutSeconds) || timeoutSeconds <= 0)
                 throw new ArgumentOutOfRangeException(nameof(timeoutSeconds), "等待生成的超时必须是有限正数。");
 
@@ -371,7 +345,7 @@ namespace Simulant.Simulation.Runtime
                 }
 
                 _networkSpawns.Add(pending);
-                if (onReady == null)
+                if (deferDispatch)
                     return pending;
 
                 try
@@ -401,61 +375,6 @@ namespace Simulant.Simulation.Runtime
             }
         }
 
-        /// <summary>只在开场准备期间等待本批。队员数组中本机对应的请求为空。</summary>
-        private SimActor[] WaitForSpawns(PendingNetworkSpawn[] batch)
-        {
-            var actors = new SimActor[batch.Length];
-            var remaining = batch.Count(pending => pending != null);
-            while (remaining > 0)
-            {
-                _scheduler.WaitForPreparation(NetworkPollMilliseconds);
-                lock (_gate)
-                {
-                    EnsureAcceptingEntities();
-                    for (var i = 0; i < batch.Length; i++)
-                    {
-                        var pending = batch[i];
-                        if (pending == null || !TryCompleteSpawn(pending))
-                            continue;
-
-                        actors[i] = pending.Actor;
-                        _networkSpawns.Remove(pending);
-                        batch[i] = null;
-                        remaining--;
-                    }
-                }
-            }
-
-            // 最后一次原生查询期间也可能收到停止请求，停止后由会话回收这批实体。
-            CheckPreparation();
-            return actors;
-        }
-
-        private void CheckPreparation()
-        {
-            if (!_scheduler.IsRunning)
-                throw new OperationCanceledException("模拟已停止，取消开场准备。");
-        }
-
-        private bool TryCompleteSpawn(PendingNetworkSpawn pending)
-        {
-            var entity = _spawner.TryCompleteNetworkCharacter(pending.Request);
-            if (entity == null)
-            {
-                if (_scheduler.ElapsedSeconds < pending.Deadline)
-                    return false;
-
-                // 保留请求记录，异常处理停止会话时仍会重试取消原生队列。
-                _spawner.CancelNetworkCharacter(pending.Request);
-                throw new TimeoutException($"网络实体 {pending.Request.EntityId:X8} 未在期限内进入战斗列表。");
-            }
-
-            pending.Actor = Own(entity);
-            pending.OnSpawned?.Invoke(pending.Actor);
-            CombatLog?.Targetable(entity.Id, entity, pending.Request.Targetable ? 1u : 0u);
-            return true;
-        }
-
         private void ScheduleNetworkPoll()
         {
             if (_networkPoll != null && _networkPoll.IsCompleted)
@@ -465,7 +384,7 @@ namespace Simulant.Simulation.Runtime
                 return;
 
             var generation = _networkGeneration;
-            _networkPoll = _scheduler.ScheduleAfter(NetworkPollMilliseconds / 1000.0, () => PollNetworkSpawns(generation), "等待网络实体就绪");
+            _networkPoll = _scheduler.ScheduleAfter(0.016, () => PollNetworkSpawns(generation), "等待网络实体就绪");
         }
 
         private void PollNetworkSpawns(long generation)
@@ -481,12 +400,28 @@ namespace Simulant.Simulation.Runtime
 
                 foreach (var pending in _networkSpawns)
                 {
-                    if (pending.Actor != null || !TryCompleteSpawn(pending))
+                    if (pending.Actor != null)
                         continue;
 
-                    if (ready == null)
-                        ready = new List<PendingNetworkSpawn>();
-                    ready.Add(pending);
+                    var entity = _spawner.TryCompleteNetworkCharacter(pending.Request);
+
+                    if (entity != null)
+                    {
+                        pending.Actor = Own(entity);
+                        pending.OnSpawned?.Invoke(pending.Actor);
+                        CombatLog?.Targetable(entity.Id, entity, pending.Request.Targetable ? 1u : 0u);
+
+                        if (ready == null)
+                            ready = new List<PendingNetworkSpawn>();
+
+                        ready.Add(pending);
+                    }
+                    else if (_scheduler.ElapsedSeconds >= pending.Deadline)
+                    {
+                        // 保留请求记录，异常处理停止会话时仍会重试取消原生队列。
+                        _spawner.CancelNetworkCharacter(pending.Request);
+                        throw new TimeoutException($"网络实体 {pending.Request.EntityId:X8} 未在期限内进入战斗列表。");
+                    }
                 }
 
                 ScheduleNetworkPoll();

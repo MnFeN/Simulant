@@ -9,7 +9,6 @@ using System.Numerics;
 using System.Threading;
 using GeneralStatusId = Simulant.Simulation.Runtime.PlayerActions.GeneralActions.StatusId;
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
-using static Simulant.Utils.Maths;
 
 namespace Simulant.Simulation.Runtime
 {
@@ -21,7 +20,6 @@ namespace Simulant.Simulation.Runtime
         internal SimEntityManager Manager { get; }
         internal EntityIdentity? PetOwner { get; set; }
         internal SimActorBehaviorController BehaviorController { get; set; }
-        internal SimActorBehaviorOptions BehaviorOptions { get; set; }
         internal SimActorBehaviorController BossBehaviorController { get; set; }
         internal bool MovementLocked { get; set; }
 
@@ -41,34 +39,6 @@ namespace Simulant.Simulation.Runtime
         public uint Id => Entity.Id;
         public IntPtr Address => Entity.Address;
 
-        /// <summary>按定义的延迟和持续时间施加状态。省略来源表示无来源，自身施加时显式传入自身。</summary>
-        public void SetStatus(StatusDef status, ushort param = 0, SimActor source = null)
-            => status.Apply(Manager.Scheduler, () => SetStatus(status.Id, status.Seconds, param, source));
-
-        /// <summary>保留旧状态到生效时，再移除首条同编号状态并按指定来源重新施加。</summary>
-        public void RefreshStatus(StatusDef status, ushort param = 0, SimActor source = null)
-            => status.Apply(Manager.Scheduler, () => RefreshStatusNow(status, param, source));
-
-        internal void RefreshStatusNow(StatusDef status, ushort param, SimActor source)
-        {
-            RemoveStatus(status.Id);
-            SetStatus(status.Id, status.Seconds, param, source);
-        }
-
-        /// <summary>检查当前模拟会话施加且仍然生效的状态。</summary>
-        public bool HasStatus(StatusDef status)
-            => Manager.TryGetOwnedStatus(this, status.Id, out _, out _);
-
-        /// <summary>读取本次模拟施加的状态层数，状态消失时为零。</summary>
-        public ushort StatusStacks(StatusDef status)
-            => Manager.TryGetOwnedStatus(this, status.Id, out var stacks, out _) ? stacks : (ushort)0;
-
-        public void RemoveStatus(StatusDef status, SimActor source = null) => RemoveStatus(status.Id, source);
-
-        /// <summary>增减层数并按定义刷新持续时间。</summary>
-        public int AdjustStatusStacks(StatusDef status, int delta, SimActor source = null)
-            => AdjustStatusStacks(status.Id, delta, status.Seconds, source);
-
         /// <inheritdoc cref="SetStatus(ushort, float, ushort, SimActor)"/>
         public void SetStatus<TStatusEnum>(TStatusEnum statusId, float seconds, ushort param = 0, SimActor source = null)
             where TStatusEnum : struct, Enum
@@ -77,7 +47,7 @@ namespace Simulant.Simulation.Runtime
         /// <summary>
         /// 施加或刷新本会话的状态。同编号、同来源时，覆盖已有状态的时长和参数。
         /// 同编号状态需要同时存在并独立计时时，通过 <paramref name="source"/> 分别指定各自的施加者。
-        /// 省略来源时写入 E0000000，自身施加时显式传入自身。<paramref name="seconds"/> 为 0 时常驻。
+        /// 省略来源时由自身施加，<paramref name="seconds"/> 为 0 时常驻。
         /// 对层数型状态，<paramref name="param"/> 是写入后的层数。
         /// </summary>
         public void SetStatus(ushort statusId, float seconds, ushort param = 0, SimActor source = null)
@@ -91,7 +61,7 @@ namespace Simulant.Simulation.Runtime
         /// <summary>
         /// 按 <paramref name="delta"/> 增减单份机制状态的层数，返回新层数。
         /// 首次加层会施加状态，减至零时移除。传入时长会刷新计时。
-        /// 省略时长或来源时沿用已有状态的值。首次施加时默认常驻且无来源。
+        /// 省略时长或来源时沿用已有状态的值。首次施加时默认常驻且由自身施加。
         /// </summary>
         public int AdjustStatusStacks(ushort statusId, int delta, float? seconds = null, SimActor source = null)
             => Manager.AdjustStatusStacks(this, statusId, delta, seconds, source);
@@ -111,7 +81,7 @@ namespace Simulant.Simulation.Runtime
         public uint TakeDamage(uint damage)
         {
             EnsureActive();
-            var hp = Entity.Hp;
+            var hp = Entity.HP;
             var lost = Math.Min(damage, hp);
             if (lost == 0)
                 return 0;
@@ -131,7 +101,7 @@ namespace Simulant.Simulation.Runtime
         public bool Revive(uint hp, ushort? mp = null)
         {
             EnsureActive();
-            if (Entity.Hp != 0 || hp == 0)
+            if (Entity.HP != 0 || hp == 0)
                 return false;
 
             Entity.SetNetworkVitals(hp, mp);
@@ -146,7 +116,7 @@ namespace Simulant.Simulation.Runtime
 
         internal void SetHp(uint hp)
         {
-            var previous = Entity.Hp;
+            var previous = Entity.HP;
             Entity.SetNetworkVitals(hp);
             if (hp >= previous)
                 return;
@@ -158,38 +128,7 @@ namespace Simulant.Simulation.Runtime
                 playerActions?.NotifyDamage(Entity, lostHp);
         }
 
-        /// <summary>设置此敌人是否显示在敌对列表。</summary>
-        public void SetEnemyListVisibility(bool visible) => Manager.SetEnemyListVisibility(this, visible);
-
-        /// <summary>回收本会话生成的角色；借用的实体保留。</summary>
-        public void Despawn() => Manager.Delete(this);
-
-        /// <summary>从当前实际时刻起延迟回收。</summary>
-        public void Despawn(double delaySeconds, string name = null)
-            => Manager.Scheduler.ScheduleAfter(delaySeconds, Despawn, name);
-
-        /// <summary>设置全队对此角色的仇恨值，并将该角色设为战斗目标。</summary>
-        internal void SetPartyEnmity(params int[] enmity) => Manager.SetPartyEnmity(this, enmity);
-
-        internal void SetPartyEnmity(bool alsoSetCombatTarget, params int[] enmity)
-            => Manager.SetPartyEnmity(this, alsoSetCombatTarget, enmity);
-
-        /// <summary>按此角色的仇恨顺序取得存活队员。</summary>
-        internal SimActor[] GetPartyEnmityOrder() => Manager.GetPartyEnmityOrder(this);
-
-        internal void Provoke(SimActor target) => Manager.UsePartyEnmityAction(this, provoke: true, target: target);
-        internal void Shirk(SimActor target) => Manager.UsePartyEnmityAction(this, provoke: false, target: target);
-
-        /// <inheritdoc cref="SimEntityManager.UseInvulnerability(SimActor)"/>
-        public bool UseInvulnerability() => Manager.UseInvulnerability(this);
-
-        /// <inheritdoc cref="SimEntityManager.UseKnockbackImmunity(SimActor, bool?)"/>
-        public void UseKnockbackImmunity(bool? surecast = null) => Manager.UseKnockbackImmunity(this, surecast);
-
-        // 按会话秒数记录，技能结算可以早于首次设置仇恨。
-        internal double EnmitySuspendedUntil { get; set; }
-
-        /// <summary>控制首领是否转向或追击一仇，默认关闭。当前目标始终按仇恨同步。</summary>
+        /// <summary>网络 Boss 对当前一仇的行为，默认为关闭。转向和追击均通过 ActorMove 同步。</summary>
         public EnmityFollowMode FollowTopEnmity
         {
             get => BossBehaviorController?.GetEnmityFollowMode(this) ?? EnmityFollowMode.Disabled;
@@ -206,18 +145,18 @@ namespace Simulant.Simulation.Runtime
         private PositionHistory _judgementHistory;
         private SimScheduledAction _judgementSample;
         private SimScheduler _judgementClock;
-        internal double JudgementAdvance { get; private set; }
+        private double _judgementAdvance;
 
         /// <summary>判定专用坐标；仅自身使用历史位置，移动和演出仍读取 Pos。</summary>
-        public Vector2 JudgementPosition => _judgementHistory?.At(_judgementClock.ElapsedSeconds - JudgementAdvance) ?? Pos;
-        public Vector3 JudgementPosition3D => _judgementHistory?.PositionAt(_judgementClock.ElapsedSeconds - JudgementAdvance) ?? Pos3D;
-        public bool JudgementInvulnerable => _judgementHistory?.InvulnerabilityAt(_judgementClock.ElapsedSeconds - JudgementAdvance) ?? IsInvulnerable;
-        public float JudgementHeading => _judgementHistory?.HeadingAt(_judgementClock.ElapsedSeconds - JudgementAdvance) ?? Heading;
+        public Vector2 JudgementPosition => _judgementHistory?.At(_judgementClock.ElapsedSeconds - _judgementAdvance) ?? Pos;
+        public Vector3 JudgementPosition3D => _judgementHistory?.PositionAt(_judgementClock.ElapsedSeconds - _judgementAdvance) ?? Pos3D;
+        public bool JudgementInvulnerable => _judgementHistory?.InvulnerabilityAt(_judgementClock.ElapsedSeconds - _judgementAdvance) ?? IsInvulnerable;
+        public float JudgementHeading => _judgementHistory?.HeadingAt(_judgementClock.ElapsedSeconds - _judgementAdvance) ?? Heading;
 
         internal void StartJudgementSampling(SimScheduler scheduler, double advance)
         {
             _judgementClock = scheduler;
-            JudgementAdvance = advance;
+            _judgementAdvance = advance;
             _judgementHistory = new PositionHistory();
             SampleJudgementPosition();
         }
@@ -313,13 +252,13 @@ namespace Simulant.Simulation.Runtime
         /// gapClose 允许 T 和近战先突进当前 Boss，再前往安全范围；会等待击退等强制移动结束。
         /// </summary>
         public void MoveForMechanic(SimPosition destination, double arriveBy, double? holdUntil = null,
-            bool urgent = false, double northHeading = π, bool gapClose = false)
+            bool urgent = false, double northHeading = Math.PI, bool gapClose = false)
             => MoveForMechanic(destination, arriveBy, holdUntil, urgent, northHeading, gapClose, null);
 
-        /// <summary>依次经过指定的绝对坐标。默认立即出发，非紧急时按整条路线安排出发时间，赶路仍保留途经点。</summary>
+        /// <summary>立即出发，依次经过指定的绝对坐标，再前往最终站位。赶时间时仍保留途经点。</summary>
         public void MoveForMechanic(SimPosition destination, IReadOnlyList<Vector2> waypoints, double arriveBy,
-            double? holdUntil = null, double northHeading = π, bool urgent = true)
-            => MoveForMechanic(destination, arriveBy, holdUntil, urgent, northHeading, false, waypoints);
+            double? holdUntil = null, double northHeading = Math.PI)
+            => MoveForMechanic(destination, arriveBy, holdUntil, true, northHeading, false, waypoints);
 
         private void MoveForMechanic(SimPosition destination, double arriveBy, double? holdUntil, bool urgent,
             double northHeading, bool gapClose, IReadOnlyList<Vector2> waypoints)
@@ -342,7 +281,7 @@ namespace Simulant.Simulation.Runtime
                 throw new InvalidOperationException("机制突进只支持本会话生成的网络假玩家。");
 
             BehaviorController.MoveForMechanic(this, Pos, holdUntil, holdUntil, urgent: true,
-                northHeading: π, gapClose: true, gapCloseOnly: true);
+                northHeading: Math.PI, gapClose: true, gapCloseOnly: true);
         }
 
         /// <summary>
@@ -350,7 +289,7 @@ namespace Simulant.Simulation.Runtime
         /// 立即移动，来不及时最多使用 1.3 倍速；不因目标临时改变而抛出到位超时，交由机制判定。
         /// 新移动指令、强制移动或停止会取消跟随。
         /// </summary>
-        public void FollowForMechanic(Func<SimPosition> destination, double until, double northHeading = π)
+        public void FollowForMechanic(Func<SimPosition> destination, double until, double northHeading = Math.PI)
         {
             EnsureActive();
 

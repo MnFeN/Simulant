@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 
 namespace Simulant.Simulation.Options
@@ -57,31 +58,50 @@ namespace Simulant.Simulation.Options
             if (!typeof(T).IsEnum)
                 throw new InvalidOperationException($"ResolveRandom 只能用于 enum 枚举类型，但传入了 {typeof(T).FullName}。");
 
+            var visited = new HashSet<T>();
             if (random != null)
-                return ResolveChoices(@enum, random);
+                return ResolveRandom(@enum, random, visited);
 
             lock (_lock)
-                return ResolveChoices(@enum, _fallbackRandom);
+                return ResolveRandom(@enum, _fallbackRandom, visited);
         }
 
-        private static T ResolveChoices<T>(T value, Random random)
+        private static T ResolveRandom<T>(T @enum, Random random, HashSet<T> visited)
+        {
+            var choices = @enum.GetRandomChoices();
+
+            if (choices.Count == 0) // 没有 RandomEnumAttribute，直接返回原值
+                return @enum;
+
+            if (!visited.Add(@enum))
+                throw new InvalidOperationException($"RandomEnum 存在循环引用：{typeof(T).FullName}.{@enum}。");
+
+            var next = choices[random.Next(choices.Count)];
+            return ResolveRandom(next, random, visited);
+        }
+
+        private static List<T> GetRandomChoices<T>(this T @enum)
         {
             var enumType = typeof(T);
-            var visited = new HashSet<T>();
-            while (true)
+            var field = enumType.GetField(@enum.ToString());
+
+            // 没有找到对应字段，说明传入了未定义的枚举值
+            if (field == null)
+                return new List<T>();
+
+            var attr = field.GetCustomAttribute<RandomEnumAttribute>();
+
+            // 没有 RandomEnumAttribute，直接返回原值
+            if (attr == null)
+                return new List<T>();
+
+            if (attr.EnumType != enumType)
             {
-                var attr = enumType.GetField(value.ToString())?.GetCustomAttribute<RandomEnumAttribute>();
-                if (attr == null)
-                    return value;
-
-                if (attr.EnumType != enumType)
-                    throw new InvalidOperationException($"RandomEnum 类型不匹配：字段类型为 {enumType.FullName}，但候选项类型为 {attr.EnumType.FullName}。");
-                if (!visited.Add(value))
-                    throw new InvalidOperationException($"RandomEnum 存在循环引用：{enumType.FullName}.{value}。");
-
-                var choices = attr.Choices;
-                value = (T)choices[random.Next(choices.Length)];
+                throw new InvalidOperationException(
+                    $"RandomEnum 类型不匹配：字段类型为 {enumType.FullName}，但候选项类型为 {attr.EnumType.FullName}。");
             }
+
+            return new List<T>(attr.Choices.Cast<T>());
         }
     }
 }

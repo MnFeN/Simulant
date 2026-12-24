@@ -1,14 +1,22 @@
 using Simulant.Game.FFCS.Client.Game.Character;
 using System;
-using System.Collections.Generic;
 
 namespace Simulant.Simulation.Runtime
 {
     /// <summary>模拟队员采用职能加职业简称，便于辨认点名与走位。</summary>
     internal static class SimPartyNames
     {
-        internal static readonly IReadOnlyList<string> Names8 = Array.AsReadOnly(Enum.GetNames(typeof(Role8)));
-        internal static readonly IReadOnlyList<string> Names4 = Array.AsReadOnly(Enum.GetNames(typeof(Role4)));
+        private static readonly string[] Roles =
+        {
+            "MT",
+            "ST",
+            "H1",
+            "H2",
+            "D1",
+            "D2",
+            "D3",
+            "D4"
+        };
         private static readonly string[] Jobs =
         {
             "冒险者",
@@ -56,16 +64,15 @@ namespace Simulant.Simulation.Runtime
             "绘灵"
         };
 
-        internal static string Get(int partyIndex, Job job, int partySize = 8)
+        internal static string Get(int partyIndex, Job job)
         {
-            var roles = partySize == 4 ? Names4 : Names8;
-            if (partyIndex < 1 || partyIndex > roles.Count)
-                throw new ArgumentOutOfRangeException(nameof(partyIndex), $"模拟职能序号必须在 1 至 {roles.Count} 之间。");
+            if (partyIndex < 1 || partyIndex > Roles.Length)
+                throw new ArgumentOutOfRangeException(nameof(partyIndex), "模拟职能序号必须在 1 至 8 之间。");
 
             if ((byte)job >= Jobs.Length)
                 throw new ArgumentOutOfRangeException(nameof(job), "尚未定义该职业的中文简称。");
 
-            return roles[partyIndex - 1] + Jobs[(byte)job];
+            return Roles[partyIndex - 1] + Jobs[(byte)job];
         }
     }
 }

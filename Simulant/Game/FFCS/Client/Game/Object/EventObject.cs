@@ -4,9 +4,6 @@ using System.Numerics;
 
 namespace Simulant.Game.FFCS.Client.Game.Object
 {
-    // Client::Game::Object::EventObject
-    //   Client::Game::Object::GameObject
-    // https://github.com/aers/FFXIVClientStructs/blob/80cb4a7b7e11a6702e2eb8839afd301a918c638e/FFXIVClientStructs/FFXIV/Client/Game/Object/EventObject.cs
     public struct EventObject : IMemoryObject
     {
         public IntPtr Ptr { get; set; }
@@ -52,9 +49,9 @@ namespace Simulant.Game.FFCS.Client.Game.Object
         public MemoryField<IntPtr> EObjRowPtr => Ptr.Field<IntPtr>(0x1A0);
         public MemoryField<IntPtr> ExportedSGRowPtr => Ptr.Field<IntPtr>(0x1A8);
 
-        public MemoryField<ushort> SharedTimelineState => Ptr.Field<ushort>(0x1B2); // ActorControl category 0x199 (SetSharedTimelineState) sets this field and it can also be set when spawned by SpawnObjectPacket.
-        /// <summary>Arbritrary value set in SpawnObjectPacket. How it's used depends on GameObject.SubKind.</summary>
-        public MemoryField<uint> Arg => Ptr.Field<uint>(0x1B4);
+        // 以下是从 PlayAnimation 函数看出的
+        public MemoryField<ushort> SharedTimelineState => Ptr.Field<ushort>(0x1B2); // 从 payload 0x2C 写入的
+        public MemoryField<uint> SharedGroupState => Ptr.Field<uint>(0x1B4); // 从 payload 0x30 写入的
         public MemoryField<byte> PendingOrRefreshState => Ptr.Field<byte>(0x1B8);
     }
 }

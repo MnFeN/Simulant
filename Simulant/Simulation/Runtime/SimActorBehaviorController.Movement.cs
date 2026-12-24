@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Simulant.Simulation.Geometry;
-using static Simulant.Utils.Maths;
+using static Simulant.Utils.Maths.Angles;
 
 namespace Simulant.Simulation.Runtime
 {
@@ -87,7 +87,7 @@ namespace Simulant.Simulation.Runtime
             plan.Point = 0;
             state.Anchor = plan.Destination;
             var position = state.Actor.Pos;
-            plan.Arrived = Distance(position, plan.Destination) <= SimMovementController.NetworkArrivalTolerance;
+            plan.Arrived = Vector2.Distance(position, plan.Destination) <= SimMovementController.NetworkArrivalTolerance;
 
             if (plan.Arrived)
             {
@@ -127,7 +127,7 @@ namespace Simulant.Simulation.Runtime
                 var position = _movement.PositionAfterKnockback(actor);
                 var hasWaypoints = waypoints?.Count > 0;
                 // 关闭延迟与紧急意图都直接就位，不让自动读条、滑步、贪刀或绕路推迟移动。
-                var immediate = urgent || !state.Actor.BehaviorOptions.DelayArrival;
+                var immediate = urgent || hasWaypoints || !state.Options.DelayArrival;
                 var plan = new MovePlan
                 {
                     Destination = destination,
@@ -141,21 +141,23 @@ namespace Simulant.Simulation.Runtime
                 };
                 var origin = position;
 
-                if (!immediate && !hasWaypoints && state.Actor.BehaviorOptions.AttackTarget && state.Actions?.Melee == true &&
-                    _target != null && _target.IsActive && _target.Entity.IsTargetable && _target.Entity.Hp != 0)
+                if (!immediate && state.Options.AttackTarget && state.Actions?.Melee == true &&
+                    _target != null && _target.IsActive && _target.Entity.IsTargetable && _target.Entity.HP != 0)
                 {
                     var center = _target.Pos;
+                    var offset = position - center;
+                    var destinationOffset = destination - center;
                     var radius = _target.Entity.HitboxRadius + 2;
-                    var outside = Distance(center, position) > radius + 1;
+                    var outside = offset.Length() > radius + 1;
 
-                    if (outside || Distance(center, destination) > radius + 1)
+                    if (outside || destinationOffset.Length() > radius + 1)
                     {
                         // 远处先沿当前方向返回最近的近战边缘；圈内则提前靠近下一站位的方向。
-                        var staging = center + Polar(radius, center.HeadingTo(outside ? position : destination));
+                        var staging = center + Vector2.Normalize(outside ? offset : destinationOffset) * radius;
 
                         // 往返路程、两段更新余量之外，至少留一秒输出，避免刚回来就折返。
-                        if (Distance(origin, staging) > 0.3f &&
-                            now + (Distance(origin, staging) + Distance(staging, destination)) / 6 + 1.6 < plan.Arrival)
+                        if (Vector2.Distance(origin, staging) > 0.3f &&
+                            now + (Vector2.Distance(origin, staging) + Vector2.Distance(staging, destination)) / 6 + 1.6 < plan.Arrival)
                         {
                             plan.Points.Add(staging);
                             plan.StageFirst = true;
@@ -166,7 +168,7 @@ namespace Simulant.Simulation.Runtime
 
                 // 即使下一次仍站在原点，只要有空闲也可先回近战，随后再回来处理机制。
                 if (!gapCloseOnly && (hasWaypoints || plan.StageFirst ||
-                    Distance(position, destination) > SimMovementController.NetworkArrivalTolerance))
+                    Vector2.Distance(position, destination) > SimMovementController.NetworkArrivalTolerance))
                 {
                     if (hasWaypoints)
                     {
@@ -180,13 +182,13 @@ namespace Simulant.Simulation.Runtime
                         plan.RequiredRoute = new Queue<Vector2>(plan.Points);
                     }
                     else
-                        plan.Points.AddRange(CreateRoute(origin, destination, immediate ? 0 : state.Actor.BehaviorOptions.RouteAngleDegrees, _random));
+                        plan.Points.AddRange(CreateRoute(origin, destination, immediate ? 0 : state.Options.RouteAngleDegrees, _random));
 
                     if (plan.StageFirst && now + TravelTime(position, plan) + 1 > plan.Arrival)
                     {
                         plan.Points.Clear();
                         plan.StageFirst = false;
-                        plan.Points.AddRange(CreateRoute(position, destination, state.Actor.BehaviorOptions.RouteAngleDegrees, _random));
+                        plan.Points.AddRange(CreateRoute(position, destination, state.Options.RouteAngleDegrees, _random));
                     }
 
                     if (!hasWaypoints && now + TravelTime(position, plan) > arriveBy)
@@ -237,12 +239,13 @@ namespace Simulant.Simulation.Runtime
                 return;
 
             var position = state.Actor.Pos;
+            var offset = position - _targetPosition;
             var radius = _targetRadius + 2;
 
-            if (Distance(position, _targetPosition) <= radius + 1)
+            if (offset.Length() <= radius + 1)
                 return;
 
-            var destination = _targetPosition + Polar(radius, _targetPosition.HeadingTo(position));
+            var destination = _targetPosition + Vector2.Normalize(offset) * radius;
             var plan = new MovePlan
             {
                 Destination = destination,
@@ -333,11 +336,6 @@ namespace Simulant.Simulation.Runtime
                 // 移动控制器沿路推进队列。被定身打断后，从剩余路线继续。
                 plan.Point = plan.Points.Count - plan.RequiredRoute.Count;
                 TrySprint(plan, actor.Pos, now);
-                if (!MustRun(state, now))
-                    return;
-
-                if (actor.RemainingCastTime > SlideSeconds)
-                    CancelOwnCast(state);
                 _movement.MoveNetworkPath(actor, plan.RequiredRoute, plan.Speed);
                 plan.Running = true;
                 SetSprintEffect(state, plan.Speed > RunSpeed);
@@ -347,7 +345,7 @@ namespace Simulant.Simulation.Runtime
             var position = actor.Pos;
             if (!actor.IsMoving)
             {
-                while (plan.Point < plan.Points.Count && Distance(position, plan.Points[plan.Point]) <=
+                while (plan.Point < plan.Points.Count && Vector2.Distance(position, plan.Points[plan.Point]) <=
                     SimMovementController.NetworkArrivalTolerance)
                     plan.Point++;
 
@@ -390,7 +388,7 @@ namespace Simulant.Simulation.Runtime
             var next = plan.Points[plan.Point];
 
             // 滑步与提前接近不能绕过延迟到达；最后一段仍由实体等待到合理时刻再完成。
-            if (!plan.Immediate && plan.Point == plan.Points.Count - 1 && now + Distance(position, next) / (plan.Speed / 10.0) < plan.NotBefore)
+            if (!plan.Immediate && plan.Point == plan.Points.Count - 1 && now + Vector2.Distance(position, next) / (plan.Speed / 10.0) < plan.NotBefore)
                 return;
 
             if (casting > 0 && !slide && casting > SlideSeconds)
@@ -476,7 +474,7 @@ namespace Simulant.Simulation.Runtime
 
             for (var i = plan.Point; i < plan.Points.Count; i++)
             {
-                distance += Distance(origin, plan.Points[i]);
+                distance += Vector2.Distance(origin, plan.Points[i]);
                 origin = plan.Points[i];
             }
 
@@ -499,21 +497,21 @@ namespace Simulant.Simulation.Runtime
                 };
 
             var direction = delta / distance;
-            var right = direction.RotateDir(-1, 4);
-            var angle = (random.NextDouble() * angleDegrees).Deg();
+            var perpendicular = new Vector2(-direction.Y, direction.X);
+            var angle = Deg(random.NextDouble() * angleDegrees);
             var side = random.Next(2) == 0 ? -1 : 1;
             var lead = distance * (0.2 + random.NextDouble() * 0.1);
-            var leadOffset = Polar(lead, side * angle);
+            var lateral = (float)(lead * Math.Sin(angle) * side);
             var points = new List<Vector2>(4)
             {
-                origin + direction * leadOffset.Y + right * leadOffset.X,
+                origin + direction * (float)(lead * Math.Cos(angle)) + perpendicular * lateral,
             };
 
             if (distance >= 5)
-                points.Add(origin + direction * (distance * 0.65f) + right * (leadOffset.X * 0.75f));
+                points.Add(origin + direction * (distance * 0.65f) + perpendicular * (lateral * 0.75f));
 
             if (distance >= 12)
-                points.Add(origin + direction * (distance * 0.85f) + right * (leadOffset.X * 0.25f));
+                points.Add(origin + direction * (distance * 0.85f) + perpendicular * (lateral * 0.25f));
 
             points.Add(destination);
 

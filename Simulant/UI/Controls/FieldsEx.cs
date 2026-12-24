@@ -46,21 +46,6 @@ namespace Simulant.UI
                 ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
         }
 
-        // 自绘时 WinForms 会跳过原生字体同步，测量标签前需让原生选项卡收到当前字体。
-        protected override void OnHandleCreated(EventArgs e)
-        {
-            SetStyle(ControlStyles.UserPaint, false);
-            base.OnHandleCreated(e);
-            SetStyle(ControlStyles.UserPaint, true);
-        }
-
-        protected override void OnFontChanged(EventArgs e)
-        {
-            SetStyle(ControlStyles.UserPaint, false);
-            base.OnFontChanged(e);
-            SetStyle(ControlStyles.UserPaint, true);
-        }
-
         protected override void OnPaintBackground(PaintEventArgs e)
         {
             e.Graphics.Clear(WorkbenchTheme.Canvas);

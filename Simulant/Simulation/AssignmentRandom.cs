@@ -56,30 +56,16 @@ namespace Simulant.Simulation
                 }
             }
 
-            Shuffle(remaining, random);
+            for (var i = remaining.Count - 1; i > 0; i--)
+            {
+                var other = random.Next(i + 1);
+                (remaining[i], remaining[other]) = (remaining[other], remaining[i]);
+            }
             var next = 0;
             for (var slot = 0; slot < result.Length; slot++)
                 if (!assigned[slot])
                     result[slot] = remaining[next++];
             return result;
-        }
-
-        /// <summary>返回各项的随机排列，保留原数组的顺序。</summary>
-        internal static T[] Shuffled<T>(this Random random, params T[] values)
-        {
-            var result = values.ToArray();
-            Shuffle(result, random);
-            return result;
-        }
-
-        /// <summary>按传入的随机源就地打乱顺序。</summary>
-        internal static void Shuffle<T>(IList<T> values, Random random)
-        {
-            for (var i = values.Count - 1; i > 0; i--)
-            {
-                var other = random.Next(i + 1);
-                (values[i], values[other]) = (values[other], values[i]);
-            }
         }
     }
 }

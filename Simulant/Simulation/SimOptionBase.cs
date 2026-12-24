@@ -72,17 +72,9 @@ namespace Simulant.Simulation
         {
         }
 
-        internal void ApplyTo(object target, Random random = null)
+        internal virtual void ApplyTo(object target, Random random = null)
         {
-            if (string.IsNullOrEmpty(PropertyName))
-                return;
-            var property = target.GetType().GetProperty(PropertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-                ?? throw new InvalidOperationException($"{target.GetType().Name} 未定义选项对应的属性 {PropertyName}。");
-            ApplyValue(target, property, random);
-        }
-
-        internal virtual void ApplyValue(object target, PropertyInfo property, Random random)
-        {
+            // Implemented in SimOption<T> and will be ignored when the option is not SimOption<T>, such as LabelOption.
         }
     }
 }

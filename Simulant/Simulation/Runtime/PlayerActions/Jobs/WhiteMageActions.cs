@@ -77,6 +77,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         private const short BlueLilyIntervalMs = 20000;
         private const short 无中生有MpModifier = -100;
         private const int 神速咏唱Haste = 20;
+        // 庇护所技能结算后，按相同 OwnerId 匹配 ObjectSpawn 的区域对象编号及半径。
         private const uint 庇护所AreaObject = 1771;
         private const float 庇护所Radius = 15;
         private const byte BellPetId = 33;
@@ -84,11 +85,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         private const float BellDuration = 20;
         private const double BellTriggerInterval = 1;
         private const float BellHealAnimationLock = 1.1f;
-        private const float 庇护所Duration = 24;
         private readonly PlayerHaste _神速咏唱Haste = new PlayerHaste();
-        private SimEntityManager.GroundEffect _bell;
-        private int _bellStacks;
-        private double _nextBellTrigger;
 
         protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
             new Dictionary<(ActionId, StatusId), StatusDelayInfo>
@@ -135,266 +132,219 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 JobGaugeManager.Instance().ApplyMatureBlueLily((byte)(lilies + 1), gauge.BloodLily.Get());
         }
 
-        protected override bool? BuildAction(ActionEffects main, ActionEffectPackets packets)
+        internal override bool TryHandleAction(Character player, ActionRequest request)
         {
-            var player = main.Caster;
-            var request = main.Request;
             var target = player;
-            (Character Target, List<ActionEffect> Effects)[] hits;
-            var action = (ActionId)main.ActionId;
+            var effects = new List<ActionEffect>();
+            (Character Target, List<ActionEffect> Effects)[] hits = null;
+            var action = (ActionId)request.ActionId;
             if (!Enum.IsDefined(typeof(ActionId), action))
-                return null;
+                return false;
 
             var chargeMp = GetAction(request).PrimaryCostType == 3;
             var free = chargeMp && HasStatus(player, StatusId.无中生有);
             var mpCost = 0;
             if (chargeMp && !TryGetMpCost(player, request, out mpCost))
-                return false;
+                return true;
 
             switch (action)
             {
                 case ActionId.闪灼:
                     if (!TryGetEnemy(player, request, out target))
-                        return false;
-                    main.AddDamage(target, WeaponAttackType);
-                    main.AddCombo(target);
+                        return true;
+                    AddDamage(effects, request, WeaponAttackType);
+                    AddWeaponCombo(effects, action);
                     break;
                 case ActionId.天辉:
                     if (!TryGetEnemy(player, request, out target))
-                        return false;
-                    main.AddDamage(target, WeaponAttackType);
-                    main.AddHoTDoT(target, StatusId.天辉, 30, 10000);
-                    main.AddCombo(target);
+                        return true;
+                    AddDamage(effects, request, WeaponAttackType);
+                    AddHoTDoT(player, target, effects, StatusId.天辉, 30, 10000);
+                    AddWeaponCombo(effects, action);
                     break;
                 case ActionId.豪圣:
                     hits = AddAreaDamage(player, request, WeaponAttackType);
-                    main.AddHits(hits);
                     foreach (var hit in hits)
-                        main.AddStatus(hit.Target, StatusId.眩晕, 4);
+                        AddTargetStatus(player, hit.Target, hit.Effects, StatusId.眩晕, 4);
                     break;
                 case ActionId.神速咏唱:
-                    // 神速咏唱的状态确认参数为 0，ActionEffect.Param0 用有符号的 -20 表示加速。
-                    main.AddStatus(player, StatusId.神速咏唱, 15, effectParam: unchecked((byte)-神速咏唱Haste));
-                    main.AddStatus(player, StatusId.闪飒预备, 30, param: 3, atSource: true);
+                    // 国服回放的状态确认参数为 0，回包的 Param0 为有符号的 -20。
+                    AddSelfStatus(player, effects, StatusId.神速咏唱, 15,
+                        effectParam: unchecked((byte)-神速咏唱Haste),
+                        onApply: () => _神速咏唱Haste.Apply(player, 神速咏唱Haste));
+                    ObserveStatus(player, StatusId.神速咏唱, onExpire: _ => _神速咏唱Haste.Clear());
+                    AddSourceStatus(player, effects, StatusId.闪飒预备, 30, param: 3);
                     break;
                 case ActionId.闪飒:
                     if (!TryGetEnemy(player, request, out target) || !RequireStatus(player, request, StatusId.闪飒预备))
-                        return false;
+                        return true;
                     hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 40, selectedTarget: target);
-                    main.AddHits(hits);
-                    main.AddCombo(hits[0].Target);
+                    AddWeaponCombo(hits[0].Effects, action);
                     ConsumeStatusStack(player, StatusId.闪飒预备);
                     break;
                 case ActionId.治疗:
                 case ActionId.救疗:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))
-                        return false;
-                    main.AddHeal(target, action == ActionId.治疗 ? 12500u : 20000u);
-                    main.AddCombo(target);
+                        return true;
+                    AddHealing(effects, action == ActionId.治疗 ? 12500u : 20000u);
+                    AddWeaponCombo(effects, action);
                     break;
                 case ActionId.医治:
                 case ActionId.愈疗:
                 case ActionId.医养:
                     if (action == ActionId.愈疗 && !TryGetPartyTarget(player, request, out target, allowSelf: true))
-                        return false;
+                        return true;
                     hits = CreateHits(GetPartyInRange(player, request, target.Pos,
                         firstTarget: action == ActionId.愈疗 ? target : null));
-                    main.AddHits(hits);
                     foreach (var hit in hits)
                     {
                         var healing = action == ActionId.医养 ? 6250u : action == ActionId.愈疗 ? 13750u : 10000u;
-                        AddGroupHealing(main, hit.Target, healing);
+                        AddGroupHealing(hit.Target, hit.Effects, healing);
                         if (action == ActionId.医养)
-                            main.AddHoTDoT(hit.Target, StatusId.医养, 15, 4375, isHealing: true);
-                        main.AddCombo(hit.Target);
+                            AddHoTDoT(player, hit.Target, hit.Effects, StatusId.医养, 15, 4375, isHealing: true);
+                        AddWeaponCombo(hit.Effects, action);
                     }
                     break;
                 case ActionId.再生:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))
-                        return false;
-                    main.AddHoTDoT(target, StatusId.再生, 18, 6250, isHealing: true);
-                    main.AddCombo(target);
+                        return true;
+                    AddHoTDoT(player, target, effects, StatusId.再生, 18, 6250, isHealing: true);
+                    AddWeaponCombo(effects, action);
                     break;
                 case ActionId.复活:
                     if (!TryGetPartyTarget(player, request, out target, dead: true))
-                        return false;
-                    OfferRaise(player, target, main.EffectsFor(target), action);
+                        return true;
+                    OfferRaise(player, target, effects, action);
                     break;
                 case ActionId.天赐祝福:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))
-                        return false;
-                    main.AddHeal(target, target.MaxHp);
+                        return true;
+                    AddHealing(effects, target.MaxHP);
                     break;
                 case ActionId.神名:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))
-                        return false;
-                    main.AddHeal(target, 17500);
+                        return true;
+                    AddHealing(effects, 17500);
                     break;
                 case ActionId.庇护所:
-                    main.AddStatus(player, StatusId.庇护所, 庇护所Duration, effectParam: 1849, atSource: true, onApply: () =>
-                        PlaceGroundHoT(player, request, 庇护所Duration, 庇护所AreaObject, 庇护所Radius,
+                    const float asylumDuration = 24;
+                    AddSourceStatus(player, effects, StatusId.庇护所, asylumDuration, effectParam: 1849,
+                        onApply: () => PlaceGroundHoT(player, request, asylumDuration, 庇护所AreaObject, 庇护所Radius,
                             StatusId.庇护所, StatusId.庇护所治疗, 2500));
-                    // 地面技能的回包头没有主目标，但特效及自体状态仍占一个以施法者为目标的效果块。
-                    main.AnimationTarget = null;
+                    ResolveGroundPlacement(player, request, effects);
                     return true;
                 case ActionId.法令:
                     var origin = player.Pos;
                     var healingHits = CreateHits(GetPartyInRange(player, request, origin));
-                    main.AddHits(CreateMixedAreaDamageHits(GetAreaEnemies(player, request, origin), origin, healingHits,
-                        request.ActionId, WeaponAttackType));
                     foreach (var hit in healingHits)
-                        main.AddHeal(hit.Target, 10000);
+                        AddHealing(hit.Effects, 10000);
+                    var recovery = (ushort)(player.MaxMp / 20);
                     // 施放者的回蓝与自疗共用自己的目标槽。
-                    main.AddMpRecovery(healingHits[0].Target, (ushort)(player.MaxMp / 20), atSource: false);
+                    AddMpRecovery(healingHits[0].Effects, recovery, atSource: false);
+                    hits = CreateMixedAreaDamageHits(GetAreaEnemies(player, request, origin), origin, healingHits,
+                        request.ActionId, WeaponAttackType);
                     break;
                 case ActionId.无中生有:
-                    // EffectResult 写入 -100，ActionEffect.Param2 只携带其低字节 0x9C。
+                    // 国服回放中 EffectResult 写入 -100，ActionEffect.Param2 只携带低字节 0x9C。
                     // GetActionCost 按有符号的状态参数计算百分比，原生快捷栏和技能可用性共用该结果。
-                    main.AddStatus(player, StatusId.无中生有, 12, param: unchecked((ushort)无中生有MpModifier), atSource: true);
+                    AddSourceStatus(player, effects, StatusId.无中生有, 12, param: unchecked((ushort)无中生有MpModifier));
                     break;
                 case ActionId.神祝祷:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))
-                        return false;
-                    main.AddStatus(target, StatusId.神祝祷, 15, breaksOnDamage: true);
-                    main.AddCombo(target);
+                        return true;
+                    AddTargetStatus(player, target, effects, StatusId.神祝祷, 15, breaksOnDamage: true);
+                    AddWeaponCombo(effects, action);
                     break;
                 case ActionId.全大赦:
                     hits = CreateHits(GetPartyInRange(player, request));
-                    main.AddHits(hits);
                     foreach (var hit in hits)
-                        main.AddStatus(hit.Target, StatusId.告解, 10, param: unchecked((ushort)-10));
+                        AddTargetStatus(player, hit.Target, hit.Effects, StatusId.告解, 10, param: unchecked((ushort)-10));
                     break;
                 case ActionId.安慰之心:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true) || !SpendBlueLily(player, request))
-                        return false;
-                    main.AddHeal(target, 20000);
-                    main.AddGauge(target, 238, 1);
-                    main.AddCombo(target);
+                        return true;
+                    AddHealing(effects, 20000);
+                    AddGaugeEffect(effects, 238, 1);
+                    AddWeaponCombo(effects, action);
                     break;
                 case ActionId.狂喜之心:
                     if (!SpendBlueLily(player, request))
-                        return false;
+                        return true;
                     hits = CreateHits(GetPartyInRange(player, request));
-                    main.AddHits(hits);
                     foreach (var hit in hits)
                     {
-                        AddGroupHealing(main, hit.Target, 10000);
+                        AddGroupHealing(hit.Target, hit.Effects, 10000);
                         if (hit.Target == player)
-                            main.AddGauge(hit.Target, 238, 1);
-                        main.AddCombo(hit.Target);
+                            AddGaugeEffect(hit.Effects, 238, 1);
+                        AddWeaponCombo(hit.Effects, action);
                     }
                     break;
                 case ActionId.苦难之心:
                     if (!TryGetEnemy(player, request, out target) || !TrySpendGauge(player, request, GetGauge().BloodLily, 3))
-                        return false;
+                        return true;
                     hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 50, selectedTarget: target);
-                    main.AddHits(hits);
-                    main.AddCombo(hits[0].Target);
+                    AddWeaponCombo(hits[0].Effects, action);
                     break;
                 case ActionId.节制:
-                    main.AddStatus(player, StatusId.节制, 20, atSource: true);
-                    main.AddStatus(player, StatusId.神爱抚预备, 30, atSource: true);
+                    AddSourceStatus(player, effects, StatusId.节制, 20, onApply: () =>
+                    {
+                        Refresh节制(player);
+                        ObserveStatus(player, StatusId.节制, onTick: Refresh节制);
+                    });
+                    AddSourceStatus(player, effects, StatusId.神爱抚预备, 30);
                     break;
                 case ActionId.水流幕:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))
-                        return false;
-                    main.AddStatus(target, StatusId.水流幕, 8);
-                    main.AddCombo(target);
+                        return true;
+                    AddTargetStatus(player, target, effects, StatusId.水流幕, 8);
+                    AddWeaponCombo(effects, action);
                     break;
                 case ActionId.礼仪之铃:
-                    main.AddStatus(player, StatusId.礼仪之铃, BellDuration, param: BellInitialStacks, atSource: true);
-                    main.AddGauge(player, 157, 0);
-                    main.AnimationTarget = null;
-                    main.AfterResolution = _ => PlaceBell(player, request);
+                    PlaceBell(player, request, effects);
                     return true;
                 case ActionId.提前结束礼仪之铃:
                     if (!Entities.TryGetGroundEffect(player, ActionId.礼仪之铃, out var bell) ||
                         !TryGetStatus(player, StatusId.礼仪之铃, out var bellStatus))
                     {
                         player.RejectActionResult(request, 572);
-                        return false;
+                        return true;
                     }
 
                     // 提前结束先确认 28509，随后由铃本身发动 25864。
-                    main.EffectsFor(player).Add(new ActionEffect { Type = 0x3D });
-                    main.AfterResolution = _ =>
+                    effects.Add(new ActionEffect { Type = 0x3D });
+                    ResolvePlayerAction(player, request, player, effects);
+                    try
                     {
-                        try
-                        {
-                            FinishBell(bell, bellStatus.Param);
-                            RemoveStatus(player, StatusId.礼仪之铃);
-                        }
-                        finally
-                        {
-                            Entities.RemoveGroundEffect(player, ActionId.礼仪之铃);
-                        }
-                    };
+                        FinishBell(bell, bellStatus.Param);
+                        RemoveStatus(player, StatusId.礼仪之铃);
+                    }
+                    finally
+                    {
+                        Entities.RemoveGroundEffect(player, ActionId.礼仪之铃);
+                    }
                     return true;
                 case ActionId.神爱抚:
                     if (!RequireStatus(player, request, StatusId.神爱抚预备))
-                        return false;
+                        return true;
                     hits = CreateHits(GetPartyInRange(player, request));
-                    main.AddHits(hits);
                     foreach (var hit in hits)
-                        main.AddStatus(hit.Target, StatusId.神爱抚, 10, breaksOnDamage: true);
+                    {
+                        AddTargetStatus(player, hit.Target, hit.Effects, StatusId.神爱抚, 10, breaksOnDamage: true);
+                        ObserveStatus(hit.Target, StatusId.神爱抚, player,
+                            onBreak: member => Add神爱环Regen(player, member), onExpire: member => Add神爱环Regen(player, member));
+                    }
                     RemoveStatus(player, StatusId.神爱抚预备);
                     break;
                 case ActionId.以太变移:
-                    main.EffectsFor(player);
                     break;
             }
 
             ChangeMp(player, -mpCost);
-            main.AnimationTarget = target;
+            ResolvePlayerAction(player, request, target, effects, hits);
             if (free)
-                main.AfterResolution = _ => RemoveStatus(player, StatusId.无中生有);
+                RemoveStatus(player, StatusId.无中生有);
             return true;
         }
-
-        protected override void OnStatusApplied(Character player, Character holder, StatusId status)
-        {
-            switch (status)
-            {
-                case StatusId.神速咏唱:
-                    _神速咏唱Haste.Apply(player, 神速咏唱Haste);
-                    break;
-                case StatusId.节制:
-                    Refresh节制(player);
-                    break;
-            }
-        }
-
-        protected override void OnStatusTick(Character player, Character holder, StatusId status)
-        {
-            if (status == StatusId.节制)
-                Refresh节制(player);
-        }
-
-        protected override void OnStatusExpired(Character player, Character holder, StatusId status, uint value)
-        {
-            switch (status)
-            {
-                case StatusId.神速咏唱:
-                    _神速咏唱Haste.Clear();
-                    break;
-                case StatusId.神爱抚:
-                    Add神爱环Regen(player, holder);
-                    break;
-            }
-        }
-
-        protected override void OnStatusBroken(Character player, Character holder, StatusId status)
-        {
-            if (status == StatusId.神爱抚)
-                Add神爱环Regen(player, holder);
-        }
-
-        protected override void OnHolderDamaged(Character player, Character holder, StatusId status, uint value, uint lostHp)
-        {
-            if (status == StatusId.礼仪之铃)
-                TriggerBell(player);
-        }
-
 
         private bool SpendBlueLily(Character player, ActionRequest request)
         {
@@ -405,11 +355,17 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             return true;
         }
 
-        private static void AddGroupHealing(ActionEffects packet, Character target, uint amount)
+        private static void AddGroupHealing(Character target, List<ActionEffect> effects, uint amount)
         {
-            packet.AddHeal(target, amount);
+            AddHealing(effects, amount);
             if (HasStatus(target, StatusId.告解))
-                packet.AddHeal(target, 5000);
+                AddHealing(effects, 5000);
+        }
+
+        private static void ResolveGroundPlacement(Character player, ActionRequest request, List<ActionEffect> effects)
+        {
+            // 地面技能的回包头没有主目标，但特效及自体状态仍占一个以施法者为目标的效果块。
+            ResolvePlayerAction(player, request, null, effects, new[] { (player, effects) });
         }
 
         private static void Refresh节制(Character player)
@@ -420,16 +376,20 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     ApplyStatus(member, StatusId.节制减伤, 5, source: player);
         }
 
-        /// <summary>主技能结算后放置礼仪之铃，并在落点生成铃。</summary>
-        private void PlaceBell(Character player, ActionRequest request)
+        private static void PlaceBell(Character player, ActionRequest request, List<ActionEffect> effects)
         {
             var entities = Entities;
-            _bellStacks = BellInitialStacks;
-            _nextBellTrigger = 0;
-            var bell = _bell = entities.PlaceGroundEffect(player, request, BellDuration, ActionArea.Circle(20),
-                onExpire: effect => FinishBell(effect, _bellStacks));
+            SimEntityManager.GroundEffect bell = null;
+            var stacks = (int)BellInitialStacks;
+            var nextTrigger = 0d;
+            AddSourceStatus(player, effects, StatusId.礼仪之铃, BellDuration, param: BellInitialStacks);
+            ObserveStatus(player, StatusId.礼仪之铃, onDamage: (_, __) => TriggerBell());
+            AddGaugeEffect(effects, 157, 0);
+            ResolveGroundPlacement(player, request, effects);
+            bell = entities.PlaceGroundEffect(player, request, BellDuration, ActionArea.Circle(20),
+                onExpire: effect => FinishBell(effect, stacks));
 
-            // 在地面落点生成礼仪之铃，实体类型为宠物，归属于放置者。
+            // 国服回放里铃是 SubKind 为 Pet 的网络角色。OwnerId 为放置者，出生坐标是地面落点。
             entities.SpawnPet(player, new NetworkNpcSpawnSpec
             {
                 BNpcBaseId = 13961,
@@ -441,9 +401,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 DisplayFlags = 0x40008,
                 CharacterDataFlags = 1,
                 Targetable = false
-            }, AttachBell);
-
-            void AttachBell(SimActor pet)
+            }, pet =>
             {
                 if (!entities.TryGetGroundEffect(player, ActionId.礼仪之铃, out var current) || !ReferenceEquals(current, bell))
                 {
@@ -452,34 +410,31 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 }
 
                 bell.Visual = pet.Entity;
-                // 提前结束礼仪之铃时，Action.SecondaryCostType 分支从本机 PetInfo 查找铃。
+                // 提前结束的 Action.SecondaryCostType 分支读取本机 PetInfo。白魔视角的回放在放铃后同步 Pet 33。
                 entities.RegisterPlayerPet(player, pet, BellPetId);
-            }
-        }
+            });
 
-        /// <summary>放置者受伤时由铃治疗，每秒至多一次，层数耗尽后回收。</summary>
-        private void TriggerBell(Character player)
-        {
-            var entities = Entities;
-            var bell = _bell;
-            var now = entities.Scheduler.ElapsedSeconds;
-            if (now < _nextBellTrigger ||
-                !entities.TryGetGroundEffect(player, ActionId.礼仪之铃, out var current) || !ReferenceEquals(current, bell) ||
-                !(bell.Visual is Character pet) || !pet.IsAlive)
-                return;
+            void TriggerBell()
+            {
+                var now = entities.Scheduler.ElapsedSeconds;
+                if (now < nextTrigger ||
+                    !entities.TryGetGroundEffect(player, ActionId.礼仪之铃, out var current) || !ReferenceEquals(current, bell) ||
+                    !(bell.Visual is Character pet) || !pet.IsAlive)
+                    return;
 
-            _nextBellTrigger = now + BellTriggerInterval;
-            _bellStacks = entities.Attach(player).AdjustStatusStacks(StatusId.礼仪之铃, -1);
-            try
-            {
-                HealWithBell(bell, pet, ActionId.礼仪之铃受击治疗, 10000);
-            }
-            finally
-            {
-                if (_bellStacks == 0)
+                nextTrigger = now + BellTriggerInterval;
+                stacks = entities.Attach(player).AdjustStatusStacks(StatusId.礼仪之铃, -1);
+                try
                 {
-                    RetireBell(bell, pet);
-                    entities.RemoveGroundEffect(player, ActionId.礼仪之铃);
+                    HealWithBell(bell, pet, ActionId.礼仪之铃受击治疗, 10000);
+                }
+                finally
+                {
+                    if (stacks == 0)
+                    {
+                        RetireBell(bell, pet);
+                        entities.RemoveGroundEffect(player, ActionId.礼仪之铃);
+                    }
                 }
             }
         }

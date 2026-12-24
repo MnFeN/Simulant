@@ -17,8 +17,8 @@ namespace Simulant.Core.Entity
         public string Name;
         public Vector3 Pos;
         public float Heading;
-        public uint MaxHp = 10000;
-        public uint? Hp;
+        public uint MaxHealthPoints = 10000;
+        public uint? HealthPoints;
         public ushort MaxResourcePoints = 10000;
         public ushort? ResourcePoints;
         public bool Targetable = true;
@@ -26,6 +26,8 @@ namespace Simulant.Core.Entity
         public Character AppearanceSource;
         /// <summary>优先使用幻境·秘影武器与 99 级职业蓝装护甲；没有对应预设时保留复制的装备。</summary>
         public bool UseJobEquipment = true;
+        // 内部练习队友专用，非玩家选项。
+        internal bool UseWhitePigOutfit;
 
         internal unsafe SpawnPlayerPacket ToPacket(byte spawnIndex, PlayerAppearanceSnapshot appearance)
         {
@@ -46,10 +48,10 @@ namespace Simulant.Core.Entity
             if (!IsFinite(Heading))
                 throw new ArgumentOutOfRangeException(nameof(Heading), "朝向必须为有限数。");
 
-            var hp = Hp ?? MaxHp;
+            var health = HealthPoints ?? MaxHealthPoints;
 
-            if (MaxHp == 0 || hp == 0 || hp > MaxHp)
-                throw new ArgumentOutOfRangeException(nameof(Hp), "当前生命值和最大生命值必须为正数，且当前值不能超过最大值。");
+            if (MaxHealthPoints == 0 || health == 0 || health > MaxHealthPoints)
+                throw new ArgumentOutOfRangeException(nameof(HealthPoints), "当前生命值和最大生命值必须为正数，且当前值不能超过最大值。");
 
             var resource = ResourcePoints ?? MaxResourcePoints;
 
@@ -63,6 +65,8 @@ namespace Simulant.Core.Entity
                 throw new ArgumentException("玩家外观快照的数据长度不完整。", nameof(appearance));
 
             var name = PacketCodec.EncodeActorName(Name ?? appearance.Name ?? "模拟玩家");
+            if (UseWhitePigOutfit)
+                appearance = WhitePigOutfit.Create(appearance);
             var packet = new SpawnPlayerPacket
             {
                 HomeWorldId = appearance.HomeWorld,
@@ -82,8 +86,8 @@ namespace Simulant.Core.Entity
                     Level = level,
                     Position = new Vector3(Pos.X, Pos.Z, Pos.Y),
                     Rotation = PacketCodec.EncodeUShortHeading(Heading),
-                    MaxHealthPoints = MaxHp,
-                    HealthPoints = hp,
+                    MaxHealthPoints = MaxHealthPoints,
+                    HealthPoints = health,
                     MaxResourcePoints = MaxResourcePoints,
                     ResourcePoints = resource,
                     MainhandWeaponModel = appearance.MainhandWeaponModel,
@@ -107,7 +111,7 @@ namespace Simulant.Core.Entity
                 packet.Common.Glasses[i] = appearance.Glasses[i];
 
             if (UseJobEquipment)
-                JobEquipment.TryApply(Job, ref packet.Common);
+                JobEquipment.TryApply(Job, ref packet.Common, practiceParty: UseWhitePigOutfit);
 
             return packet;
         }

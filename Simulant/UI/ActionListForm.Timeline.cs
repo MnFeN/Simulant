@@ -12,7 +12,6 @@ using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using static Simulant.Utils.Maths;
 
 namespace Simulant.UI
 {
@@ -196,7 +195,6 @@ namespace Simulant.UI
                     Dock = DockStyle.Fill,
                     BackColor = dialog.BackColor,
                     ForeColor = dialog.ForeColor,
-                    HorizontalScrollbar = true,
                     IntegralHeight = false
                 };
                 var play = new ButtonEx { Text = "预览", AutoSize = true, DialogResult = DialogResult.OK, Anchor = AnchorStyles.Right };
@@ -250,7 +248,7 @@ namespace Simulant.UI
                 {
                     BNpcBaseId = model.BaseId,
                     BNpcNameId = model.NameId,
-                    Pos = player.Pos3D + new Vector3(Polar(4, heading), 0),
+                    Pos = player.Pos3D + new Vector3((float)Math.Sin(heading), (float)Math.Cos(heading), 0) * 4,
                     Heading = heading
                 });
                 var native = _timelineActor.Entity.Native;

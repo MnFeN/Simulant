@@ -95,10 +95,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         private const byte WeaponAttackType = 3;
         private const short AddersgallInterval = 20000;
 
-        /// <summary>各目标血印的剩余层数，到期治疗时状态已移除，因此另行记录。</summary>
-        private readonly Dictionary<(EntityIdentity Holder, StatusId Stacks), byte> _layeredShieldStacks =
-            new Dictionary<(EntityIdentity Holder, StatusId Stacks), byte>();
-
         protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
             new Dictionary<(ActionId, StatusId), StatusDelayInfo>
             {
@@ -143,7 +139,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         internal override void OnSimEnd(bool canWritePlayerState)
         {
-            _layeredShieldStacks.Clear();
             if (canWritePlayerState)
                 GetGauge().Eukrasia.Set(0);
         }
@@ -159,20 +154,19 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             }
         }
 
-        protected override bool? BuildAction(ActionEffects main, ActionEffectPackets packets)
+        internal override bool TryHandleAction(Character player, ActionRequest request)
         {
-            var action = (ActionId)main.ActionId;
+            var action = (ActionId)request.ActionId;
             if (!Enum.IsDefined(typeof(ActionId), action))
-                return null;
+                return false;
 
-            var player = main.Caster;
-            var request = main.Request;
             var target = player;
-            (Character Target, List<ActionEffect> Effects)[] hits;
+            var effects = new List<ActionEffect>();
+            (Character Target, List<ActionEffect> Effects)[] hits = null;
             var isSpell = GetAction(request).ActionCategory.RowId == 2;
             var mpCost = 0;
             if (isSpell && !TryGetMpCost(player, request, out mpCost))
-                return false;
+                return true;
 
             var healKardia = false;
             var has魂灵风息治疗 = false;
@@ -182,20 +176,20 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.注药II:
                 case ActionId.注药III:
                     if (!TryGetEnemy(player, request, out target))
-                        return false;
-                    main.AddDamage(target, WeaponAttackType);
-                    main.AddCombo(target);
+                        return true;
+                    AddDamage(effects, request, WeaponAttackType);
+                    AddWeaponCombo(effects, action);
                     healKardia = true;
                     break;
                 case ActionId.均衡注药:
                 case ActionId.均衡注药II:
                 case ActionId.均衡注药III:
                     if (!TryGetEnemy(player, request, out target) || !SpendEukrasia(player, request))
-                        return false;
+                        return true;
                     var dot = action == ActionId.均衡注药III ? StatusId.均衡注药III :
                         action == ActionId.均衡注药II ? StatusId.均衡注药II : StatusId.均衡注药;
-                    AddEukrasianDoT(main, target, dot);
-                    main.AddCombo(target);
+                    AddEukrasianDoT(player, target, effects, dot);
+                    AddWeaponCombo(effects, action);
                     healKardia = true;
                     break;
                 case ActionId.发炎:
@@ -205,35 +199,31 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.箭毒II:
                 case ActionId.心神风息:
                     if (!TryGetEnemy(player, request, out target))
-                        return false;
+                        return true;
                     if ((action == ActionId.箭毒 || action == ActionId.箭毒II) &&
                         !TrySpendGauge(player, request, GetGauge().Addersting, 1))
-                        return false;
+                        return true;
                     hits = AddAreaDamage(player, request, WeaponAttackType,
                         decayPercent: action == ActionId.发炎 ? (byte)30 : (byte)50, selectedTarget: target);
-                    main.AddHits(hits);
                     healKardia = action != ActionId.心神风息 && hits.Length != 0;
                     break;
                 case ActionId.失衡:
                 case ActionId.失衡II:
                     hits = AddAreaDamage(player, request, WeaponAttackType);
-                    main.AddHits(hits);
                     healKardia = hits.Length != 0;
                     break;
                 case ActionId.均衡失衡:
                     if (!SpendEukrasia(player, request))
-                        return false;
+                        return true;
                     hits = CreateHits(GetAreaEnemyTargets(player, request));
-                    main.AddHits(hits);
                     foreach (var hit in hits)
-                        AddEukrasianDoT(main, hit.Target, StatusId.均衡失衡);
+                        AddEukrasianDoT(player, hit.Target, hit.Effects, StatusId.均衡失衡);
                     healKardia = hits.Length != 0;
                     break;
                 case ActionId.魂灵风息:
                     if (!TryGetEnemy(player, request, out target))
-                        return false;
+                        return true;
                     hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 40, selectedTarget: target);
-                    main.AddHits(hits);
                     healKardia = hits.Length != 0;
                     has魂灵风息治疗 = true;
                     break;
@@ -241,230 +231,181 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.均衡诊断:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true) ||
                         action == ActionId.均衡诊断 && !SpendEukrasia(player, request))
-                        return false;
+                        return true;
                     var diagnosis = HealingAmount(player, action == ActionId.诊断 ? 11250u : 7500u);
-                    main.AddHeal(target, diagnosis);
+                    AddHealing(effects, diagnosis);
                     if (action == ActionId.均衡诊断)
-                        AddEukrasianShield(main, target, StatusId.均衡诊断, diagnosis * 18 / 10);
+                        AddEukrasianShield(player, target, effects, StatusId.均衡诊断, diagnosis * 18 / 10);
                     ConsumeZoe(player);
-                    main.AddCombo(target);
+                    AddWeaponCombo(effects, action);
                     break;
                 case ActionId.预后:
                 case ActionId.均衡预后:
                 case ActionId.均衡预后II:
                     if (action != ActionId.预后 && !SpendEukrasia(player, request))
-                        return false;
+                        return true;
                     var prognosis = HealingAmount(player, action == ActionId.预后 ? 7500u : 2500u);
                     hits = CreateHits(GetPartyInRange(player, request));
-                    main.AddHits(hits);
                     foreach (var hit in hits)
                     {
-                        main.AddHeal(hit.Target, prognosis);
+                        AddHealing(hit.Effects, prognosis);
                         if (action != ActionId.预后)
-                            AddEukrasianShield(main, hit.Target, StatusId.均衡预后,
+                            AddEukrasianShield(player, hit.Target, hit.Effects, StatusId.均衡预后,
                                 prognosis * (action == ActionId.均衡预后II ? 36u : 32u) / 10);
-                        main.AddCombo(hit.Target);
+                        AddWeaponCombo(hit.Effects, action);
                     }
                     ConsumeZoe(player);
                     break;
                 case ActionId.复苏:
                     if (!TryGetPartyTarget(player, request, out target, dead: true))
-                        return false;
-                    OfferRaise(player, target, main.EffectsFor(target), action);
+                        return true;
+                    OfferRaise(player, target, effects, action);
                     break;
                 case ActionId.均衡:
                     GetGauge().Eukrasia.Set(1);
                     ApplyStatus(player, StatusId.均衡, 0);
-                    main.AddGauge(player, 262, 0);
+                    AddGaugeEffect(effects, 262, 0);
                     break;
                 case ActionId.心关:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))
-                        return false;
+                        return true;
                     var previous = KardiaTarget(player);
                     if (previous != null)
                         RemoveStatus(previous, StatusId.关心, player);
-                    main.AddStatus(target, StatusId.关心, 0, effectParam: 170);
-                    main.AddStatus(target, StatusId.心关, 0, effectParam: 0xA900, atSource: true);
+                    AddTargetStatus(player, target, effects, StatusId.关心, 0, effectParam: 170);
+                    AddSourceStatus(player, effects, StatusId.心关, 0, effectParam: 0xA900);
                     break;
                 case ActionId.自生:
                 case ActionId.自生II:
                     hits = CreateHits(GetPartyInRange(player, request));
-                    main.AddHits(hits);
                     foreach (var hit in hits)
                     {
                         if (action == ActionId.自生II)
-                            main.AddStatus(hit.Target, StatusId.催进, 10, effectParam: 10);
-                        main.AddHoTDoT(hit.Target, action == ActionId.自生II ? StatusId.自生II : StatusId.自生,
+                            AddTargetStatus(player, hit.Target, hit.Effects, StatusId.催进, 10, effectParam: 10);
+                        AddHoTDoT(player, hit.Target, hit.Effects, action == ActionId.自生II ? StatusId.自生II : StatusId.自生,
                             15, action == ActionId.自生II ? (ushort)3250 : (ushort)2500, isHealing: true);
                     }
                     break;
                 case ActionId.拯救:
-                    main.AddStatus(player, StatusId.拯救, 15, effectParam: 70, param: 4, atSource: true);
+                    AddSourceStatus(player, effects, StatusId.拯救, 15, param: 4, effectParam: 70);
                     break;
                 case ActionId.活化:
-                    main.AddStatus(player, StatusId.活化, 30, effectParam: 50, atSource: true);
+                    AddSourceStatus(player, effects, StatusId.活化, 30, effectParam: 50);
                     break;
                 case ActionId.灵橡清汁:
                 case ActionId.白牛清汁:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true) || !SpendAddersgall(player, request))
-                        return false;
-                    main.AddHeal(target, action == ActionId.白牛清汁 ? 17500u : 15000u);
+                        return true;
+                    AddHealing(effects, action == ActionId.白牛清汁 ? 17500u : 15000u);
                     if (action == ActionId.白牛清汁)
-                        main.AddStatus(target, StatusId.白牛清汁, 15, effectParam: 0xF6);
-                    main.AddMpRecovery(target, 700);
+                        AddTargetStatus(player, target, effects, StatusId.白牛清汁, 15, effectParam: 0xF6);
+                    AddMpRecovery(effects, 700);
                     break;
                 case ActionId.坚角清汁:
                 case ActionId.寄生清汁:
                     if (!SpendAddersgall(player, request))
-                        return false;
+                        return true;
                     hits = CreateHits(GetPartyInRange(player, request));
-                    main.AddHits(hits);
                     foreach (var hit in hits)
                     {
                         if (action == ActionId.坚角清汁)
                         {
-                            main.AddStatus(hit.Target, StatusId.坚角清汁, 15, effectParam: 0xF6);
+                            AddTargetStatus(player, hit.Target, hit.Effects, StatusId.坚角清汁, 15, effectParam: 0xF6);
                             if (player.Level >= 78)
-                                main.AddHoTDoT(hit.Target, StatusId.坚角清汁_回复, 15, 2500, isHealing: true);
+                                AddHoTDoT(player, hit.Target, hit.Effects, StatusId.坚角清汁_回复, 15, 2500, isHealing: true);
                         }
                         else
-                            main.AddHeal(hit.Target, 10000);
+                            AddHealing(hit.Effects, 10000);
                         if (hit.Target.Identity == player.Identity)
-                            main.AddMpRecovery(hit.Target, 700);
+                            AddMpRecovery(hit.Effects, 700);
                     }
                     break;
                 case ActionId.根素:
                     GainGauge(GetGauge().Addersgall, 1, 3);
-                    main.AddGauge(player, 258, 1);
+                    AddGaugeEffect(effects, 258, 1);
                     break;
                 case ActionId.消化:
                     hits = CreateHits(GetPartyInRange(player, request).Where(member =>
                         TryGetStatus(member, StatusId.均衡诊断, out _, player) || TryGetStatus(member, StatusId.均衡预后, out _, player)));
-                    main.AddHits(hits);
                     foreach (var hit in hits)
                     {
                         var single = TryGetStatus(hit.Target, StatusId.均衡诊断, out _, player);
                         RemoveStatus(hit.Target, single ? StatusId.均衡诊断 : StatusId.均衡预后, player);
-                        main.AddHeal(hit.Target, single ? 11250u : 8750u);
+                        AddHealing(hit.Effects, single ? 11250u : 8750u);
                     }
                     break;
                 case ActionId.输血:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))
-                        return false;
-                    AddLayeredShield(main, target, StatusId.输血, StatusId.血印, 7500);
-                    main.AddCombo(target);
+                        return true;
+                    AddLayeredShield(player, target, effects, StatusId.输血, StatusId.血印, 7500, 3750);
+                    AddWeaponCombo(effects, action);
                     break;
                 case ActionId.泛输血:
                     hits = CreateHits(GetPartyInRange(player, request));
-                    main.AddHits(hits);
                     foreach (var hit in hits)
-                        AddLayeredShield(main, hit.Target, StatusId.泛输血, StatusId.泛血印, 5000);
+                        AddLayeredShield(player, hit.Target, hit.Effects, StatusId.泛输血, StatusId.泛血印, 5000, 2500);
                     break;
                 case ActionId.整体论:
                     hits = CreateHits(GetPartyInRange(player, request));
-                    main.AddHits(hits);
                     foreach (var hit in hits)
                     {
-                        main.AddHeal(hit.Target, 7500);
-                        main.AddStatus(hit.Target, StatusId.整体论, 20, effectParam: 0xF6);
-                        main.AddStatus(hit.Target, StatusId.整体盾, 30, effectParam: 7500, breaksOnDamage: true);
+                        AddHealing(hit.Effects, 7500);
+                        AddTargetStatus(player, hit.Target, hit.Effects, StatusId.整体论, 20, effectParam: 0xF6);
+                        AddTargetStatus(player, hit.Target, hit.Effects, StatusId.整体盾, 30, effectParam: 7500, breaksOnDamage: true);
                     }
                     break;
                 case ActionId.混合:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))
-                        return false;
-                    main.AddStatus(target, StatusId.混合, 10, effectParam: 20);
+                        return true;
+                    AddTargetStatus(player, target, effects, StatusId.混合, 10, effectParam: 20);
                     break;
                 case ActionId.智慧之爱:
                     hits = CreateHits(GetPartyInRange(player, request));
-                    main.AddHits(hits);
                     foreach (var hit in hits)
                     {
-                        main.AddStatus(hit.Target, StatusId.幸福, 20, effectParam: 150);
+                        AddTargetStatus(player, hit.Target, hit.Effects, StatusId.幸福, 20, effectParam: 150);
+                        ObserveStatus(hit.Target, StatusId.幸福, player, onAction: (member, result) =>
+                        {
+                            if (result.IsSpell && result.ActionId != (uint)ActionId.均衡 &&
+                                (result.Targets.Count != 0 || result.DamagedTargets.Count != 0))
+                                ApplyPeriodicEffect(player, member, StatusId.幸福, 3750, isHealing: true);
+                        });
                         if (hit.Target.Identity == player.Identity)
-                            main.AddStatus(hit.Target, StatusId.智慧之爱, 20, effectParam: 20, atSource: true);
+                            AddSourceStatus(player, hit.Effects, StatusId.智慧之爱, 20, effectParam: 20);
                     }
                     break;
                 case ActionId.神翼:
                     target = FindTarget(request);
-                    if (target == null || target.Hp == 0)
+                    if (target == null || target.HP == 0)
                     {
                         player.RejectActionResult(request, 582);
-                        return false;
+                        return true;
                     }
-                    main.EffectsFor(target);
                     break;
                 default:
-                    return null;
+                    return false;
             }
 
             ChangeMp(player, -mpCost);
-            main.AnimationTarget = target;
-            main.AfterResolution = resolvedAt =>
+            var resolvedAt = ResolvePlayerAction(player, request, target, effects, hits);
+            if (has魂灵风息治疗)
             {
-                if (has魂灵风息治疗)
-                {
-                    var amount = HealingAmount(player, 15000);
-                    ConsumeZoe(player);
-                    // 魂灵风息主效果结算后，再单独结算治疗。
-                    Entities.Scheduler.Schedule(resolvedAt + 0.584, () => Resolve魂灵风息治疗(player, amount), "结算魂灵风息治疗");
-                }
-                if (healKardia)
-                    HealKardia(player);
-            };
+                var amount = HealingAmount(player, 15000);
+                ConsumeZoe(player);
+                // 国服 7.58 的 189 次配对中，治疗包在主包后 584 ms 发出。
+                Entities.Scheduler.Schedule(resolvedAt + 0.584, () => Resolve魂灵风息治疗(player, amount), "结算魂灵风息治疗");
+            }
+            if (healKardia)
+                HealKardia(player);
             return true;
         }
 
-        protected override void OnStatusApplied(Character player, Character holder, StatusId status)
-        {
-            if (status == StatusId.血印 || status == StatusId.泛血印)
-                _layeredShieldStacks[(holder.Identity, status)] = 5;
-        }
-
-        protected override void OnStatusBroken(Character player, Character holder, StatusId status)
-        {
-            switch (status)
-            {
-                case StatusId.均衡诊断:
-                case StatusId.均衡预后:
-                    // 均衡预后只在施放者自身的护盾破碎时获得蛇刺。
-                    if (player.Level >= 66 && (status == StatusId.均衡诊断 || holder.Identity == player.Identity))
-                        GainGauge(GetGauge().Addersting, 1, 3);
-                    break;
-                case StatusId.输血:
-                case StatusId.泛输血:
-                    RenewLayeredShield(player, holder, status, status == StatusId.输血 ? StatusId.血印 : StatusId.泛血印);
-                    break;
-            }
-        }
-
-        protected override void OnStatusExpired(Character player, Character holder, StatusId status, uint value)
-        {
-            if (status != StatusId.血印 && status != StatusId.泛血印)
-                return;
-
-            // 血印到期时，按剩余层数结算治疗。
-            var key = (holder.Identity, status);
-            var left = _layeredShieldStacks[key];
-            _layeredShieldStacks.Remove(key);
-            if (holder.Hp != 0)
-                RestoreHp(holder, (status == StatusId.血印 ? 3750u : 2500u) * left);
-        }
-
-        protected override void OnSourceAction(Character player, Character holder, StatusId status, PlayerActionResult result)
-        {
-            if (status == StatusId.幸福 && result.IsSpell && result.ActionId != (uint)ActionId.均衡 &&
-                (result.Targets.Count != 0 || result.DamagedTargets.Count != 0))
-                ApplyPeriodicEffect(player, holder, StatusId.幸福, 3750, isHealing: true);
-        }
-
-
         private static void Resolve魂灵风息治疗(Character player, uint amount)
         {
-            if (!player.IsAlive || player.Hp == 0)
+            if (!player.IsAlive || player.HP == 0)
                 return;
 
-            var area = ActionArea.FromAction((uint)ActionId.魂灵风息_治疗);
+            var area = ActionArea.FromAction(ActionId.魂灵风息_治疗);
             var center = player.Pos;
             var party = CreateHits(GetPartyInRange(player, area, center));
             foreach (var hit in party)
@@ -489,47 +430,52 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         private bool SpendAddersgall(Character player, ActionRequest request)
             => TrySpendGauge(player, request, GetGauge().Addersgall, 1);
 
-        private static void AddEukrasianDoT(ActionEffects packet, Character target, StatusId status)
+        private static void AddEukrasianDoT(Character player, Character target, List<ActionEffect> effects, StatusId status)
         {
-            var player = packet.Caster;
             var other = status == StatusId.均衡失衡 ? StatusId.均衡注药III : StatusId.均衡失衡;
             if (TryGetStatus(target, other, out _, player))
                 RemoveStatus(target, other, player);
-            packet.AddHoTDoT(target, status, 30, 10000);
+            AddHoTDoT(player, target, effects, status, 30, 10000);
         }
 
-        private static void AddEukrasianShield(ActionEffects packet, Character target, StatusId status, uint amount)
+        private void AddEukrasianShield(Character player, Character target, List<ActionEffect> effects, StatusId status, uint amount)
         {
-            var player = packet.Caster;
             var other = status == StatusId.均衡诊断 ? StatusId.均衡预后 : StatusId.均衡诊断;
             if (TryGetStatus(target, other, out _, player))
                 RemoveStatus(target, other, player);
-            packet.AddStatus(target, status, 30, effectParam: (ushort)Math.Min(ushort.MaxValue, amount), breaksOnDamage: true);
+            AddTargetStatus(player, target, effects, status, 30, effectParam: (ushort)Math.Min(ushort.MaxValue, amount),
+                breaksOnDamage: true);
+            if (player.Level >= 66 && (status == StatusId.均衡诊断 || target.Identity == player.Identity))
+                ObserveStatus(target, status, player, onBreak: _ => GainGauge(GetGauge().Addersting, 1, 3));
         }
 
-        /// <summary>附加护盾和五层血印。护盾每次破碎消耗一层血印续盾，血印到期时按剩余层数治疗。</summary>
-        private static void AddLayeredShield(ActionEffects packet, Character target, StatusId shield, StatusId stacks,
-            ushort amount)
+        private static void AddLayeredShield(Character player, Character target, List<ActionEffect> effects,
+            StatusId shield, StatusId stacks, ushort amount, uint healingPerStack)
         {
-            packet.AddStatus(target, shield, 15, effectParam: amount, breaksOnDamage: true);
-            packet.AddStatus(target, stacks, 15, effectParam: amount, param: 5);
-        }
+            byte left = 5;
+            AddTargetStatus(player, target, effects, shield, 15, effectParam: amount, breaksOnDamage: true);
+            AddTargetStatus(player, target, effects, stacks, 15, effectParam: amount, param: left);
+            ObserveStatus(target, stacks, player, onExpire: member =>
+            {
+                if (member.HP != 0)
+                    RestoreHp(member, healingPerStack * left);
+            });
+            ObserveStatus(target, shield, player, onBreak: RenewShield);
 
-        private void RenewLayeredShield(Character player, Character holder, StatusId shield, StatusId stacks)
-        {
-            if (!TryGetStatus(holder, stacks, out var status, player))
-                return;
+            void RenewShield(Character member)
+            {
+                if (!TryGetStatus(member, stacks, out var status, player))
+                    return;
 
-            var key = (holder.Identity, stacks);
-            var left = _layeredShieldStacks[key];
-            var seconds = status.RemainingTime;
-            if (left == 0 || seconds <= 0)
-                return;
+                var seconds = status.RemainingTime;
+                if (left == 0 || seconds <= 0)
+                    return;
 
-            left--;
-            _layeredShieldStacks[key] = left;
-            ApplyStatus(holder, stacks, seconds, left, player);
-            ApplyShield(holder, shield, seconds, player);
+                left--;
+                ApplyStatus(member, stacks, seconds, left, player);
+                ApplyStatus(member, shield, seconds, source: player);
+                ObserveStatus(member, shield, player, onBreak: RenewShield);
+            }
         }
 
         private static uint HealingAmount(Character player, uint amount)

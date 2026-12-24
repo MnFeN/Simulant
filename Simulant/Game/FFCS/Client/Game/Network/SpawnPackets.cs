@@ -6,8 +6,6 @@ using System.Runtime.InteropServices;
 
 namespace Simulant.Game.FFCS.Client.Game.Network
 {
-    // 原生 Client::Game::Network::SpawnNpcPacket、SpawnObjectPacket 等生成包，均无基类。
-    // https://github.com/aers/FFXIVClientStructs/blob/80cb4a7b7e11a6702e2eb8839afd301a918c638e/FFXIVClientStructs/FFXIV/Client/Game/Network/SpawnPackets.cs
     [StructLayout(LayoutKind.Explicit, Size = 0x290)]
     public partial struct SpawnNpcPacket
     {
@@ -245,12 +243,12 @@ namespace Simulant.Game.FFCS.Client.Game.Network
         public byte Unk27;
         [FieldOffset(0x28)]
         public uint Unk28;
-        /// <remarks> Used by <see cref="ObjectKind.GatheringPoint"/>, <see cref="ObjectKind.EventObj"/>, <see cref="ObjectKind.AreaObject"/>. </remarks>
         [FieldOffset(0x2C)]
-        public uint Arg1;
-        /// <remarks> Used by <see cref="ObjectKind.GatheringPoint"/>, <see cref="ObjectKind.EventObj"/>, <see cref="ObjectKind.HousingEventObject"/>. </remarks>
+        public ushort SharedTimelineState;
+        [FieldOffset(0x2E)]
+        public ushort Unk2E;
         [FieldOffset(0x30)]
-        public uint Arg2;
+        public uint SharedGroupState;
         [FieldOffset(0x34)]
         public float PositionX;
         [FieldOffset(0x38)]

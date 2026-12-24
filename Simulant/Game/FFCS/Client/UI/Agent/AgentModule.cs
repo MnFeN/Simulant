@@ -24,7 +24,6 @@ namespace Simulant.Game.FFCS.Client.UI.Agent
     public enum AgentId : uint
     {
         Lobby = 0,
-        LookingForGroup = 130,
-        CountDownSettingDialog = 251
+        LookingForGroup = 130
     }
 }

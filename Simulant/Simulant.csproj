@@ -190,9 +190,9 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<EmbeddedResource Include="Content\U6b\Presets\Raid*.tsv" LogicalName="Simulant.Practice.%(Filename)%(Extension)" />
 		<EmbeddedResource Include="Resources\Simulant.ico" LogicalName="Simulant.UI.Simulant.ico" />
 		<EmbeddedResource Include="Resources\NpcIndexes\*.csv" LogicalName="Simulant.Data.%(Filename)%(Extension)" />
-		<EmbeddedResource Include="Resources\ReservedData\*.tsv" LogicalName="Simulant.ReservedData.%(Filename)%(Extension)" />
 
 		<EmbeddedResource Update="Properties\Resources.resx">
 			<Generator>ResXFileCodeGenerator</Generator>

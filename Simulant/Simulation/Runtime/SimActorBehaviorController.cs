@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using ActionRow = Lumina.Excel.Sheets.Action;
-using static Simulant.Utils.Maths;
+using static Simulant.Utils.Maths.Angles;
 
 namespace Simulant.Simulation.Runtime
 {
@@ -16,6 +16,7 @@ namespace Simulant.Simulation.Runtime
         private sealed class State
         {
             public SimActor Actor;
+            public SimActorBehaviorOptions Options;
             public SimJobActions Actions;
             public Vector2 Anchor;
             public bool Initialized, ManualMovement, InCombat;
@@ -61,14 +62,13 @@ namespace Simulant.Simulation.Runtime
                 if (_disposed)
                     return;
 
-                var copy = options.Copy();
                 _states.Add(actor, new State
                 {
                     Actor = actor,
+                    Options = options.Copy(),
                     Actions = SimJobActions.For(actor.Job),
                     NextAction = _scheduler.ElapsedSeconds + _random.NextDouble() * 2.5
                 });
-                actor.BehaviorOptions = copy;
                 actor.BehaviorController = this;
                 QueueTick();
             }
@@ -82,7 +82,7 @@ namespace Simulant.Simulation.Runtime
             {
                 if (_states.TryGetValue(actor, out var state))
                 {
-                    actor.BehaviorOptions = copy;
+                    state.Options = copy;
                     state.NextRefresh = 0;
 
                     if (!copy.AttackTarget)
@@ -199,7 +199,7 @@ namespace Simulant.Simulation.Runtime
                     UpdateBossFollow(boss.Key, boss.Value, now);
 
                 var inCombat = InCombat;
-                var targetable = inCombat && _target.Entity.IsTargetable && _target.Entity.Hp != 0;
+                var targetable = inCombat && _target.Entity.IsTargetable && _target.Entity.HP != 0;
 
                 if (inCombat)
                 {
@@ -232,7 +232,7 @@ namespace Simulant.Simulation.Runtime
                         state.NextIdle = now + 3 + _random.NextDouble() * 3;
                     }
 
-                    if (actor.Entity.Hp == 0)
+                    if (actor.Entity.HP == 0)
                     {
                         CancelOwnCast(state);
                         _movement.Stop(actor);
@@ -240,7 +240,7 @@ namespace Simulant.Simulation.Runtime
                         continue;
                     }
 
-                    if (!targetable || !state.Actor.BehaviorOptions.AttackTarget)
+                    if (!targetable || !state.Options.AttackTarget)
                         CancelMeleeApproach(state, now);
 
                     UpdateMovement(state, now);
@@ -252,7 +252,7 @@ namespace Simulant.Simulation.Runtime
                         continue;
                     }
 
-                    if (targetable && state.Actor.BehaviorOptions.AttackTarget)
+                    if (targetable && state.Options.AttackTarget)
                     {
                         UpdateMeleeReturn(state, now);
 
@@ -281,7 +281,7 @@ namespace Simulant.Simulation.Runtime
         private void RefreshCombat(State state, double now, bool inCombat, bool targetable)
         {
             // 原生调用只在入战、目标或拔刀状态需要改变时发送，不重复刷相同的收包操作。
-            var selected = inCombat && targetable && state.Actor.BehaviorOptions.AttackTarget ? _target.Id : 0xE0000000u;
+            var selected = inCombat && targetable && state.Options.AttackTarget ? _target.Id : 0xE0000000u;
 
             if (state.SelectedTarget != selected)
             {
@@ -313,13 +313,13 @@ namespace Simulant.Simulation.Runtime
             if (actions == null || now < state.NextAction || actor.Entity.CastingActionId != 0 || actor.HasPendingAction)
                 return;
 
-            var distance = Distance(actor.Pos, _targetPosition) - _targetRadius;
+            var distance = Vector2.Distance(actor.Pos, _targetPosition) - _targetRadius;
             var moving = actor.IsMoving || MustRun(state, now);
             var step = actions.Loop[state.ActionIndex % actions.Loop.Length];
-            var skill = actions.Caster && moving ? actions.MovingAction :
-                actions.Melee && distance > 3 ? actions.DistantAction : step;
+            var id = actions.Caster && moving ? actions.MovingAction :
+                actions.Melee && distance > 3 ? actions.DistantAction : step.Id;
 
-            if (skill.Id == 0 || !GameDataService.Instance.GetSheet<ActionRow>().TryGetRow(skill.Id, out var action))
+            if (id == 0 || !GameDataService.Instance.GetSheet<ActionRow>().TryGetRow(id, out var action))
                 return;
 
             var range = action.Range >= 0 ? action.Range : actions.Melee ? 3 : 25;
@@ -327,16 +327,16 @@ namespace Simulant.Simulation.Runtime
             if (distance > range)
                 return;
 
-            var castTime = skill.CastTimeOverride ?? SimActor.CastDuration(action.Cast100ms);
+            var castTime = id == step.Id && step.Instant ? 0 : SimActor.CastDuration(action.Cast100ms);
 
             if (castTime > 0 && (moving || !CanWait(state, now, castTime + 0.3)))
             {
                 if (!actions.Caster)
                     return;
 
-                skill = actions.MovingAction;
+                id = actions.MovingAction;
 
-                if (!GameDataService.Instance.GetSheet<ActionRow>().TryGetRow(skill.Id, out action) || (action.Cast100ms / 10f) != 0)
+                if (!GameDataService.Instance.GetSheet<ActionRow>().TryGetRow(id, out action) || (action.Cast100ms / 10f) != 0)
                     return;
 
                 castTime = 0;
@@ -344,35 +344,35 @@ namespace Simulant.Simulation.Runtime
 
             if (castTime > 0)
             {
-                actor.Cast(skill, target: _target);
-                state.OwnCast = skill.Id;
+                actor.Cast(id, target: _target, castTime: castTime);
+                state.OwnCast = id;
             }
             else
-                actor.Execute(skill, target: _target);
+                actor.ExecuteAction(id, _target);
 
             state.NextAction = now + Math.Max(2.5, castTime) + _random.NextDouble() * 0.12;
 
-            if (skill.Id == step.Id)
+            if (id == step.Id)
                 state.ActionIndex = (state.ActionIndex + 1) % actions.Loop.Length;
         }
 
         private void UpdateIdle(State state, double now, bool targetable)
         {
-            if (state.Move != null || state.ManualMovement || state.Actor.IsMoving || now < state.NextIdle || state.Actor.BehaviorOptions.IdleRadius <= 0)
+            if (state.Move != null || state.ManualMovement || state.Actor.IsMoving || now < state.NextIdle || state.Options.IdleRadius <= 0)
                 return;
 
             if (state.Actor.RemainingCastTime > 0 || state.Actor.Entity.CastingActionId != 0)
                 return;
 
             state.NextIdle = now + 4 + _random.NextDouble() * 4;
-            var heading = π / 2 - _random.NextDouble() * π2;
-            var radius = state.Actor.BehaviorOptions.IdleRadius * (0.3 + _random.NextDouble() * 0.7);
-            var position = state.Anchor + Polar(radius, heading);
+            var angle = Deg(_random.NextDouble() * 360);
+            var radius = (float)(state.Options.IdleRadius * (0.3 + _random.NextDouble() * 0.7));
+            var position = state.Anchor + new Vector2((float)Math.Cos(angle), (float)Math.Sin(angle)) * radius;
 
             // 以原站位为锚，不累计漂移；已经在近战范围内时也不因闲逛丢失攻击距离。
-            if (targetable && state.Actor.BehaviorOptions.AttackTarget && state.Actions?.Melee == true &&
-                Distance(state.Anchor, _targetPosition) <= _targetRadius + 3 &&
-                Distance(position, _targetPosition) > _targetRadius + 2.8)
+            if (targetable && state.Options.AttackTarget && state.Actions?.Melee == true &&
+                Vector2.Distance(state.Anchor, _targetPosition) <= _targetRadius + 3 &&
+                Vector2.Distance(position, _targetPosition) > _targetRadius + 2.8)
                 return;
 
             var plan = new MovePlan
@@ -380,10 +380,10 @@ namespace Simulant.Simulation.Runtime
                 Destination = position,
                 HoldUntil = now
             };
-            plan.Points.AddRange(CreateRoute(state.Actor.Pos, position, state.Actor.BehaviorOptions.RouteAngleDegrees, _random));
+            plan.Points.AddRange(CreateRoute(state.Actor.Pos, position, state.Options.RouteAngleDegrees, _random));
 
             // 空闲路线也使用角度绕路，但整条折线必须留在原站位的圆形范围内。
-            if (plan.Points.Exists(point => Distance(point, state.Anchor) > state.Actor.BehaviorOptions.IdleRadius))
+            if (plan.Points.Exists(point => Vector2.Distance(point, state.Anchor) > state.Options.IdleRadius))
             {
                 plan.Points.Clear();
                 plan.Points.Add(position);
@@ -407,8 +407,10 @@ namespace Simulant.Simulation.Runtime
             if (direction.LengthSquared() < 0.01f)
                 return;
 
-            var heading = (float)direction.Heading();
-            if (AngleBetween(actor.Heading, heading) > 0.05)
+            var heading = (float)Math.Atan2(direction.X, direction.Y);
+            var difference = Math.Atan2(Math.Sin(heading - actor.Heading), Math.Cos(heading - actor.Heading));
+
+            if (Math.Abs(difference) > 0.05)
                 actor.ActorMove(actor.Pos3D, heading, speed);
         }
 
@@ -435,7 +437,7 @@ namespace Simulant.Simulation.Runtime
                 _tick = null;
             }
 
-            if (_bossStates.Count != 0 ||
+            if (_bossStates.Values.Any(state => state.Mode != EnmityFollowMode.Disabled) ||
                 _states.Values.Any(state => _target != null || state.Move != null || state.ManualMovement || state.InCombat ||
                     state.SelectedTarget != 0xE0000000))
                 _tick = _scheduler.ScheduleAfter(immediate ? 0 : TickSeconds, _update, "更新模拟战斗与走位");

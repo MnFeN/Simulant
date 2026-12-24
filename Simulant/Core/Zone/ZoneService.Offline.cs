@@ -372,7 +372,7 @@ namespace Simulant.Core.Zone
             // 否则队友显示不出来，游戏内名字会显示为“其他游戏角色”
             uiInterface.GetInfoModule().GetInfoProxyById(InfoProxyId.Blacklist).EndRequest();
             JobGaugeManager.Instance().InitializeGauge(OfflineJob);
-            uiInterface.HandleClassJobChange(OfflineJob);
+            uiInterface.HandlePacket(UIModulePacketType.ClassJobChange, (uint)OfflineJob, IntPtr.Zero);
             var hotbar = uiInterface.GetRaptureHotbarModule();
             for (uint index = 0; index < 18; index++)
                 hotbar.LoadSavedHotbar((uint)OfflineJob, index);

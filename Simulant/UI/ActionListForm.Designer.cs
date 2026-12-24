@@ -4,6 +4,17 @@ namespace Simulant.UI
     {
         private System.ComponentModel.IContainer components = null;
 
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                CancelPendingWork();
+                components?.Dispose();
+            }
+
+            base.Dispose(disposing);
+        }
+
         #region 窗体设计器生成的代码
         private void InitializeComponent()
         {
@@ -111,6 +122,7 @@ namespace Simulant.UI
             this.gridActions.AllowUserToAddRows = false;
             this.gridActions.AllowUserToDeleteRows = false;
             this.gridActions.AllowUserToResizeRows = false;
+            this.gridActions.AutoSizeColumnsMode = System.Windows.Forms.DataGridViewAutoSizeColumnsMode.Fill;
             this.gridActions.ClipboardCopyMode = System.Windows.Forms.DataGridViewClipboardCopyMode.Disable;
             this.gridActions.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
             this.gridActions.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] {
@@ -144,6 +156,7 @@ namespace Simulant.UI
             // 
             // col0
             // 
+            this.col0.FillWeight = 75F;
             this.col0.HeaderText = "ID";
             this.col0.MinimumWidth = 6;
             this.col0.Name = "col0";
@@ -152,6 +165,7 @@ namespace Simulant.UI
             // 
             // col1
             // 
+            this.col1.FillWeight = 65F;
             this.col1.HeaderText = "Hex";
             this.col1.MinimumWidth = 6;
             this.col1.Name = "col1";
@@ -160,7 +174,6 @@ namespace Simulant.UI
             // 
             // col2
             // 
-            this.col2.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
             this.col2.FillWeight = 180F;
             this.col2.HeaderText = "技能名";
             this.col2.MinimumWidth = 6;
@@ -178,6 +191,7 @@ namespace Simulant.UI
             // 
             // col4
             // 
+            this.col4.FillWeight = 140F;
             this.col4.HeaderText = "形状";
             this.col4.MinimumWidth = 6;
             this.col4.Name = "col4";
@@ -186,6 +200,7 @@ namespace Simulant.UI
             // 
             // col5
             // 
+            this.col5.FillWeight = 70F;
             this.col5.HeaderText = "X";
             this.col5.MinimumWidth = 6;
             this.col5.Name = "col5";
@@ -194,6 +209,7 @@ namespace Simulant.UI
             // 
             // col6
             // 
+            this.col6.FillWeight = 70F;
             this.col6.HeaderText = "Y";
             this.col6.MinimumWidth = 6;
             this.col6.Name = "col6";
@@ -218,6 +234,7 @@ namespace Simulant.UI
             // 
             // col9
             // 
+            this.col9.FillWeight = 80F;
             this.col9.HeaderText = "属性";
             this.col9.MinimumWidth = 6;
             this.col9.Name = "col9";
@@ -226,7 +243,6 @@ namespace Simulant.UI
             // 
             // col10
             // 
-            this.col10.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
             this.col10.FillWeight = 280F;
             this.col10.HeaderText = "预兆名称 (ID)";
             this.col10.MinimumWidth = 6;
@@ -236,7 +252,6 @@ namespace Simulant.UI
             // 
             // col11
             // 
-            this.col11.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
             this.col11.FillWeight = 500F;
             this.col11.HeaderText = "结束时间轴名称 (ID)";
             this.col11.MinimumWidth = 6;
@@ -356,6 +371,7 @@ namespace Simulant.UI
             this.panelShapes.Size = new System.Drawing.Size(125, 600);
             this.panelShapes.TabIndex = 0;
             this.panelShapes.WrapContents = false;
+            this.panelShapes.Layout += new System.Windows.Forms.LayoutEventHandler(this.panelShapes_Layout);
             // 
             // chkShapeAll
             // 
@@ -612,7 +628,7 @@ namespace Simulant.UI
             this.panelTop.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
             this.panelTop.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
             this.panelTop.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
-            this.panelTop.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
+            this.panelTop.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 130F));
             this.panelTop.Controls.Add(this.chkNewOnly, 0, 0);
             this.panelTop.Controls.Add(this.lblResult, 1, 0);
             this.panelTop.Controls.Add(this.panelButtons, 2, 0);
@@ -641,7 +657,6 @@ namespace Simulant.UI
             // 
             // chkKeepOnTop
             //
-            this.chkKeepOnTop.AutoSize = true;
             this.chkKeepOnTop.Dock = System.Windows.Forms.DockStyle.Fill;
             this.chkKeepOnTop.Location = new System.Drawing.Point(1023, 0);
             this.chkKeepOnTop.Margin = System.Windows.Forms.Padding.Empty;

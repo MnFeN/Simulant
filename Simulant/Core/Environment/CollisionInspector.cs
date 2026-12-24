@@ -7,7 +7,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Text;
-using static Simulant.Utils.Maths;
 
 namespace Simulant.Core.Environment
 {
@@ -234,8 +233,8 @@ namespace Simulant.Core.Environment
                         memory.Write(originAddress, new Vector4(playerPosition + Vector3.UnitY * height, 1f));
                         for (var ray = 0; ray < RayCount; ray++)
                         {
-                            var horizontal = UnitVector(StepToRad(ray, RayCount));
-                            var direction = new Vector3(horizontal.X, 0, horizontal.Y);
+                            var angle = ray * 2 * Math.PI / RayCount;
+                            var direction = new Vector3((float)Math.Sin(angle), 0, (float)Math.Cos(angle));
                             if (TryCast(scene, direction, Range, out var hit) &&
                                 (!nearest.TryGetValue(hit.Object, out var prior) || hit.Distance < prior.Distance))
                             {

@@ -1,1088 +1,347 @@
-using Simulant.Content.U7a.EntityDefs;
-using Simulant.Content.U7a.ActionDefs;
-using Simulant.Content.U7a.StatusDefs;
+using Simulant.Content.U7a.Abilities;
 using Simulant.Content.U7a.Entities;
-using Simulant.Content.U7a.Mechanics;
+using Simulant.Game.FFCS.Client.Game.UI;
+using Simulant.Core;
 using Simulant.Core.Entity;
 using Simulant.Core.Environment;
-using Simulant.Game.FFCS.Client.Game.UI;
+using Simulant.Game;
+using Simulant.Simulation;
 using Simulant.Simulation.Geometry;
-using Simulant.Simulation.Checks;
+using Simulant.Simulation.Mechanics;
 using Simulant.Simulation.Options;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
-using Simulant.Simulation;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using System;
-using static Simulant.Utils.Maths;
+using static Simulant.Utils.Maths.Angles;
 
 namespace Simulant.Content.U7a.Presets
 {
-    internal enum CrystalDebuff
-    {
-        [RandomEnum(RandomRed, RandomBlue)]
-        Random,
-        [RandomEnum(RedWind, RedIce)]
-        RandomRed,
-        [RandomEnum(BlueWater, BlueEarth, BlueDark, BlueIce)]
-        RandomBlue,
-        RedWind,
-        RedIce,
-        BlueWater,
-        BlueEarth,
-        BlueDark,
-        BlueIce
-    }
-
-    internal enum CrystalWave
-    {
-        [RandomEnum(LeftUp, LeftDown, RightUp, RightDown)]
-        Random,
-        LeftUp,
-        LeftDown,
-        RightUp,
-        RightDown
-    }
-
-    internal enum CrystalPurple
-    {
-        [RandomEnum(MainDiagonal, AntiDiagonal)]
-        Random = -1,
-        MainDiagonal = 0,
-        AntiDiagonal
-    }
-
-    internal enum CrystalSolution
-    {
-        Knockback,
-        YAntiKnockback
-    }
-
     [PhaseSelectionOrder(4.2)]
-    internal sealed class P42时间结晶 : U7aPreset
+    internal sealed class P42时间结晶 : SimPresetBase
     {
+        public override int TerritoryId => 1238;
         public override string Name => "P4-2 时间结晶";
         public override string Author => "阿洛";
         public override DateTime LastUpdated => new DateTime(2026, 11, 15);
-        public override PhaseData Phase => Scene.P4;
+        public override PhaseData Phase => U7a.P4;
+        public override int Level => 100;
+        public override Type SimLogicType => typeof(CrystallizeTimeLogic);
+        public override WaymarkLayout Waymarks => U7a.Waymarks;
         public override string Description => 
             "红色同点名按优先级，高左低右；\n" +
             "蓝色固定土水冰暗分别标记 1、2、3、4，面朝南侧从左至右吃白圈。";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
-            Role8Option(),
-            Choice(nameof(Solution), "解法", CrystalSolution.YAntiKnockback,
-                (CrystalSolution.Knockback, "正攻击退"),
-                (CrystalSolution.YAntiKnockback, "Y 字防击退逃课")),
-            Choice(nameof(RedPriority), "红组优先级", DefaultRedPriority,
-                "红冰、红风各自比较优先级，高优先级去左，低优先级去右。",
-                ("12345678", "MT-D4"),
-                ("34125678", "H1 H2 MT ST D1-4（国服）"),
-                ("43215678", "H2 H1 ST MT D1-4（美服）"),
-                ("23184567", "H1 MT ST D1-4 H2（日服）")),
-            Choice(nameof(InitialDebuff), "初始点名", CrystalDebuff.Random,
-                (CrystalDebuff.Random, "全随机"),
-                (CrystalDebuff.RandomRed, "随机红龙"),
-                (CrystalDebuff.RandomBlue, "随机蓝龙"),
-                (CrystalDebuff.RedWind, "红龙 + 黑暗暴风（风）"),
-                (CrystalDebuff.RedIce, "红龙 + 黑暗冰封（冰）"),
-                (CrystalDebuff.BlueWater, "蓝龙 + 黑暗狂水（水）"),
-                (CrystalDebuff.BlueEarth, "蓝龙 + 黑暗神圣（土）"),
-                (CrystalDebuff.BlueDark, "蓝龙 + 暗炎喷发（暗）"),
-                (CrystalDebuff.BlueIce, "蓝龙 + 黑暗冰封（冰）")),
-            Choice(nameof(Wave), "光波起始方向", CrystalWave.Random,
-                (CrystalWave.Random, "随机"),
-                (CrystalWave.LeftUp, "左 - 上"),
-                (CrystalWave.LeftDown, "左 - 下"),
-                (CrystalWave.RightUp, "右 - 上"),
-                (CrystalWave.RightDown, "右 - 下")),
-            Choice(nameof(Purple), "紫线方向", CrystalPurple.Random,
-                (CrystalPurple.Random, "随机"),
-                (CrystalPurple.MainDiagonal, "主斜向（＼）"),
-                (CrystalPurple.AntiDiagonal, "副斜向（／）")),
-            U7aExerciseOptions.FastOpeningOption()
+            new ComboBoxOption<int>(nameof(CrystallizeTimeLogic.PlayerSlot), "自身职能", 1,
+                new Map<int>
+            {
+                [1] = "MT", [2] = "ST", [3] = "H1", [4] = "H2", [5] = "D1", [6] = "D2", [7] = "D3", [8] = "D4"
+            }),
+            new ComboBoxOption<CrystalSolution>(nameof(CrystallizeTimeLogic.Solution), "解法", CrystalSolution.YAntiKnockback,
+                new Map<CrystalSolution>
+            {
+                [CrystalSolution.Knockback] = "正攻击退", [CrystalSolution.YAntiKnockback] = "Y 字防击退逃课"
+            }),
+            new ComboBoxOption<string>(nameof(CrystallizeTimeLogic.RedPriority), "红组优先级", P42时间结晶Plan.DefaultRedPriority,
+                new Map<string>
+                {
+                    ["12345678"] = "MT-D4", 
+                    ["34125678"] = "H1 H2 MT ST D1-4（国服）",
+                    ["43215678"] = "H2 H1 ST MT D1-4（美服）", 
+                    ["23184567"] = "H1 MT ST D1-4 H2（日服）"
+                },
+                "红冰、红风各自比较优先级，高优先级去左，低优先级去右。"),
+            new ComboBoxOption<CrystalDebuff>(nameof(CrystallizeTimeLogic.InitialDebuff), "初始点名", CrystalDebuff.Random,
+                new Map<CrystalDebuff> {
+                    [CrystalDebuff.Random] = "全随机",
+                    [CrystalDebuff.RandomRed] = "随机红龙",
+                    [CrystalDebuff.RandomBlue] = "随机蓝龙",
+                    [CrystalDebuff.RedWind] = "红龙 + 黑暗暴风（风）",
+                    [CrystalDebuff.RedIce] = "红龙 + 黑暗冰封（冰）",
+                    [CrystalDebuff.BlueWater] = "蓝龙 + 黑暗狂水（水）",
+                    [CrystalDebuff.BlueEarth] = "蓝龙 + 黑暗神圣（土）",
+                    [CrystalDebuff.BlueDark] = "蓝龙 + 暗炎喷发（暗）",
+                    [CrystalDebuff.BlueIce] = "蓝龙 + 黑暗冰封（冰）"
+                }),
+            new ComboBoxOption<CrystalWave>(nameof(CrystallizeTimeLogic.Wave), "光波起始方向", CrystalWave.Random,
+                new Map<CrystalWave>
+                {
+                    [CrystalWave.Random] = "随机", 
+                    [CrystalWave.LeftUp] = "左 - 上", 
+                    [CrystalWave.LeftDown] = "左 - 下",
+                    [CrystalWave.RightUp] = "右 - 上", 
+                    [CrystalWave.RightDown] = "右 - 下"
+                }),
+            new ComboBoxOption<CrystalPurple>(nameof(CrystallizeTimeLogic.Purple), "紫线方向", CrystalPurple.Random,
+                new Map<CrystalPurple>
+                {
+                    [CrystalPurple.Random] = "随机", 
+                    [CrystalPurple.MainDiagonal] = "主斜向（＼）", 
+                    [CrystalPurple.AntiDiagonal] = "副斜向（／）"
+                }),
+            new CheckBoxOption(nameof(CrystallizeTimeLogic.FastOpening), "开场读条加速", false,
+                "开场咏唱缩短为 1 秒，后续机制同步提前。")
         };
+    }
 
+    internal sealed partial class CrystallizeTimeLogic : SimLogicBase
+    {
+        [SimOption]
+        internal int PlayerSlot { get; set; }
+
+        [SimOption]
         internal CrystalSolution Solution { get; set; }
+
+        [SimOption]
         internal CrystalDebuff InitialDebuff { get; set; }
-        internal string RedPriority { get; set; } = DefaultRedPriority;
+
+        [SimOption]
+        internal string RedPriority { get; set; } = P42时间结晶Plan.DefaultRedPriority;
+
+        [SimOption]
         internal CrystalWave Wave { get; set; }
+
+        [SimOption]
         internal CrystalPurple Purple { get; set; }
+
+        [SimOption]
         internal bool FastOpening { get; set; }
 
-        // 为八个延迟点名、两组各四段光波、两只龙头和寂灭留出轮换余量。
-        protected override int HelperCount => 19;
+        private int Self => PlayerSlot - 1;
 
-        protected override double OpeningLeadIn => FastOpening ? -9 : 0;
-
-        private const double DefaultHoldUntil = 120;
-        private readonly SimActor[] _sand = new SimActor[6], _heads = new SimActor[2];
+        private P42时间结晶Plan _plan;
+        private SimActor _shiva, _gaia, _wyrm;
+        private 未来的碎片 _crystal;
+        private readonly SimActor[] _sand = new SimActor[6], _heads = new SimActor[2], _helpers = new SimActor[19];
         private readonly EventObject[] _puddles = new EventObject[4];
-        private readonly double[] _puddleReadyAt = new double[4];
         private readonly Vector2[] _puddlePositions = new Vector2[4];
         private readonly ReturnPoint[] _returnPoints = new ReturnPoint[8];
         private readonly bool[] _cleansed = new bool[8], _taken = new bool[4];
         private readonly int[] _headHits = new int[2];
+        private readonly HashSet<int> _marked = new HashSet<int>();
         private int[] _firstFront;
+        private bool _markersOwned;
+        private int _mistakes;
+        private double _origin;
+        private double Now => Scheduler.ElapsedSeconds - _origin;
+        private static Vector2 Center => P42时间结晶Plan.Center;
 
-        protected override void PrepareExercise()
+        public CrystallizeTimeLogic(PluginHost host, SimPresetBase preset) : base(host, preset)
         {
-            // 希瓦和盖娅的敌对列表编号为 V、W，沙漏和龙头顺延。
-            Scene.StartEnemyListLettersAt('V');
-            AssignPositions(Self, InitialDebuff, Wave, Purple, Random, RedPriority);
         }
 
-        protected override SimActor PrepareBosses() => Scene.PrepareCrystallizeTime(_sand, Hourglass);
-
-        protected override void SetOpeningEnmity()
+        protected override void BuildTimeline(SimTimeline timeline)
         {
-            Scene.ShivaP4.SetPartyEnmity(100, 40, 6, 6, 7, 7, 7, 7);
-            Scene.OracleP4.SetPartyEnmity(alsoSetCombatTarget: false, 63, 100, 5, 5, 10, 10, 10, 10);
+            // 双读条参考回放里，希瓦和盖娅已用到 V、W，后续沙漏和龙头接着分配。
+            EntityManager.StartEnemyListLettersAt('V');
+            _plan = new P42时间结晶Plan(Self, InitialDebuff, Wave, Purple, Random, RedPriority, Solution);
+            timeline.At(0, () => GeneratePartyMembers(PlayerSlot, PrepareActors), "准备时间结晶小队");
         }
 
-        protected override void BeforeMainTimeline()
+        private void PrepareActors()
         {
-            // 双读条时南侧希瓦面朝南，中央暗之巫女面朝北。
-            Scene.ShivaP4.FaceNetwork(0);
-            Scene.OracleP4.FaceNetwork(πf);
-            _host.LogSim($"[时间结晶] 你的职能为 {Roles[Self]}，点名为 {Label(Debuffs[Self])}。");
+            for (var slot = 0; slot < 8; slot++)
+            {
+                Party[slot].Pos = P42时间结晶Plan.Circle(Center, 5).Sample(Random);
+                Party[slot].Heading = (float)Math.PI;
+            }
+
+            var actorReady = WhenAllActorsReady(6 + _sand.Length + _helpers.Length, () =>
+                Scheduler.ScheduleAfter(3, BeginEncounter, "开始时间结晶双读条"));
+
+            void Spawn(uint id, uint name, Vector2 pos, Action<SimActor> accept, bool hidden = false, uint layout = 0, float heading = (float)Math.PI,
+                ushort? modelCharaId = null)
+                => EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec
+                {
+                    BNpcBaseId = id,
+                    BNpcNameId = name,
+                    ModelCharaId = modelCharaId,
+                    LayoutId = layout,
+                    Pos = new Vector3(pos, 0),
+                    Heading = heading,
+                    Level = 100,
+                    Targetable = !hidden
+                }, actor =>
+                {
+                    accept(actor);
+
+                    if (hidden)
+                        actor.Entity.DisableDraw();
+
+                    actorReady();
+                });
+
+            // Boss 就绪时登记回放开场仇恨，依次为 MT、ST、H1、H2、D1 至 D4。
+            // 直接使用 Transformation 547 对应的圣龙模型，跳过 StanceChange 45 的变身动画。
+            Spawn(17833, 12809, Center + new Vector2(0, 5), actor =>
+            {
+                _shiva = actor;
+                EntityManager.SetPartyEnmity(actor, alsoSetCombatTarget: false, 100, 40, 6, 6, 7, 7, 7, 7);
+            }, layout: 0xA55C01, heading: 0, modelCharaId: 4376);
+            Spawn(17835, 9832, Center, actor =>
+            {
+                _gaia = actor;
+                EntityManager.SetPartyEnmity(actor, alsoSetCombatTarget: false, 63, 100, 5, 5, 10, 10, 10, 10);
+            }, layout: 0xA55C02);
+
+            未来的碎片.Spawn(EntityManager, Scheduler,
+                actor => _crystal = new 未来的碎片(actor, Map, message => _host.LogVerbose("[时间结晶] " + message)), actorReady);
+
+            Spawn(17834, 9324, Center + new Vector2(0, 5), actor =>
+            {
+                _wyrm = actor;
+                actor.SetTargetable(false);
+            }, heading: 0);
+
+            for (var i = _sand.Length - 1; i >= 0; i--)
+            {
+                var index = i;
+                Spawn(17837, 9823, _plan.Hourglass(i), actor => _sand[index] = actor, true, 0xA55C04);
+            }
+
+            SpawnHelpers(_helpers, new Vector3(Center, 0), actorReady);
+        }
+
+        private void BeginEncounter()
+        {
+            var start = Scheduler.ElapsedSeconds;
+            // 保留回放的相对时间，统一提前节点、走位期限与龙头轨迹。
+            _origin = start - (FastOpening ? 9 : 0);
+            EntityManager.SetCombatTarget(_shiva);
+            // 回放双读条时：南侧希瓦朝南，中央暗之巫女朝北；目标不再驱动模型转向。
+            _shiva.Entity.SetNetworkTarget(_shiva.Entity);
+            _gaia.Entity.SetNetworkTarget(_gaia.Entity);
+            _shiva.FaceNetwork(0);
+            _gaia.FaceNetwork((float)Math.PI);
+            Map(0x2E, 2);
+            _host.LogSim($"[时间结晶] 你的职能为 {P42时间结晶Plan.Roles[Self]}，点名为 {P42时间结晶Plan.Label(_plan.Debuffs[Self])}。");
+            Scheduler.PlayAt(BuildMechanicTimeline(), _origin, notBefore: start);
+
+            CheckArena();
         }
 
         private void SpawnHeads()
         {
-            // 沙漏连线后直接生成可见的龙头。
+            // 回放在连线后 0.083 秒直接生成龙头，没有提前生成后的额外显现控制。
             for (var i = _heads.Length - 1; i >= 0; i--)
             {
                 var index = i;
-                var spec = Npcs.龙头.At(new Vector2(i == 0 ? 98 : 102, 87), (i == 0 ? -90f : 90f).Deg());
-                Scene.EntityManager.SpawnNetworkBNpc(spec, actor => _heads[index] = actor, timeoutSeconds: 3);
+                EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec
+                {
+                    BNpcBaseId = 17836,
+                    BNpcNameId = 9323,
+                    LayoutId = 0xA55C03,
+                    Level = 100,
+                    Targetable = false,
+                    EnemyListVisibility = true,
+                    Pos = new Vector3(i == 0 ? 98 : 102, 87, 0),
+                    Heading = (float)Deg(i == 0 ? -90 : 90)
+                }, actor => _heads[index] = actor, timeoutSeconds: 3);
             }
         }
+
+        private void Move(int slot, SimPosition area, double arrival, double hold = 120, bool urgent = false)
+        {
+            if (slot == Self)
+                return;
+
+            Party[slot].MoveForMechanic(area, _origin + arrival, _origin + hold, urgent);
+        }
+
+        private void MoveAll(Func<int, SimPosition> area, double arrival, double hold = 120, bool urgent = false)
+        {
+            for (var slot = 0; slot < 8; slot++)
+                Move(slot, area(slot), arrival, hold, urgent);
+        }
+
+        private SimActor Helper(int index, Vector2 position, float heading = 0)
+        {
+            var actor = _helpers[index];
+            actor.ActorMove(new Vector3(position, 0), heading, 0);
+            return actor;
+        }
+
+        private static float Heading(Vector2 direction) => (float)Math.Atan2(direction.X, direction.Y);
+        private void Effect(int helper, ActionId action, int target, IEnumerable<SimActor> hitTargets = null)
+            => Helper(helper, Party[target].Pos).ExecuteActionEffect(action, Party[target], hitTargets: hitTargets);
+        private void Status(int slot, StatusId id, float seconds) => Party[slot].SetStatus(id, seconds, 0, _gaia);
+        private void ClearStatus(int slot, StatusId id) => Party[slot].RemoveStatus(id);
 
         private void Assign()
         {
             for (var slot = 0; slot < 8; slot++)
             {
-                var debuff = Debuffs[slot];
-                Status(slot, DebuffStatus(debuff));
-                Status(slot, debuff == CrystalDebuff.RedIce ? Statuses.圣龙爪.Duration(17) : DragonCurseStatus(slot));
-                Status(slot, Statuses.延迟咏唱回返_时间结晶);
+                var debuff = _plan.Debuffs[slot];
+                Status(slot, P42时间结晶Plan.Status(debuff), debuff == CrystalDebuff.BlueWater ? 12 : debuff == CrystalDebuff.BlueEarth ? 17 : 14);
+                Status(slot, DragonCurseStatus(slot), debuff == CrystalDebuff.RedIce ? 17 : 40);
+                Status(slot, StatusId.延迟咏唱回返_时间结晶, 33);
                 // 头顶计时图标由无名状态独立控制，持续到碎灵一击之后。
-                Status(slot, Statuses.延迟咏唱_计时.Duration(37));
+                Status(slot, StatusId.延迟咏唱_计时, 37);
             }
 
             foreach (var slot in Enumerable.Range(0, 8).OrderBy(_ => Random.Next()).Take(3))
-                Status(slot, Statuses.延迟咏唱寂灭);
+                Status(slot, StatusId.延迟咏唱寂灭, 31);
+
+            _markersOwned = true;
 
             for (var i = 0; i < 4; i++)
-                MarkPartyMember(BlueOrder[i], (MarkerType)i);
+                Mark(i + 1, Party[_plan.BlueOrder[i]].Id);
 
-            MoveAll(Initial, SandHits[0] - 1.2, DefaultHoldUntil);
+            MoveAll(_plan.Initial, P42时间结晶Plan.SandHits[0] - 1.2);
         }
 
-        protected override string FormatFailure(MechanicError error) => TimedFailure("时间结晶", error);
+        private void Mark(int number, uint id)
+            => EntityManager.Mark((MarkerType)(number - 1), id);
 
-        private void HourglassFloor(ushort state)
+        private void Map(uint index, ushort animation)
+            => PlayMapEffect(index, animation);
+
+        protected override void OnStop()
         {
-            for (uint i = 0x22; i <= 0x27; i++)
-                Scene.PlayMapEffect(i, state);
-        }
-
-        private void ShowHourglasses()
-        {
-            foreach (var actor in _sand)
-            {
-                actor.EnableDraw();
-                actor.SetEnemyListVisibility(true);
-            }
-            HourglassFloor(2);
-            Scene.Crystal.Actor.CastUntargeted(Actions.忘却的此岸);
-        }
-
-        private void TetherHourglasses()
-        {
-            Scene.OracleP4.SetTargetable(false);
-            for (var i = 0; i < _sand.Length; i++)
-            {
-                var wave = HourglassWave(i);
-                if (wave != 1)
-                    _sand[i].TetherTo(Scene.OracleP4, wave == 0 ? 134u : 133u);
-            }
-        }
-
-        private void ResolveTethers()
-        {
-            for (var i = 0; i < _sand.Length; i++)
-            {
-                var wave = HourglassWave(i);
-                if (wave == 1)
-                    continue;
-                _sand[i].CancelTether();
-                Scene.NextDummy(Center).Execute(wave == 0 ? Actions.神速 : Actions.减速, _sand[i]);
-            }
-        }
-
-        private void ResolveSand(int wave)
-        {
-            var name = $"第 {wave + 1} 组沙漏";
-            for (var i = 0; i < _sand.Length; i++)
-                if (HourglassWave(i) == wave)
-                    Scene.Run(AvoidGround(name, Actions.巨漩涡, Hourglass(i),
-                        caster: _sand[i], severity: MechanicFailureSeverity.Warning));
-        }
-
-        private void ResolveWater()
-        {
-            var slot = Slot(CrystalDebuff.BlueWater);
-            Scene.Run(延迟咏唱.DarkWater(this, "黑暗狂水四人分摊", slot, WaterGroup, MechanicFailureSeverity.Fatal));
-        }
-
-        private void ResolveEarth()
-        {
-            var slot = Slot(CrystalDebuff.BlueEarth);
-            Scene.Run(延迟咏唱.DarkHoly(this, "黑暗神圣五人分摊", slot, EarthGroup));
-        }
-
-        private void ResolveIceWindDark()
-        {
-            foreach (var slot in WaterGroup.Where(i => !IsRed(i) && i != Self))
-                Scene.Party[slot].StopMoving();
-
-            for (var slot = 0; slot < 8; slot++)
-            {
-                var target = slot;
-                var debuff = Debuffs[slot];
-
-                if (debuff == CrystalDebuff.BlueWater || debuff == CrystalDebuff.BlueEarth)
-                    continue;
-
-                ClearStatus(slot, DebuffStatus(debuff));
-
-                if (debuff == CrystalDebuff.BlueDark)
-                    Scene.Run(Targeted("暗炎喷发分散", Actions.暗炎喷发_结算, slot, new[] { slot }));
-                else if (debuff == CrystalDebuff.RedWind)
-                {
-                    var expected = RedSide[slot] == -NorthSlowSide ? WaterGroup : new[] { slot };
-                    var check = Targeted("黑暗暴风击退", Actions.黑暗暴风, slot, expected);
-                    check.Visual += result => SimKnockback.Resolve(Scheduler, result.HitActors,
-                        KnockbackEffect.Radial(result.Center, 30, 0.8f), exclude: Scene.Party[target], suspendFor: 0.9);
-                    Scene.Run(check);
-                }
-                else
-                    Scene.Run(延迟咏唱.DarkBlizzard(this, Roles[slot] + " 的黑暗冰封", target, MechanicFailureSeverity.Warning));
-            }
-        }
-
-        private bool WatchHeads()
-        {
-            var time = Now;
-
-            if (time > 50.8)
-                return false;
-
-            for (var index = 0; index < 2; index++)
-            {
-                if (_heads[index] == null || _headHits[index] >= 2)
-                    continue;
-
-                var side = index == 0 ? -1 : 1;
-                var position = HeadPosition(side, time);
-                _heads[index].ActorMove(new Vector3(position, 0), (float)position.HeadingTo(HeadPosition(side, time + 0.1)), 30);
-                var radius = _headHits[index] == 0 ? 2f : 1f;
-                var touched = FindContact(position, radius, slot => !(_cleansed[slot] && IsRed(slot)));
-
-                if (touched.HasValue)
-                    TouchHead(index, touched.Value, position);
-            }
-
-            for (var index = 0; index < 4; index++)
-            {
-                if (_puddles[index] == null || _taken[index] || time < _puddleReadyAt[index])
-                    continue;
-
-                var touched = FindContact(_puddlePositions[index], 1, slot => !_cleansed[slot] && !IsRed(slot));
-
-                if (touched.HasValue)
-                    TakePuddle(index, touched.Value);
-            }
-
-            return true;
-        }
-
-        private int? FindContact(Vector2 center, float radius, Func<int, bool> eligible)
-            => Enumerable.Range(0, Scene.Party.Count).Where(eligible)
-                .Select(slot => (Slot: slot, Position: Scene.Party[slot].JudgementPosition))
-                .Where(member => Distance(member.Position, center) <= radius)
-                .OrderBy(member => Vector2.DistanceSquared(member.Position, center))
-                .Select(member => (int?)member.Slot).FirstOrDefault();
-
-        private void TouchHead(int head, int slot, Vector2 center)
-        {
-            var side = head == 0 ? -1 : 1;
-            var expected = Red(_headHits[head] == 0 ? CrystalDebuff.RedIce : CrystalDebuff.RedWind, side);
-            var name = $"{Roles[slot]} 的第 {_headHits[head] + 1} 次龙头接触爆炸";
-
-            var explosion = new AreaCheck(name, Actions.圣龙气息, center)
-            {
-                RequiredPlayers = 1,
-                Rule = members => slot != expected ? "该龙头应由 " + Roles[expected] + " 接触。" : null,
-                Failed = ReportExplosion,
-                Succeeded = ResolveContact,
-                Visual = result => Scene.NextDummy(center).ExecuteUntargeted(Actions.圣龙气息, result: result)
-            };
-            Scene.Run(ProtectCrystal(explosion, slot));
-
-            void ReportExplosion(CheckResult result)
-            {
-                var extra = result.Participants.Where(m => m.Slot != slot).Select(m => m.Slot).ToArray();
-                var wrongTarget = slot != expected;
-                // 点名身份相符不等于处理正确；自身撞头波及假队员时，不能反过来归责受击者。
-                var offenders = wrongTarget || slot == Self ? new[] { slot } : extra;
-                var detail = wrongTarget ? "该次龙头应由 " + Roles[expected] + " 接触" :
-                    Roles[slot] + " 接触了分配给自己的龙头，但本次处理失败";
-                if (extra.Length != 0)
-                    detail += "；接触爆炸波及 " + string.Join(" ", extra.Select(i => Roles[i]));
-
-                var selfHint = slot != Self ? "自身未避开龙头爆炸" : wrongTarget ? "自身接触了其他队员应处理的龙头" :
-                    "自身可能接触龙头过晚或接触位置不当，导致爆炸波及队友或水晶";
-
-                Report(result.DescribeFailure(name, new[] { expected }, slot)
-                    .WithDetail(detail)
-                    .WithAttribution(offenders, selfHint), result);
-            }
-
-            void ResolveContact(CheckResult result)
-            {
-                CleanseDragonCurse(slot);
-                _headHits[head]++;
-
-                if (_headHits[head] == 2)
-                {
-                    _heads[head].ExecuteUntargeted(Actions.龙头_退场);
-                    Scheduler.ScheduleAfter(0.7, () =>
-                    {
-                        _heads[head].Entity.DisableDraw();
-                        _heads[head].SetEnemyListVisibility(false);
-                    }, "龙头消失", finishOnMechanicFailure: true);
-                    PlayRoute(slot, RedWindRoute(Scene.Party[slot].Pos, Now), "红风撞头后沿南侧撤离");
-                }
-                else
-                {
-                    _heads[head].ActorControl(Simulant.Game.ActorControlCategory.SetModelScale, Npcs.龙头受击缩放);
-                    PlayRoute(slot, RedIceRoute(side, Now), "红冰撞头后撤离");
-                }
-
-                var number = PuddleNumber(slot);
-                Scheduler.ScheduleAfter(1, () => SpawnPuddle(number, center), "龙头留下白圈");
-            }
-        }
-
-        private void SpawnPuddle(int number, Vector2 center)
-        {
-            var index = number - 1;
-            _puddlePositions[index] = center;
-            _puddles[index] = Scene.SpawnEObj((ushort)index, 0x1EBD41, new Vector3(center, 0));
-            // 从实际生成完成起计时，前两秒只显示白圈，不接受接触。
-            _puddleReadyAt[index] = Now + 2;
-        }
-
-        private void TakePuddle(int index, int slot)
-        {
-            _taken[index] = true;
-            CleanseDragonCurse(slot);
-            Scene.RemoveEObj(_puddles[index], exitState: 7, duration: 2, name: "回收已消退的白圈");
-
-            if (slot != BlueOrder[index])
-                Fail(MechanicError.Targeted($"{index + 1} 号白圈", new[] { BlueOrder[index] }, new[] { slot }, slot,
-                    "蓝色队员未按头标吃圈。").WithAttribution(new[] { slot }, "自身吃了其他编号的白圈"));
-
-            if (slot != Self)
-            {
-                // 光波还未离开右侧时先等候，之后跨进已爆炸的条带；南侧圈要在纵向第一道前撤出。
-                var leave = LeavePuddle(Scene.Party[slot].Pos, Now);
-                PlayRoute(slot, new[] { leave }, "吃白圈后撤出下一道光波");
-            }
-        }
-
-        private StatusDef DragonCurseStatus(int slot) => IsRed(slot) ? Statuses.圣龙爪 : Statuses.圣龙牙;
-
-        private void CleanseDragonCurse(int slot)
-        {
-            _cleansed[slot] = true;
-            ClearStatus(slot, DragonCurseStatus(slot));
-        }
-
-        private void CheckCleansed(IEnumerable<int> slots, string name)
-        {
-            var missing = slots.Where(slot => !_cleansed[slot]).ToArray();
-
-            if (missing.Length == 0)
+            if (!_markersOwned || _gaia == null || !_gaia.IsActive)
                 return;
 
-            Fail(MechanicError.Rule(name, missing, "倒计时结束前未解除龙咒。")
-                .WithAttribution(missing, "自身没有及时撞龙头或吃白圈"));
-        }
-
-        private void BeginWing(int wave, ActionResult hit)
-        {
-            var positions = Enumerable.Range(0, Scene.Party.Count).Select(slot => hit.Snapshot.Get(slot).Position).ToArray();
-            var order = FrontFour(positions, wave, wave == 0 ? FirstSide : SecondSide);
-            var front = order.Take(4).ToArray();
-
-            // 圣翼演出时锁定前排，命中时再施加易伤和击退。
-            SimKnockback.Resolve(Scheduler, hit.HitActors, KnockbackEffect.DirectionalFromRow(WaveHeading(wave), 108),
-                movementAt: Origin + (wave == 0 ? 54.625 : 59.065),
-                beforeMovement: MarkFront,
-                afterMovement: () => CheckWingOrder(wave, order, front), name: "圣翼命中与击退");
-
-            foreach (var actor in hit.HitActors)
-                actor.SuspendBehavior(wave == 0 ? 6.9 : 2.4);
-
-            void MarkFront()
-            {
-                if (wave == 0)
-                    _firstFront = front;
-                foreach (var slot in front)
-                    Status(slot, Statuses.魔法受伤加重.Duration(6));
-            }
-        }
-
-        private void CheckWingOrder(int wave, int[] order, int[] front)
-        {
-            var tankCount = IsY && wave == 1 ? 2 : 1;
-            var wrongTank = !WingTanksCorrect(order, wave);
-            // Y 字的重复前排伤害按已有减伤处理，只检查第一次首位、第二次前两位的坦克。
-            var repeated = wave == 0 || IsY ? Array.Empty<int>() : front.Intersect(_firstFront).ToArray();
-
-            // 先提交全队击退动画，再报告排队错误。
-            if (wrongTank || repeated.Length != 0)
-            {
-                var offenders = repeated.Concat(wrongTank ? order.Take(tankCount).Where(slot => slot >= 2) : Array.Empty<int>()).ToList();
-                if (wrongTank && Self < 2 && !order.Take(tankCount).Contains(Self))
-                    offenders.Add(Self);
-
-                Fail(MechanicError.Rule($"第 {wave + 1} 次圣翼排队", front,
-                    wrongTank ? (tankCount == 2 ? "最前两位必须都是坦克。" : "最前方必须是坦克。") : "两次击退的前四人应互补，重复进入前排会受到易伤伤害。")
-                    .WithAttribution(offenders.Distinct(), "自身排队位置不正确"));
-            }
-
-            if (wave == 1)
-                // 等击退落地及延迟的电网检查完成，避免尚未判定出界就先显示成功。
-                Scheduler.ScheduleAfter(0.9 + Scene.Party[Self].JudgementAdvance, Complete, "两次圣翼击退完成提示");
-        }
-
-        protected override SimTimeline BuildExercise()
-        {
-            var timeline = new SimTimeline();
-
-            AddHourglasses(timeline);
-            AddWindAndWaves(timeline);
-            AddRewindAndWings(timeline);
-            AddFinalStacks(timeline);
-            return timeline;
-        }
-
-        private void CastOpening()
-        {
-            Scene.PlayMapEffect(0x28, 0x20);
-            var dark = Actions.时间结晶_暗;
-            var light = Actions.时间结晶_光;
-            if (FastOpening)
-            {
-                dark = dark.Duration(1);
-                light = light.Duration(1);
-            }
-            Scene.OracleP4.CastUntargeted(dark).OnHit(_ => Scene.SystemLogMessage(0x2997));
-            Scene.ShivaP4.CastUntargeted(light);
-        }
-
-        private void AddHourglasses(SimTimeline timeline)
-        {
-            timeline.At(0, () => ShowDialogue(14, Scene.OracleP4), "ShowDialogue 暗之巫女：痛苦转瞬，喜悦永恒……");
-            timeline.At(0, CastOpening, "暗之巫女与希瓦的时间结晶双读条");
-            timeline.At(4.94, () => ShowDialogue(15, Scene.OracleP4), "ShowDialogue 暗之巫女：时间的流逝由我掌控！");
-
-            timeline.At(10.8, Assign, "施加随机点名与蓝色头标");
-
-            timeline.At(11, ShowHourglasses, "沙漏与北侧水晶");
-            timeline.At(13.1, () =>
-            {
-                Scene.ShivaP4.SetTargetable(false);
-                Scene.ShivaP4.PlayTimeline(0x11E5);
-            }, "希瓦离场");
-            timeline.At(14.169, TetherHourglasses, "沙漏加减速连线");
-            timeline.At(14.252, () =>
-            {
-                SpawnHeads();
-                Scene.OracleP4.CastUntargeted(Actions.限速);
-            }, "龙头生成与时间加减速");
-            timeline.At(15.903, () => HourglassFloor(0x20), "时间结晶地板连线");
-            timeline.At(18.9, () => Poll(0.1, WatchHeads, "龙头与白圈接触检查"), "检查龙头与白圈接触");
-            timeline.At(19.739, ResolveTethers, "沙漏速度变化");
-
-            for (var i = 0; i < _sand.Length; i++)
-            {
-                var index = i;
-                var wave = HourglassWave(i);
-                timeline.At(SandCasts[wave], () => _sand[index].BeginCastUntargeted(Actions.巨漩涡), "沙漏预兆");
-            }
-
-            var fadeTimes = new[] { 20.372, 25.904, 31.076 };
-            for (var wave = 0; wave < fadeTimes.Length; wave++)
-            {
-                var index = wave;
-                timeline.At(SandHits[wave], () => ResolveSand(index), $"第 {wave + 1} 组沙漏判定");
-                var firstSlot = wave == 0 ? 0x22u : (wave == 2) == (Purple == CrystalPurple.MainDiagonal) ? 0x24u : 0x23u;
-                // 第三次预告与水分摊结算同时发生。
-                timeline.At(22.888 - (2 - wave) * 2.023, () => FloorEffect(0x80), "地板时间线预告");
-                timeline.At(fadeTimes[wave], () => FloorEffect(0x200), "地板时间线消退");
-
-                void FloorEffect(ushort mask)
+            var failures = new List<Exception>();
+            for (var i = 1; i <= 4; i++)
+                try
                 {
-                    Scene.PlayMapEffect(firstSlot, mask);
-                    Scene.PlayMapEffect(firstSlot + 3, mask);
+                    EntityManager.Mark((MarkerType)(i - 1), SimCombatLog.NoTarget);
                 }
-            }
-        }
-
-        private void AddWindAndWaves(SimTimeline timeline)
-        {
-            foreach (var groupSide in new[] { -1, 1 })
-            {
-                var enter = SandHits[0] + Random.NextDouble();
-                timeline.At(enter, () =>
+                catch (Exception ex)
                 {
-                    Move(Red(CrystalDebuff.RedWind, groupSide), Wind(groupSide), enter + 1, DefaultHoldUntil, urgent: true);
-
-                    if (groupSide == -NorthSlowSide)
-                        foreach (var slot in WaterGroup.Where(i => !IsRed(i)))
-                            Move(slot, WindApproach, enter + 1, DefaultHoldUntil, urgent: true);
-                }, "沙漏爆炸后红风与同组蓝色队员穿入");
-
-                if (groupSide == -NorthSlowSide)
-                    timeline.At(enter + 1, () =>
-                    {
-                        var wind = Scene.Party[Red(CrystalDebuff.RedWind, groupSide)];
-                        foreach (var slot in WaterGroup.Where(i => !IsRed(i) && i != Self))
-                            Scene.Party[slot].FollowForMechanic(() => WindRider(wind.Pos), Origin + 24.837);
-                    }, "穿入一秒后蓝组持续对准红风");
-            }
-
-            timeline.At(22.888, ResolveWater, "黑暗狂水四人分摊");
-            timeline.At(22.888, () => Scene.OracleP4.PlayTimeline(4576), "暗之巫女隐藏");
-            timeline.At(42.026, () => Scene.OracleP4.PlayTimeline(4564), "暗之巫女显现");
-
-            AddJump(timeline, Scene.ShivaP4, 26.986, 27.702, WaveStart(0), 27.985);
-            AddJump(timeline, Scene.ShivaP4, 33.456, 34.173, WaveStart(1), 34.423);
-            AddJump(timeline, Scene.ShivaP4, 45.309, 45.942, Center, 46.226);
-
-            timeline.At(24.837, () =>
-            {
-                // 希瓦先在场中播放回场动作，之后再去场边释放光波。
-                Scene.ShivaP4.ActorSetPos(new Vector3(Center, 0), 0);
-                Scene.ShivaP4.PlayTimeline(0x1E43);
-                ResolveIceWindDark();
-            }, "希瓦显现与冰、风、暗同时结算");
-
-            timeline.At(24.94, () =>
-            {
-                // 在击退期间提交目标，实体从完整落点规划，结束后自行开始跑步。
-                foreach (var slot in BlueOrder)
-                    Move(slot, StackFor(slot), 27.6, DefaultHoldUntil, urgent: true);
-            }, "击退后五人分摊");
-
-            timeline.At(25.8, () =>
-            {
-                foreach (var side in new[] { -1, 1 })
-                    Move(Red(CrystalDebuff.RedWind, side), side == NorthSlowSide ? WindWait : RedHead(side), 27.2, DefaultHoldUntil, urgent: true);
-            }, "红风等候撞头");
-
-            timeline.At(27.5, MoveLateWind, "第二轮沙漏后红风撞头");
-            timeline.At(27.7, () => CheckCleansed(Enumerable.Range(0, 8).Where(i => Debuffs[i] == CrystalDebuff.RedIce), "红冰龙头"), "红冰清除检查");
-            timeline.At(27.885, ResolveEarth, "黑暗神圣五人分摊");
-
-            timeline.At(27.98, () =>
-            {
-                foreach (var slot in BlueOrder)
-                    Move(slot, NorthRest, 32.1, DefaultHoldUntil, urgent: true);
-            }, "躲避最后一组沙漏与龙头爆炸");
-
-            for (var wave = 0; wave < 2; wave++)
-                timeline.At(WaveAt(wave), 光之巨浪.Build(this, WaveDir4(wave), wave));
-            AddPuddleRoutes(timeline);
-        }
-
-        private void MoveLateWind()
-        {
-            var slot = Red(CrystalDebuff.RedWind, NorthSlowSide);
-            Move(slot, RedHead(NorthSlowSide), 29.5, DefaultHoldUntil, urgent: true);
-        }
-
-        private void AddRewindAndWings(SimTimeline timeline)
-        {
-            timeline.At(41.875, () =>
-            {
-                for (var i = 0; i < 8; i++)
-                    ClearStatus(i, Statuses.延迟咏唱寂灭);
-
-                Scene.NextDummy(Center).ExecuteUntargeted(Actions.寂灭);
-            }, "寂灭");
-
-            timeline.At(RewindTime, SaveRewind, "记录回返位置");
-
-            timeline.At(SpiritTakerAt, () => Scene.OracleP4.ActorMove(new Vector3(Center + new Vector2(0, 5), 0), 0, 0), "暗之巫女准备碎灵一击");
-            timeline.At(SpiritTakerAt, 碎灵一击.Build(this, jump: false));
-
-            timeline.At(RewindTime, () => MoveAll(Spread, SpreadArrival, DefaultHoldUntil, urgent: true), "回返记录后分散");
-
-            timeline.At(46.609, () =>
-            {
-                Scene.ShivaP4.FaceNetwork((float)(WaveDir4(0) + 2).Dir4ToRad());
-                Scene.ShivaP4.CastUntargeted(Actions.神圣之翼_首段);
-            }, "第一次圣翼读条");
-
-            timeline.At(47.776, () =>
-            {
-                for (var slot = 0; slot < 8; slot++)
-                    ClearStatus(slot, Statuses.延迟咏唱_计时);
-            }, "移除回返头顶计时图标");
-            if (IsY)
-            {
-                for (var slot = 0; slot < 8; slot++)
-                {
-                    if (slot == Self)
-                        continue;
-
-                    var member = slot;
-                    timeline.At(ReturnDebuffEnd - 1 - Random.NextDouble() * 2,
-                        () => Scene.Party[member].UseKnockbackImmunity(), "假队员使用防击退");
-                }
-            }
-
-            timeline.At(ReturnDebuffEnd, PrepareReturn, "回返结束与眩晕");
-            timeline.At(51.774, Return, "回返传送动画");
-            timeline.At(52.758, () => WingCast(0), "第一次圣翼击退预备");
-            timeline.At(55.343, () => Scene.ShivaP4.CastUntargeted(Actions.神圣之翼_后续), "第二次圣翼读条");
-            timeline.At(57.264, () => WingCast(1), "第二次圣翼击退预备");
-        }
-
-        private void AddFinalStacks(SimTimeline timeline)
-        {
-            timeline.At(60.2, () =>
-            {
-                for (var i = 0; i < 8; i++)
-                    ClearStatus(i, Statuses.眩晕);
-
-                MoveAll(AkhMorn, 66.9, 71.5);
-            }, "击退落地后左右分组");
-
-            timeline.At(61.55, () =>
-            {
-                HourglassFloor(8);
-
-                foreach (var actor in _sand)
-                    actor.SetEnemyListVisibility(false);
-
-                Scene.PlayMapEffect(0x28, 0x40);
-            }, "回场前场地效果");
-
-            AddJump(timeline, Scene.ShivaP4, 61.715, 62.483, Center + new Vector2(-3.54f, 0), 62.701);
-            AddJump(timeline, Scene.OracleP4, 61.715, 62.299, Center + new Vector2(3.54f, 0));
-
-            timeline.At(63.018, () =>
-            {
-                Scene.ShivaP4.SetTargetable(true);
-                Scene.OracleP4.SetTargetable(true);
-            }, "双 Boss 可选中");
-
-            timeline.At(63.118, () =>
-            {
-                Scene.ShivaP4.Cast(Actions.死亡轮回_光读条, target: Scene.MT);
-                Scene.OracleP4.Cast(Actions.死亡轮回_暗读条, target: Scene.ST);
-                Scene.ShivaP4.PlayVoice(0x7D34D9);
-            }, "死亡轮回双读条");
-
-            // 结尾只演出：死亡轮回分别点 MT、ST，无尽顿悟固定点 MT。
-            for (var hit = 0; hit < 4; hit++)
-                timeline.At(68.018 + hit * 1.1, () =>
-                {
-                    Scene.NextDummy(Scene.MT.Pos).Execute(Actions.死亡轮回_光结算, Scene.MT);
-                    Scene.NextDummy(Scene.ST.Pos).Execute(Actions.死亡轮回_暗结算, Scene.ST);
-                }, $"死亡轮回第 {hit + 1} 次演出");
-
-            timeline.At(71.418, () =>
-            {
-                Scene.ShivaP4.Cast(Actions.无尽顿悟_光读条, target: Scene.MT);
-                Scene.OracleP4.Cast(Actions.无尽顿悟_暗读条, target: Scene.MT);
-                MoveAll(MornAfah, 75.8, 79);
-            }, "无尽顿悟双读条与八人集合");
-
-            timeline.At(78.318, () => Scene.NextDummy(Scene.MT.Pos).Execute(Actions.无尽顿悟_光结算, Scene.MT), "无尽顿悟演出");
-        }
-
-        private void AddJump(SimTimeline timeline, SimActor actor, double start, double landing,
-            Vector2 destination, double? wyrmLanding = null)
-        {
-            var action = actor == Scene.ShivaP4 ? Actions.跳跃_光 : Actions.跳跃_暗;
-            var heading = 0f;
-            timeline.At(start, () =>
-            {
-                heading = (float)actor.Pos.HeadingTo(destination);
-                actor.StopCasting();
-                actor.ExecuteAt(action, new Vector3(destination, 0), heading);
-            }, "Boss 跳跃技能演出");
-            timeline.At(landing, () => actor.ActorMove(new Vector3(destination, 0), heading, 90), "Boss 跳跃落点");
-            if (wyrmLanding.HasValue)
-                timeline.At(wyrmLanding.Value, () => Scene.Wyrm.ActorMove(new Vector3(destination, 0), heading, 60), "圣龙跟随落点");
-        }
-
-        private void PlayRoute(int slot, IEnumerable<RouteStep> steps, string name)
-            => PlayFromOrigin(new SimTimeline().AtEach(steps, move => move.Start,
-                move => Move(slot, move.Area, move.Arrival, DefaultHoldUntil, urgent: true), _ => name));
-
-        private void AddPuddleRoutes(SimTimeline timeline)
-        {
-            timeline.At(32.46, () =>
-            {
-                var puddles = Enumerable.Range(0, 4).Select(i => _puddles[i] == null ? PuddleDefault(i + 1) : _puddlePositions[i]).ToArray();
-
-                for (var slot = 0; slot < 8; slot++)
-                    PlayRoute(slot, RewindRoute(slot, Scene.Party[slot].Pos, puddles), "光波、白圈与回返走位");
-            }, "按白圈实际位置安排光波走位");
-        }
-
-        private void WingCast(int wave)
-        {
-            Scene.ShivaP4.ActorMove(new Vector3(WaveStart(wave), 0), WaveHeading(wave), 0);
-            Scene.ShivaP4.CastUntargeted(Actions.神圣之翼_击退).OnHit(hit => BeginWing(wave, hit));
-        }
-
-        private void SaveRewind()
-        {
-            CheckCleansed(Enumerable.Range(0, 8), "红蓝龙咒解除");
-
-            for (var slot = 0; slot < 8; slot++)
-            {
-                _returnPoints[slot] = new ReturnPoint(Scene.Party[slot]);
-                _returnPoints[slot].ShowTo(Scene.Party[Self]);
-                ClearStatus(slot, Statuses.延迟咏唱回返_时间结晶);
-                Status(slot, Statuses.回返.Duration(7));
-            }
-        }
-
-        private void PrepareReturn()
-        {
-            for (var slot = 0; slot < 8; slot++)
-            {
-                var actor = Scene.Party[slot];
-                actor.SuspendBehavior(9.3);
-                ClearStatus(slot, Statuses.回返);
-                Status(slot, Statuses.眩晕.Duration(9));
-            }
-
-            ClearPartyMarks();
-        }
-
-        private void Return()
-        {
-            // 回返点在眩晕施加 1.015 秒后传送玩家。
-            for (var slot = 0; slot < 8; slot++)
-                _returnPoints[slot].Return(Scene.Party[slot]);
-        }
-
-        // 各位分别对应 MT、ST、H1、H2、D1–D4 的优先级，数值越小越靠左。
-        internal const string DefaultRedPriority = "34125678";
-        internal CrystalDebuff[] Debuffs;
-        internal readonly int[] RedSide = new int[8];
-        internal int NorthSlowSide, FirstSide, SecondSide;
-        internal int[] BlueOrder;
-        internal bool IsY => Solution == CrystalSolution.YAntiKnockback;
-        internal const double RewindTime = 43.759;
-        internal const double ReturnDebuffEnd = 50.759;
-        internal const double SpiritTakerAt = 44.16;
-        internal const double SpreadArrival = 47.25;
-
-        internal void AssignPositions(int self, CrystalDebuff selected, CrystalWave wave, CrystalPurple purple, Random random,
-            string redPriority = DefaultRedPriority)
-        {
-            if (self < 0 || self >= 8 || selected < CrystalDebuff.RedWind || selected > CrystalDebuff.BlueIce || wave == CrystalWave.Random || purple == CrystalPurple.Random)
-                throw new ArgumentException("时间结晶的职能、点名或光波方向尚未确定。");
-
-            if (redPriority == null || !redPriority.OrderBy(rank => rank).SequenceEqual("12345678"))
-                throw new ArgumentException("红组优先级必须为 1–8 的不重复排列。", nameof(redPriority));
-
-            var pool = new[]
-            {
-                CrystalDebuff.RedIce,
-                CrystalDebuff.RedIce,
-                CrystalDebuff.RedWind,
-                CrystalDebuff.RedWind,
-                CrystalDebuff.BlueWater,
-                CrystalDebuff.BlueEarth,
-                CrystalDebuff.BlueDark,
-                CrystalDebuff.BlueIce
-            }.ToList();
-            pool.Remove(selected);
-            Debuffs = new CrystalDebuff[8];
-
-            for (var i = 0; i < 8; i++)
-            {
-                if (i == self)
-                {
-                    Debuffs[i] = selected;
-                    continue;
+                    failures.Add(ex);
                 }
 
-                var index = random.Next(pool.Count);
-                Debuffs[i] = pool[index];
-                pool.RemoveAt(index);
+            if (failures.Count != 0)
+                throw new AggregateException("时间结晶标记清除失败。", failures);
+
+            _markersOwned = false;
+        }
+
+        private void Report(MechanicError error, MechanicResult result = null)
+        {
+            _mistakes++;
+
+            foreach (var slot in error.Offenders)
+                if (_marked.Add(slot))
+                    VfxManager.ShowLockOn(Party[slot].Address, "m0489trg_b0c");
+
+            var message = FormattableString.Invariant($"[时间结晶] {Now:0.000} 秒：") + error.Format(Self, slot => P42时间结晶Plan.Roles[slot]);
+            _host.LogWarning(message);
+
+            try
+            {
+                GameChat.SendEcho(message, playSound: true);
+                if (result != null)
+                    result.FailureReported = true;
             }
-
-            foreach (var kind in new[]
+            catch (Exception ex)
             {
-                CrystalDebuff.RedIce,
-                CrystalDebuff.RedWind
-            })
-            {
-                var pair = Enumerable.Range(0, 8).Where(slot => Debuffs[slot] == kind).OrderBy(slot => redPriority[slot]).ToArray();
-                RedSide[pair[0]] = -1;
-                RedSide[pair[1]] = 1;
-            }
-
-            NorthSlowSide = purple == CrystalPurple.MainDiagonal ? -1 : 1;
-            FirstSide = wave == CrystalWave.LeftUp || wave == CrystalWave.LeftDown ? -1 : 1;
-            SecondSide = wave == CrystalWave.LeftUp || wave == CrystalWave.RightUp ? -1 : 1;
-            BlueOrder = new[]
-            {
-                Slot(CrystalDebuff.BlueEarth),
-                Slot(CrystalDebuff.BlueWater),
-                Slot(CrystalDebuff.BlueIce),
-                Slot(CrystalDebuff.BlueDark)
-            };
-        }
-
-        internal int Slot(CrystalDebuff kind) => Array.IndexOf(Debuffs, kind);
-        internal int Red(CrystalDebuff kind, int side) => Enumerable.Range(0, 8).Single(i => Debuffs[i] == kind && RedSide[i] == side);
-        internal bool IsRed(int slot) => RedSide[slot] != 0;
-        internal int[] WaterGroup => new[]
-        {
-            Slot(CrystalDebuff.BlueWater),
-            Slot(CrystalDebuff.BlueEarth),
-            Slot(CrystalDebuff.BlueIce),
-            Red(CrystalDebuff.RedWind, -NorthSlowSide)
-        };
-        internal int[] EarthGroup => BlueOrder.Concat(new[]
-        {
-            Red(CrystalDebuff.RedIce, NorthSlowSide)
-        }).ToArray();
-
-        internal static StatusDef DebuffStatus(CrystalDebuff kind) => kind == CrystalDebuff.RedWind ? Statuses.延迟咏唱黑暗暴风 :
-            kind == CrystalDebuff.BlueWater ? Statuses.延迟咏唱黑暗狂水.Duration(12) :
-            kind == CrystalDebuff.BlueEarth ? Statuses.延迟咏唱黑暗神圣.Duration(17) :
-            kind == CrystalDebuff.BlueDark ? Statuses.延迟咏唱暗炎喷发.Duration(14) : Statuses.延迟咏唱黑暗冰封.Duration(14);
-        internal static string Label(CrystalDebuff kind) => kind == CrystalDebuff.RedWind ? "红风" : kind == CrystalDebuff.RedIce ? "红冰" :
-            kind == CrystalDebuff.BlueWater ? "蓝水" : kind == CrystalDebuff.BlueEarth ? "蓝土" : kind == CrystalDebuff.BlueDark ? "蓝暗" : "蓝冰";
-        internal static SimPosition Circle(Vector2 point, float tolerance = 1) => SimPosition.Ellipse(point, tolerance);
-        private SimPosition StackArea(float radialTolerance, double angleTolerance)
-            => SimPosition.AnnularSector(Center, 16, (135 * NorthSlowSide).Deg(), radialTolerance, angleTolerance.Deg());
-
-        internal SimPosition Initial(int slot)
-        {
-            if (Debuffs[slot] == CrystalDebuff.RedIce)
-                return Circle(Center + new Vector2(13 * RedSide[slot], 0), 0.8f);
-
-            // 开场暗点名先避开第一轮沙漏；五人土分摊在沙漏结算后另行集合。
-            if (Debuffs[slot] == CrystalDebuff.BlueDark)
-                return Corner(180, -NorthSlowSide);
-            return Corner(0, IsRed(slot) ? RedSide[slot] : -NorthSlowSide);
-        }
-
-        /// <summary>
-        /// 沙漏与场地边缘的交点处的角落安全区，以交点前方指向开口的扇形定义。
-        /// </summary>
-        private static SimPosition Corner(double sandHeading, int openingSide)
-        {
-            // 以南侧沙漏右方为模板，从场边与沙漏边界的交点朝原站位前移 0.3 米作圆心。
-            var origin = Center + Polar(16.904352f, sandHeading.Deg())
-                + Polar(openingSide * 10.502559f, (sandHeading + 90).Deg());
-            // 取 0–2.7 米与 ±13°，离场边和沙漏最近约为 0.064 米和 0.048 米。
-            return SimPosition.AnnularSector(origin, 1.35f, (sandHeading + openingSide * 138).Deg(), 1.35f, 13.Deg());
-        }
-        internal SimPosition Stack => StackArea(3, 7);
-        // 点名者缩小随机区；距水晶的最小距离约 11.15 米，与参与者最远相距 4.97 米。
-        internal SimPosition StackFor(int slot) => Debuffs[slot] == CrystalDebuff.BlueEarth
-            ? StackArea(1, 3) : Stack;
-        // 跨线窗口不足一秒：等待区靠近中线，南北保留随机性，东西限制最大横移路程。
-        internal SimPosition NorthRest => SimPosition.Ellipse(Center + new Vector2(-3 * NorthSlowSide, -6.5f), 0.9f, 0.35f);
-        // 红风留在正南，先横向躲光波，不能从另一名红风的撞头位置穿回场中。
-        internal SimPosition SouthRest => SimPosition.Ellipse(Canonical(-2, 18.5f), 0.4f, 0.25f);
-
-        internal SimPosition Wind(int side) => Circle(Center + PolarDir12(19, 6 + side), 0.9f);
-        internal SimPosition WindApproach => Circle(Center + PolarDir12(17.5, 6 - NorthSlowSide), 0.9f);
-        internal SimPosition WindRider(Vector2 wind)
-        {
-            // 随实际红风位置平移，中轴固定朝场内，不随红风偏离预设中心而转向。
-            return SimPosition.AnnularSector(wind, 2, π - (35 * NorthSlowSide).Deg(),
-                0.9f, 15.Deg());
-        }
-        internal SimPosition RedAfterIce(int side)
-        {
-            if (side == NorthSlowSide)
-                return Stack;
-
-            return Corner(side * 120, -side);
-        }
-
-        internal SimPosition WindWait => Corner(NorthSlowSide * 60, -NorthSlowSide);
-        internal SimPosition RedIceNorth => Circle(Center + new Vector2(0, -16));
-
-        internal IEnumerable<RouteStep> RedIceRoute(int side, double contactTime)
-        {
-            // 第一撞成功就撤离；北侧先炸等沙漏结束，南侧先炸则先完成五人分摊。
-            yield return new RouteStep(contactTime, 27.25, RedAfterIce(side));
-            yield return new RouteStep(side == NorthSlowSide ? 27.98 : SandHits[1] + 0.08, 31.1, RedIceNorth);
-        }
-        internal IEnumerable<RouteStep> RedWindRoute(Vector2 position, double contactTime)
-        {
-            // 保持撞头时的横坐标，竖直向南撤到半径 19 米处，再沿南侧靠近中线。
-            var x = position.X - Center.X;
-            var edge = new Vector2(position.X, Center.Y + (float)Math.Sqrt(Math.Max(0, 19 * 19 - x * x)));
-            var retreatEnd = contactTime + Distance(position, edge) / 6 + 0.2;
-            yield return new RouteStep(contactTime, retreatEnd, SimPosition.Ellipse(edge, 0.25f, 0));
-            yield return new RouteStep(retreatEnd, 32.1, SouthRest);
-        }
-
-        internal SimPosition RedHead(int side) => Circle(Center + Polar(13, (33 * side).Deg()), 0.9f);
-
-        internal Vector2 Hourglass(int index) => Center + PolarDir6(11, 3 + index);
-        internal int HourglassWave(int index) => Mod(NorthSlowSide * index, 3);
-
-        internal static readonly double[] SandCasts =
-        {
-            20.472, 26.004, 31.191
-        };
-        internal static readonly double[] SandHits =
-        {
-            21.955,
-            27.436,
-            32.423
-        };
-
-        // 第一波从东或西向场中推进，第二波从南或北向场中推进。
-        internal static double WaveAt(int wave) => wave == 0 ? 28.355 : 34.706;
-        internal int WaveDir4(int wave) => wave == 0 ? FirstSide : 1 - SecondSide;
-        internal float WaveHeading(int wave) => (float)WaveDir4(wave).Dir4ToRad();
-        internal Vector2 WaveStart(int wave) => 光之巨浪.Position(WaveDir4(wave), 0);
-        internal Vector2 HeadPosition(int side, double time)
-            => Center + Polar(13, (side * (171 - Math.Max(0, time - 18.9) * 13)).Deg());
-        internal Vector2 PuddleDefault(int number) => Center + Polar(13, (number == 1 ? 90 : number == 2 ? 33 : number == 3 ? -33 : -90).Deg());
-        internal int PuddleNumber(int red) => Debuffs[red] == CrystalDebuff.RedIce ? (RedSide[red] > 0 ? 1 : 4) : (RedSide[red] > 0 ? 2 : 3);
-        internal Vector2 Canonical(float x, float y) => Center + new Vector2(-FirstSide * x, y);
-        // 南北向光波的起点为相对北；起点在南时整体旋转半圈，左右也随之交换。
-        internal Vector2 RelativeNorth(float x, float y) => Center - SecondSide * new Vector2(x, y);
-
-        internal readonly struct RouteStep
-        {
-            internal readonly double Start, Arrival;
-            internal readonly SimPosition Area;
-            internal RouteStep(double start, double arrival, SimPosition area)
-            {
-                Start = start;
-                Arrival = arrival;
-                Area = area;
+                _host.LogWarning("[时间结晶] 默语提示发送失败：" + ex.Message);
             }
         }
-
-        /// <summary>光波期间的转折点属于机制约束；沿途避开尚未爆炸的条带。</summary>
-        internal IEnumerable<RouteStep> RewindRoute(int slot, Vector2 position, Vector2[] puddles)
-        {
-            // 最后一组沙漏结束后立即跨过中线，必须在下一道光波前完成，而非只赶在后续转向前。
-            var redIce = Debuffs[slot] == CrystalDebuff.RedIce;
-            // 红风仍在正南横向跨线；下一道横向光波结束后再进场内，此时最后的沙漏已经炸完。
-            // 蓝色同样沿当前南北位置跨线，避免斜跑拖慢东西方向的避让。
-            yield return new RouteStep(32.46, 33.05, SimPosition.Ellipse(Canonical(2, redIce ? -14 : position.Y - 100), 0.8f, 0.3f));
-
-            if (IsRed(slot))
-                yield return new RouteStep(33.48, 36.8, Circle(Canonical(-10, 7.5f)));
-            else
-            {
-                var number = Array.IndexOf(BlueOrder, slot) + 1;
-                var point = puddles[number - 1];
-                var x = (point.X - 100) * -FirstSide;
-
-                if ((number == 2 || number == 3) && x > 0)
-                {
-                    yield return new RouteStep(33.48, 35.15, Circle(Canonical(-1.1f, 6)));
-                    yield return new RouteStep(35.5, 36.95, Circle(point, 0.9f));
-                }
-                else
-                    yield return new RouteStep(33.48, x > 0 ? 35.05 : number == 2 || number == 3 ? 36.75 : 36.6, Circle(point, 0.9f));
-            }
-
-            var staging = Canonical(-10, SecondSide > 0 ? 13 : 5);
-            if (IsY)
-                staging.X = Rewind(slot).Midpoint().X;
-
-            // 南侧起波时，跨场的队员要在第二道光波前跑出条带。
-            var arrival = IsY || SecondSide > 0 ? WaveAt(1) + 光之巨浪.HitAt(1) : 41;
-            yield return new RouteStep(37.8, arrival, Circle(staging));
-            yield return new RouteStep(39.92, IsY ? 41.5 : 43.6, Rewind(slot));
-        }
-
-        internal RouteStep LeavePuddle(Vector2 position, double now)
-        {
-            var x = (position.X - 100) * -FirstSide;
-            var arrival = SecondSide > 0 && position.Y > 109 ? 37.25 : 38.6;
-            return new RouteStep(Math.Max(now, x > 10 ? 35.5 : now), arrival, Circle(Canonical(x > 0 ? 4 : -10, SecondSide > 0 ? 6 : 7.5f)));
-        }
-
-        internal SimPosition Rewind(int slot)
-        {
-            if (IsY)
-            {
-                // 通用斜向标点半径为 10 米；双 T 站在标点相对北侧 2 米，人群在相对北侧 4 米。
-                var diagonal = 10 / (float)Math.Sqrt(2);
-                return Circle(slot < 2 ? RelativeNorth(slot == 0 ? -diagonal : diagonal, -diagonal - 2) : RelativeNorth(0, -4), 2);
-            }
-
-            // 偶数下标为 MT、H1、D1、D3，奇数下标为另一组；两组都按坦、奶、近、远排列。
-            var left = slot % 2 == 0;
-            // 两列在两个坐标轴上的前后关系相反；各轴第一人是坦克，前四人互补。
-            var firstGroup = (FirstSide == SecondSide) == left;
-            var rank = slot / 2;
-            var front = rank == 0 ? 14.5f : 11.5f + (rank - 1) * 0.2f;
-            var back = rank == 0 ? 9 : 8.5f;
-            return Circle(Center + new Vector2(FirstSide * (firstGroup ? front : back), SecondSide * (firstGroup ? back : front)));
-        }
-
-        internal SimPosition Spread(int slot)
-        {
-            if (IsY)
-            {
-                // 按示意图取对称站位，再为完整的 2 米容差留足电网、水晶和分散间距。
-                var point = slot < 2 ? new Vector2(11, -14) : slot < 4 ? new Vector2(5, -1) :
-                    slot < 6 ? new Vector2(13.5f, -5) : new Vector2(9, 9);
-                return Circle(RelativeNorth(slot % 2 == 0 ? -point.X : point.X, point.Y), 2);
-            }
-
-            var firstGroup = (FirstSide == SecondSide) == (slot % 2 == 0);
-            // 双 T 贴边，近战留在侧后，治疗略退，远程展开；两列按原回返分工就近散开。
-            var position = slot < 2 ? (firstGroup ? new Vector2(16, 8) : new Vector2(11, 14)) :
-                slot < 4 ? (firstGroup ? new Vector2(13, -4) : new Vector2(-7, 9)) :
-                slot < 6 ? (firstGroup ? new Vector2(6, -2) : new Vector2(-5, 2)) :
-                firstGroup ? new Vector2(10, -12) : new Vector2(-15, 5);
-            return Circle(Center + new Vector2(FirstSide * position.X, SecondSide * position.Y), 1);
-        }
-
-        internal bool WingTanksCorrect(int[] order, int wave)
-            => order.Take(IsY && wave == 1 ? 2 : 1).All(slot => slot < 2);
-
-        internal static SimPosition AkhMorn(int slot) => Circle(Center + new Vector2(slot % 2 == 0 ? -5 : 5, 3));
-        internal static SimPosition MornAfah => Circle(Center + new Vector2(0, 4));
-
-        internal static int[] FrontFour(Vector2[] positions, int wave, int side)
-            => Enumerable.Range(0, 8).OrderByDescending(i => side * (wave == 0 ? positions[i].X : positions[i].Y)).ToArray();
     }
 }

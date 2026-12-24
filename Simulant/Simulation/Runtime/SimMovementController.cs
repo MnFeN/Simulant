@@ -4,7 +4,6 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using static Simulant.Utils.Maths;
 
 namespace Simulant.Simulation.Runtime
 {
@@ -41,7 +40,7 @@ namespace Simulant.Simulation.Runtime
 
         private const double TickIntervalSeconds = 0.016;
         private const double NetworkPollIntervalSeconds = 0.1;
-        // 远端角色的击退位置按每秒三次的频率同步。
+        // 回放中其他玩家的击退移动包间隔中位数为 333 毫秒；自身逐帧记录不能用于远端发包节奏。
         private const double KnockbackPacketIntervalSeconds = 1.0 / 3;
         // 坐标量化在水平面的误差小于 2.2 厘米；不得用十厘米的提前完成吞掉机制边界余量。
         internal const float NetworkArrivalTolerance = 0.025f;
@@ -170,7 +169,7 @@ namespace Simulant.Simulation.Runtime
         internal void DashTo(SimActor actor, Vector2 target, float duration)
         {
             ValidateSpeed(duration);
-            var speed = Distance(actor.Pos, target) / duration;
+            var speed = Vector2.Distance(actor.Pos, target) / duration;
             ValidateSpeed(speed);
             StartNetworkMovement(actor, target, speed, (byte)Math.Max(1, Math.Min(255, speed * 10)), false, null);
         }
@@ -195,9 +194,9 @@ namespace Simulant.Simulation.Runtime
             {
                 ValidatePosition(center.Value, nameof(center));
                 var direction = position - center.Value;
-                heading = (float)direction.Heading();
+                heading = (float)Math.Atan2(direction.X, direction.Y);
             }
-            var target = position + Polar(distance, heading);
+            var target = position + new Vector2((float)Math.Sin(heading), (float)Math.Cos(heading)) * distance;
             ValidatePosition(target, nameof(target));
 
             if (network && (Math.Abs(target.X) > 1000 || Math.Abs(target.Y) > 1000))
@@ -267,7 +266,7 @@ namespace Simulant.Simulation.Runtime
                             // 沿最后已发位置继续，保留尚未发出的行走时间；不能每次更新目标都停下重启首包。
                             current.NetworkOrigin = current.NetworkLastSent;
                             current.UpdatedAt = current.NetworkDestinationSent ? _scheduler.ElapsedSeconds : current.NetworkLastSentAt;
-                            current.NetworkDuration = Distance(current.NetworkOrigin, target) / speed;
+                            current.NetworkDuration = Vector2.Distance(current.NetworkOrigin, target) / speed;
                             current.NetworkDestinationSent = false;
                         }
 
@@ -433,7 +432,8 @@ namespace Simulant.Simulation.Runtime
                             if (next != current)
                             {
                                 if (movement.FaceMovement)
-                                    entity.Heading = (float)current.HeadingTo(movement.Target);
+                                    entity.Heading = (float)Math.Atan2((double)movement.Target.X - current.X,
+                                        (double)movement.Target.Y - current.Y);
 
                                 entity.Pos = next;
                             }
@@ -521,7 +521,7 @@ namespace Simulant.Simulation.Runtime
                 movement.NetworkOrigin = movement.NetworkLastSent = new Vector2(current.X, current.Y);
                 movement.NetworkDuration = Math.Sqrt(dx * dx + dy * dy) / movement.Speed;
                 movement.Actor.ActorMove(current,
-                    movement.FixedHeading ?? (float)movement.NetworkOrigin.HeadingTo(movement.Target), movement.SpeedParam,
+                    movement.FixedHeading ?? (float)Math.Atan2(dx, dy), movement.SpeedParam,
                     movement.Knockback ? ActorMoveFlags.Knockback : ActorMoveFlags.None);
             }
             else if (now - movement.UpdatedAt >= _networkTimeoutSeconds)
@@ -556,8 +556,9 @@ namespace Simulant.Simulation.Runtime
 
                 if (next != movement.NetworkLastSent || final)
                 {
+                    var direction = movement.Target - movement.NetworkOrigin;
                     movement.Actor.ActorMove(new Vector3(next.X, next.Y, current.Z),
-                        movement.FixedHeading ?? (float)movement.NetworkOrigin.HeadingTo(movement.Target), movement.SpeedParam,
+                        movement.FixedHeading ?? (float)Math.Atan2(direction.X, direction.Y), movement.SpeedParam,
                         movement.Knockback ? ActorMoveFlags.Knockback : ActorMoveFlags.None);
                     movement.NetworkLastSent = next;
                     movement.NetworkLastSentAt = now;
@@ -568,7 +569,7 @@ namespace Simulant.Simulation.Runtime
                         movement.NetworkOrigin = next;
                         movement.Target = movement.RequiredRoute.Peek();
                         movement.UpdatedAt = now;
-                        movement.NetworkDuration = Distance(next, movement.Target) / movement.Speed;
+                        movement.NetworkDuration = Vector2.Distance(next, movement.Target) / movement.Speed;
                     }
                     else
                         movement.NetworkDestinationSent = final;

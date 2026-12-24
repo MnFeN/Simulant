@@ -1,4 +1,3 @@
-using System;
 using Simulant.Game.FFCS.Client.Game.Character;
 using System.Collections.Generic;
 
@@ -7,31 +6,34 @@ namespace Simulant.Simulation.Runtime
     /// <summary>只用于演出的简短循环，不模拟职业资源、连击条件或实际伤害。编号取自项目内 Action 表。</summary>
     internal sealed class SimJobActions
     {
-        public readonly bool Melee;
-        public readonly ActionDef[] Loop;
-        public readonly ActionDef MovingAction;
-        public readonly ActionDef DistantAction;
-        public readonly ActionDef? GapCloser;
-        public bool Caster => MovingAction.Id != 0;
-
-        private SimJobActions(bool melee, uint movingAction, uint distantAction, uint gapCloser, params uint[] loop)
-            : this(melee, movingAction, distantAction, gapCloser, Array.ConvertAll(loop, Attack))
+        /// <summary>循环中的一次演出；Instant 可跳过技能表的读条，不需要模拟对应增益。</summary>
+        internal readonly struct Step
         {
+            public readonly uint Id;
+            public readonly bool Instant;
+
+            public Step(uint id, bool instant = false)
+            {
+                Id = id;
+                Instant = instant;
+            }
+
+            public static implicit operator Step(uint id) => new Step(id);
         }
 
-        private static ActionDef Attack(uint id) => new ActionDef(id, targeting: ActionTargeting.Single);
+        public readonly bool Melee;
+        public readonly Step[] Loop;
+        public readonly uint MovingAction;
+        public readonly uint DistantAction;
+        public readonly uint GapCloser;
+        public bool Caster => MovingAction != 0;
 
-        private static ActionDef Instant(uint id) => new ActionDef(id, targeting: ActionTargeting.Single)
-        {
-            CastTime = 0
-        };
-
-        private SimJobActions(bool melee, uint movingAction, uint distantAction, uint gapCloser, params ActionDef[] loop)
+        private SimJobActions(bool melee, uint movingAction, uint distantAction, uint gapCloser, params Step[] loop)
         {
             Melee = melee;
-            MovingAction = Attack(movingAction);
-            DistantAction = Attack(distantAction);
-            GapCloser = gapCloser == 0 ? (ActionDef?)null : new ActionDef(gapCloser, targeting: ActionTargeting.None);
+            MovingAction = movingAction;
+            DistantAction = distantAction;
+            GapCloser = gapCloser;
             Loop = loop;
         }
 
@@ -56,33 +58,46 @@ namespace Simulant.Simulation.Runtime
             [Job.SGE] = new SimJobActions(false, 24314, 0, 0, 24312), // 注药 III／均衡注药 III
             [Job.BLM] = new SimJobActions(false, 7420, 0, 0, 3577, 3577, 3577, 3576), // 炽炎、冰澈／霹雷
             [Job.SMN] = new SimJobActions(false, 7426, 0, 0, 3579), // 毁荡／毁绝
-            // 激荡交替接瞬发赤暴雷、赤暴风，移动时飞刺。
             [Job.RDM] = new SimJobActions(false, 7517, 0, 0,
-                Attack(37004), Instant(25855), Attack(37004), Instant(25856)),
+                37004, new Step(25855, instant: true), 37004, new Step(25856, instant: true)), // 激荡交替接瞬发赤暴雷、赤暴风；移动时飞刺
             [Job.PCT] = new SimJobActions(false, 34662, 0, 0, 34650, 34651, 34652), // 火炎之红、疾风之绿、流水之蓝／神圣之白
             [Job.BLU] = new SimJobActions(false, 11423, 0, 0, 18308), // 音爆／投掷沙丁鱼
         };
 
-        // 基础职业缺少独立演出配置时，暂时借用对应特职的循环。
-        private static readonly Dictionary<Job, Job> ClassLoopFallbacks = new Dictionary<Job, Job>
-        {
-            [Job.GLA] = Job.PLD,
-            [Job.MRD] = Job.WAR,
-            [Job.PGL] = Job.MNK,
-            [Job.LNC] = Job.DRG,
-            [Job.ROG] = Job.NIN,
-            [Job.ARC] = Job.BRD,
-            [Job.CNJ] = Job.WHM,
-            [Job.THM] = Job.BLM,
-            [Job.ACN] = Job.SMN,
-        };
-
         public static SimJobActions For(Job job)
         {
-            if (Jobs.TryGetValue(job, out var actions))
-                return actions;
+            switch (job)
+            {
+                case Job.GLA:
+                    job = Job.PLD;
+                    break;
+                case Job.MRD:
+                    job = Job.WAR;
+                    break;
+                case Job.PGL:
+                    job = Job.MNK;
+                    break;
+                case Job.LNC:
+                    job = Job.DRG;
+                    break;
+                case Job.ROG:
+                    job = Job.NIN;
+                    break;
+                case Job.ARC:
+                    job = Job.BRD;
+                    break;
+                case Job.CNJ:
+                    job = Job.WHM;
+                    break;
+                case Job.THM:
+                    job = Job.BLM;
+                    break;
+                case Job.ACN:
+                    job = Job.SMN;
+                    break;
+            }
 
-            return ClassLoopFallbacks.TryGetValue(job, out var fallback) ? Jobs[fallback] : null;
+            return Jobs.TryGetValue(job, out var actions) ? actions : null;
         }
     }
 }

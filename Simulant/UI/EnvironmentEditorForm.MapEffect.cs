@@ -21,13 +21,9 @@ namespace Simulant.UI
         private const string AvailableStateMarker = "·";
         private readonly LabelEx _effectNow = MakeLabel(string.Empty, LabelTone.Muted);
         private readonly LabelEx _maskLabel = new LabelEx { AutoSize = true, Tone = LabelTone.Muted, Margin = new Padding(0, 10, 5, 0) };
-        private readonly ButtonEx _stopAnimation = new ButtonEx
-        {
-            Text = "停止", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            Margin = new Padding(8, 4, 0, 0)
-        };
-        private readonly MapEffectSlotGrid _slots = ConfigureGrid(new MapEffectSlotGrid(), 1.8);
-        private readonly MapEffectDetailGrid _bits = ConfigureGrid(new MapEffectDetailGrid(), 1.8);
+        private readonly ButtonEx _stopAnimation = new ButtonEx { Text = "停止", Width = 64, Margin = new Padding(8, 4, 0, 0) };
+        private readonly MapEffectSlotGrid _slots = ConfigureGrid(new MapEffectSlotGrid(), 32);
+        private readonly MapEffectDetailGrid _bits = ConfigureGrid(new MapEffectDetailGrid(), 32);
         private readonly CheckBoxEx _showDetails = new CheckBoxEx
         {
             Text = "详细信息", Style = CheckBoxStyle.Switch, Checked = true, Size = new Size(130, 30),
@@ -51,13 +47,13 @@ namespace Simulant.UI
         {
             _slots.MultiSelect = true;
             _slots.ScrollBars = ScrollBars.Both;
-            _slots.Columns.Add(MakeColumn("布局ID"));
-            _slots.Columns.Add(MakeColumn("槽位"));
-            _slots.Columns.Add(MakeColumn("场景资源"));
-            _slots.Columns.Add(MakeColumn("位置"));
+            _slots.Columns.Add(MakeContentColumn("布局ID"));
+            _slots.Columns.Add(MakeContentColumn("槽位"));
+            _slots.Columns.Add(MakeContentColumn("场景资源"));
+            _slots.Columns.Add(MakeContentColumn("位置"));
             for (var bit = 0; bit < StateCount; bit++)
             {
-                var column = MakeColumn(bit.ToString("X", CultureInfo.InvariantCulture), DataGridViewAutoSizeColumnMode.None);
+                var column = MakeColumn(bit.ToString("X", CultureInfo.InvariantCulture), 32);
                 column.HeaderCell.Style = new DataGridViewCellStyle
                 {
                     Alignment = DataGridViewContentAlignment.MiddleCenter, Padding = new Padding(4, 0, 4, 0)
@@ -86,11 +82,9 @@ namespace Simulant.UI
                 _bits.Visible = showDetails;
                 SizeMapGrid();
             };
-            _bits.Columns.Add(MakeColumn("位"));
-            _bits.Columns.Add(MakeColumn("值"));
-            _bits.Columns.Add(MakeColumn("名称", DataGridViewAutoSizeColumnMode.Fill));
-            _bits.ColumnHeadersDefaultCellStyleChanged += (_, __) => FitMapNameColumn();
-            _bits.DpiChangedAfterParent += (_, __) => FitMapNameColumn();
+            _bits.Columns.Add(MakeContentColumn("位"));
+            _bits.Columns.Add(MakeContentColumn("值"));
+            _bits.Columns.Add(MakeColumn("名称", 0));
             _bits.CurrentCellChanged += (_, __) =>
             {
                 if (!_syncingBits && _inspectedSlot != null && _bits.CurrentRow?.Tag is ushort state)
@@ -131,20 +125,20 @@ namespace Simulant.UI
             _mapSplit.VisibleChanged += (_, __) => SizeMapGrid();
             _slots.ColumnWidthChanged += (_, __) => SizeMapGrid();
             _slots.HandleCreated += (_, __) => FitMapStateColumns();
-            _slots.ColumnHeadersDefaultCellStyleChanged += (_, __) => FitMapStateColumns();
+            _slots.FontChanged += (_, __) => FitMapStateColumns();
             _slots.DpiChangedAfterParent += (_, __) => FitMapStateColumns();
 
             var tab = new TabPageEx { Text = "场地动画", Padding = new Padding(14) };
             var layout = MakeRows();
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            layout.Controls.Add(BuildMapToolbar(), 0, 0);
+            layout.Controls.Add(BuildMapToolbar(layout), 0, 0);
             layout.Controls.Add(_mapSplit, 0, 1);
             tab.Controls.Add(layout);
             return tab;
         }
 
-        private TableLayoutPanel BuildMapToolbar()
+        private TableLayoutPanel BuildMapToolbar(TableLayoutPanel layout)
         {
             var inputs = new FlowLayoutPanel
             {
@@ -163,16 +157,47 @@ namespace Simulant.UI
 
             var toolbar = new TableLayoutPanel
             {
-                Dock = DockStyle.Fill, AutoSize = true, Margin = Padding.Empty, ColumnCount = 3, RowCount = 1
+                Dock = DockStyle.Fill, Margin = Padding.Empty, ColumnCount = 3, RowCount = 2
             };
             toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            toolbar.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
             toolbar.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             toolbar.Controls.Add(_effectNow, 0, 0);
             toolbar.Controls.Add(_showDetails, 1, 0);
             toolbar.Controls.Add(inputs, 2, 0);
+            void ResizeToolbar(object sender, EventArgs args)
+            {
+                var actionWidth = _showDetails.Width + _showDetails.Margin.Horizontal + inputs.PreferredSize.Width;
+                var wrap = layout.ClientSize.Width < actionWidth;
+                if (wrap == (toolbar.GetRow(inputs) == 1))
+                    return;
+
+                toolbar.SuspendLayout();
+                if (wrap)
+                {
+                    toolbar.SetCellPosition(inputs, new TableLayoutPanelCellPosition(0, 1));
+                    toolbar.SetColumnSpan(inputs, 3);
+                }
+                else
+                {
+                    toolbar.SetColumnSpan(inputs, 1);
+                    toolbar.SetCellPosition(inputs, new TableLayoutPanelCellPosition(2, 0));
+                }
+                layout.RowStyles[0].Height = toolbar.RowStyles[0].Height + (wrap ? inputs.PreferredSize.Height : 0);
+                toolbar.ResumeLayout();
+            }
+            layout.SizeChanged += ResizeToolbar;
+            inputs.SizeChanged += ResizeToolbar;
             return toolbar;
+        }
+
+        private static DataGridViewTextBoxColumn MakeContentColumn(string title)
+        {
+            var column = MakeColumn(title, 80);
+            column.AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells;
+            return column;
         }
 
         private void FitMapStateColumns()
@@ -281,22 +306,12 @@ namespace Simulant.UI
                 _slots.CurrentCell = selectedRow.Cells[0];
             var first = _slots.CurrentRow ?? _slots.Rows.Cast<DataGridViewRow>().FirstOrDefault();
             ShowSlotDetails(first?.Tag as SceneAnimationRow);
-            FitMapNameColumn();
-            FitMapStateColumns();
-        }
-
-        private void FitMapNameColumn()
-        {
-            if (_resources == null)
-                return;
-
             var nameColumn = _bits.Columns[2];
             var nameFont = nameColumn.InheritedStyle.Font;
             var namePadding = nameColumn.InheritedStyle.Padding.Horizontal + _bits.LogicalToDeviceUnits(6);
-            var headerWidth = nameColumn.GetPreferredWidth(DataGridViewAutoSizeColumnMode.ColumnHeader, true);
-            nameColumn.MinimumWidth = Math.Max(headerWidth, _resources.Data.SharedGroups.Values.SelectMany(group => group.Resource.Timelines)
+            nameColumn.MinimumWidth = Math.Max(5, _resources.Data.SharedGroups.Values.SelectMany(group => group.Resource.Timelines)
                 .Select(state => TextRenderer.MeasureText(state.Name, nameFont).Width + namePadding).DefaultIfEmpty(0).Max());
-            SizeMapGrid();
+            FitMapStateColumns();
         }
 
         private void ShowSlotDetails(SceneAnimationRow slot)

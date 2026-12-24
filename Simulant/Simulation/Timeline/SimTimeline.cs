@@ -59,7 +59,7 @@ namespace Simulant.Simulation.Timeline
 
             lock (_gate)
                 foreach (var node in nodes)
-                    Add(seconds + node.Seconds, node.Action, node.Name, seconds + node.Offset);
+                    Add(seconds + node.Seconds, node.Action, node.Name);
 
             return this;
         }
@@ -149,24 +149,21 @@ namespace Simulant.Simulation.Timeline
             }
         }
 
-        private void Add(double seconds, Action action, string name, double offset = 0)
+        private void Add(double seconds, Action action, string name)
         {
-            _nodes.Add(new Node(seconds, action, name, offset));
+            _nodes.Add(new Node(seconds, action, name));
             _cursor = seconds;
         }
 
         internal sealed class Node
         {
             internal readonly double Seconds;
-            // 节点所属子轴相对于最外层时间轴的起点。嵌套组合时逐层累加。
-            internal readonly double Offset;
             internal readonly Action Action;
             internal readonly string Name;
 
-            internal Node(double seconds, Action action, string name, double offset = 0)
+            internal Node(double seconds, Action action, string name)
             {
                 Seconds = seconds;
-                Offset = offset;
                 Action = action;
                 Name = name;
             }

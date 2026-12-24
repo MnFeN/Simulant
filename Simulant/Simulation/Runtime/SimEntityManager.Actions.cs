@@ -18,18 +18,35 @@ namespace Simulant.Simulation.Runtime
 {
     public sealed partial class SimEntityManager
     {
+        // Optional observer on the encounter, never on the globally running action scheduler.
+        // Only the P1/P2 local practice installs a listener. Effects, not skill requests, are counted.
+        internal Action<Character, Character, uint, uint, bool> PracticeHit;
+        internal Action<Character, Character, ushort, float> PracticeBuff;
+        internal Func<Character,uint> PracticeHealCap;
+
+        private void NotifyPracticeHit(Character source, Character target, uint id, IEnumerable<ActionEffect> effects)
+        {
+            var observe = PracticeHit;
+            if (observe == null || effects == null || target == null) return;
+            foreach (var e in effects)
+                if (e.Type == 3 && (e.Param4 & 0x80) == 0)
+                {
+                    uint amount = e.Value;
+                    if ((e.Param4 & 0x40) != 0) amount |= (uint)e.Param3 << 16;
+                    if (amount != 0) observe(source, target, id, amount, false);
+                }
+        }
+
         /// <summary>本会话施加的状态及其到期、结算和清理信息。</summary>
         private sealed class OwnedStatus
         {
             internal Character Actor => Participant.Entity;
-            internal SimActor SourceActor;
-            internal Character Source => SourceActor?.Entity;
-            internal uint SourceId => Source?.Id ?? SimCombatLog.NoTarget;
+            internal Character Source;
             internal ushort StatusId;
 
             internal bool TryGetParam(out ushort param)
             {
-                var found = Actor.TryGetStatus(StatusId, out var status, SourceId);
+                var found = Actor.TryGetStatus(StatusId, out var status, Source);
                 param = status.Param;
                 return found;
             }
@@ -37,26 +54,26 @@ namespace Simulant.Simulation.Runtime
             /// <summary>状态持有者在本会话中的模拟角色，用于移动限制和小队状态判定。</summary>
             internal SimActor Participant;
 
-            /// <summary>施加时随本次施放保存的数值，状态事件经钩子参数读出。</summary>
-            internal uint Value;
-
             /// <summary>此状态有效时是否限制持有者主动移动。</summary>
             internal bool LockMovement;
 
             /// <summary>此状态是否作为可被伤害直接击破的护盾处理。</summary>
             internal bool BreaksOnDamage;
 
-            /// <summary>每次刻度结算的持续伤害或治疗量。0 表示没有持续效果。</summary>
-            internal uint PeriodicAmount;
+            /// <summary>状态有效期间，施加者成功结算本机技能时的回调。参数依次为状态持有者和技能结算结果。</summary>
+            internal Action<Character, PlayerActionResult> OnAction;
 
-            /// <summary>持续效果是否为治疗。</summary>
-            internal bool PeriodicHealing;
+            /// <summary>护盾被击破后的回调，参数为护盾持有者。</summary>
+            internal Action<Character> OnBreak;
 
-            /// <summary>状态自行计时的刻度间隔，单位为秒。0 表示随公共三秒刻度。</summary>
-            internal double TickInterval;
+            /// <summary>状态持有者受伤后的回调，参数为角色和实际损失的生命值。</summary>
+            internal Action<Character, uint> OnDamage;
 
-            /// <summary>按 <see cref="TickInterval"/> 安排的下一次刻度。</summary>
-            internal SimScheduledAction IntervalTick;
+            /// <summary>模拟状态到期时的回调，参数为状态持有者。</summary>
+            internal Action<Character> OnExpire;
+
+            /// <summary>状态有效期间随统一三秒刻度执行的回调，参数为状态持有者。</summary>
+            internal Action<Character> OnTick;
 
             /// <summary>相对会话调度器起点的到期时刻，单位为秒。正无穷表示不会自动到期。</summary>
             internal double ExpiresAt;
@@ -74,20 +91,20 @@ namespace Simulant.Simulation.Runtime
         {
             lock (_gate)
             {
-                return Party.Where(actor => actor.IsActive && (includeDead || actor.Entity.Hp != 0))
+                return Party.Where(actor => actor.IsActive && (includeDead || actor.Entity.HP != 0))
                     .Select(actor => actor.Entity).ToArray();
             }
         }
 
         private static bool IsShirkTarget(SimActor actor)
-            => actor != null && actor.Entity.Identity.Slot != 0 && actor.IsActive && actor.Entity.Hp != 0;
+            => actor != null && actor.Entity.Identity.Slot != 0 && actor.IsActive && actor.Entity.HP != 0;
 
         internal bool TryUseEnmityAction(Character player, ActionRequest request, bool provoke)
         {
             lock (_gate)
             {
                 if (!_acceptingEntities || !_scheduler.IsRunning || GetInvulnerability(player.Job).Action == 0 ||
-                    !_actors.TryGetValue(player.Identity, out var source) || !source.IsActive || source.Entity.Hp == 0 ||
+                    !_actors.TryGetValue(player.Identity, out var source) || !source.IsActive || source.Entity.HP == 0 ||
                     !Party.Contains(source))
                     return false;
 
@@ -96,7 +113,7 @@ namespace Simulant.Simulation.Runtime
 
                 // 网络战斗角色使用 Type 0 的完整 GameObjectId，按请求当时的目标结算。
                 var candidates = provoke
-                    ? _partyEnmity.Keys.Where(actor => actor.IsActive && actor.Entity.Hp != 0 && actor.Entity.IsTargetable)
+                    ? _partyEnmity.Keys.Where(actor => actor.IsActive && actor.Entity.HP != 0 && actor.Entity.IsTargetable)
                     : Party.Where(IsShirkTarget);
                 var target = candidates.FirstOrDefault(actor => actor != source && request.TargetId == actor.Id);
                 if (target == null)
@@ -111,7 +128,7 @@ namespace Simulant.Simulation.Runtime
         {
             lock (_gate)
             {
-                if (!_acceptingEntities || !source.IsActive || source.Entity.Hp == 0 || !target.IsActive || target.Entity.Hp == 0)
+                if (!_acceptingEntities || !source.IsActive || source.Entity.HP == 0 || !target.IsActive || target.Entity.HP == 0)
                     return;
 
                 UseEnmityAction(source, provoke, target);
@@ -120,13 +137,13 @@ namespace Simulant.Simulation.Runtime
 
         private void UseEnmityAction(SimActor source, bool provoke, SimActor target, ActionRequest request = null)
         {
-            var bosses = provoke ? new[] { target } : _partyEnmity.Keys.Where(boss => boss.IsActive && boss.Entity.Hp != 0).ToArray();
+            var bosses = provoke ? new[] { target } : _partyEnmity.Keys.Where(boss => boss.IsActive && boss.Entity.HP != 0).ToArray();
             foreach (var boss in bosses)
             {
                 var scores = new Dictionary<SimActor, float>(_partyEnmity[boss]);
                 if (provoke)
                 {
-                    var first = OrderedPartyEnmity(scores).FirstOrDefault(actor => actor.Entity.Hp != 0);
+                    var first = OrderedPartyEnmity(scores).FirstOrDefault(actor => actor.Entity.HP != 0);
                     scores[source] = (first == null ? 0 : scores[first]) + 20;
                 }
                 else
@@ -139,18 +156,23 @@ namespace Simulant.Simulation.Runtime
                     scores[target] = received + amount;
                 }
 
-                var leader = OrderedPartyEnmity(scores).First(actor => actor.Entity.Hp != 0);
-                var percentages = Party.Select(actor => actor == leader ? 100 : actor.IsActive && actor.Entity.Hp != 0 &&
+                var leader = OrderedPartyEnmity(scores).First(actor => actor.Entity.HP != 0);
+                var percentages = Party.Select(actor => actor == leader ? 100 : actor.IsActive && actor.Entity.HP != 0 &&
                     scores.TryGetValue(actor, out var value) ? Math.Min(99, (int)(100 * value / scores[leader])) : 0).ToArray();
                 PublishPartyEnmity(boss, scores, percentages);
             }
 
             var action = request?.ActionId ?? (uint)(provoke ? GeneralActionId.挑衅 : GeneralActionId.退避);
-            ResolveAction(source.Entity, request, target.Entity, action, Array.Empty<ActionEffect>());
+            ResolveAction(source.Entity, request, target.Entity, action);
         }
 
+        internal void ResolveAction<TActionEnum>(Character source, ActionRequest request, Character target,
+            TActionEnum actionId, params ActionEffect[] requestEffects)
+            where TActionEnum : struct, Enum
+            => ResolveAction(source, request, target, Convert.ToUInt32(actionId), requestEffects);
+
         internal void ResolveAction(Character source, ActionRequest request, Character target, uint actionId,
-            ActionEffect[] requestEffects = null, IReadOnlyList<ActionStatus> statuses = null, JobActionsBase job = null)
+            params ActionEffect[] requestEffects)
         {
             var animationLock = PlayerActionRules.GetAnimationLock(request, actionId);
             var resolvedAt = _scheduler.ElapsedSeconds;
@@ -160,14 +182,17 @@ namespace Simulant.Simulation.Runtime
             {
                 var position = request.GroundPosition ?? target?.Pos3D ?? source.Pos3D;
                 source.ReceiveActionResult(request, actionId, target, position, animationLock, requestEffects);
-                if (statuses != null)
-                    ScheduleActionStatuses(statuses, job, actionId, null, resolvedAt, 0);
+                var encounter = PluginHost.Instance?.PlayerActions.EncounterEntities ?? this;
+                if (encounter.EnterCombatOnHostileAction)
+                    encounter.TryEnterCombatFromAction(source, target);
+                encounter.NotifyPracticeHit(source, target, actionId, requestEffects);
+                ScheduleActionStatuses(request, actionId, null, resolvedAt);
                 ConsumeSharedCastProc(source, request);
             }
 
             var missed = target == null && request?.Kind == ActionRequestKind.Normal;
             CombatLog?.Ability(source, actionId, missed ? source : target, request?.GroundPosition, request?.Facing, animationLock,
-                missed ? Array.Empty<Character>() : null, null, request == null ? null : requestEffects);
+                missed ? Array.Empty<SimActor>() : null, null, request == null ? null : requestEffects);
 
             if (request?.ActionType == ActionType.Action && source.Identity.Slot == 0)
             {
@@ -193,8 +218,7 @@ namespace Simulant.Simulation.Runtime
 
         internal void ResolveActionResults(Character source, ActionRequest request, Character animationTarget, uint actionId,
             IReadOnlyList<(Character Target, List<ActionEffect> Effects)> hits, float? animationLockOverride = null,
-            Vector3? positionOverride = null, double? playerJudgementAt = null, float? facingOverride = null, int casterModelId = 0,
-            IReadOnlyList<ActionStatus> statuses = null, JobActionsBase job = null)
+            Vector3? positionOverride = null, double? playerJudgementAt = null, float? facingOverride = null, int casterModelId = 0)
         {
             var groundPosition = positionOverride ?? request?.GroundPosition;
             var position = groundPosition ?? animationTarget?.Pos3D ?? source.Pos3D;
@@ -206,9 +230,15 @@ namespace Simulant.Simulation.Runtime
                     PlayerActionRules.Add浴血Healing(hit.Effects);
 
             source.ReceiveActionResults(request, actionId, animationTarget, position, animationLock, hits, facing);
+            var encounter = PluginHost.Instance?.PlayerActions.EncounterEntities ?? this;
+            if (encounter.EnterCombatOnHostileAction)
+                foreach (var hit in hits)
+                    if (encounter.TryEnterCombatFromAction(source, hit.Target))
+                        break;
             CombatLog?.AbilityResults(source, actionId, animationTarget, groundPosition, facing, animationLock, hits);
-            if (statuses != null)
-                ScheduleActionStatuses(statuses, job, actionId, hits, resolvedAt, casterModelId);
+            if (encounter.PracticeHit != null)
+                foreach (var hit in hits) encounter.NotifyPracticeHit(source, hit.Target, actionId, hit.Effects);
+            ScheduleActionStatuses(request, actionId, hits, resolvedAt, casterModelId);
             SchedulePlayerVitals(source, actionId, hits, resolvedAt, casterModelId);
             ConsumeSharedCastProc(source, request);
             if (request?.ActionType == ActionType.Action && source.Identity.Slot == 0)
@@ -256,14 +286,6 @@ namespace Simulant.Simulation.Runtime
             if (ReferenceEquals(pet.Manager, this) && pet.IsActive && pet.PetOwner.HasValue)
                 ResolveActionResults(pet.Entity, null, animationTarget, actionId, hits,
                     casterModelId: pet.Entity.Native.ModelContainer.ModelCharaId);
-        }
-
-        /// <summary>提交宠物结算包，包内状态按宠物技能的命中时机和所属职业的延迟表调度。</summary>
-        internal void ResolvePetAction(SimActor pet, ActionEffects packet, JobActionsBase job)
-        {
-            if (ReferenceEquals(pet.Manager, this) && pet.IsActive && pet.PetOwner.HasValue)
-                ResolveActionResults(pet.Entity, null, packet.AnimationTarget, packet.ActionId, packet.Hits,
-                    casterModelId: pet.Entity.Native.ModelContainer.ModelCharaId, statuses: packet.Statuses, job: job);
         }
 
         internal static (uint Action, ushort Status) GetInvulnerability(Job job)
@@ -323,24 +345,8 @@ namespace Simulant.Simulation.Runtime
                 if (request == null && actor.Entity.AreActionsLocked())
                     return false;
 
-                var actionStatus = new ActionStatus
-                {
-                    Source = actor,
-                    Target = actor,
-                    Id = status,
-                    Seconds = seconds,
-                    Param = param
-                };
-                // 时间轴角色立即获得状态；本机请求随结算按职业延迟表施加。
-                if (request == null)
-                {
-                    ApplyActionStatusCore(actionStatus);
-                    ResolveAction(actor.Entity, null, actor.Entity, action);
-                }
-                else
-                    ResolveAction(actor.Entity, request, actor.Entity, action,
-                        new[] { PlayerActionRules.CreateStatusEffect(status, param) }, new[] { actionStatus },
-                        JobActionsBase.For(actor.Job));
+                var effect = SetActionStatus(actor, actor, status, seconds, param);
+                ResolveAction(actor.Entity, request, actor.Entity, action, request == null ? null : new[] { effect });
                 return true;
             }
         }
@@ -352,30 +358,22 @@ namespace Simulant.Simulation.Runtime
                 if (enabled)
                 {
                     if (_acceptingEntities && actor.IsActive)
-                        actor.SetStatus(GeneralStatusId.冲刺, 10, source: actor);
+                        actor.SetStatus(GeneralStatusId.冲刺, 10);
                 }
                 else
                     TryCleanup(() => actor.RemoveStatus(GeneralStatusId.冲刺));
             }
         }
 
-        /// <summary>施加本会话的状态。来源为空表示没有施加者，0 秒表示常驻。</summary>
+        /// <summary>施加本会话的状态。省略来源时由目标自身施加，0 秒表示常驻。</summary>
         internal void SetStatus(SimActor actor, ushort statusId, float seconds, ushort param, SimActor source)
-            => ApplyStatus(actor, statusId, seconds, param, source);
+            => ApplyStatus(actor, statusId, seconds, param, source ?? actor);
 
         internal void SetMovementLockStatus(SimActor actor, ushort statusId, float seconds, ushort param, SimActor source)
             => ApplyStatus(actor, statusId, seconds, param, source, lockMovement: true);
 
-        /// <summary>施加可被伤害直接击破的护盾状态。</summary>
-        internal void SetShieldStatus(SimActor actor, ushort statusId, float seconds, ushort param, SimActor source)
-            => ApplyStatus(actor, statusId, seconds, param, source, breaksOnDamage: true);
-
-        /// <summary>施加并登记本会话的状态。</summary>
-        /// <param name="periodicAmount">每次刻度结算的持续伤害或治疗量。0 表示保留已登记的持续效果。</param>
-        /// <param name="tickInterval">状态自行计时的刻度间隔。0 表示保留已登记的间隔。</param>
         private void ApplyStatus(SimActor actor, ushort statusId, float seconds, ushort param, SimActor source,
-            bool lockMovement = false, bool breaksOnDamage = false, double? expiresAt = null,
-            uint periodicAmount = 0, bool periodicHealing = false, double tickInterval = 0, uint value = 0)
+            bool lockMovement = false, bool breaksOnDamage = false, double? expiresAt = null)
         {
             if (actor == null)
                 throw new ArgumentNullException(nameof(actor));
@@ -390,51 +388,74 @@ namespace Simulant.Simulation.Runtime
             {
                 EnsureAcceptingEntities();
                 EnsureStatusActor(actor);
-                if (source != null)
-                    EnsureStatusActor(source);
+                EnsureStatusActor(source);
                 var found = GameDataService.Instance.GetSheet<Lumina.Excel.Sheets.Status>().TryGetRow(statusId, out var row);
                 var owned = _statuses.FirstOrDefault(status => status.Actor.Identity == actor.Entity.Identity &&
-                    status.StatusId == statusId && status.Source?.Identity == source?.Entity.Identity);
+                    status.StatusId == statusId && status.Source.Identity == source.Entity.Identity);
                 if (owned == null)
                 {
-                    owned = new OwnedStatus { Participant = actor, SourceActor = source, StatusId = statusId };
+                    owned = new OwnedStatus { Participant = actor, Source = source.Entity, StatusId = statusId };
                     // 原生写入部分成功后抛错时，会话仍能清理。
                     _statuses.Add(owned);
                 }
-                actor.Entity.SetStatus(statusId, seconds, param, owned.SourceId);
+                actor.Entity.SetStatus(statusId, seconds, param, source.Entity);
+                if (source.Entity.Identity.Slot == 0)
+                    PluginHost.Instance?.PlayerActions.EncounterEntities?.PracticeBuff?.Invoke(source.Entity, actor.Entity, statusId, seconds);
 
                 owned.LockMovement = lockMovement || found && row.LockMovement;
-                owned.BreaksOnDamage = breaksOnDamage;
-                owned.Value = value;
-                if (periodicAmount != 0)
-                {
-                    owned.PeriodicAmount = periodicAmount;
-                    owned.PeriodicHealing = periodicHealing;
-                }
+                owned.BreaksOnDamage = breaksOnDamage || owned.OnBreak != null;
                 owned.ExpiresAt = expiresAt ?? (seconds > 0 ? _scheduler.ElapsedSeconds + seconds : double.PositiveInfinity);
                 owned.Expiry?.Cancel();
                 owned.Expiry = seconds > 0 ? ScheduleStatusExpiry(owned, owned.ExpiresAt) : null;
-                if (tickInterval > 0)
-                {
-                    owned.TickInterval = tickInterval;
-                    owned.IntervalTick?.Cancel();
-                    owned.IntervalTick = ScheduleStatusTick(owned);
-                }
 
                 owned.LoggedParam = null;
                 if (CombatLog?.Enabled == true)
                 {
-                    CombatLog.Status(true, statusId, seconds, param, owned.Source, actor.Entity);
+                    CombatLog.Status(true, statusId, seconds, param, source.Entity, actor.Entity);
                     owned.LoggedParam = param;
                 }
                 RefreshMovementLocks();
             }
         }
 
-        /// <summary>施加随刻度结算持续伤害或治疗的状态。</summary>
-        internal void SetPeriodicStatus(SimActor actor, ushort statusId, float seconds, ushort param, SimActor source,
-            uint amount, bool isHealing)
-            => ApplyStatus(actor, statusId, seconds, param, source, periodicAmount: amount, periodicHealing: isHealing);
+        internal bool ObserveStatus<TStatusEnum>(Character source, Character target, TStatusEnum statusId,
+            Action<Character, PlayerActionResult> onAction, Action<Character> onBreak, Action<Character> onExpire,
+            Action<Character> onTick, Action<Character, uint> onDamage = null)
+            where TStatusEnum : struct, Enum
+            => ObserveStatus(source, target, Convert.ToUInt16(statusId), onAction, onBreak, onExpire, onTick, onDamage);
+
+        internal bool ObserveStatus(Character source, Character target, ushort statusId,
+            Action<Character, PlayerActionResult> onAction, Action<Character> onBreak, Action<Character> onExpire,
+            Action<Character> onTick, Action<Character, uint> onDamage = null)
+        {
+            var pending = CollectingActionStatuses?.Statuses.FindLast(status => status.Id == statusId &&
+                status.Source.Entity.Identity == source.Identity && status.Target.Entity.Identity == target.Identity);
+            if (pending != null)
+            {
+                pending.OnApply += () => ObserveStatus(source, target, statusId, onAction, onBreak, onExpire, onTick, onDamage);
+                return true;
+            }
+
+            lock (_gate)
+            {
+                var owned = _statuses.FirstOrDefault(status => status.Source.Identity == source.Identity &&
+                    status.Actor.Identity == target.Identity && status.StatusId == statusId);
+                if (owned == null)
+                    return false;
+
+                owned.OnAction = onAction;
+                owned.OnBreak = onBreak;
+                owned.OnExpire = onExpire;
+                owned.OnTick = onTick;
+                owned.OnDamage = onDamage;
+                owned.BreaksOnDamage |= onBreak != null;
+                return true;
+            }
+        }
+
+        internal bool BreakShields<TStatusEnum>(Character target, TStatusEnum statusId)
+            where TStatusEnum : struct, Enum
+            => BreakShields(target, Convert.ToUInt16(statusId));
 
         internal bool BreakShields(Character target, ushort? statusId = null)
         {
@@ -450,7 +471,7 @@ namespace Simulant.Simulation.Runtime
                     RemoveOwnedStatus(shield);
                     broken = true;
                     if (_acceptingEntities && shield.Source.IsAlive)
-                        RaiseStatusEvent(StatusEvent.Broken, shield);
+                        shield.OnBreak?.Invoke(shield.Actor);
                 }
                 return broken;
             }
@@ -462,30 +483,20 @@ namespace Simulant.Simulation.Runtime
             lock (_gate)
             {
                 BreakShields(target);
-                foreach (var owned in _statuses.Where(status => IsFromPlayer(status) &&
+                foreach (var owned in _statuses.Where(status => status.OnDamage != null &&
                     status.Actor.Identity == target.Identity).ToArray())
                     if (IsStatusActive(owned))
-                        RaiseStatusEvent(StatusEvent.HolderDamaged, owned, lostHp: lostHp);
+                        owned.OnDamage(target, lostHp);
             }
         }
 
         internal void PublishPlayerAction(PlayerActionResult result)
         {
             lock (_gate)
-                foreach (var owned in _statuses.Where(status => IsFromPlayer(status) &&
+                foreach (var owned in _statuses.Where(status => status.OnAction != null &&
                     status.Source.Identity == result.Source.Identity).ToArray())
                     if (IsStatusActive(owned))
-                        RaiseStatusEvent(StatusEvent.SourceAction, owned, result);
-        }
-
-        private static bool IsFromPlayer(OwnedStatus owned) => owned.Source?.Identity.Slot == 0;
-
-        /// <summary>按状态来源的职业分发本机玩家施加的状态事件。</summary>
-        private static void RaiseStatusEvent(StatusEvent kind, OwnedStatus owned, PlayerActionResult result = default,
-            uint lostHp = 0)
-        {
-            if (IsFromPlayer(owned))
-                JobActionsBase.DispatchStatusEvent(kind, owned.Source, owned.Actor, owned.StatusId, result, lostHp, owned.Value);
+                        owned.OnAction?.Invoke(owned.Actor, result);
         }
 
         private bool IsStatusActive(OwnedStatus owned)
@@ -500,19 +511,11 @@ namespace Simulant.Simulation.Runtime
                 if (!_acceptingEntities || !_scheduler.IsRunning)
                     return;
 
-                var statuses = _statuses.Where(status => status.TickInterval == 0 &&
-                    (status.PeriodicAmount != 0 || IsFromPlayer(status))).ToArray();
+                var statuses = _statuses.Where(status => status.OnTick != null).ToArray();
                 var groundEffects = _groundEffects.Values.Where(effect => effect.OnTick != null).ToArray();
                 foreach (var status in statuses)
-                {
-                    if (!IsStatusActive(status))
-                        continue;
-
-                    if (status.PeriodicAmount != 0)
-                        PlayerActionRules.ApplyPeriodicEffect(status.Source, status.Actor, status.StatusId,
-                            status.PeriodicAmount, status.PeriodicHealing);
-                    RaiseStatusEvent(StatusEvent.Tick, status);
-                }
+                    if (IsStatusActive(status))
+                        status.OnTick?.Invoke(status.Actor);
                 foreach (var effect in groundEffects)
                     if (TryGetGroundEffect(effect.Source, effect.ActionId, out var current) && ReferenceEquals(current, effect))
                         effect.OnTick(effect);
@@ -520,46 +523,26 @@ namespace Simulant.Simulation.Runtime
         }
 
         private SimScheduledAction ScheduleStatusExpiry(OwnedStatus owned, double expiresAt)
-            => _scheduler.Schedule(expiresAt, () => ExpireStatus(owned, expiresAt), "移除到期模拟状态");
-
-        private void ExpireStatus(OwnedStatus owned, double expiresAt)
-        {
-            lock (_gate)
+            => _scheduler.Schedule(expiresAt, () =>
             {
-                if (owned.Expiry == null || owned.ExpiresAt != expiresAt)
-                    return;
+                lock (_gate)
+                {
+                    if (owned.Expiry == null || owned.ExpiresAt != expiresAt)
+                        return;
 
-                var actor = owned.Actor;
-                RemoveOwnedStatus(owned);
-                RefreshMovementLocks();
-                if (_acceptingEntities && actor.IsAlive && owned.Source?.IsAlive == true)
-                    RaiseStatusEvent(StatusEvent.Expired, owned);
-            }
-        }
-
-        /// <summary>按状态自身的间隔安排下一次刻度。先安排下一次，刻度中移除状态时一并取消。</summary>
-        private SimScheduledAction ScheduleStatusTick(OwnedStatus owned)
-            => _scheduler.ScheduleAfter(owned.TickInterval, () => TickStatus(owned), "结算持续状态刻度");
-
-        private void TickStatus(OwnedStatus owned)
-        {
-            lock (_gate)
-            {
-                if (!IsStatusActive(owned))
-                    return;
-
-                owned.IntervalTick = ScheduleStatusTick(owned);
-                RaiseStatusEvent(StatusEvent.Tick, owned);
-            }
-        }
+                    var actor = owned.Actor;
+                    RemoveOwnedStatus(owned);
+                    RefreshMovementLocks();
+                    if (_acceptingEntities && actor.IsAlive && owned.Source.IsAlive)
+                        owned.OnExpire?.Invoke(actor);
+                }
+            }, "移除到期模拟状态");
 
         private void ForgetStatus(OwnedStatus owned)
         {
             _statuses.Remove(owned);
             owned.Expiry?.Cancel();
             owned.Expiry = null;
-            owned.IntervalTick?.Cancel();
-            owned.IntervalTick = null;
             if (owned.LoggedParam.HasValue && owned.Actor.IsAlive)
                 CombatLog?.Status(false, owned.StatusId, 0, owned.LoggedParam.Value, owned.Source, owned.Actor);
             owned.LoggedParam = null;
@@ -581,7 +564,7 @@ namespace Simulant.Simulation.Runtime
             lock (_gate)
             {
                 var candidates = _statuses.Where(status => status.Actor.Identity == player.Identity &&
-                    status.StatusId == statusId && (!sourceId.HasValue || status.SourceId == sourceId.Value)).ToArray();
+                    status.StatusId == statusId && (!sourceId.HasValue || status.Source.Id == sourceId.Value)).ToArray();
                 foreach (var owned in candidates)
                     if (!owned.TryGetParam(out _))
                         ForgetStatus(owned);
@@ -614,6 +597,11 @@ namespace Simulant.Simulation.Runtime
             }
         }
 
+        internal bool TryGetOwnedStatus<TStatusEnum>(SimActor actor, TStatusEnum statusId, out ushort param,
+            out float seconds)
+            where TStatusEnum : struct, Enum
+            => TryGetOwnedStatus(actor, Convert.ToUInt16(statusId), out param, out seconds);
+
         /// <summary>查询仍由本会话持有的状态层数和剩余时间。</summary>
         internal bool TryGetOwnedStatus(SimActor actor, ushort statusId, out ushort param, out float seconds, Character source = null)
         {
@@ -624,7 +612,7 @@ namespace Simulant.Simulation.Runtime
         private OwnedStatus GetOwnedStatus(SimActor actor, ushort statusId, out ushort param, out float seconds, Character source = null)
         {
             var owned = _statuses.FirstOrDefault(status => status.Actor.Identity == actor.Entity.Identity &&
-                status.StatusId == statusId && (source == null || status.Source?.Identity == source.Identity));
+                status.StatusId == statusId && (source == null || status.Source.Identity == source.Identity));
             if (owned != null && actor.Entity.IsAlive)
             {
                 var remaining = owned.ExpiresAt - _scheduler.ElapsedSeconds;
@@ -647,14 +635,15 @@ namespace Simulant.Simulation.Runtime
                 if (delta == 0 && !seconds.HasValue && source == null)
                     return current;
                 var stacks = (ushort)Math.Max(0L, Math.Min(ushort.MaxValue, (long)current + delta));
-                if (owned != null && (stacks == 0 || source != null && source.Entity.Identity != owned.Source?.Identity))
+                if (owned != null && (stacks == 0 || source != null && source.Entity.Identity != owned.Source.Identity))
                 {
                     RemoveOwnedStatus(owned);
                     RefreshMovementLocks();
                 }
                 if (stacks > 0)
                 {
-                    ApplyStatus(actor, statusId, seconds ?? remaining, stacks, source ?? owned?.SourceActor,
+                    source = source ?? (owned == null ? actor : _actors[owned.Source.Identity]);
+                    ApplyStatus(actor, statusId, seconds ?? remaining, stacks, source,
                         lockMovement: owned?.LockMovement == true, breaksOnDamage: owned?.BreaksOnDamage == true,
                         expiresAt: seconds.HasValue ? null : owned?.ExpiresAt);
                 }
@@ -676,7 +665,7 @@ namespace Simulant.Simulation.Runtime
                     RefreshMovementLocks();
                 }
                 else
-                    ApplyStatus(actor, statusId, remaining, (ushort)(stacks - 1), owned.SourceActor,
+                    ApplyStatus(actor, statusId, remaining, (ushort)(stacks - 1), _actors[owned.Source.Identity],
                         lockMovement: owned.LockMovement, breaksOnDamage: owned.BreaksOnDamage,
                         expiresAt: owned.ExpiresAt);
 
@@ -693,7 +682,7 @@ namespace Simulant.Simulation.Runtime
         private void RemoveOwnedStatus(OwnedStatus owned)
         {
             if (owned.Actor.IsAlive)
-                owned.Actor.RemoveStatus(owned.StatusId, owned.SourceId);
+                owned.Actor.RemoveStatus(owned.StatusId, owned.Source.Id);
             ForgetStatus(owned);
         }
 
@@ -704,7 +693,7 @@ namespace Simulant.Simulation.Runtime
                 List<Exception> errors = null;
 
                 foreach (var owned in _statuses.Where(s => dependency == null ||
-                    s.Actor.Identity == dependency.Identity || s.Source?.Identity == dependency.Identity).ToArray())
+                    s.Actor.Identity == dependency.Identity || s.Source.Identity == dependency.Identity).ToArray())
                 {
                     try
                     {
@@ -727,6 +716,6 @@ namespace Simulant.Simulation.Runtime
         }
 
         private bool HasStatusDependency(EntityBase entity)
-            => _statuses.Any(s => s.Actor.Identity == entity.Identity || s.Source?.Identity == entity.Identity);
+            => _statuses.Any(s => s.Actor.Identity == entity.Identity || s.Source.Identity == entity.Identity);
     }
 }

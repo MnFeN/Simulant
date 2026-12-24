@@ -1,6 +1,7 @@
 using Simulant.Simulation;
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Windows.Forms;
 
 namespace Simulant.UI
@@ -72,7 +73,7 @@ namespace Simulant.UI
 
                 Table.RowStyles.Clear();
                 Table.RowCount = 1;
-                Table.RowStyles.Add(new RowStyle(SizeType.Absolute, Table.LogicalToDeviceUnits(5)));
+                Table.RowStyles.Add(new RowStyle(SizeType.Absolute, 5));
             }
             finally
             {
@@ -113,28 +114,27 @@ namespace Simulant.UI
                 control.AutoSize = true;
                 control.Margin = Padding.Empty;
                 control.ForeColor = WorkbenchTheme.Muted;
-                var padding = Table.LogicalToDeviceUnits(8);
-                control.Padding = new Padding(0, padding, Table.LogicalToDeviceUnits(12), padding);
+                control.Padding = new Padding(0, 8, 12, 8);
                 return;
             }
 
             control.Dock = DockStyle.Fill;
-            var margin = Table.LogicalToDeviceUnits(3);
-            control.Margin = new Padding(0, margin, 0, margin);
+            control.Margin = new Padding(0, 3, 0, 3);
 
             if (control is CheckBoxEx checkBox)
             {
                 checkBox.Style = CheckBoxStyle.Switch;
                 checkBox.Dock = DockStyle.None;
                 checkBox.Anchor = AnchorStyles.Left;
-                checkBox.AutoSize = true;
+                checkBox.Size = new Size(38, 23);
             }
 
             if (control is ComboBox comboBox)
             {
-                comboBox.MaxDropDownItems = 8;
+                comboBox.DropDownHeight = 200;
                 comboBox.DropDownStyle = ComboBoxStyle.DropDownList;
                 comboBox.FormattingEnabled = true;
+                comboBox.IntegralHeight = false;
             }
         }
     }

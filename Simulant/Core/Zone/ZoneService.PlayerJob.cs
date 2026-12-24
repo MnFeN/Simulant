@@ -106,7 +106,7 @@ namespace Simulant.Core.Zone
             state.TrackedActionUnlocksDirty.Set(true);
             JobGaugeManager.Instance().InitializeGauge(job);
             Framework.Instance.UIModule.Ptr.As<UIModuleInterface>()
-                .HandleClassJobChange(job);
+                .HandlePacket(UIModulePacketType.ClassJobChange, (uint)job, IntPtr.Zero);
 
             lock (_stateGate)
             {

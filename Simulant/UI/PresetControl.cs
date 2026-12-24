@@ -31,7 +31,6 @@ namespace Simulant.UI
         public PresetControl()
         {
             InitializeComponent();
-            toolTip.SetToolTip(btnRetry, "清理当前模拟，恢复本阶段场地和出生点，使用上一场的种子再次开始。");
             _optionEditor = new OptionEditor(tableOptions, toolTip);
             optionsScroll.SetContent(optionsContent);
             _optionEditor.ValueChanged += SavePresetOptions;
@@ -81,6 +80,7 @@ namespace Simulant.UI
                 return;
             }
 
+            UpdateRetryCaption();
             lblPreset.Text = preset.Name;
             toolTip.SetToolTip(lblPreset, preset.Name);
             lblAuthor.Text = "作者 " + preset.Author;
@@ -101,6 +101,7 @@ namespace Simulant.UI
             _preset = null;
             _lastAttempt = null;
 
+            UpdateRetryCaption();
             lblPreset.Text = "选择模拟";
             toolTip.SetToolTip(lblPreset, null);
             lblAuthor.Text = string.Empty;
@@ -159,8 +160,17 @@ namespace Simulant.UI
         private void btnStart_Click(object sender, EventArgs e)
             => StartCurrentSession();
 
-        private void btnRetry_Click(object sender, EventArgs e)
-            => RetryCurrentSession();
+        private void UpdateRetryCaption()
+        {
+            bool reroll = _preset is IRerollOnRetry;
+            btnRetry.Text = reroll ? "随机重开" : "重复上场";
+            toolTip.SetToolTip(btnRetry, reroll
+                ? "重置场地并重新抽取随机项，指定项保持不变。按住 Shift 点击此按钮可复用上场种子（请保持选项不变）。"
+                : "清理当前模拟，恢复本阶段场地和出生点，使用上一场的种子再次开始。");
+        }
+
+        private async void btnRetry_Click(object sender, EventArgs e)
+            => await StartCurrentSessionAsync(retry: true, replay: (Control.ModifierKeys & Keys.Shift) != 0);
 
         internal async void StartCurrentSession()
             => await StartCurrentSessionAsync(retry: false);
@@ -171,7 +181,7 @@ namespace Simulant.UI
         private bool CanRetry => _lastAttempt?.World == _host?.WorldGeneration &&
             _host?.ZoneService?.IsInSimulatedTerritory == true;
 
-        private async Task StartCurrentSessionAsync(bool retry)
+        private async Task StartCurrentSessionAsync(bool retry, bool replay = false)
         {
             var preset = _preset;
             if (_host == null || preset?.IsImplemented != true)
@@ -194,11 +204,11 @@ namespace Simulant.UI
                     var attempt = _lastAttempt;
                     if (attempt?.World != world || _host.ZoneService?.IsInSimulatedTerritory != true)
                     {
-                        _host.LogWarning("请先在当前区域开始一次该预设，再重复上次。");
+                        _host.LogWarning("请先在当前区域开始一次该预设，再重开。");
                         return;
                     }
 
-                    seed = attempt.Value.Seed;
+                    seed = PracticeRetry.SelectSeed(preset is IRerollOnRetry, replay, attempt.Value.Seed);
                 }
 
                 // 只在实际启动时读取原生区域编号，状态轮询不访问游戏内存。
@@ -221,7 +231,8 @@ namespace Simulant.UI
                 _session = preset.CreateSimSession(_host, seed);
                 _session.Start();
                 _lastAttempt = (world, _session.RandomSeed);
-                _host.LogSim(FormattableString.Invariant($"本场模拟种子：{_session.RandomSeed}"));
+                var mode = preset is IRerollOnRetry ? (retry && replay ? "（复用上场种子）" : "（重新抽取）") : string.Empty;
+                _host.LogSim(FormattableString.Invariant($"本场模拟种子：{_session.RandomSeed}{mode}"));
             }
             catch (Exception ex)
             {

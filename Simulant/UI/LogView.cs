@@ -26,8 +26,6 @@ namespace Simulant.UI
         public LogView()
         {
             InitializeComponent();
-            dgvLog.SetRowHeights(1.2, headerHeight: 32);
-            dgvLog.SetColumnWidthSamples((colTime, "00:00:00.0"), (colType, "运行"));
             _allLogsLabel = chkLogFilterAll.Text;
             _logFilters = new Dictionary<LogType, (CheckBoxEx Chip, string Label)>
             {

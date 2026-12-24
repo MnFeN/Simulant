@@ -193,7 +193,7 @@ namespace Simulant.Core.Entity
             });
         }
 
-        public EventObject SpawnEObj(EventObjectSpawnSpec spec, uint directorId = 0)
+        public EventObject SpawnEObj(EventObjectSpawnSpec spec)
         {
             if (spec == null)
                 throw new ArgumentNullException(nameof(spec));
@@ -202,7 +202,7 @@ namespace Simulant.Core.Entity
                 throw new ArgumentOutOfRangeException(nameof(spec), "EventObject 索引必须为 0-39。");
 
             // 构包校验失败时保留原槽位及其回收责任。
-            return SpawnEventObject(spec.ToPacket(0, directorId));
+            return SpawnEventObject(spec.ToPacket(0));
         }
 
         /// <summary>占用一个空闲场地对象槽位，通过原生收包生成指定角色的区域对象。</summary>

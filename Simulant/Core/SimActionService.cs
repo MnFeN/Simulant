@@ -2,7 +2,6 @@ using Simulant.ACT;
 using Simulant.Core.Entity;
 using Simulant.Game;
 using Simulant.Game.FFCS.Client.Game;
-using Simulant.Game.FFCS.Client.UI.Agent;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Runtime.PlayerActions;
 using Simulant.Simulation.Timeline;
@@ -114,24 +113,9 @@ namespace Simulant.Core
             foreach (var request in requests)
             {
                 _host.LogVerbose(request.ToString());
-                if (request.Kind == ActionRequestKind.Countdown)
-                {
-                    var start = request.Countdown;
-                    AgentCountDownSettingDialog.Instance().StartCountdown(start.InitiatorId, start.Seconds,
-                        start.FromTextCommand != 0, start.RecordReadyCheck);
-                    var encounter = EncounterEntities;
-                    if (encounter?.StartAfterCountdown is Action begin)
-                    {
-                        encounter.StartAfterCountdown = null;
-                        encounter.Scheduler.ScheduleAfter(start.Seconds, begin, "倒计时结束，开始战斗");
-                    }
-                }
-                else if (request.Kind == ActionRequestKind.CountdownCancel)
-                    AgentCountDownSettingDialog.Instance().CancelCountdown(request.Countdown.InitiatorId);
-                else if (request.Kind == ActionRequestKind.CancelCast)
+                if (request.Kind == ActionRequestKind.CancelCast)
                     cancelSequence = _lastActionRequest?.SourceSequence ?? 0;
-                else if (request.Kind == ActionRequestKind.Normal || request.Kind == ActionRequestKind.Ground ||
-                    request.Kind == ActionRequestKind.TargetedGround)
+                else if (request.Kind != ActionRequestKind.PetCommand && request.Kind != ActionRequestKind.StatusOff)
                     _lastActionRequest = request;
             }
 
@@ -302,7 +286,7 @@ namespace Simulant.Core
 
         private void ExecuteCapturedAction(Character player, ActionRequest request)
         {
-            if (!Enabled || !player.IsAlive || _host.EntityProvider.GetMyself()?.Identity != player.Identity || player.Hp == 0)
+            if (!Enabled || !player.IsAlive || _host.EntityProvider.GetMyself()?.Identity != player.Identity || player.HP == 0)
                 return;
 
             if (request.Kind == ActionRequestKind.PetCommand)
@@ -323,7 +307,7 @@ namespace Simulant.Core
             if (encounter?.TryUseLimitBreak(player, request) == true)
                 return;
 
-            ResolveCapturedAction(player, request, job, jobActions);
+            _entities.CollectActionStatuses(request, jobActions, () => ResolveCapturedAction(player, request, job, jobActions));
         }
 
         private void ResolveCapturedAction(Character player, ActionRequest request, Job job, JobActionsBase jobActions)

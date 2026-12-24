@@ -10,7 +10,6 @@ using System.Numerics;
 using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandler.Effect;
 using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
 using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
-using static Simulant.Utils.Maths;
 
 namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 {
@@ -80,7 +79,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         // Dalamud 的 MCHGauge.IsOverheated 和 IsRobotActive 使用 TimerActive 的下面两位。
         private const byte OverheatTimer = 1;
         private const byte SummonTimer = 2;
-        private readonly StationaryStatus<StatusId> _火焰喷射器 = new StationaryStatus<StatusId>(StatusId.火焰喷射器, interval: 1);
+        private readonly StationaryStatus<StatusId> _火焰喷射器 = new StationaryStatus<StatusId>(StatusId.火焰喷射器);
         private Character _野火Target;
         private int _野火Hits;
         private SimActor _人偶;
@@ -131,90 +130,84 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         internal override void OnUpdate(Character player) => _火焰喷射器.Update(player);
 
-        protected override bool? BuildAction(ActionEffects main, ActionEffectPackets packets)
+        internal override bool TryHandleAction(Character player, ActionRequest request)
         {
-            var player = main.Caster;
-            var request = main.Request;
             var target = player;
-            (Character Target, List<ActionEffect> Effects)[] hits;
-            var action = (ActionId)main.ActionId;
+            var effects = new List<ActionEffect>();
+            (Character Target, List<ActionEffect> Effects)[] hits = null;
+            var action = (ActionId)request.ActionId;
             switch (action)
             {
                 case ActionId.分裂弹:
                 case ActionId.热分裂弹:
                     if (!TryGetEnemy(player, request, out target))
-                        return false;
-                    main.AddDamage(target, WeaponAttackType);
-                    AddHeat(main, target, 5);
-                    main.AddCombo(target, ActionId.分裂弹);
+                        return true;
+                    AddDamage(effects, request, WeaponAttackType);
+                    AddHeat(effects, 5);
+                    AddWeaponCombo(effects, ActionId.分裂弹);
                     break;
                 case ActionId.独头弹:
                 case ActionId.热独头弹:
                     if (!TryGetEnemy(player, request, out target))
-                        return false;
-                    main.AddDamage(target, WeaponAttackType);
+                        return true;
+                    AddDamage(effects, request, WeaponAttackType);
                     if (HasCombo(ActionId.分裂弹))
                     {
-                        AddHeat(main, target, 5);
-                        main.AddCombo(target, ActionId.独头弹, succeeded: true);
+                        AddHeat(effects, 5);
+                        AddWeaponCombo(effects, ActionId.独头弹, comboSucceeded: true);
                     }
                     break;
                 case ActionId.狙击弹:
                 case ActionId.热狙击弹:
                     if (!TryGetEnemy(player, request, out target))
-                        return false;
-                    main.AddDamage(target, WeaponAttackType);
+                        return true;
+                    AddDamage(effects, request, WeaponAttackType);
                     if (HasCombo(ActionId.独头弹))
                     {
-                        AddHeat(main, target, 5);
-                        AddBattery(main, target, 10);
-                        main.AddCombo(target, ActionId.狙击弹, succeeded: true);
+                        AddHeat(effects, 5);
+                        AddBattery(effects, 10);
+                        AddWeaponCombo(effects, ActionId.狙击弹, comboSucceeded: true);
                     }
                     break;
                 case ActionId.散射:
                 case ActionId.霰弹枪:
                     if (!TryGetEnemy(player, request, out target))
-                        return false;
+                        return true;
                     hits = AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target);
-                    main.AddHits(hits);
                     if (hits.Length != 0)
-                        AddHeat(main, hits[0].Target, action == ActionId.霰弹枪 ? (byte)10 : (byte)5);
+                        AddHeat(hits[0].Effects, action == ActionId.霰弹枪 ? (byte)10 : (byte)5);
                     break;
                 case ActionId.整备:
-                    main.AddStatus(player, StatusId.整备, 5);
+                    AddSelfStatus(player, effects, StatusId.整备, 5);
                     break;
                 case ActionId.热弹:
                 case ActionId.空气锚:
                     if (!TryGetEnemy(player, request, out target))
-                        return false;
-                    main.AddDamage(target, WeaponAttackType);
-                    AddBattery(main, target, 20);
+                        return true;
+                    AddDamage(effects, request, WeaponAttackType);
+                    AddBattery(effects, 20);
                     break;
                 case ActionId.钻头:
                 case ActionId.虹吸弹:
                     if (!TryGetEnemy(player, request, out target))
-                        return false;
-                    main.AddDamage(target, WeaponAttackType);
+                        return true;
+                    AddDamage(effects, request, WeaponAttackType);
                     break;
                 case ActionId.回转飞锯:
                 case ActionId.掘地飞轮:
                 case ActionId.全金属爆发:
                     if (!TryGetEnemy(player, request, out target))
-                        return false;
+                        return true;
                     if (action == ActionId.掘地飞轮 && !RequireStatus(player, request, StatusId.掘地飞轮预备) ||
                         action == ActionId.全金属爆发 && !RequireStatus(player, request, StatusId.全金属爆发预备))
-                        return false;
+                        return true;
                     hits = AddAreaDamage(player, request, WeaponAttackType,
                         decayPercent: action == ActionId.全金属爆发 ? (byte)50 : (byte)65, selectedTarget: target);
-                    main.AddHits(hits);
-                    // 电能和掘地飞轮预备随首槽发送，范围打空时都不获得。
-                    if (hits.Length != 0 && action != ActionId.全金属爆发)
-                        AddBattery(main, hits[0].Target, 20);
+                    var first = hits.Length == 0 ? effects : hits[0].Effects;
+                    if (action != ActionId.全金属爆发)
+                        AddBattery(first, 20);
                     if (action == ActionId.回转飞锯 && player.Level >= 96)
-                    {
-                        if (hits.Length != 0)
-                            main.AddStatus(hits[0].Target, StatusId.掘地飞轮预备, 30, atSource: true);
-                    }
+                        AddSourceStatus(player, first, StatusId.掘地飞轮预备, 30);
                     else if (action == ActionId.掘地飞轮)
                         RemoveStatus(player, StatusId.掘地飞轮预备);
                     else if (action == ActionId.全金属爆发)
@@ -224,42 +217,42 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.双将:
                 case ActionId.将死:
                     if (!TryGetEnemy(player, request, out target))
-                        return false;
-                    main.AddHits(AddAreaDamage(player, request, WeaponAttackType, decayPercent: 30, selectedTarget: target));
+                        return true;
+                    hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 30, selectedTarget: target);
                     break;
                 case ActionId.毒菌冲击:
                     if (!TryGetEnemy(player, request, out target))
-                        return false;
+                        return true;
                     hits = AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target);
-                    main.AddHits(hits);
                     foreach (var hit in hits)
-                        main.AddHoTDoT(hit.Target, StatusId.毒菌冲击, 15, 10000);
+                        AddHoTDoT(player, hit.Target, hit.Effects, StatusId.毒菌冲击, 15, 10000);
                     break;
                 case ActionId.枪管加热:
-                    main.AddStatus(player, StatusId.超荷预备, 30, atSource: true);
+                    AddSourceStatus(player, effects, StatusId.超荷预备, 30);
                     if (player.Level >= 100)
-                        main.AddStatus(player, StatusId.全金属爆发预备, 30, atSource: true);
+                        AddSourceStatus(player, effects, StatusId.全金属爆发预备, 30);
                     break;
                 case ActionId.超荷:
                     var gauge = GetGauge();
                     if (HasStatus(player, StatusId.超荷预备))
                         RemoveStatus(player, StatusId.超荷预备);
                     else if (!TrySpendGauge(player, request, gauge.Heat, 50))
-                        return false;
+                        return true;
                     gauge.OverheatTimeRemaining.Set(10000);
                     gauge.TimerActive.Set((byte)(gauge.TimerActive.Get() | OverheatTimer));
-                    main.AddStatus(player, StatusId.过热, 10, param: 5, atSource: true);
+                    AddSourceStatus(player, effects, StatusId.过热, 10, param: 5);
+                    ObserveStatus(player, StatusId.过热, onExpire: _ => ClearOverheat());
                     break;
                 case ActionId.热冲击:
                 case ActionId.烈焰弹:
                 case ActionId.自动弩:
                     if (!TryGetEnemy(player, request, out target) || !RequireStatus(player, request, StatusId.过热))
-                        return false;
+                        return true;
                     if (action == ActionId.自动弩)
-                        main.AddHits(AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target));
+                        hits = AddAreaDamage(player, request, WeaponAttackType, selectedTarget: target);
                     else
                     {
-                        main.AddDamage(target, WeaponAttackType);
+                        AddDamage(effects, request, WeaponAttackType);
                         ReduceCooldown(player.Level >= 92 ? ActionId.双将 : ActionId.虹吸弹, 15);
                         ReduceCooldown(player.Level >= 92 ? ActionId.将死 : ActionId.弹射, 15);
                     }
@@ -269,127 +262,87 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     break;
                 case ActionId.野火:
                     if (!TryGetEnemy(player, request, out target))
-                        return false;
+                        return true;
                     _野火Target = target;
                     _野火Hits = 0;
-                    main.AddStatus(target, StatusId.野火_目标, 10);
-                    main.AddStatus(target, StatusId.野火, 10, effectParam: 0xE800, atSource: true);
+                    AddTargetStatus(player, target, effects, StatusId.野火_目标, 10);
+                    AddSourceStatus(player, effects, StatusId.野火, 10, effectParam: 0xE800);
+                    ObserveStatus(target, StatusId.野火_目标, player, onAction: (victim, result) =>
+                    {
+                        if (result.IsWeaponskill && result.DamagedTargets.Any(enemy => enemy.Identity == victim.Identity))
+                            _野火Hits = Math.Min(_野火Hits + 1, 6);
+                    }, onExpire: victim =>
+                    {
+                        var detonation = new List<ActionEffect>();
+                        Detonate(player, victim, detonation);
+                        Entities.ResolveActionResults(player, null, victim, ActionId.起爆, new[] { (victim, detonation) });
+                    });
                     break;
                 case ActionId.起爆:
                     if (!RequireStatus(player, request, StatusId.野火))
-                        return false;
+                        return true;
                     target = _野火Target;
                     if (target != null)
                     {
                         RemoveStatus(target, StatusId.野火_目标, player);
-                        Detonate(player, target, main.EffectsFor(target));
+                        Detonate(player, target, effects);
                     }
                     else
-                    {
                         RemoveStatus(player, StatusId.野火);
-                        target = player;
-                    }
                     break;
                 case ActionId.车式浮空炮塔:
                 case ActionId.后式自走人偶:
                     if (!TryDeployPet(player, request, action == ActionId.后式自走人偶))
-                        return false;
-                    main.EffectsFor(player);
+                        return true;
                     break;
                 case ActionId.超档车式炮塔:
                 case ActionId.超档后式人偶:
                     _超档 = true;
                     if (_人偶 != null)
                         FinishPet(player, _人偶, action == ActionId.超档后式人偶);
-                    main.EffectsFor(player);
                     break;
                 case ActionId.火焰喷射器:
-                    _火焰喷射器.ApplyAfterAction(main, player, 10, effectParam: 0xCE4);
+                    var area = ActionArea.Cone(12, 90);
+                    _火焰喷射器.ApplyAfterAction(player, effects, 10, () =>
+                    {
+                        var origin = player.Pos;
+                        var targets = CreateHits(GetAreaEnemies(area, origin, player.Heading), origin);
+                        foreach (var hit in targets)
+                            AddDamage(hit.Effects, ActionId.火焰喷射器, WeaponAttackType);
+                        Entities.ResolveActionResults(player, null, player, ActionId.火焰喷射器, targets);
+                    }, interval: 1, effectParam: 0xCE4);
                     break;
                 case ActionId.武装解除:
                     if (!TryGetEnemy(player, request, out target))
-                        return false;
-                    main.AddStatus(target, StatusId.武装解除, 10, effectParam: 0xF6);
+                        return true;
+                    AddTargetStatus(player, target, effects, StatusId.武装解除, 10, effectParam: 0xF6);
                     break;
                 case ActionId.策动:
                     hits = CreateHits(GetPartyInRange(player, request));
-                    main.AddHits(hits);
                     foreach (var hit in hits)
-                        main.AddStatus(hit.Target, StatusId.策动, 15, effectParam: player.Level >= 98 ? (ushort)0xF1 : (ushort)0xF6);
+                        AddTargetStatus(player, hit.Target, hit.Effects, StatusId.策动, 15, effectParam: player.Level >= 98 ? (ushort)0xF1 : (ushort)0xF6);
                     break;
                 default:
-                    return null;
+                    return false;
             }
 
             if (GetAction(request).ActionCategory.RowId == 3 && action != ActionId.全金属爆发 &&
                 HasStatus(player, StatusId.整备))
                 RemoveStatus(player, StatusId.整备);
-            main.AnimationTarget = target;
+            ResolvePlayerAction(player, request, target, effects, hits);
             return true;
         }
 
-        protected override void OnStatusApplied(Character player, Character holder, StatusId status)
-        {
-            if (status == StatusId.火焰喷射器)
-                _火焰喷射器.OnApplied(player);
-        }
-
-        /// <summary>火焰喷射器每秒以当前位置和朝向判定一次扇形伤害。</summary>
-        protected override void OnStatusTick(Character player, Character holder, StatusId status)
-        {
-            if (status != StatusId.火焰喷射器 || !_火焰喷射器.Tick(player))
-                return;
-
-            var origin = player.Pos;
-            var targets = CreateHits(GetAreaEnemies(ActionArea.Cone(12, 90), origin, player.Heading), origin);
-            foreach (var hit in targets)
-                AddDamage(hit.Effects, ActionId.火焰喷射器, WeaponAttackType);
-            Entities.ResolveActionResults(player, null, player, ActionId.火焰喷射器, targets);
-        }
-
-        protected override void OnStatusExpired(Character player, Character holder, StatusId status, uint value)
-        {
-            switch (status)
-            {
-                case StatusId.火焰喷射器:
-                    _火焰喷射器.Reset();
-                    break;
-                case StatusId.过热:
-                    ClearOverheat();
-                    break;
-                case StatusId.野火_目标:
-                    // 野火到期时按期间命中的战技数引爆。
-                    var detonation = new List<ActionEffect>();
-                    Detonate(player, holder, detonation);
-                    Entities.ResolveActionResults(player, null, holder, ActionId.起爆, new[] { (holder, detonation) });
-                    break;
-            }
-        }
-
-        protected override void OnSourceAction(Character player, Character holder, StatusId status, PlayerActionResult result)
-        {
-            switch (status)
-            {
-                case StatusId.火焰喷射器:
-                    _火焰喷射器.OnSourceAction(player, result);
-                    break;
-                case StatusId.野火_目标:
-                    if (result.IsWeaponskill && result.DamagedTargets.Any(enemy => enemy.Identity == holder.Identity))
-                        _野火Hits = Math.Min(_野火Hits + 1, 6);
-                    break;
-            }
-        }
-
-        private void AddHeat(ActionEffects packet, Character target, byte amount)
+        private void AddHeat(List<ActionEffect> effects, byte amount)
         {
             GainGauge(GetGauge().Heat, amount);
-            packet.AddGauge(target, 169, amount);
+            AddGaugeEffect(effects, 169, amount);
         }
 
-        private void AddBattery(ActionEffects packet, Character target, byte amount)
+        private void AddBattery(List<ActionEffect> effects, byte amount)
         {
             GainGauge(GetGauge().Battery, amount);
-            packet.AddGauge(target, 245, amount);
+            AddGaugeEffect(effects, 245, amount);
         }
 
         private void Detonate(Character player, Character target, List<ActionEffect> effects)
@@ -432,10 +385,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             gauge.TimerActive.Set((byte)(gauge.TimerActive.Get() | SummonTimer));
             _超档 = false;
             var petId = queen ? (byte)18 : (byte)8;
-            SpawnActionPet(player, queen ? 10490u : 3256u, queen ? 8230u : 3666u, petId, StartPetAttacks);
-            return true;
-
-            void StartPetAttacks(SimActor pet)
+            // 后式人偶的生成数据取自 7.58 回放，车式炮塔的 BNpcBase 可从齐射和超负荷技能的施法者索引核对。
+            SpawnActionPet(player, queen ? 10490u : 3256u, queen ? 8230u : 3666u, petId, pet =>
             {
                 _人偶 = pet;
                 Entities.RegisterPlayerPet(player, pet, petId);
@@ -450,9 +401,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 for (var time = firstAttack; time < duration; time += interval)
                 {
                     var initial = time == firstAttack;
-                    Entities.Scheduler.ScheduleAfter(time, ResolveAttack, "机工士召唤物攻击");
-
-                    void ResolveAttack()
+                    Entities.Scheduler.ScheduleAfter(time, () =>
                     {
                         if (!ReferenceEquals(_人偶, pet))
                             return;
@@ -460,13 +409,14 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         if (enemy == null)
                             return;
                         var attack = queen ? ActionId.铁臂拳 : ActionId.齐射;
-                        if (queen && initial && Distance(pet.Pos, enemy.Pos) > 5)
+                        if (queen && initial && Vector2.Distance(pet.Pos, enemy.Pos) > 5)
                             attack = ActionId.滚轮冲;
                         ResolvePetAttack(pet, enemy, attack, WeaponAttackType);
-                    }
+                    }, "机工士召唤物攻击");
                 }
                 Entities.Scheduler.ScheduleAfter(duration, () => FinishPet(player, pet, queen), "机工士召唤物终结");
-            }
+            });
+            return true;
         }
 
         private void FinishPet(Character player, SimActor pet, bool queen)

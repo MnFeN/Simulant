@@ -97,7 +97,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
 
         private const byte WeaponAttackType = 2;
         private readonly Random _random = new Random();
-        private readonly StationaryStatus<StatusId> _即兴表演 = new StationaryStatus<StatusId>(StatusId.即兴表演, interval: 3);
+        private readonly StationaryStatus<StatusId> _即兴表演 = new StationaryStatus<StatusId>(StatusId.即兴表演);
 
         protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
             new Dictionary<(ActionId, StatusId), StatusDelayInfo>
@@ -169,59 +169,57 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             }
         }
 
-        protected override bool? BuildAction(ActionEffects main, ActionEffectPackets packets)
+        internal override bool TryHandleAction(Character player, ActionRequest request)
         {
-            var player = main.Caster;
-            var request = main.Request;
             var target = player;
-            (Character Target, List<ActionEffect> Effects)[] hits;
-            var action = (ActionId)main.ActionId;
+            var effects = new List<ActionEffect>();
+            IReadOnlyList<(Character Target, List<ActionEffect> Effects)> hits = null;
+            var action = (ActionId)request.ActionId;
+            var resolved = action;
             switch (action)
             {
                 case ActionId.瀑泻:
                 case ActionId.喷泉:
                     if (!TryGetEnemy(player, request, out target))
-                        return false;
-                    main.AddDamage(target, WeaponAttackType);
+                        return true;
+                    AddDamage(effects, request, WeaponAttackType);
                     if (action == ActionId.瀑泻 || HasCombo(ActionId.瀑泻))
-                        AddBasicProc(main, target, action == ActionId.瀑泻);
-                    AddEspritFromHit(main, target, 5);
+                        AddBasicProc(player, effects, action == ActionId.瀑泻);
+                    AddEspritFromHit(player, effects, 5);
                     if (action == ActionId.瀑泻 || HasCombo(ActionId.瀑泻))
-                        main.AddCombo(target, succeeded: action == ActionId.喷泉);
+                        AddWeaponCombo(effects, action, comboSucceeded: action == ActionId.喷泉);
                     break;
                 case ActionId.风车:
                 case ActionId.落刃雨:
                     hits = AddAreaDamage(player, request, WeaponAttackType);
-                    main.AddHits(hits);
-                    if (hits.Length != 0)
+                    if (hits.Count != 0)
                     {
-                        var first = hits[0].Target;
+                        var first = hits[0].Effects;
                         var combo = action == ActionId.风车 || HasCombo(ActionId.风车);
                         if (combo)
-                            AddBasicProc(main, first, action == ActionId.风车);
-                        AddEspritFromHit(main, first, 5);
+                            AddBasicProc(player, first, action == ActionId.风车);
+                        AddEspritFromHit(player, first, 5);
                         if (combo)
-                            main.AddCombo(first, succeeded: action == ActionId.落刃雨);
+                            AddWeaponCombo(first, action, comboSucceeded: action == ActionId.落刃雨);
                     }
                     break;
                 case ActionId.逆瀑泻:
                 case ActionId.坠喷泉:
                     if (!TryGetEnemy(player, request, out target) || !SpendProc(player, request, action == ActionId.逆瀑泻))
-                        return false;
-                    main.AddDamage(target, WeaponAttackType);
-                    AddEspritFromHit(main, target, player.Level >= 84 ? (byte)10 : (byte)5);
-                    AddFeather(main, target);
+                        return true;
+                    AddDamage(effects, request, WeaponAttackType);
+                    AddEspritFromHit(player, effects, player.Level >= 84 ? (byte)10 : (byte)5);
+                    AddFeather(player, effects);
                     break;
                 case ActionId.升风车:
                 case ActionId.落血雨:
                     if (!SpendProc(player, request, action == ActionId.升风车))
-                        return false;
+                        return true;
                     hits = AddAreaDamage(player, request, WeaponAttackType);
-                    main.AddHits(hits);
-                    if (hits.Length != 0)
+                    if (hits.Count != 0)
                     {
-                        AddEspritFromHit(main, hits[0].Target, player.Level >= 84 ? (byte)10 : (byte)5);
-                        AddFeather(main, hits[0].Target);
+                        AddEspritFromHit(player, hits[0].Effects, player.Level >= 84 ? (byte)10 : (byte)5);
+                        AddFeather(player, hits[0].Effects);
                     }
                     break;
                 case ActionId.标准舞步:
@@ -234,7 +232,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     for (var i = 0; i < steps.Length; i++)
                         gauge.DanceSteps[i].Set(i < (technical ? 4 : 2) ? (byte)steps[i] : (byte)DanceStep.Finish);
                     gauge.StepIndex.Set(0);
-                    main.AddStatus(player, dance, 15);
+                    AddSelfStatus(player, effects, dance, 15);
+                    ObserveStatus(player, dance, onExpire: _ => ClearDance());
                     break;
                 case ActionId.蔷薇曲脚步:
                 case ActionId.小鸟交叠跳:
@@ -245,7 +244,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     var step = (byte)((uint)action - (uint)ActionId.蔷薇曲脚步 + (uint)DanceStep.Emboite);
                     if (stepIndex < current.DanceSteps.Length && current.DanceSteps[stepIndex].Get() == step)
                         current.StepIndex.Set((byte)(stepIndex + 1));
-                    main.EffectsFor(player);
                     break;
                 case ActionId.标准舞步结束:
                 case ActionId.单色标准舞步结束:
@@ -259,31 +257,32 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         action >= ActionId.单色技巧舞步结束 && action <= ActionId.四色技巧舞步结束;
                     var activeDance = isTechnical ? StatusId.技巧舞步 : StatusId.标准舞步;
                     if (!RequireStatus(player, request, activeDance))
-                        return false;
+                        return true;
                     var stepCount = GetGauge().StepIndex.Get();
-                    var resolved = FinishAction(isTechnical, stepCount);
-                    main.ActionId = (uint)resolved;
+                    resolved = FinishAction(isTechnical, stepCount);
                     RemoveStatus(player, activeDance);
                     ClearDance();
                     if (isTechnical)
-                        Build技巧舞步结束(main, packets, resolved, stepCount);
-                    else
-                        Build标准舞步结束(main, resolved, stepCount);
+                    {
+                        Resolve技巧舞步结束(player, request, resolved, stepCount);
+                        return true;
+                    }
+
+                    hits = Build标准舞步结束(player, request, resolved, stepCount);
                     break;
                 case ActionId.结束动作:
                     if (!RequireStatus(player, request, StatusId.结束动作预备))
-                        return false;
-                    Build标准舞步结束(main, action, 2);
+                        return true;
+                    hits = Build标准舞步结束(player, request, action, 2);
                     RemoveStatus(player, StatusId.结束动作预备);
                     break;
                 case ActionId.提拉纳:
                     if (!RequireStatus(player, request, StatusId.提拉纳预备))
-                        return false;
+                        return true;
                     hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 60);
-                    main.AddHits(hits);
                     GainGauge(GetGauge().Esprit, 50);
-                    if (hits.Length != 0)
-                        main.AddGauge(hits[0].Target, 236, 50);
+                    if (hits.Count != 0)
+                        AddGaugeEffect(hits[0].Effects, 236, 50);
                     RemoveStatus(player, StatusId.提拉纳预备);
                     break;
                 case ActionId.剑舞:
@@ -291,8 +290,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     if (!TryGetEnemy(player, request, out target) ||
                         action == ActionId.拂晓舞 && !RequireStatus(player, request, StatusId.拂晓舞预备) ||
                         !TrySpendGauge(player, request, GetGauge().Esprit, 50))
-                        return false;
-                    main.AddHits(AddAreaDamage(player, request, WeaponAttackType, decayPercent: 60, selectedTarget: target));
+                        return true;
+                    hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 60, selectedTarget: target);
                     if (action == ActionId.拂晓舞)
                         RemoveStatus(player, StatusId.拂晓舞预备);
                     break;
@@ -303,167 +302,118 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     var ready = action == ActionId.落幕舞 ? StatusId.落幕舞预备 : action == ActionId.扇舞_急 ?
                         StatusId.扇舞_急预备 : action == ActionId.扇舞_终 ? StatusId.扇舞_终 : StatusId.流星舞预备;
                     if (!TryGetEnemy(player, request, out target) || !RequireStatus(player, request, ready))
-                        return false;
-                    main.AddHits(AddAreaDamage(player, request, WeaponAttackType,
+                        return true;
+                    hits = AddAreaDamage(player, request, WeaponAttackType,
                         decayPercent: action == ActionId.流星舞 ? (byte)75 : (byte)60,
-                        selectedTarget: target));
+                        selectedTarget: target);
                     RemoveStatus(player, ready);
                     break;
                 case ActionId.扇舞_序:
                     if (!TryGetEnemy(player, request, out target) || !TrySpendGauge(player, request, GetGauge().Feathers, 1))
-                        return false;
-                    main.AddDamage(target, WeaponAttackType);
-                    AddFanProc(main, target);
+                        return true;
+                    AddDamage(effects, request, WeaponAttackType);
+                    AddFanProc(player, effects);
                     break;
                 case ActionId.扇舞_破:
                     if (!TrySpendGauge(player, request, GetGauge().Feathers, 1))
-                        return false;
+                        return true;
                     hits = AddAreaDamage(player, request, WeaponAttackType);
-                    main.AddHits(hits);
-                    if (hits.Length != 0)
-                        AddFanProc(main, hits[0].Target);
+                    if (hits.Count != 0)
+                        AddFanProc(player, hits[0].Effects);
                     break;
                 case ActionId.闭式舞姿:
                     if (!TryGetPartyTarget(player, request, out target))
-                        return false;
+                        return true;
                     var oldPartner = FindPartner(player);
                     if (oldPartner != null)
                         RemoveStatus(oldPartner, StatusId.舞伴, player);
-                    main.AddStatus(target, StatusId.舞伴, 0);
-                    main.AddStatus(target, StatusId.闭式舞姿, 0, atSource: true);
+                    AddTargetStatus(player, target, effects, StatusId.舞伴, 0);
+                    AddSourceStatus(player, effects, StatusId.闭式舞姿, 0);
                     break;
                 case ActionId.解除闭式舞姿:
                     var partner = FindPartner(player);
                     if (partner != null)
                         RemoveStatus(partner, StatusId.舞伴, player);
                     RemoveStatus(player, StatusId.闭式舞姿);
-                    main.EffectsFor(player);
                     break;
                 case ActionId.进攻之探戈:
                     hits = CreateHits(WithPartner(player), player.Pos);
-                    main.AddHits(hits);
                     foreach (var hit in hits)
                     {
-                        main.AddStatus(hit.Target, StatusId.进攻之探戈, 20, effectParam: 20);
+                        AddTargetStatus(player, hit.Target, hit.Effects, StatusId.进攻之探戈, 20, effectParam: 20);
                         if (player.Level >= 90 && hit.Target.Identity == player.Identity)
-                            main.AddStatus(hit.Target, StatusId.流星舞预备, 20, atSource: true);
+                            AddSourceStatus(player, hit.Effects, StatusId.流星舞预备, 20);
                     }
                     break;
                 case ActionId.防守之桑巴:
                     hits = CreateHits(GetPartyInRange(player, request));
-                    main.AddHits(hits);
                     foreach (var hit in hits)
-                        main.AddStatus(hit.Target, StatusId.防守之桑巴, 15,
+                        AddTargetStatus(player, hit.Target, hit.Effects, StatusId.防守之桑巴, 15,
                             effectParam: player.Level >= 98 ? (ushort)0xF1 : (ushort)0xF6);
                     break;
                 case ActionId.百花争艳:
-                    main.AddStatus(player, StatusId.对称投掷_百花争艳, 30, atSource: true);
-                    main.AddStatus(player, StatusId.非对称投掷_百花争艳, 30, atSource: true);
-                    main.AddStatus(player, StatusId.扇舞_急预备, 30, atSource: true);
+                    AddSourceStatus(player, effects, StatusId.对称投掷_百花争艳, 30);
+                    AddSourceStatus(player, effects, StatusId.非对称投掷_百花争艳, 30);
+                    AddSourceStatus(player, effects, StatusId.扇舞_急预备, 30);
                     if (player.Level >= 86)
-                        main.AddStatus(player, StatusId.扇舞_终, 30, atSource: true);
+                        AddSourceStatus(player, effects, StatusId.扇舞_终, 30);
                     if (player.Level >= 96)
-                        main.AddStatus(player, StatusId.结束动作预备, 30, atSource: true);
+                        AddSourceStatus(player, effects, StatusId.结束动作预备, 30);
                     break;
                 case ActionId.治疗之华尔兹:
                     var waltz = ActionArea.Circle(5);
                     var centers = WithPartner(player).ToArray();
                     hits = CreateHits(GetPartyCandidates(player).Where(member =>
                         centers.Any(center => waltz.Contains(member.Pos, center.Pos, 0))), player.Pos);
-                    main.AddHits(hits);
                     foreach (var hit in hits)
                         foreach (var center in centers)
                             if (waltz.Contains(hit.Target.Pos, center.Pos, 0))
-                                main.AddHeal(hit.Target, 7500);
+                                AddHealing(hit.Effects, 7500);
                     break;
                 case ActionId.即兴表演:
-                    _即兴表演.ApplyAfterAction(main, player, 15, param: 0x1B59, onApply: () =>
-                        RefreshImprovHeals(player, Entities.PlaceGroundAreaEffect(player, request, 15, 714, 8, onTick: null)));
+                    SimEntityManager.GroundEffect stage = null;
+                    _即兴表演.ApplyAfterAction(player, effects, 15, () =>
+                    {
+                        if (TryGetStatus(player, StatusId.舞动的热情, out var passion))
+                            ApplyStatus(player, StatusId.舞动的热情, passion.RemainingTime,
+                                (ushort)Math.Min(4, passion.Param + 1));
+                        RefreshImprovHeals(player, stage);
+                    }, interval: 3, param: 0x1B59, onApply: () =>
+                    {
+                        ApplyStatus(player, StatusId.舞动的热情, 15);
+                        // 7.58 回放使用 714 号区域，半径 8 米。
+                        stage = Entities.PlaceGroundAreaEffect(player, request, 15, 714, 8, onTick: null);
+                        RefreshImprovHeals(player, stage);
+                    });
                     break;
                 case ActionId.即兴表演结束:
                     if (!RequireStatus(player, request, StatusId.即兴表演))
-                        return false;
+                        return true;
                     var stacks = TryGetStatus(player, StatusId.舞动的热情, out var passionStatus) ? passionStatus.Param : 0;
                     hits = CreateHits(GetPartyInRange(player, request));
-                    main.AddHits(hits);
                     foreach (var hit in hits)
                     {
-                        var shield = (ushort)Math.Min(ushort.MaxValue, hit.Target.MaxHp * (stacks >= 4 ? 10 : 5 + stacks) / 100);
-                        main.AddStatus(hit.Target, StatusId.即兴表演结束, 30, effectParam: shield, breaksOnDamage: true);
+                        var shield = (ushort)Math.Min(ushort.MaxValue, hit.Target.MaxHP * (stacks >= 4 ? 10 : 5 + stacks) / 100);
+                        AddTargetStatus(player, hit.Target, hit.Effects, StatusId.即兴表演结束, 30, effectParam: shield, breaksOnDamage: true);
                     }
                     _即兴表演.Stop(player);
                     RemoveStatus(player, StatusId.舞动的热情);
                     Entities.RemoveGroundEffect(player, ActionId.即兴表演);
                     break;
                 case ActionId.前冲步:
-                    main.EffectsFor(player);
                     break;
                 default:
-                    return null;
+                    return false;
             }
 
-            main.AnimationTarget = target;
+            ResolvePlayerAction(player, request, target, effects, resolved, hits);
             return true;
         }
 
-        protected override void OnStatusApplied(Character player, Character holder, StatusId status)
-        {
-            if (status != StatusId.即兴表演)
-                return;
-
-            _即兴表演.OnApplied(player);
-            ApplyStatus(player, StatusId.舞动的热情, 15);
-        }
-
-        protected override void OnStatusTick(Character player, Character holder, StatusId status)
-        {
-            switch (status)
-            {
-                case StatusId.即兴表演:
-                    if (!_即兴表演.Tick(player))
-                        break;
-                    if (TryGetStatus(player, StatusId.舞动的热情, out var passion))
-                        ApplyStatus(player, StatusId.舞动的热情, passion.RemainingTime,
-                            (ushort)Math.Min(4, passion.Param + 1));
-                    if (Entities.TryGetGroundEffect(player, ActionId.即兴表演, out var stage))
-                        RefreshImprovHeals(player, stage);
-                    break;
-                case StatusId.伶俐_标准:
-                case StatusId.伶俐_技巧:
-                    // 模拟队友的演出不统计战技和魔法，队友贡献按三秒刻度固定获得。
-                    var technical = status == StatusId.伶俐_技巧;
-                    if (holder.Identity == player.Identity && player.Native.InCombat.Get() &&
-                        (technical ? GetPartyCandidates(player).Skip(1).Any() :
-                            !HasStatus(player, StatusId.伶俐_技巧) && FindPartner(player) != null))
-                        GainGauge(GetGauge().Esprit, 10);
-                    break;
-            }
-        }
-
-        protected override void OnStatusExpired(Character player, Character holder, StatusId status, uint value)
-        {
-            switch (status)
-            {
-                case StatusId.标准舞步:
-                case StatusId.技巧舞步:
-                    ClearDance();
-                    break;
-                case StatusId.即兴表演:
-                    _即兴表演.Reset();
-                    break;
-            }
-        }
-
-        protected override void OnSourceAction(Character player, Character holder, StatusId status, PlayerActionResult result)
-        {
-            if (status == StatusId.即兴表演)
-                _即兴表演.OnSourceAction(player, result);
-        }
-
-        private void AddBasicProc(ActionEffects packet, Character slot, bool symmetry)
+        private void AddBasicProc(Character player, List<ActionEffect> effects, bool symmetry)
         {
             if (_random.Next(2) == 0)
-                packet.AddStatus(slot, symmetry ? StatusId.对称投掷 : StatusId.非对称投掷, 30, atSource: true);
+                AddSourceStatus(player, effects, symmetry ? StatusId.对称投掷 : StatusId.非对称投掷, 30);
         }
 
         private static bool SpendProc(Character player, ActionRequest request, bool symmetry)
@@ -477,105 +427,110 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             return true;
         }
 
-        private void AddFeather(ActionEffects packet, Character slot)
+        private void AddFeather(Character player, List<ActionEffect> effects)
         {
-            if (packet.Caster.Level >= 30 && _random.Next(2) == 0)
+            if (player.Level >= 30 && _random.Next(2) == 0)
             {
                 GainGauge(GetGauge().Feathers, 1, 4);
-                packet.AddGauge(slot, 235, 1);
+                AddGaugeEffect(effects, 235, 1);
             }
         }
 
-        private void AddFanProc(ActionEffects packet, Character slot)
+        private void AddFanProc(Character player, List<ActionEffect> effects)
         {
-            if (packet.Caster.Level >= 66 && _random.Next(2) == 0)
-                packet.AddStatus(slot, StatusId.扇舞_急预备, 30, atSource: true);
+            if (player.Level >= 66 && _random.Next(2) == 0)
+                AddSourceStatus(player, effects, StatusId.扇舞_急预备, 30);
         }
 
-        private void AddEspritFromHit(ActionEffects packet, Character slot, byte amount)
+        private void AddEspritFromHit(Character player, List<ActionEffect> effects, byte amount)
         {
-            var player = packet.Caster;
             if (HasStatus(player, StatusId.伶俐_标准) || HasStatus(player, StatusId.伶俐_技巧))
             {
                 GainGauge(GetGauge().Esprit, amount);
-                packet.AddGauge(slot, 236, amount);
+                AddGaugeEffect(effects, 236, amount);
             }
         }
 
-        private static void Build技巧舞步结束(ActionEffects main, ActionEffectPackets packets, ActionId action, int steps)
+        private void Resolve技巧舞步结束(Character player, ActionRequest request, ActionId action, int steps)
         {
-            var player = main.Caster;
+            var packets = new ActionEffectPackets(player, request);
+            var main = packets.Add(0);
+            main.ActionId = (uint)action;
             var origin = player.Pos;
             var sourceEffects = new List<ActionEffect> { new ActionEffect { Type = 0x3D } };
-            main.AddHits(CreateMixedAreaDamageHits(GetAreaEnemies(player, main.Request, origin), origin, new[] { (player, sourceEffects) },
+            main.AddHits(CreateMixedAreaDamageHits(GetAreaEnemies(player, request, origin), origin, new[] { (player, sourceEffects) },
                 (uint)action, WeaponAttackType, decayPercent: 60));
 
-            // 预备状态随第一个目标槽发送，实际生效对象是施放者。
-            var first = main.Hits[0].Target;
+            // 7.58 回放的预备状态随首槽发送，实际受者仍为施放者。
+            var firstEffects = main.Hits[0].Effects;
             if (player.Level >= 82)
-                main.AddStatus(first, StatusId.提拉纳预备, 30, atSource: true);
+                AddSourceStatus(player, firstEffects, StatusId.提拉纳预备, 30);
             if (player.Level >= 100)
-                main.AddStatus(first, StatusId.拂晓舞预备, 30, atSource: true);
+                AddSourceStatus(player, firstEffects, StatusId.拂晓舞预备, 30);
 
             if (steps != 0)
             {
-                // 双色和四色舞步的团队增益延迟单独指定，其余情况用技能的效果延迟。
+                // 双色的 315 ms 来自一份配对，四色使用 340 次国服 7.58 配对的中位数。
                 var delay = steps == 2 ? 0.315 : steps == 4 ? 0.569 :
                     GameDataService.Instance.GetActionEffectTiming((uint)action)?.FirstTargetDelay ?? StatusDelayInfo.DefaultInitDelay;
                 var team = packets.Add(delay);
                 team.ActionId = (uint)ActionId.单色技巧舞步结束_队伍 + (uint)steps - 1;
-                team.Build = packet =>
-                {
-                    var buffHits = CreateDanceBuffHits(player, true, steps);
-                    packet.AddHits(buffHits);
-                    AddDanceBuffs(packet, buffHits, true, steps);
-                };
+                team.Build = packet => packet.AddHits(BuildDanceBuffHits(player, true, steps));
             }
+
+            Entities.ResolveActionEffects(packets, this);
         }
 
-        private static void Build标准舞步结束(ActionEffects main, ActionId action, int steps)
+        private (Character Target, List<ActionEffect> Effects)[] Build标准舞步结束(Character player, ActionRequest request,
+            ActionId action, int steps)
         {
-            var player = main.Caster;
             var origin = player.Pos;
-            var buffHits = CreateDanceBuffHits(player, false, steps);
-            main.AddHits(CreateMixedAreaDamageHits(GetAreaEnemies(player, main.Request, origin), origin, buffHits,
-                (uint)action, WeaponAttackType, decayPercent: 60));
-            AddDanceBuffs(main, buffHits, false, steps);
-            // 落幕舞预备随第一个目标槽发送。无伤害和增益目标时，用施放者占据首槽。
+            var hits = CreateMixedAreaDamageHits(GetAreaEnemies(player, request, origin), origin, BuildDanceBuffHits(player, false, steps),
+                (uint)action, WeaponAttackType, decayPercent: 60);
             if (player.Level >= 92)
-                main.AddStatus(main.Hits.Count == 0 ? player : main.Hits[0].Target, StatusId.落幕舞预备, 30, atSource: true);
+            {
+                // 国服回放落幕舞预备随首槽发送。无伤害和舞步增益时仍需向自身发送预备状态。
+                if (hits.Length == 0)
+                    hits = CreateHits(new[] { player });
+                AddSourceStatus(player, hits[0].Effects, StatusId.落幕舞预备, 30);
+            }
+            return hits;
         }
 
-        private static int GetDanceBonus(bool technical, int steps)
-            => technical ? steps == 4 ? 5 : steps : steps == 2 ? 5 : steps == 1 ? 2 : 0;
-
-        /// <summary>为舞步结束的增益对象建立目标槽。舞步数不足而没有增益时不占用目标槽。</summary>
-        private static (Character Target, List<ActionEffect> Effects)[] CreateDanceBuffHits(Character player, bool technical,
-            int steps)
+        private (Character Target, List<ActionEffect> Effects)[] BuildDanceBuffHits(Character player, bool technical, int steps)
         {
-            if (GetDanceBonus(technical, steps) == 0)
-                return Array.Empty<(Character Target, List<ActionEffect> Effects)>();
-
+            var bonus = technical ? steps == 4 ? 5 : steps : steps == 2 ? 5 : steps == 1 ? 2 : 0;
+            var finish = technical ? StatusId.技巧舞步结束 : StatusId.标准舞步结束;
+            var esprit = technical ? StatusId.伶俐_技巧 : StatusId.伶俐_标准;
+            var duration = technical ? 20 : 60;
             var range = ActionArea.Circle(30);
             var origin = player.Pos;
             var party = technical ? GetPartyInRange(player, range, origin) :
                 WithPartner(player).Where(member => range.Contains(member.Pos, origin, 0));
-            return CreateHits(party);
-        }
-
-        private static void AddDanceBuffs(ActionEffects packet, IEnumerable<(Character Target, List<ActionEffect> Effects)> hits,
-            bool technical, int steps)
-        {
-            var bonus = (ushort)GetDanceBonus(technical, steps);
-            var finish = technical ? StatusId.技巧舞步结束 : StatusId.标准舞步结束;
-            var esprit = technical ? StatusId.伶俐_技巧 : StatusId.伶俐_标准;
-            var duration = technical ? 20 : 60;
-            foreach (var hit in hits)
+            var hits = new List<(Character Target, List<ActionEffect> Effects)>();
+            foreach (var member in party)
             {
-                packet.AddStatus(hit.Target, finish, duration, effectParam: bonus);
-                if (packet.Caster.Level >= 76)
-                    packet.AddStatus(hit.Target, esprit, duration);
+                var effects = new List<ActionEffect>();
+                if (bonus > 0)
+                {
+                    AddTargetStatus(player, member, effects, finish, duration, effectParam: (ushort)bonus);
+                    if (player.Level >= 76)
+                        AddTargetStatus(player, member, effects, esprit, duration);
+                }
+                if (effects.Count != 0)
+                    hits.Add((member, effects));
             }
+
+            // 模拟队友的演出不统计战技和魔法，队友贡献按三秒刻度固定获得。
+            if (bonus > 0 && player.Level >= 76)
+                ObserveStatus(player, esprit, onTick: _ =>
+                {
+                    if (player.Native.InCombat.Get() &&
+                        (technical ? GetPartyCandidates(player).Skip(1).Any() :
+                            !HasStatus(player, StatusId.伶俐_技巧) && FindPartner(player) != null))
+                        GainGauge(GetGauge().Esprit, 10);
+                });
+            return hits.ToArray();
         }
 
         private void ClearDance()

@@ -6,69 +6,61 @@ namespace Simulant.Core.Firewall
 {
     internal sealed partial class FirewallService
     {
-        // opcode 随客户端版本变化。安装发包 Hook 时按各构包函数登记对应的请求类型。
-        /// <summary> 玩家主动发起的、需要插件额外处理的网络请求类型，如技能释放、战斗倒计时。 </summary>
-        private enum RequestType
-        {
-            /// <summary> 玩家主动使用的普通技能。 </summary>
-            Action,
-            /// <summary> 玩家主动使用的地面放置技能。 </summary>
-            GroundAction,
-            /// <summary> 玩家主动使用的有目标地面放置技能。 </summary>
-            TargetedGroundAction,
-            /// <summary> 主动发起的 Execute 系列请求。 </summary>
-            ExecuteCommand,
-            /// <summary> 主动发起的含位置的 Execute 系列请求。 </summary>
-            ExecuteLocationCommand,
-            /// <summary> 主动发起的倒计时开始。 </summary>
-            Countdown,
-            /// <summary> 主动发起的倒计时取消。 </summary>
-            CountdownCancel
-        }
-
-        private ActionRequest ReadActionRequest(QueueSlot slot)
+        private static ActionRequest ReadActionRequest(QueueSlot slot, ushort executeCommandOpcode,
+            ushort executeLocationCommandOpcode)
         {
             var opcode = (ushort)slot.Opcode;
             var length = slot.Length;
-            switch (_requestTypes[opcode])
+            if (length == ExecuteCommandRequestsLength)
             {
-                case RequestType.Countdown:
-                    return new ActionRequest(ActionRequestKind.Countdown, opcode, length, slot.Countdown);
-                case RequestType.CountdownCancel:
-                    return new ActionRequest(ActionRequestKind.CountdownCancel, opcode, length, slot.Countdown);
-                case RequestType.ExecuteCommand:
-                    var command = slot.Command;
-                    if (command.Category == ExecuteCommandCategory.CancelCast)
-                        return new ActionRequest(opcode, length);
-                    if (command.Category == ExecuteCommandCategory.StatusOff)
-                    {
-                        var source = command.Param3;
-                        return new ActionRequest(opcode, length, command.Param1, source == 0xE0000000u ? (uint?)null : source);
-                    }
+                var command = slot.Command;
+                if (opcode == executeCommandOpcode && command.Id == CancelCastCommand)
+                    return new ActionRequest(opcode, length);
+                if (opcode == executeCommandOpcode && command.Id == StatusOffCommand)
+                {
+                    var statusId = command.Param1;
+                    var source = command.Param3;
+                    return new ActionRequest(opcode, length, statusId, source == 0xE0000000u ? (uint?)null : source);
+                }
 
-                    // 采集端只放入上述两种取消和宠物指令。
-                    return PetOrder(command.TargetId, null);
-                case RequestType.ExecuteLocationCommand:
-                    return PetOrder(null, ToActPosition(slot.Command.Position));
-                case RequestType.GroundAction:
-                    return Skill(ActionRequestKind.Ground, null, ToActPosition(slot.Action.GroundPosition));
-                case RequestType.TargetedGroundAction:
-                    return Skill(ActionRequestKind.TargetedGround, slot.Action.TargetId, ToActPosition(slot.Action.TargetedGroundPosition));
+                if (command.Id == PetOrderCommand && (opcode == executeCommandOpcode || opcode == executeLocationCommandOpcode))
+                {
+                    var hasPosition = opcode == executeLocationCommandOpcode;
+                    var target = hasPosition ? (ulong?)null : command.TargetId;
+                    var position = hasPosition ? ToActPosition(command.Position) : (Vector3?)null;
+                    return new ActionRequest(ActionRequestKind.PetCommand, opcode, length, command.Param1, ActionType.PetAction,
+                        0, 0, 0, 0, target, position, null);
+                }
+            }
+
+            var action = slot.Action;
+            var rotation = PacketCodec.DecodeUShortHeading(action.Rotation);
+            var facing = PacketCodec.DecodeUShortHeading(action.Facing);
+            ActionRequestKind kind;
+            ulong? targetId = null;
+            Vector3? groundPosition = null;
+            uint? extraParam = null;
+            // 三种技能请求的长度各自唯一，用它选择正文布局。
+            switch (length)
+            {
+                case GroundActionRequestLength:
+                    kind = ActionRequestKind.Ground;
+                    groundPosition = ToActPosition(action.GroundPosition);
+                    break;
+                case TargetedGroundActionRequestLength:
+                    kind = ActionRequestKind.TargetedGround;
+                    targetId = action.TargetId;
+                    groundPosition = ToActPosition(action.TargetedGroundPosition);
+                    break;
                 default:
-                    return Skill(ActionRequestKind.Normal, slot.Action.TargetId, null, slot.Action.ExtraParam);
+                    kind = ActionRequestKind.Normal;
+                    targetId = action.TargetId;
+                    extraParam = action.ExtraParam;
+                    break;
             }
 
-            ActionRequest PetOrder(ulong? targetId, Vector3? position)
-                => new ActionRequest(ActionRequestKind.PetCommand, opcode, length, slot.Command.Param1, ActionType.PetAction,
-                    0, 0, 0, 0, targetId, position, null);
-
-            ActionRequest Skill(ActionRequestKind kind, ulong? targetId, Vector3? position, uint? extraParam = null)
-            {
-                var action = slot.Action;
-                return new ActionRequest(kind, opcode, length, action.ActionId, (ActionType)action.ActionType,
-                    action.SourceSequence, action.CastProc, PacketCodec.DecodeUShortHeading(action.Rotation),
-                    PacketCodec.DecodeUShortHeading(action.Facing), targetId, position, extraParam);
-            }
+            return new ActionRequest(kind, opcode, length, action.ActionId, (ActionType)action.ActionType,
+                action.SourceSequence, action.CastProc, rotation, facing, targetId, groundPosition, extraParam);
         }
 
         private static Vector3 ToActPosition(Vector3 position)

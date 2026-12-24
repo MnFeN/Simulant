@@ -95,226 +95,198 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 [ActionId.蛮荒崩裂] = 1.15f,
             };
 
-        private bool _讨罪Granted;
-
         private WarriorActions()
         {
         }
 
         internal override void OnSimStart() => GetGauge().BeastGauge.Set(0);
 
-        protected override bool? BuildAction(ActionEffects main, ActionEffectPackets packets)
+        internal override void OnSimEnd(bool canWritePlayerState)
         {
-            var player = main.Caster;
-            var request = main.Request;
+        }
+
+        internal override bool TryHandleAction(Character player, ActionRequest request)
+        {
             var target = player;
-            (Character Target, List<ActionEffect> Effects)[] hits;
-            var action = (ActionId)main.ActionId;
+            var effects = new List<ActionEffect>();
+            (Character Target, List<ActionEffect> Effects)[] hits = null;
+            var action = (ActionId)request.ActionId;
             switch (action)
             {
                 case ActionId.重劈:
                     if (!TryGetEnemy(player, request, out target))
-                        return false;
-                    main.AddDamage(target, WeaponAttackType);
-                    main.AddCombo(target);
+                        return true;
+                    AddDamage(effects, request, WeaponAttackType);
+                    AddWeaponCombo(effects, action);
                     break;
                 case ActionId.凶残裂:
                     if (!TryGetEnemy(player, request, out target))
-                        return false;
-                    main.AddDamage(target, WeaponAttackType);
+                        return true;
+                    AddDamage(effects, request, WeaponAttackType);
                     if (HasCombo(ActionId.重劈))
                     {
-                        AddBeastGauge(main, target, 10);
-                        main.AddCombo(target, succeeded: true);
+                        AddBeastGauge(effects, 10);
+                        AddWeaponCombo(effects, action, comboSucceeded: true);
                     }
                     break;
                 case ActionId.暴风斩:
                     if (!TryGetEnemy(player, request, out target))
-                        return false;
-                    main.AddDamage(target, WeaponAttackType);
+                        return true;
+                    AddDamage(effects, request, WeaponAttackType);
                     if (HasCombo(ActionId.凶残裂))
                     {
-                        AddBeastGauge(main, target, 20);
-                        main.AddHeal(target, 6250, atSource: true);
-                        main.AddCombo(target, succeeded: true);
+                        AddBeastGauge(effects, 20);
+                        AddHealing(effects, 6250, atSource: true);
+                        AddWeaponCombo(effects, action, comboSucceeded: true);
                     }
                     break;
                 case ActionId.暴风碎:
                     if (!TryGetEnemy(player, request, out target))
-                        return false;
-                    main.AddDamage(target, WeaponAttackType);
+                        return true;
+                    AddDamage(effects, request, WeaponAttackType);
                     if (HasCombo(ActionId.凶残裂))
                     {
-                        AddBeastGauge(main, target, 10);
-                        Extend战场风暴(main, target, 30);
-                        main.AddCombo(target, succeeded: true);
+                        AddBeastGauge(effects, 10);
+                        Extend战场风暴(player, effects, 30);
+                        AddWeaponCombo(effects, action, comboSucceeded: true);
                     }
                     break;
                 case ActionId.超压斧:
                     hits = AddAreaDamage(player, request, WeaponAttackType);
-                    main.AddHits(hits);
                     if (hits.Length != 0)
-                        main.AddCombo(hits[0].Target);
+                        AddWeaponCombo(hits[0].Effects, action);
                     break;
                 case ActionId.秘银暴风:
                     hits = AddAreaDamage(player, request, WeaponAttackType);
-                    main.AddHits(hits);
                     if (hits.Length != 0 && HasCombo(ActionId.超压斧))
                     {
-                        AddBeastGauge(main, hits[0].Target, 20);
-                        Extend战场风暴(main, hits[0].Target, 30);
-                        main.AddCombo(hits[0].Target, succeeded: true);
+                        AddBeastGauge(hits[0].Effects, 20);
+                        Extend战场风暴(player, hits[0].Effects, 30);
+                        AddWeaponCombo(hits[0].Effects, action, comboSucceeded: true);
                     }
                     break;
                 case ActionId.战嚎:
-                    AddBeastGauge(main, player, 50);
-                    main.AddStatus(player, StatusId.原初的混沌, 30);
+                    AddBeastGauge(effects, 50);
+                    AddSelfStatus(player, effects, StatusId.原初的混沌, 30);
                     break;
                 case ActionId.原初的解放:
-                    main.AddStatus(player, StatusId.原初的解放, 15, param: 3, atSource: true);
-                    main.AddStatus(player, StatusId.蛮荒崩裂预备, 30, atSource: true);
-                    main.AddStatus(player, StatusId.原初的觉悟, 15, atSource: true);
+                    AddSourceStatus(player, effects, StatusId.原初的解放, 15, param: 3);
+                    AddSourceStatus(player, effects, StatusId.蛮荒崩裂预备, 30);
+                    AddSourceStatus(player, effects, StatusId.原初的觉悟, 15);
                     if (HasStatus(player, StatusId.战场风暴))
-                        Extend战场风暴(main, player, 10);
+                        Extend战场风暴(player, effects, 10);
                     break;
                 case ActionId.裂石飞环:
                 case ActionId.狂魂:
                     if (!TryGetEnemy(player, request, out target) || !SpendBeastGauge(player, request, action == ActionId.狂魂))
-                        return false;
-                    main.AddDamage(target, WeaponAttackType);
+                        return true;
+                    AddDamage(effects, request, WeaponAttackType);
                     ReduceCooldown(ActionId.战嚎, 5);
                     break;
                 case ActionId.地毁人亡:
                 case ActionId.混沌旋风:
                     if (!SpendBeastGauge(player, request, action == ActionId.混沌旋风))
-                        return false;
-                    main.AddHits(AddAreaDamage(player, request, WeaponAttackType));
+                        return true;
+                    hits = AddAreaDamage(player, request, WeaponAttackType);
                     ReduceCooldown(ActionId.战嚎, 5);
                     break;
                 case ActionId.蛮荒崩裂:
                     if (!TryGetEnemy(player, request, out target) || !RequireStatus(player, request, StatusId.蛮荒崩裂预备))
-                        return false;
+                        return true;
                     hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 50, selectedTarget: target);
-                    main.AddHits(hits);
-                    main.AddStatus(hits[0].Target, StatusId.尽毁预备, 20, atSource: true);
+                    AddSourceStatus(player, hits[0].Effects, StatusId.尽毁预备, 20);
                     RemoveStatus(player, StatusId.蛮荒崩裂预备);
                     break;
                 case ActionId.尽毁:
                     if (!TryGetEnemy(player, request, out target) || !RequireStatus(player, request, StatusId.尽毁预备))
-                        return false;
-                    main.AddHits(AddAreaDamage(player, request, WeaponAttackType, decayPercent: 50, selectedTarget: target));
+                        return true;
+                    hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 50, selectedTarget: target);
                     RemoveStatus(player, StatusId.尽毁预备);
                     break;
                 case ActionId.原初的怒震:
                     if (!RequireStatus(player, request, StatusId.原初的怒震预备))
-                        return false;
-                    main.AddHits(AddAreaDamage(player, request, WeaponAttackType, decayPercent: 50));
+                        return true;
+                    hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 50);
                     RemoveStatus(player, StatusId.原初的怒震预备);
                     break;
                 case ActionId.飞斧:
                 case ActionId.动乱:
                 case ActionId.猛攻:
                     if (!TryGetEnemy(player, request, out target))
-                        return false;
-                    main.AddDamage(target, WeaponAttackType);
+                        return true;
+                    AddDamage(effects, request, WeaponAttackType);
                     break;
                 case ActionId.群山隆起:
-                    main.AddHits(AddAreaDamage(player, request, WeaponAttackType));
+                    hits = AddAreaDamage(player, request, WeaponAttackType);
                     break;
                 case ActionId.守护:
-                    main.AddStatus(player, StatusId.守护, 0);
+                    AddSelfStatus(player, effects, StatusId.守护, 0);
                     break;
                 case ActionId.解除守护:
-                    main.RemoveSourceStatus(player, StatusId.守护);
+                    RemoveSourceStatus(player, effects, StatusId.守护);
                     break;
                 case ActionId.死斗:
-                    main.AddStatus(player, StatusId.死斗, 10, atSource: true);
+                    AddSourceStatus(player, effects, StatusId.死斗, 10);
                     break;
                 case ActionId.战栗:
-                    main.AddHeal(player, (ushort)Math.Min(ushort.MaxValue, player.MaxHp / 5), atSource: true);
-                    main.AddStatus(player, StatusId.战栗, 10, atSource: true);
+                    AddHealing(effects, (ushort)Math.Min(ushort.MaxValue, player.MaxHP / 5), atSource: true);
+                    AddSourceStatus(player, effects, StatusId.战栗, 10);
                     break;
                 case ActionId.泰然自若:
-                    main.AddHeal(player, 30000, atSource: true);
-                    main.AddHoTDoT(player, StatusId.泰然自若, 15, 5000, isHealing: true);
+                    AddHealing(effects, 30000, atSource: true);
+                    AddHoTDoT(player, player, effects, StatusId.泰然自若, 15, 5000, isHealing: true);
                     break;
                 case ActionId.戮罪:
-                    main.AddStatus(player, StatusId.戮罪, 15, param: 100);
-                    _讨罪Granted = false;
+                    AddSelfStatus(player, effects, StatusId.戮罪, 15, param: 100);
+                    var regenGranted = false;
+                    Action<Character> grantRegen = member =>
+                    {
+                        if (regenGranted)
+                            return;
+
+                        regenGranted = true;
+                        ApplyHoTDoT(player, member, StatusId.讨罪, 15, 7500, isHealing: true);
+                    };
+                    ObserveStatus(player, StatusId.戮罪, onDamage: (member, _) => grantRegen(member), onExpire: grantRegen);
                     break;
                 case ActionId.摆脱:
                     hits = CreateHits(GetPartyInRange(player, request));
-                    main.AddHits(hits);
                     foreach (var hit in hits)
                     {
-                        main.AddStatus(hit.Target, StatusId.摆脱, 30, breaksOnDamage: true);
-                        main.AddHoTDoT(hit.Target, StatusId.持续摆脱, 15, 2500, isHealing: true);
+                        AddTargetStatus(player, hit.Target, hit.Effects, StatusId.摆脱, 30, breaksOnDamage: true);
+                        AddHoTDoT(player, hit.Target, hit.Effects, StatusId.持续摆脱, 15, 2500, isHealing: true);
                     }
                     RemoveStatus(player, StatusId.战栗);
                     RemoveStatus(player, StatusId.戮罪);
                     break;
                 case ActionId.原初的血气:
-                    main.AddStatus(player, StatusId.原初的血气, 8, param: 400, atSource: true);
-                    main.AddStatus(player, StatusId.原初的血潮, 4);
-                    main.AddStatus(player, StatusId.原初的血烟, 20, breaksOnDamage: true);
+                    AddSourceStatus(player, effects, StatusId.原初的血气, 8, param: 400);
+                    AddSelfStatus(player, effects, StatusId.原初的血潮, 4);
+                    AddSelfStatus(player, effects, StatusId.原初的血烟, 20, breaksOnDamage: true);
+                    ObserveWeaponskillHealing(player, player, StatusId.原初的血气);
                     break;
                 case ActionId.原初的勇猛:
                     if (!TryGetPartyTarget(player, request, out target))
-                        return false;
-                    main.AddStatus(target, StatusId.原初的武猛, 8, param: 100);
-                    main.AddStatus(target, StatusId.原初的血潮, 4);
-                    main.AddStatus(target, StatusId.原初的血烟, 20, breaksOnDamage: true);
-                    main.AddStatus(target, StatusId.原初的勇猛, 8, param: 400, atSource: true);
+                        return true;
+                    AddTargetStatus(player, target, effects, StatusId.原初的武猛, 8, param: 100);
+                    AddTargetStatus(player, target, effects, StatusId.原初的血潮, 4);
+                    AddTargetStatus(player, target, effects, StatusId.原初的血烟, 20, breaksOnDamage: true);
+                    AddSourceStatus(player, effects, StatusId.原初的勇猛, 8, param: 400);
+                    ObserveWeaponskillHealing(player, player, StatusId.原初的勇猛);
+                    ObserveWeaponskillHealing(player, target, StatusId.原初的武猛);
                     break;
                 default:
-                    return null;
+                    return false;
             }
 
-            main.AnimationTarget = target;
+            ResolvePlayerAction(player, request, target, effects, hits);
             return true;
         }
 
-        protected override void OnHolderDamaged(Character player, Character holder, StatusId status, uint value, uint lostHp)
-        {
-            if (status == StatusId.戮罪)
-                Grant讨罪(player, holder);
-        }
-
-        protected override void OnStatusExpired(Character player, Character holder, StatusId status, uint value)
-        {
-            if (status == StatusId.戮罪)
-                Grant讨罪(player, holder);
-        }
-
-        /// <summary>原初的血气、原初的勇猛和原初的武猛期间，每个被战技命中的目标为持有者回复一次。</summary>
-        protected override void OnSourceAction(Character player, Character holder, StatusId status, PlayerActionResult result)
-        {
-            switch (status)
-            {
-                case StatusId.原初的血气:
-                case StatusId.原初的勇猛:
-                case StatusId.原初的武猛:
-                    if (result.IsWeaponskill)
-                        foreach (var _ in result.DamagedTargets)
-                            RestoreHp(holder, 10000);
-                    break;
-            }
-        }
-
-        /// <summary>戮罪首次受伤或到期时施加讨罪，每次戮罪只触发一次。</summary>
-        private void Grant讨罪(Character player, Character holder)
-        {
-            if (_讨罪Granted)
-                return;
-
-            _讨罪Granted = true;
-            ApplyHoTDoT(player, holder, StatusId.讨罪, 15, 7500, isHealing: true);
-        }
-
-        private void AddBeastGauge(ActionEffects packet, Character target, byte amount)
+        private void AddBeastGauge(List<ActionEffect> effects, byte amount)
         {
             GainGauge(GetGauge().BeastGauge, amount);
-            packet.AddGauge(target, 52, amount, atSource: false);
+            AddGaugeEffect(effects, 52, amount, atSource: false);
         }
 
         private bool SpendBeastGauge(Character player, ActionRequest request, bool requires原初的混沌)
@@ -343,10 +315,20 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             return true;
         }
 
-        private static void Extend战场风暴(ActionEffects packet, Character target, float seconds)
+        private static void Extend战场风暴(Character player, List<ActionEffect> effects, float seconds)
         {
-            var remaining = TryGetStatus(packet.Caster, StatusId.战场风暴, out var 战场风暴Status) ? 战场风暴Status.RemainingTime : 0;
-            packet.AddStatus(target, StatusId.战场风暴, Math.Min(60, remaining + seconds), atSource: true);
+            var remaining = TryGetStatus(player, StatusId.战场风暴, out var 战场风暴Status) ? 战场风暴Status.RemainingTime : 0;
+            AddSourceStatus(player, effects, StatusId.战场风暴, Math.Min(60, remaining + seconds));
+        }
+
+        private static void ObserveWeaponskillHealing(Character player, Character target, StatusId status)
+        {
+            ObserveStatus(target, status, player, onAction: (member, result) =>
+            {
+                if (result.IsWeaponskill)
+                    foreach (var _ in result.DamagedTargets)
+                        RestoreHp(member, 10000);
+            });
         }
     }
 }

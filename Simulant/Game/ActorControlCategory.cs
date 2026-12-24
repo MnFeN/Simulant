@@ -2,7 +2,7 @@ namespace Simulant.Game
 {
     /// <summary>ActorControl 系列的控制子类别，供原生分发函数使用。</summary>
     /// <remarks>
-    /// 国服/国际服 7.58，新增类别及补充说明依据国服 7.59。<br />
+    /// 国服/国际服 7.58。<br />
     /// a1–a4 中未列出的参数在该版本不使用；“待确认”不表示未使用。<br />
     /// a5–a8 及独立 targetId 必须通过完整的 HandleActorControl 入口传入；四参实体入口不能代替。<br />
     /// 坐标采用客户端 X、Y、Z（Y 为高度）；压缩坐标解码为值 × 2000 / 65535 − 1000 米，
@@ -81,7 +81,7 @@ namespace Simulant.Game
         /// 获得职业经验消息。<br />
         /// a1：职业编号。<br />
         /// a2：获得经验。<br />
-        /// a3：日志显示的经验加成百分数。<br />
+        /// a3：经验附加参数（具体含义待确认）。<br />
         /// a2 为 0 时不使用 a3。
         /// </summary>
         GainExpMsg = 0x0007,
@@ -154,11 +154,14 @@ namespace Simulant.Game
         DeathAnimation = 0x000E,
 
         /// <summary>
-        /// 取消施法并清理施法时间轴。<br />
-        /// a1：失败提示 LogMessage 编号，0 不显示，提示还受动作数据限制。<br />
+        /// 取消施法。<br />
+        /// a1：可选失败提示 LogMessage 编号；0 不显示。<br />
         /// a2：动作类型 ActionType。<br />
         /// a3：该类型下的动作编号。<br />
-        /// a4：仅为 1 时追加播放 VFX 169，ModelChara 480 除外。
+        /// a4：<br />
+        /// 0: 取消选项关闭<br />
+        /// 1: 取消选项开启。<br />
+        /// a4 的表现差异待确认；失败提示还受动作数据条件限制。
         /// </summary>
         CancelCast = 0x000F,
 
@@ -330,7 +333,8 @@ namespace Simulant.Game
         /// a1：连线槽索引。<br />
         /// a2：Channeling 编号；0 取消该槽连线。<br />
         /// a3：连线对端角色 ID。<br />
-        /// a4：连线宽度，数值 ÷ 100，覆盖连线特效的 Polyline 粒子宽度。
+        /// a4：连线宽度，数值÷100。<br />
+        /// a3 是参数内角色 ID，不是独立 targetId。
         /// </summary>
         Tether = 0x0023,
 
@@ -363,8 +367,7 @@ namespace Simulant.Game
         ToggleInvisible = 0x0026,
 
         /// <summary>
-        /// 死亡模式 2 下进入淡出阶段 4，每次调用重置计时。<br />
-        /// 不透明度在 1 逻辑秒内从 1 降至 0，超过 1 秒后取消可选中状态，保留实体。<br />
+        /// 请求死亡后淡出流程。<br />
         /// a1–a4 不使用。
         /// </summary>
         DeadFadeOut = 0x0027,
@@ -498,12 +501,14 @@ namespace Simulant.Game
         ResetActionTimeline = 0x003C,
 
         /// <summary>
-        /// 限制跳跃等移动操作。<br />
-        /// a1：0 清除常驻和限时限制，非零设置限制。<br />
+        /// 特殊移动许可限制。<br />
+        /// a1：<br />
+        /// 0: 清除限制<br />
+        /// 1: 设置限制。<br />
         /// a2：<br />
-        /// 0: 设置常驻限制<br />
-        /// 非零: 设置限时限制的剩余秒数（无符号）。<br />
-        /// 两种限制独立，设置其中一种会保留另一种。
+        /// 0: 限制选项 A<br />
+        /// 1: 限制选项 B。<br />
+        /// 已确认至少影响跳跃；两种附加选项的完整区别待确认。
         /// </summary>
         SetMovementRestriction = 0x003D,
 
@@ -684,7 +689,7 @@ namespace Simulant.Game
         /// 2: 已有理符任务<br />
         /// 3: 队员不在任务地点<br />
         /// 4: 队员正在其他任务<br />
-        /// 6: 按 Permission 118 显示当前禁止开始理符的条件中优先级最高的提示<br />
+        /// 6: 界面操作（具体业务待确认）<br />
         /// 7: 无法继续提高难度<br />
         /// 8: 采集任务不能组队开始<br />
         /// 9: 未装备对应主工具<br />
@@ -710,10 +715,12 @@ namespace Simulant.Game
         DirectorEObjMod = 0x006A,
 
         /// <summary>
-        /// 派发 Director 或事件处理器更新。<br />
-        /// a1：EventHandlerId，高 16 位为处理器类型，低 16 位选择实例。<br />
-        /// a2：子命令，副本公共命令见 <see cref="DirectorCommand"/>，专用命令由 a1 指定的控制器解释。<br />
-        /// a3–a8：由处理器和子命令决定。
+        /// 将八参数派发给指定 Director 的更新处理。<br />
+        /// a1：Director/EventId。<br />
+        /// a2：更新/事件类型值。<br />
+        /// a3：Director 专用参数 1；匹配副本 Director 的 a2=40000001/80000003 时用于副本剩余秒数，回放跳转按经过整秒恢复；公共 80000004 用于剩余秒数校正，其它事件另论。<br />
+        /// a4：Director 专属数据 2。<br />
+        /// a5–a8 继续完整转发，需与 Director 类型一起解释。
         /// </summary>
         DirectorUpdate = 0x006D,
 
@@ -877,12 +884,6 @@ namespace Simulant.Game
         DailyQuestSeed = 0x0090,
 
         /// <summary>
-        /// 更新每日任务受理日标记并刷新任务事件。<br />
-        /// a1：低 16 位与 CycleTime 第 1 槽比较，日界为北京时间 23 点。
-        /// </summary>
-        SetDailyQuestCycle = 0x0091,
-
-        /// <summary>
         /// 对象间特效。<br />
         /// a1：来源对象 ID 的低 32 位。<br />
         /// a2：目标对象 ID 的低 32 位。<br />
@@ -910,11 +911,10 @@ namespace Simulant.Game
         SetEventStatusReference = 0x009F,
 
         /// <summary>
-        /// 设置／恢复区域 BGM。<br />
-        /// a1：整个值为 0 时清除场景 8 并重置战斗音乐计时，否则按低 16 位设置场景。<br />
-        /// 1–1000、20000–49999: BGM 编号<br />
-        /// 1001–19999: BGMSituation 编号，第 4、5 首为空时分别沿用第 1、2 首<br />
-        /// 50000–65535: BGMSwitch 编号，按条件选择，结果可继续解析为 BGMSituation。
+        /// 设置/恢复区域 BGM。<br />
+        /// a1：<br />
+        /// 0: 恢复／清理区域 BGM<br />
+        /// 其他值: 区域 BGM 切换参数，完整编号及特殊值含义待确认。
         /// </summary>
         SetBGM = 0x00A1,
 
@@ -1015,13 +1015,6 @@ namespace Simulant.Game
         TargetVFX = 0x00B8,
 
         /// <summary>
-        /// 更新水晶都工艺馆交货任务的剧情开放资格并刷新任务事件，独立于全局任务完成位。<br />
-        /// a1：低 16 位为任务编号。<br />
-        /// a2：0 移除，非零加入资格列表。
-        /// </summary>
-        SetCrystariumDeliveryProgress = 0x00C2,
-
-        /// <summary>
         /// 角色入场/复活相关显现表现。<br />
         /// a1：<br />
         /// 0: 立即出现<br />
@@ -1043,16 +1036,17 @@ namespace Simulant.Game
         ZoneInDefaultPos = 0x00C9,
 
         /// <summary>
-        /// 传送请求结果／开始施法。<br />
+        /// 传送请求结果/开始施法。<br />
         /// a1：<br />
-        /// 0: 执行传送动作 5<br />
-        /// 2: 金币不足<br />
-        /// 4: 两次提交通用提示 1661，具体原因待确认<br />
-        /// 5: 未与目的地以太之光交感<br />
-        /// 6: 正在执行其他传送<br />
-        /// 其他值: 提交通用提示 1661。<br />
-        /// a2：传送动作的目的地 Aetheryte 编号。<br />
-        /// a3：非零时附加队友条件提示。
+        /// 0: 执行传送<br />
+        /// 2: 失败（具体原因待确认）<br />
+        /// 4: 失败（具体原因待确认）<br />
+        /// 5: 失败（具体原因待确认）<br />
+        /// 6: 失败（具体原因待确认）。<br />
+        /// a2：动作附加参数（具体业务待确认）。<br />
+        /// a3：<br />
+        /// 0: 不附加队友条件提示<br />
+        /// 1: 附加队友条件提示。
         /// </summary>
         TeleportStart = 0x00CB,
 
@@ -1105,10 +1099,18 @@ namespace Simulant.Game
 
         /// <summary>
         /// 远端实体退场表现和移交清理。<br />
-        /// a1：0、2 从当前不透明度起每逻辑秒降低 2，其他值立即隐藏。<br />
-        /// a2：低 16 位为可选 VFX 编号。<br />
-        /// a3：0 收回子对象，1 保留子对象。<br />
-        /// a4：脱离跟随目标时，0 使用缓存终点，非零沿水平方向外推，地面 5 米、飞行 15 米，高度不变。
+        /// a1：<br />
+        /// 0: 按本机身份选择退场<br />
+        /// 2: 强制淡出<br />
+        /// 其他值: 附加退场模式（具体差异待确认）。<br />
+        /// a2：可选 VFX。<br />
+        /// a3：<br />
+        /// 0: 收回子对象<br />
+        /// 1: 保留子对象流程。<br />
+        /// a4：<br />
+        /// 0: 附加清理选项关闭<br />
+        /// 1: 附加清理选项开启。<br />
+        /// a4 的具体表现差异待确认。
         /// </summary>
         ActorDespawnEffect = 0x00D4,
 
@@ -1166,17 +1168,14 @@ namespace Simulant.Game
         KnockBack = 0x00E1,
 
         /// <summary>
-        /// 向绝对位置强制移动。<br />
+        /// 向绝对位置强制移动，含额外移动参数。<br />
         /// a1：压缩 X。<br />
         /// a2：压缩 Y（高度）。<br />
         /// a3：压缩 Z。<br />
         /// a4：压缩朝向。<br />
-        /// a5：持续时间，数值÷10000 秒。<br />
-        /// a6：<br />
-        /// 1: 优先级 3，本机满足条件时阻止较低优先级的移动<br />
-        /// 2: 优先级 2，本机暂时阻止后续分量和向量移动<br />
-        /// 其他值: 优先级 0。<br />
-        /// a7、a8 不使用。
+        /// a5: 持续时间，数值÷10000 秒<br />
+        /// a6: 移动模式（0、1、2，完整表现差异待确认）<br />
+        /// a7、a8: —。
         /// </summary>
         ForcedMovement = 0x00E2,
 
@@ -1223,9 +1222,9 @@ namespace Simulant.Game
         CancelControlledMovement = 0x00EB,
 
         /// <summary>
-        /// 设置移动上报的附加标记。<br />
-        /// a1：低 8 位为附加掩码，低位含义待确认。<br />
-        /// 客户端还会在腾空状态 2–4 时加 0x10，动作移动时加 0x20，部分上报路径加 0x40。
+        /// 移动上报附加标记。<br />
+        /// a1：移动报告选项掩码；部分位的具体含义待确认。<br />
+        /// bit5、bit6 影响移动报告路径。
         /// </summary>
         SetMovementReportFlags = 0x00EC,
 
@@ -1265,9 +1264,10 @@ namespace Simulant.Game
         /// bits0–15: 压缩朝向。<br />
         /// a3：<br />
         /// bits0–15: ActionTimeline 编号<br />
-        /// bit16: 抑制本机移动时第三人称镜头自动转向<br />
-        /// bit17: 跳过直接播放，等待 ActionTimelineMove 类型 3 事件再推进位置插值。<br />
-        /// a4：ExecuteCommand 611 的移动确认序号。
+        /// bit16: 移动状态选项<br />
+        /// bit17: 跳过一条直接播放动作的路径。<br />
+        /// a4：移动确认序号。<br />
+        /// 两项状态选项的完整玩法意义待确认。
         /// </summary>
         WarpWithAnimation = 0x00F1,
 
@@ -1361,15 +1361,14 @@ namespace Simulant.Game
         SetMountBardingModel = 0x0100,
 
         /// <summary>
-        /// 设置召唤物与搭档对象。回放使用回放小队资料。<br />
-        /// a1：拥有者／队伍成员 EntityId。<br />
-        /// a2：a5=2 时为伙伴索引 0–6，最终槽号为 a2+2。<br />
+        /// 召唤物与搭档对象。<br />
+        /// a1：拥有者/队伍成员 EntityId。<br />
+        /// a2：a5=2 时为槽索引，最终槽号=a2+2。<br />
         /// a3：召唤物或搭档 EntityId。<br />
-        /// a4：非零且有效槽内的实体发生变化时刷新九槽缓存。<br />
-        /// a5：<br />
-        /// 0: 搭档陆行鸟，槽 0<br />
-        /// 1: 职业宠物，槽 1，按 a1 更新小队资料，不受 a4 限制<br />
-        /// 2: 副本支援伙伴，槽 2–8。
+        /// a4：<br />
+        /// 0: 不刷新九槽资料<br />
+        /// 1: 刷新九槽资料。<br />
+        /// a5 为映射类型 0、1、2，完整业务名待确认；回放使用回放小队资料。
         /// </summary>
         SetCompanionEntity = 0x0101,
 
@@ -1393,7 +1392,7 @@ namespace Simulant.Game
         /// a2：宠物指令。<br />
         /// a3：宠物姿态。<br />
         /// a4：宠物附加状态（具体意义待确认）。<br />
-        /// a5：非零时限制宠物指令和目标查找。<br />
+        /// a5: 附加选项 0/1（具体意义待确认）<br />
         /// 回放路径不更新实际宠物信息，仍更新回放小队资料。
         /// </summary>
         ShowPetHotbar = 0x0104,
@@ -1504,8 +1503,8 @@ namespace Simulant.Game
         /// a1：Emote 行号，仅表中指定允许标志非零时处理。<br />
         /// a3：<br />
         /// bit0: 不显示日志<br />
-        /// bit1: 跳过动作播放<br />
-        /// bit3: 跳过初始坐下动作 50、51。<br />
+        /// bit1: 含义待确认<br />
+        /// bit3: 不执行初始坐下动作。<br />
         /// 使用独立 targetId 指定表情目标，并参与事件通知。
         /// </summary>
         Emote = 0x0122,
@@ -1545,12 +1544,12 @@ namespace Simulant.Game
         SetPose = 0x0127,
 
         /// <summary>
-        /// 采集、制作、钓鱼与刺鱼的动作和状态。<br />
-        /// a1：生活技能子命令 0–40，部分命令如下。<br />
-        /// 2: 采集成功，a2 为 0 时播放普通表现，非零时播放特殊表现，具体奖励待确认<br />
-        /// 3: 采集失败<br />
-        /// 6: 提纯，a3 低 8 位控制暴击效果。<br />
-        /// a2–a4：随子命令变化，其余语义待确认。旧名：FishingLightChange。
+        /// 生活技能动作与状态。<br />
+        /// a1：生活技能子命令 0–40。<br />
+        /// a2：随子命令变化。<br />
+        /// a3：随子命令变化。<br />
+        /// a4：随子命令变化。<br />
+        /// 部分语义待确认。旧名：FishingLightChange。包含采集、制作、钓鱼与刺鱼；不是仅控制钓鱼灯光。
         /// </summary>
         LifeSkillControl = 0x012C,
 
@@ -1659,13 +1658,12 @@ namespace Simulant.Game
         MateriaMeldResult = 0x015E,
 
         /// <summary>
-        /// 执行镶嵌动作，结果由 0x015B、0x015C 另行处理。<br />
-        /// a1：0 禁用特效，1 允许播放 cft_matng 特效。<br />
-        /// a2：特效档位，数值单位待确认。<br />
-        /// 0: 不播放<br />
-        /// 1–15: VFX 947<br />
-        /// 16–30: VFX 948<br />
-        /// 大于 30: VFX 949。
+        /// 执行镶嵌动作，并可播放分档的 cft_matng 特效。<br />
+        /// a1：<br />
+        /// 0: 不允许特效<br />
+        /// 1: 允许特效。<br />
+        /// a2：控制 VFX 档位：1–15: 947、16–30: 948、&gt;30: 949；确切代表数值待核对。<br />
+        /// 部分语义待确认。
         /// </summary>
         MeldSuccessMsg = 0x015F,
 
@@ -1943,7 +1941,7 @@ namespace Simulant.Game
         /// a1：BarCount。<br />
         /// a2：CurrentUnits。<br />
         /// a3：BarUnits。<br />
-        /// a4：低 8 位控制量表实际增长时的提示音，0 无附加提示，1 播放 68，其他值播放 69。立即同步时清除。<br />
+        /// a4：HUD 附加值（用途待确认）。<br />
         /// a5:<br />
         /// 0: 非 PvP<br />
         /// 1: PvP。
@@ -1993,17 +1991,15 @@ namespace Simulant.Game
         CommitMapEventUpdate = 0x0200,
 
         /// <summary>
-        /// 收藏柜存取结果。结果码 0–6 均先同步收藏位图。<br />
+        /// 收藏柜存取结果。<br />
         /// a1：<br />
         /// 0: 成功<br />
-        /// 1: 耐久度不足 100%<br />
-        /// 2: 已收藏<br />
-        /// 3: 正在装备<br />
-        /// 4: 已持有同一件唯一物品<br />
-        /// 5: 背包已满<br />
-        /// 6: 重置且不显示日志，原因待确认。<br />
+        /// 1–6: 错误码（逐值意义待确认）。<br />
         /// a2：收藏柜条目索引。<br />
-        /// a3：0 清除，非零登记。旧名：ArmoryErrorMsg。
+        /// a3：<br />
+        /// 0: 清除<br />
+        /// 1: 登记。<br />
+        /// 旧名：ArmoryErrorMsg。
         /// </summary>
         ArmoireResult = 0x0201,
 
@@ -2199,15 +2195,8 @@ namespace Simulant.Game
 
         /// <summary>
         /// 角色显示与个人设置。<br />
-        /// a1：低 16 位为设置位图。<br />
-        /// bit0: 隐藏头部装备<br />
-        /// bit1: 隐藏武器<br />
-        /// bit2: 隐藏旧版角色纹身<br />
-        /// bit3: 界面选项 302，具体用途待确认<br />
-        /// bit4: 自动收纳<br />
-        /// bit5: 制作装备的收纳位置<br />
-        /// bit6: 开合面罩<br />
-        /// bit7: 维埃拉族耳朵显示。
+        /// a1：角色装备显示及个人设置位图。<br />
+        /// 部分语义待确认。逐位完整定义待确认。
         /// </summary>
         SetCharaGearParamUI = 0x0260,
 
@@ -2257,7 +2246,7 @@ namespace Simulant.Game
 
         /// <summary>
         /// 位移或传送请求失败。<br />
-        /// a1：移动请求模式，5 为接受复活，8 为返回重生点，6、23 的具体用途待确认。<br />
+        /// a1：移动请求模式/操作码。<br />
         /// a2：<br />
         /// 0: 播放失败动作<br />
         /// 1: 跳过失败动作。<br />
@@ -2270,7 +2259,8 @@ namespace Simulant.Game
         /// 7: 主线任务条件不满足<br />
         /// 8: 显示 a4 消息<br />
         /// 其他值: 无法离开区域。<br />
-        /// a4：原因 6、8 时使用的 LogMessage 编号。
+        /// a4：原因 6、8 时使用的 LogMessage 编号。<br />
+        /// 部分语义待确认。
         /// </summary>
         WarpRequestFailed = 0x02BE,
 
@@ -2381,24 +2371,18 @@ namespace Simulant.Game
         BallistaUnavailableMessage = 0x0389,
 
         /// <summary>
-        /// 更新周期计数。<br />
-        /// a1：CycleTime 行号 1–5，对应数组下标 0–4。<br />
-        /// a2：低 16 位为周期序号，加 1 后计算下次可用时间。
+        /// 更新五项周期计数数组中的一项。<br />
+        /// a1：1..5，转零基数组索引。<br />
+        /// a2：新值。<br />
+        /// 部分语义待确认。
         /// </summary>
         SetCycleTimes = 0x038B,
 
         /// <summary>
-        /// 更新玩家功能与资格旗标。<br />
+        /// 玩家功能与资格旗标。<br />
         /// a1：旗标组索引 0–2。<br />
-        /// a2：低 8 位覆盖整组，是否刷新事件按原字节与完整 a2 比较。<br />
-        /// 全局位编号为 8×a1 加组内 bit 号。<br />
-        /// bit0: 为 0 时视为新人<br />
-        /// bit3、bit16: 战斗、生产采集指导者身份<br />
-        /// bit4、bit5: 曾成为指导者、具备指导者资格<br />
-        /// bit6、bit8: 新人频道相关资格、加入频道<br />
-        /// bit7、bit9–11: 依次显示指导者、战斗、生产采集、对战指导者状态（OnlineStatus 27–30）<br />
-        /// bit13: 回归者。<br />
-        /// bit12、bit17–23 含义待确认。
+        /// a2：所选组的八项功能／资格旗标；部分位含义待确认。<br />
+        /// 部分语义待确认。全局位编号=8×a1+ 组内 bit 号；未命名位保留待确认。
         /// </summary>
         SetPlayerFlags = 0x038C,
 
@@ -2427,10 +2411,10 @@ namespace Simulant.Game
 
         /// <summary>
         /// 新手教学对话进度。<br />
-        /// a1：低 8 位为进度旗标。<br />
+        /// a1：<br />
         /// bit0: 首次欢迎对话完成<br />
         /// bit1: 首次训练后的指导对话完成。<br />
-        /// 这两位仅记录对话进度，教学图标和奖励槽另行判断。旧名：ToggleOrchestrionUnlock。
+        /// 旧名：ToggleOrchestrionUnlock。其他位意义待确认。
         /// </summary>
         SetHallOfNoviceProgress = 0x0396,
 
@@ -2538,14 +2522,8 @@ namespace Simulant.Game
         SetReplayLevel = 0x03A6,
 
         /// <summary>
-        /// 同步指导者版本，变化时刷新推荐任务和任务搜索器。<br />
-        /// a1：低 8 位为 PlayerState.MentorVersion，指导者身份另查 SetPlayerFlags。
-        /// </summary>
-        SetMentorVersion = 0x03A7,
-
-        /// <summary>
         /// 装备时尚配饰。<br />
-        /// a1：OrnamentContainer.OrnamentId，0 清除。<br />
+        /// a1：Ornament 编号；0 清除。<br />
         /// a2：<br />
         /// 0: 常规装配<br />
         /// 1: 角色复制装配<br />
@@ -2558,7 +2536,7 @@ namespace Simulant.Game
 
         /// <summary>
         /// 自动撑伞配饰。<br />
-        /// a1：OrnamentContainer.AutoUmbrellaOrnamentId。
+        /// a1：AutoUmbrellaOrnamentId。
         /// </summary>
         SetUmbrellaAccessory = 0x03AF,
 
@@ -2569,7 +2547,7 @@ namespace Simulant.Game
         /// a3：<br />
         /// 0: 不刷新<br />
         /// 1: 刷新。<br />
-        /// a4：1 隐藏两个面部配饰槽，其他值解除本项隐藏，保留槽内编号。
+        /// a4：面部配饰相关选项（具体意义待确认）。
         /// </summary>
         SetFacewear = 0x03B0,
 
@@ -2661,27 +2639,6 @@ namespace Simulant.Game
         SetChambersDoorTargetability = 0x0400,
 
         /// <summary>
-        /// 更新部队转轮台插槽。<br />
-        /// a1：低 16 位为室内家具索引，bits24–31 为零基插槽。<br />
-        /// a2：各字段全为 1 时分别保留原值。<br />
-        /// bits0–15: 部件资源编号<br />
-        /// bits16–23: 转轮外观等级<br />
-        /// bits24–31: 0 隐藏，1 运转，2 充能完成，3 取出。
-        /// </summary>
-        SetAetherialWheelSlot = 0x0407,
-
-        /// <summary>
-        /// 更新花瓶、画框、空白隔离墙、鱼拓框等家具的定制部件。<br />
-        /// a1：低 16 位为资源模型编号，bits24–31 为部件槽。<br />
-        /// a2：<br />
-        /// bits0–7: 第二个 SGB 状态<br />
-        /// bits8–15: 第一个 SGB 状态<br />
-        /// bits16–23: 附加缓存值，未见独立表现。<br />
-        /// a3：低 16 位为家具对象索引。各字段直接覆盖，不沿用转轮台的保留值。
-        /// </summary>
-        SetHousingFurniturePart = 0x040F,
-
-        /// <summary>
         /// 刷新家具/庭具仓库状况，以及搬迁和内部整装空间条件。<br />
         /// a1：<br />
         /// bits0–7: 庭具容量<br />
@@ -2723,59 +2680,6 @@ namespace Simulant.Game
         SetTripleTriadNpcDefeated = 0x04B5,
 
         /// <summary>
-        /// 萌宠之王教学演出。<br />
-        /// a1：第 1 关为教学步骤，第 9 关为已有圆环的颜色，0 灰色，非零蓝色。
-        /// </summary>
-        SetLovmTutorialStep = 0x0516,
-
-        /// <summary>
-        /// 更新萌宠之王设施。<br />
-        /// a1：<br />
-        /// 0: 停用<br />
-        /// 1: 在设施位置播放特效<br />
-        /// 2: 激活<br />
-        /// 3: 更新剩余强度。<br />
-        /// a2：阵营索引 0、1。<br />
-        /// a3：0–2 为萌宠之门 A–C，3–5 为奥秘核石 A–C，6 为探索眼，7 为防御盾。<br />
-        /// a4：命令 1 为特效编号，命令 3 为剩余强度。
-        /// </summary>
-        SetLovmFacilityState = 0x0518,
-
-        /// <summary>
-        /// 更新萌宠之王宠物的体力和特殊技量表。<br />
-        /// a1：阵营索引。<br />
-        /// a2：阵营内槽号 0–23。<br />
-        /// a3：当前体力。<br />
-        /// a4：体力上限。<br />
-        /// a5：当前特殊技点数，达到 Companion.SkillCost 即满足点数条件，本方光效仅在恰好相等时触发。
-        /// </summary>
-        SetLovmMinionVitals = 0x051A,
-
-        /// <summary>
-        /// 同步萌宠之王宠物槽。<br />
-        /// a1：100×阵营索引加槽号（0–23）。<br />
-        /// a2：562、3965 不计入第 9 关普通宠物体力汇总，与实体 BaseId 的对应关系待确认。<br />
-        /// a3：Companion 行号，0 清空。<br />
-        /// a4：宠物 EntityId。<br />
-        /// a5：初始体力及体力上限。<br />
-        /// a6：低 8 位用于本方召唤消耗。
-        /// </summary>
-        SetLovmMinionSlot = 0x0527,
-
-        /// <summary>
-        /// 更新部队工房制作台的部件与演出。<br />
-        /// a1：低 8 位为部件槽，0–7 更新模型。<br />
-        /// a2：低 8 位为模型编号。<br />
-        /// a3：低 8 位为显示状态，0–3 加 1 后传入，其他值直接传入。<br />
-        /// a4：变化时切换演出。<br />
-        /// 0–2: 交纳阶段一至三<br />
-        /// 4: 发光<br />
-        /// 5: 完成<br />
-        /// 其他值: 关闭。
-        /// </summary>
-        SetCompanyWorkshopStage = 0x0579,
-
-        /// <summary>
         /// 状态触发提示与特效。<br />
         /// a1：Status 行号。<br />
         /// a2：状态 param，传 BattleLog。
@@ -2809,9 +2713,10 @@ namespace Simulant.Game
         /// <summary>
         /// 决斗结果演出与会话清理。<br />
         /// a1：<br />
-        /// 0: 胜利，播放演出 432<br />
-        /// 1: 失败，播放演出 433<br />
-        /// 其他值: 仅清理。
+        /// 0: 结果演出 432<br />
+        /// 1: 结果演出 433<br />
+        /// 其他值: 仅清理。<br />
+        /// 两种结果演出的胜负对应关系待确认。
         /// </summary>
         DuelResultScreen = 0x05E4,
 
@@ -2846,12 +2751,12 @@ namespace Simulant.Game
         SetDutyActionSet = 0x05E8,
 
         /// <summary>
-        /// 设置两个职责技能及其充能次数。<br />
-        /// a1：第一项职责技能的 ActionId。<br />
-        /// a2：低 8 位为第一项充能上限。<br />
-        /// a3：第二项职责技能的 ActionId。<br />
-        /// a4：低 8 位为第二项充能上限。<br />
-        /// a5、a6：低 8 位分别为第一、二项当前充能次数。
+        /// 设置两个职责技能及 HUD 附加状态。<br />
+        /// a1：第一项 DutyAction 的 ActionId。<br />
+        /// a2：第一项 HUD 附加状态（意义待确认）。<br />
+        /// a3：第二项 DutyAction 的 ActionId。<br />
+        /// a4：第二项 HUD 附加状态（意义待确认）。<br />
+        /// a5、a6 分别为另外两项 HUD 附加状态（意义待确认）。
         /// </summary>
         SetDutyActionDetails = 0x05E9,
 
@@ -3110,26 +3015,10 @@ namespace Simulant.Game
         ClearTargetReferences = 0x060C,
 
         /// <summary>
-        /// 初始化观战管理器。<br />
-        /// a1：Spectator 行号。<br />
-        /// a2：总时长（秒）。<br />
-        /// a3：初始阶段。<br />
-        /// a4：Cutscene 行号。
-        /// </summary>
-        InitializeSpectator = 0x0640,
-
-        /// <summary>
         /// 副本背景音乐。<br />
         /// a1：BGM 编号。
         /// </summary>
         SetContentBgm = 0x0646,
-
-        /// <summary>
-        /// 更新观战界面职业图标下方的个人量表。<br />
-        /// a1：成员索引。<br />
-        /// a2：低 16 位为进度百分比，100 满槽，是否为个人极限技量表待确认。
-        /// </summary>
-        SetSpectatorMemberGauge = 0x064B,
 
         /// <summary>
         /// 恢复 NPC 默认外观。<br />
@@ -3145,34 +3034,13 @@ namespace Simulant.Game
         RefreshNpcAppearanceOverrides = 0x06A5,
 
         /// <summary>
-        /// 同步优雷卡剧情进度、等级资格值及剧情旗标，先后按资源定义的剧情链比较。<br />
+        /// 同步优雷卡剧情进度、等级资格值及 32 位剧情旗标。<br />
         /// a1：EurekaStoryProgress 剧情进度编号。<br />
         /// a2：剧情资格使用的元素等级。<br />
-        /// a3：剧情及场景资格旗标，位定义同 SetEurekaStoryFlags 的 a1。
+        /// a3：剧情／场景资格旗标。<br />
+        /// 部分语义待确认。剧情先后按资源定义的链顺序比较；旗标 bit20 还参与场景组显示门槛，各位完整意义待确认。
         /// </summary>
         EurekaStep = 0x073A,
-
-        /// <summary>
-        /// 更新优雷卡剧情及场景资格。<br />
-        /// a1：32 位旗标。<br />
-        /// bits0–2、bits8–11、bits12–15、bits21–23: 分别对应常风、恒冰、涌火、丰水的共鸣点<br />
-        /// bits3–6: 抑制对应 NPC 的姓名牌提示<br />
-        /// bit16: 幻想嵌写器显示条件<br />
-        /// bit20: 丰水剧情进度 86–89 的场景切换条件。<br />
-        /// 其余位含义待确认。
-        /// </summary>
-        SetEurekaStoryFlags = 0x073C,
-
-        /// <summary>
-        /// 多玛方城战的界面与回合控制。<br />
-        /// a1：子命令。<br />
-        /// 1: a2 为立直席位 0–3<br />
-        /// 2: a2 为 0 时下一席正常抓牌，非零时原席杠后补抓岭上牌<br />
-        /// 3: a2 为 0、4 时限时 15 秒，1、5 时限时 10 秒，其他值无回合计时<br />
-        /// 4: a2 为 0 时提示剩余分钟数，1 提示下一局为最终局，2 提示本局为最终局。<br />
-        /// a3：命令 4 的服务器截止时间（绝对秒数），计时提示按与当前时间的无符号差值除以 60 计算。
-        /// </summary>
-        DomanMahjongControl = 0x07D0,
 
         /// <summary>
         /// 副本战斗对白。<br />
@@ -3199,16 +3067,9 @@ namespace Simulant.Game
         UnlockMcGuffin = 0x08CB,
 
         /// <summary>
-        /// 同步伊修加德重建进度。<br />
-        /// a1：低 8 位为重建阶段，对应 HWDLevelChangeDeception 和 HWDAnnounce 行号。<br />
-        /// a2：仅在阶段变化时更新，非零允许天穹街重建处理器触发入区事件。
-        /// </summary>
-        SetIshgardRestorationStage = 0x08FC,
-
-        /// <summary>
         /// FATE 对象交互资格。<br />
         /// a1：对象 EntityId。<br />
-        /// a2：显式传入 0 时阻止默认 FATE 交互。<br />
+        /// a2：<br />
         /// bit0: 允许非战斗 NPC 的 FATE 交互<br />
         /// bit1: 职业匹配且超过 FATE 等级上限时拒绝交互。<br />
         /// 其他位意义待确认。
@@ -3222,15 +3083,20 @@ namespace Simulant.Game
         RemoveFateStartNpc = 0x0930,
 
         /// <summary>
-        /// 更新已有 FATE 的状态及提示。旧名：FateInit。<br />
-        /// a1：低 16 位为 FateId。<br />
-        /// a2：低 8 位为状态。<br />
-        /// 2: 检查解除同步，不显示发起标记<br />
-        /// 3: 准备，检查解除同步，仅取发起槽<br />
-        /// 4: 进行中，到达或超出区域边界时检查解除同步<br />
-        /// 5、7: 成功标记，7 为成功结束<br />
-        /// 6、8: 失败标记，6 仍允许显示交付标记，8 为失败结束。<br />
-        /// 状态 1、9、10 的含义及中间阶段的正式名称待确认。
+        /// FATE 生命周期状态。<br />
+        /// a1：FATE 编号。<br />
+        /// a2：<br />
+        /// 1: 含义待确认<br />
+        /// 2: 含义待确认<br />
+        /// 3: 准备<br />
+        /// 4: 进行中<br />
+        /// 5: 结束过程<br />
+        /// 6: 含义待确认<br />
+        /// 7: 成功<br />
+        /// 8: 失败<br />
+        /// 9: 含义待确认<br />
+        /// 10: 含义待确认。<br />
+        /// 部分语义待确认。旧名：FateInit。同步状态及提示，不负责创建 FATE 上下文。
         /// </summary>
         SetFateState = 0x0931,
 
@@ -3368,9 +3234,9 @@ namespace Simulant.Game
         RefreshFateObjects = 0x0942,
 
         /// <summary>
-        /// 更新参加的 FATE 及飞行限制。<br />
-        /// a1：低 16 位为 FateId，0 解除参加及飞行限制。<br />
-        /// a2：非零时限制在该 FATE 中飞行。仅在参加编号变化时更新。
+        /// FATE 参加状态。<br />
+        /// a1：FateId，0 解除。<br />
+        /// a2：参与状态附加选项（具体业务待确认）。
         /// </summary>
         SetFateParticipation = 0x0943,
 
@@ -3454,18 +3320,12 @@ namespace Simulant.Game
         /// <summary>
         /// 事件处理器附加控制。<br />
         /// a1：EventHandlerId。<br />
-        /// a2–a5：依处理器解释。任务 71041 用 a2 指定战斗记忆目标，a3 为进度。<br />
-        /// 5–39: 副本<br />
-        /// 40–63: 讨伐<br />
-        /// 64–69: FATE 最高评价。
+        /// a2：虚函数参数 1。<br />
+        /// a3：虚函数参数 2。<br />
+        /// a4：虚函数参数 3。<br />
+        /// a5 为处理器专用参数 4；参数的业务语义取决于具体 EventHandler，尚未完全确认。
         /// </summary>
         EventHandlerControl = 0x0AF5,
-
-        /// <summary>
-        /// 设置无人岛返回许可。<br />
-        /// a1：非零时允许登录或退出副本时通过 Warp 131497 的专用检查。
-        /// </summary>
-        SetIslandSanctuaryReturnAllowed = 0x0C94,
 
         /// <summary>
         /// 准备过场动画。<br />
@@ -3486,17 +3346,11 @@ namespace Simulant.Game
         ReleaseActorRenderSuppression = 0x0D4A,
 
         /// <summary>
-        /// 清除宇宙探索开发等级变更的即时或延后请求状态。<br />
-        /// a1–a4 不使用。
-        /// </summary>
-        ClearCosmicDevelopmentRequest = 0x0DCA,
-
-        /// <summary>
         /// 执行反应对象交互。<br />
-        /// a1：当前事件行号。<br />
-        /// a2：ReactionEventObject 行号，用于解析交互信息。<br />
+        /// a1：事件或交互载荷首项，随处理器类型变化。<br />
+        /// a2：ReactionEventObject 编号。<br />
         /// a3：交互载荷第二项，随处理器类型变化。<br />
-        /// 执行已注册且激活的交互，并在成功后回传请求；不创建对象。机甲场景可达的具体处理器类型尚未全部证实。
+        /// 部分语义待确认。执行已注册且激活的交互，并在成功后回传请求；不创建对象。机甲场景可达的具体处理器类型尚未全部证实。
         /// </summary>
         ExecuteReactionInteraction = 0x0E00,
 
@@ -3519,27 +3373,6 @@ namespace Simulant.Game
         /// a4：*0.001 转逻辑秒强制回收时长。
         /// </summary>
         MassiveContentTargetVfx = 0x0E11,
-
-        /// <summary>
-        /// 设置宇宙探索职业任务的解锁条件。<br />
-        /// a1：低 16 位为 WKSMissionInfo 主行号，按职业查找 C、B、A 类任务的解锁条件。
-        /// </summary>
-        SetCosmicMissionInfo = 0x0E2E,
-
-        /// <summary>
-        /// 更新或插入宇宙探索熟练探索任务的最高评价。<br />
-        /// a1：低 8 位为职业索引。<br />
-        /// a2：低 16 位为 WKSMissionUnit 编号。<br />
-        /// a3：该任务的最高评价。<br />
-        /// a4：低 8 位为大师槽位。
-        /// </summary>
-        SetCosmicMasterMissionRating = 0x0E4C,
-
-        /// <summary>
-        /// 更新割草流程和「完成割草」任务条目。<br />
-        /// a1：0 请求教学，非零请求直接倒计时。目标为 4，实际进度另行同步。
-        /// </summary>
-        SetMowingPhase = 0x0EE4,
 
         /// <summary>战斗状态开关；ToggleAggro 的别名，参数相同。</summary>
         SetBattle = ToggleAggro,

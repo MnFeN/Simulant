@@ -5,6 +5,7 @@ using System.Linq;
 using System.Numerics;
 using System.Reflection;
 using System.Text.RegularExpressions;
+using Simulant.Utils.Maths;
 
 namespace Simulant.Utils
 {

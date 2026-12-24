@@ -1,5 +1,4 @@
-﻿using Simulant.Simulation.Runtime;
-using Simulant.Core;
+﻿using Simulant.Core;
 using Simulant.Core.Entity;
 using Simulant.Core.Environment;
 using Simulant.Game;
@@ -96,7 +95,14 @@ namespace Simulant
         public async Task EObjSharedTimelineStateTest()
         {
             _host.EnsureDebugAllowed();
-            var eobj = _host.DebugEntities.SpawnEObj(6, 2009610, _host.EntityProvider.GetMyself().Pos3D);
+            var data = new EventObjectSpawnSpec
+            {
+                Index = 6,
+                TargetableFlags = 5,
+                BaseId = 2009610,
+                Pos = _host.EntityProvider.GetMyself().Pos3D,
+            };
+            var eobj = _host.DebugEntities.SpawnEObj(data);
 
             LogObjectArrays();
 
@@ -121,8 +127,13 @@ namespace Simulant
             var data = new EventObjectSpawnSpec
             {
                 Index = 7,
+                TargetableFlags = 5,
                 BaseId = 2009610,
-                SharedTimelineState = 0x21
+                // LayoutId = 7597525,
+                // EventId = 0x8003757B,
+                GimmickId = 0,
+                SharedTimelineState = 0x21,
+                // SharedGroupState = 4194307,
             };
 
             for (byte i = 0; i <= 0xFF; i++)
@@ -183,7 +194,7 @@ namespace Simulant
                 Pos = me.Pos3D,
                 Heading = me.Heading,
                 Targetable = false
-            }, bnpc => bnpc.ExecuteUntargeted(new ActionDef(actionId)));
+            }, bnpc => bnpc.Execute(actionId));
         }
 
         private void EntityCastTest(uint baseId, uint actionId)
@@ -200,7 +211,7 @@ namespace Simulant
                 Targetable = false
             }, bnpc =>
             {
-                bnpc.CastUntargeted(new ActionDef(actionId));
+                bnpc.Cast(actionId);
                 _host.LogVerbose($"CastInfo @ {bnpc.Entity.Native.CastInfo.Ptr.Hex()}");
                 _host.LogVerbose($"VFunc #81 Ret @ {bnpc.Entity.Native.Ptr.CallVFunc<IntPtr>(81).Hex()}");
             });
@@ -209,7 +220,7 @@ namespace Simulant
         private void TestEnvManager()
         {
             _host.EnsureDebugAllowed();
-            var phaseData = Content.U6b.Scene.P3;
+            var phaseData = Content.U6b.U6b.P3;
             _host.EnvironmentService.SetWeather(phaseData.Weather);
             _host.EnvironmentService.SetBgm(phaseData.BGM);
 

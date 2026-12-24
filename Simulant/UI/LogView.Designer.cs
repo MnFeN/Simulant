@@ -217,9 +217,11 @@ namespace Simulant.UI
             this.dgvLog.RowHeadersVisible = false;
             this.dgvLog.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             this.dgvLog.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.None;
+            this.dgvLog.ColumnHeadersHeight = 32;
             this.dgvLog.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
             this.dgvLog.ContextMenuStrip = this.ctxRightClickMenu;
             this.dgvLog.Name = "dgvLog";
+            this.dgvLog.RowTemplate.Height = 26;
             this.dgvLog.Columns.AddRange(new DataGridViewColumn[] { this.colTime, this.colType, this.colText });
             this.dgvLog.CellFormatting += new DataGridViewCellFormattingEventHandler(this.dgvLog_CellFormatting);
             this.dgvLog.CellMouseDown += new DataGridViewCellMouseEventHandler(this.dgvLog_CellMouseDown);
@@ -229,6 +231,8 @@ namespace Simulant.UI
             //
             timeStyle.Font = new Font("Consolas", 10F);
             this.colTime.HeaderText = "时间";
+            this.colTime.AutoSizeMode = DataGridViewAutoSizeColumnMode.DisplayedCells;
+            this.colTime.MinimumWidth = 96;
             this.colTime.SortMode = DataGridViewColumnSortMode.NotSortable;
             this.colTime.DefaultCellStyle = timeStyle;
             this.colTime.Name = "colTime";
@@ -236,6 +240,7 @@ namespace Simulant.UI
             // colType
             //
             this.colType.HeaderText = "类别";
+            this.colType.Width = 62;
             this.colType.SortMode = DataGridViewColumnSortMode.NotSortable;
             this.colType.Name = "colType";
             //

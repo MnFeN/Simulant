@@ -13,9 +13,6 @@ namespace Simulant.Core.Entity
     /// <summary>通过收包处理生成战斗 NPC；位置使用 ACT 的 X/Y 水平面与 Z 高度。</summary>
     public sealed class NetworkNpcSpawnSpec
     {
-        internal const uint DefaultMaxHp = 10000;
-        internal const uint DefaultDisplayFlags = 0x4000B;
-        internal const byte DefaultCharacterDataFlags = 3;
         private const uint NoTarget = 0xE0000000;
 
         public uint BNpcBaseId;
@@ -30,8 +27,8 @@ namespace Simulant.Core.Entity
         /// <summary>未指定时从 BNpcName 表读取；名字最多占 31 个完整的 UTF-8 字节。</summary>
         public string Name;
 
-        public uint MaxHp = DefaultMaxHp;
-        public uint? Hp;
+        public uint MaxHealthPoints = 10000;
+        public uint? HealthPoints;
         public ushort MaxResourcePoints = 10000;
         public ushort? ResourcePoints;
         /// <summary>事件处理器或导演的关联编号。默认 0，不自动绑定当前副本；需要事件联动时显式指定。</summary>
@@ -43,12 +40,12 @@ namespace Simulant.Core.Entity
         public byte AnimationState;
         /// <summary>模型部件显隐标志；按实体生成包设置，与武器装备编号无关。</summary>
         public byte ModelAttributeFlags;
-        public uint DisplayFlags = DefaultDisplayFlags;
+        public uint DisplayFlags = 0x4000B;
         /// <summary>角色进入战斗列表后，通过 ActorControl 初始化可选中状态；可见不等于可选中。</summary>
         public bool Targetable = true;
         /// <summary>敌对列表的初始成员状态。未指定时首次可选中即加入，暂时不可选中时仍留在列表。</summary>
         public bool? EnemyListVisibility;
-        public byte CharacterDataFlags = DefaultCharacterDataFlags;
+        public byte CharacterDataFlags = 3;
         public byte LinkRange = 0x14;
 
         public ulong TargetId = NoTarget;
@@ -86,10 +83,10 @@ namespace Simulant.Core.Entity
             if (!IsFinite(Heading))
                 throw new ArgumentOutOfRangeException(nameof(Heading), "朝向必须为有限数。");
 
-            var hp = Hp ?? MaxHp;
+            var health = HealthPoints ?? MaxHealthPoints;
 
-            if (MaxHp == 0 || hp == 0 || hp > MaxHp)
-                throw new ArgumentOutOfRangeException(nameof(Hp), "当前生命值和最大生命值必须为正数，且当前值不能超过最大值。");
+            if (MaxHealthPoints == 0 || health == 0 || health > MaxHealthPoints)
+                throw new ArgumentOutOfRangeException(nameof(HealthPoints), "当前生命值和最大生命值必须为正数，且当前值不能超过最大值。");
 
             var resource = ResourcePoints ?? MaxResourcePoints;
 
@@ -132,8 +129,8 @@ namespace Simulant.Core.Entity
                     ObjectType = petOwnerId.HasValue ? PetId : 0u,
                     TetherTargetId = TetherTargetId,
                     TetherId = TetherId,
-                    MaxHealthPoints = MaxHp,
-                    HealthPoints = hp,
+                    MaxHealthPoints = MaxHealthPoints,
+                    HealthPoints = health,
                     MaxResourcePoints = MaxResourcePoints,
                     ResourcePoints = resource,
                     ModelChara = ModelCharaId ?? checked((ushort)baseRow.ModelChara.RowId),

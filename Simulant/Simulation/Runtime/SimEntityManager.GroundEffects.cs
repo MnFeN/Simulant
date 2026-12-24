@@ -61,33 +61,31 @@ namespace Simulant.Simulation.Runtime
                 RemoveGroundEffect(source, request.ActionId);
                 _groundEffects.Add((source.Identity, request.ActionId), effect);
 
-                effect.Expiry = _scheduler.Schedule(effect.ExpiresAt, () => ExpireGroundEffect(effect, onExpire), "移除地面效果");
+                effect.Expiry = _scheduler.Schedule(effect.ExpiresAt, () =>
+                {
+                    lock (_gate)
+                    {
+                        if (!_groundEffects.TryGetValue((source.Identity, request.ActionId), out var current) ||
+                            !ReferenceEquals(current, effect))
+                            return;
+
+                        try
+                        {
+                            if (_acceptingEntities && source.IsAlive)
+                                onExpire?.Invoke(effect);
+                        }
+                        finally
+                        {
+                            RemoveGroundEffect(source, request.ActionId);
+                        }
+                    }
+                }, "移除地面效果");
                 if (vfxPath != null)
                 {
                     effect.HasVfx = true;
                     VfxManager.ShowGroundEffect(vfxPath, effect.Position, effect.Heading, effect);
                 }
                 return effect;
-            }
-        }
-
-        private void ExpireGroundEffect(GroundEffect effect, Action<GroundEffect> onExpire)
-        {
-            lock (_gate)
-            {
-                var source = effect.Source;
-                if (!_groundEffects.TryGetValue((source.Identity, effect.ActionId), out var current) || !ReferenceEquals(current, effect))
-                    return;
-
-                try
-                {
-                    if (_acceptingEntities && source.IsAlive)
-                        onExpire?.Invoke(effect);
-                }
-                finally
-                {
-                    RemoveGroundEffect(source, effect.ActionId);
-                }
             }
         }
 

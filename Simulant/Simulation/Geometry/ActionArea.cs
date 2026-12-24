@@ -1,6 +1,6 @@
 using System;
 using System.Numerics;
-using static Simulant.Utils.Maths;
+using static Simulant.Utils.Maths.Angles;
 
 namespace Simulant.Simulation.Geometry
 {
@@ -23,8 +23,6 @@ namespace Simulant.Simulation.Geometry
         private readonly float _extent;
         private readonly float _secondary;
         private readonly double _halfAngleCosine;
-
-        internal bool CenteredOnTarget => _kind == AreaKind.Circle || _kind == AreaKind.Donut;
 
         private ActionArea(AreaKind kind, float extent, float secondary = 0, double halfAngleCosine = 0)
         {
@@ -50,7 +48,7 @@ namespace Simulant.Simulation.Geometry
             if (fullAngleDegrees > 360)
                 throw new ArgumentOutOfRangeException(nameof(fullAngleDegrees), "扇形完整张角不能超过 360 度。");
 
-            return new ActionArea(AreaKind.Cone, radius, halfAngleCosine: Math.Cos((fullAngleDegrees / 2.0).Deg()));
+            return new ActionArea(AreaKind.Cone, radius, halfAngleCosine: Math.Cos(Deg(fullAngleDegrees / 2.0)));
         }
 
         /// <summary>从原点向前延伸 length、左右各延伸 width/2 的矩形。</summary>
@@ -99,7 +97,10 @@ namespace Simulant.Simulation.Geometry
             if (!IsFinite(heading))
                 throw new ArgumentOutOfRangeException(nameof(heading), "范围朝向必须是有限数值，单位为弧度。");
 
-            var distanceSquared = Vector2.DistanceSquared(point, origin);
+            // 使用双精度计算差值和平方，避免有限的单精度坐标在相减或平方时溢出。
+            var dx = (double)point.X - origin.X;
+            var dy = (double)point.Y - origin.Y;
+            var distanceSquared = dx * dx + dy * dy;
             var outer = _extent + BoundaryTolerance;
 
             if (_kind != AreaKind.Rectangle && _kind != AreaKind.Cross && distanceSquared > outer * outer)
@@ -114,16 +115,19 @@ namespace Simulant.Simulation.Geometry
                 return distanceSquared >= inner * inner;
             }
 
-            var (front, right) = (point - origin).Project(heading);
+            var sin = Math.Sin(heading);
+            var cos = Math.Cos(heading);
+            var forward = dx * sin + dy * cos;
 
             if (_kind == AreaKind.Cone)
-                return front >= Math.Sqrt(distanceSquared) * _halfAngleCosine - BoundaryTolerance;
+                return forward >= Math.Sqrt(distanceSquared) * _halfAngleCosine - BoundaryTolerance;
 
+            var right = dx * cos - dy * sin;
             if (_kind == AreaKind.Cross)
-                return Math.Abs(front) <= outer && Math.Abs(right) <= _secondary + BoundaryTolerance
-                    || Math.Abs(right) <= outer && Math.Abs(front) <= _secondary + BoundaryTolerance;
+                return Math.Abs(forward) <= outer && Math.Abs(right) <= _secondary + BoundaryTolerance
+                    || Math.Abs(right) <= outer && Math.Abs(forward) <= _secondary + BoundaryTolerance;
 
-            return front >= -BoundaryTolerance && front <= outer
+            return forward >= -BoundaryTolerance && forward <= outer
                 && Math.Abs(right) <= _secondary + BoundaryTolerance;
         }
 
@@ -135,36 +139,47 @@ namespace Simulant.Simulation.Geometry
             if (Contains(center, origin, heading))
                 return true;
 
-            var distance = Distance(center, origin);
+            var dx = (double)center.X - origin.X;
+            var dy = (double)center.Y - origin.Y;
+            var distance = Math.Sqrt(dx * dx + dy * dy);
             var reach = radius + BoundaryTolerance;
 
             if (_kind == AreaKind.Circle || _kind == AreaKind.Donut)
                 return distance <= _extent + reach && (_kind != AreaKind.Donut || distance + reach >= _secondary);
 
-            var (front, right) = (center - origin).Project(heading);
+            var forward = dx * Math.Sin(heading) + dy * Math.Cos(heading);
+            var right = dx * Math.Cos(heading) - dy * Math.Sin(heading);
 
             if (_kind == AreaKind.Cross)
-                return TouchesRectangle(Math.Abs(front), right, reach) || TouchesRectangle(Math.Abs(right), front, reach);
+            {
+                var x = Math.Abs(forward);
+                var y = Math.Abs(right);
+                return TouchesCrossArm(x, y, reach) || TouchesCrossArm(y, x, reach);
+            }
 
             if (_kind == AreaKind.Rectangle)
-                return TouchesRectangle(front, right, reach);
+            {
+                var beyondEnd = Math.Max(-forward, Math.Max(0, forward - _extent));
+                var beyondSide = Math.Max(0, Math.Abs(right) - _secondary);
+                return beyondEnd * beyondEnd + beyondSide * beyondSide <= reach * reach;
+            }
 
             // 扇形边界由两条半径和外侧圆弧组成，取碰撞体中心到边界的最短距离。
-            if (front >= distance * _halfAngleCosine && Math.Abs(distance - _extent) <= reach)
+            if (forward >= distance * _halfAngleCosine && Math.Abs(distance - _extent) <= reach)
                 return true;
 
             var edgeForward = _halfAngleCosine;
             var edgeRight = Math.Sqrt(Math.Max(0, 1 - edgeForward * edgeForward));
-            var along = Math.Max(0, Math.Min(_extent, front * edgeForward + Math.Abs(right) * edgeRight));
-            var awayForward = front - along * edgeForward;
+            var along = Math.Max(0, Math.Min(_extent, forward * edgeForward + Math.Abs(right) * edgeRight));
+            var awayForward = forward - along * edgeForward;
             var awayRight = Math.Abs(right) - along * edgeRight;
             return awayForward * awayForward + awayRight * awayRight <= reach * reach;
         }
 
-        private bool TouchesRectangle(double front, double right, double reach)
+        private bool TouchesCrossArm(double forward, double side, double reach)
         {
-            var beyondEnd = Math.Max(-front, Math.Max(0, front - _extent));
-            var beyondSide = Math.Max(0, Math.Abs(right) - _secondary);
+            var beyondEnd = Math.Max(0, forward - _extent);
+            var beyondSide = Math.Max(0, side - _secondary);
             return beyondEnd * beyondEnd + beyondSide * beyondSide <= reach * reach;
         }
 
