@@ -36,21 +36,21 @@ namespace Simulant.Content.U6a.ActionDefs
         internal static readonly ActionDef 死亡轮回剑_左右塔连击 = new ActionDef(28054, packetByHitCount: true);
         internal static readonly ActionDef 死亡轮回剑_后塔连击 = new ActionDef(28055, packetByHitCount: true);
         internal static readonly ActionDef 死亡轮回剑_漏塔 = new ActionDef(28056, packetByHitCount: true);
-        internal static readonly ActionDef 死亡轮回剑_左塔 = new ActionDef(29453, packetByHitCount: true);
-        internal static readonly ActionDef 死亡轮回剑_右塔 = new ActionDef(29452, packetByHitCount: true);
-        internal static readonly ActionDef 死亡轮回剑_后塔 = new ActionDef(29454, packetByHitCount: true);
+        internal static readonly ActionDef 死亡轮回剑_左塔 = new ActionDef(29453, packetByHitCount: true) { OmenDelay = 2 };
+        internal static readonly ActionDef 死亡轮回剑_右塔 = new ActionDef(29452, packetByHitCount: true) { OmenDelay = 1 };
+        internal static readonly ActionDef 死亡轮回剑_后塔 = new ActionDef(29454, packetByHitCount: true) { OmenDelay = 3 };
 
         internal static readonly ActionDef 十亿核爆剑_读条 = new ActionDef(28057, targeting: ActionTargeting.Single).Lock(4.1);
-        internal static readonly ActionDef 十亿核爆剑_第一击 = new ActionDef(28058);
-        internal static readonly ActionDef 十亿核爆剑_第二击 = new ActionDef(28114);
-        internal static readonly ActionDef 十亿核爆剑_第三击 = new ActionDef(28115);
+        internal static readonly ActionDef 十亿核爆剑_第一击 = new ActionDef(28058) { OmenDelay = 1.8f };
+        internal static readonly ActionDef 十亿核爆剑_第二击 = new ActionDef(28114) { OmenDelay = 3.6f };
+        internal static readonly ActionDef 十亿核爆剑_第三击 = new ActionDef(28115) { OmenDelay = 5.4f };
 
         internal static readonly ActionDef 无尽顿悟剑_读条 = new ActionDef(28206, targeting: ActionTargeting.Single).Lock(3.1);
         internal static readonly ActionDef 无尽顿悟剑_挥剑 = new ActionDef(28207, targeting: ActionTargeting.Single).Lock(3.1);
         internal static readonly ActionDef 无尽顿悟剑_塔内攻击 = new ActionDef(28208, packetByHitCount: true);
         internal static readonly ActionDef 无尽顿悟剑_狂暴 = new ActionDef(28209);
-        internal static readonly ActionDef 无尽顿悟剑_左塔 = new ActionDef(29456, packetByHitCount: true);
-        internal static readonly ActionDef 无尽顿悟剑_右塔 = new ActionDef(29455, packetByHitCount: true);
-        internal static readonly ActionDef 无尽顿悟剑_后塔 = new ActionDef(29457, packetByHitCount: true);
+        internal static readonly ActionDef 无尽顿悟剑_左塔 = new ActionDef(29456, packetByHitCount: true) { OmenDelay = 2 };
+        internal static readonly ActionDef 无尽顿悟剑_右塔 = new ActionDef(29455, packetByHitCount: true) { OmenDelay = 1 };
+        internal static readonly ActionDef 无尽顿悟剑_后塔 = new ActionDef(29457, packetByHitCount: true) { OmenDelay = 3 };
     }
 }

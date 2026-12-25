@@ -282,7 +282,7 @@ namespace Simulant.Content.U6a.Presets
             {
                 Scene.ThordanP7.Cast(Actions.无尽顿悟剑_读条, heading: heading);
                 for (var i = 0; i < 3; i++)
-                    Scene.NextDummy(centers[i]).Cast(actions[i], omenDelay: TowerOmenDelays[i]).OnHit(RecordSpent);
+                    Scene.NextDummy(centers[i]).Cast(actions[i]).OnHit(RecordSpent);
             }, "无尽顿悟剑读条");
             if (!PlayEnrage)
                 return timeline;

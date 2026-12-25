@@ -95,7 +95,7 @@ namespace Simulant.Content.U6b.Presets
         protected void AutoAttack() => Scene.OmegaP1.Execute(Actions.AutoAttack_P1, Scene.OmegaP1.GetPartyEnmityOrder()[0]);
 
         /// <summary>三阶段普攻在出手时读取当前一仇。</summary>
-        protected void AutoAttackP3() => Scene.OmegaP3.Execute(Actions.AutoAttack_P3, Scene.OmegaP3.GetPartyEnmityOrder()[0]);
+        protected void AutoAttackP3() => Scene.OmegaP34.Execute(Actions.AutoAttack_P3, Scene.OmegaP34.GetPartyEnmityOrder()[0]);
 
         /// <summary>循环程序的破灭之印持续 11 秒，探测式波动炮持续 7 秒。再次受击时由本次施法者施加死亡宣告。</summary>
         internal static void ApplyDoom(SimActor actor, SimActor source, float seconds)

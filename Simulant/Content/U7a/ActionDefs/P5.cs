@@ -13,8 +13,8 @@ namespace Simulant.Content.U7a.ActionDefs
         internal static readonly ActionDef 光尘之剑 = new ActionDef(40306).Lock(3.1);
 
         // 地火线由 Mechanics.地火线 组合，下面四个是其中的单个技能。
-        internal static readonly ActionDef 光之波动_首段 = new ActionDef(40307);
-        internal static readonly ActionDef 暗之波动_首段 = new ActionDef(40118);
+        internal static readonly ActionDef 光之波动_首段 = new ActionDef(40307) { OmenDelay = 5 };
+        internal static readonly ActionDef 暗之波动_首段 = new ActionDef(40118) { OmenDelay = 5 };
         internal static readonly ActionDef 光之波动_推进 = new ActionDef(40308);
         internal static readonly ActionDef 暗之波动_推进 = new ActionDef(40309);
 

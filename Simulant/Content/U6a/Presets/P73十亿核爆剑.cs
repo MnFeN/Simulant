@@ -59,7 +59,6 @@ namespace Simulant.Content.U6a.Presets
             var name = $"第 {occurrence} 轮十亿核爆剑";
             var (maxHp, minimumRatio) = Self < 2 ? (TankHp, 0.45) : (NonTankHp, 1.0);
             var actions = new[] { Actions.十亿核爆剑_第一击, Actions.十亿核爆剑_第二击, Actions.十亿核爆剑_第三击 };
-            var omenDelays = new[] { 1.8f, 3.6f, 5.4f };
             var prepareTrinity = firstHit - TrinityLead;
             timeline.At(0, () => Scene.ThordanP7.Cast(Actions.十亿核爆剑_读条, heading: heading), name + "本体读条");
             timeline.At(0, 阿斯卡隆冰焰.Build(this, 9.12, ice, heading, name));
@@ -74,8 +73,7 @@ namespace Simulant.Content.U6a.Presets
                 var moveStart = round == 0 ? 0.95 : hit - (round == 1 ? 3.7 : 3.85);
                 var safe = SwordSector(-direction, round == 0 && ice, 20.Deg());
                 var hold = round == 2 ? prepareTrinity : hit + 0.22;
-                timeline.At(0, () => Scene.NextDummy(impact).Cast(cast, omenDelay: omenDelays[round])
-                    .OnHit(ResolveFlare), name + $"第 {round + 1} 颗核爆读条");
+                timeline.At(0, () => Scene.NextDummy(impact).Cast(cast).OnHit(ResolveFlare), name + $"第 {round + 1} 颗核爆读条");
                 timeline.At(moveStart, () => MoveAll(safe, hit - 0.15, hold, urgent: round != 0),
                     name + $"远离第 {round + 1} 颗核爆");
 

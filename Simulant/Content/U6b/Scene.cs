@@ -62,7 +62,8 @@ namespace Simulant.Content.U6b
         internal static readonly Vector2 Center = new Vector2(100, 100);
 
         internal SimActor OmegaP1 { get; private set; }
-        internal SimActor OmegaP3 { get; private set; }
+        /// <summary>P3 和 P4 共用的欧米茄本体，强制重启时不重新生成。</summary>
+        internal SimActor OmegaP34 { get; private set; }
         internal SimActor OmegaP6 { get; private set; }
 
         internal void PrepareP1Omega(bool manualStart = false)
@@ -72,12 +73,15 @@ namespace Simulant.Content.U6b
             => OmegaP1.SetPartyEnmity(100, 90, 30, 30, 50, 50, 50, 50);
 
         internal void PrepareP3Omega()
-            => OmegaP3 = SpawnEnemy(Npcs.欧米茄_P3, Center, πf);
+            => OmegaP34 = SpawnEnemy(Npcs.欧米茄_P3, Center, πf);
 
-        internal void StartP3Combat()
+        internal void PrepareP4Omega()
+            => OmegaP34 = SpawnEnemy(Npcs.欧米茄_P4, Center, πf);
+
+        internal void StartP34Combat()
         {
-            OmegaP3.SetPartyEnmity(100, 90, 30, 30, 50, 50, 50, 50);
-            OmegaP3.FollowTopEnmity = EnmityFollowMode.FacingOnly;
+            OmegaP34.SetPartyEnmity(100, 90, 30, 30, 50, 50, 50, 50);
+            OmegaP34.FollowTopEnmity = EnmityFollowMode.FacingOnly;
         }
 
         internal void PrepareP6Omega()

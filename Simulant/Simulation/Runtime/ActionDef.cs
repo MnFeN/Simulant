@@ -57,6 +57,9 @@ namespace Simulant.Simulation.Runtime
 
         internal float? CastTimeOverride { get; private set; }
 
+        /// <summary>从起读到显示预兆的秒数。施法时显式指定的延迟优先。</summary>
+        public float OmenDelay { get; set; }
+
         /// <summary>为本次读条覆写实际咏唱时长，单位为秒。</summary>
         public ActionDef Duration(float seconds)
         {

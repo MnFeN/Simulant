@@ -36,6 +36,7 @@ namespace Simulant.Content.U6b.ActionDefs
         /// <summary>后续的旋转扇形，不含初始判定。</summary>
         internal static readonly ActionDef 火炎放射_后续旋转 = new ActionDef(32368, packetByHitCount: true)
         {
+            OmenDelay = 2,
             HitStatus = Statuses.伤害降低
         };
         internal static readonly ActionDef 跟踪导弹P_分散圆形 = new ActionDef(31502, packetByHitCount: true)

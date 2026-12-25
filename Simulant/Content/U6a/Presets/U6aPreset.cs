@@ -196,8 +196,5 @@ namespace Simulant.Content.U6a.Presets
 
         /// <summary>取得地火和塔共用的八米落点。</summary>
         protected static Vector2 SwordCenter(Vector2 direction) => Center + 8 * direction;
-
-        // 死亡轮回剑和无尽顿悟剑均为右塔先亮、左塔次之、后塔最后，单位为秒。
-        protected static readonly float[] TowerOmenDelays = { 2, 1, 3 };
     }
 }

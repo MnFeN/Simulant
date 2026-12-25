@@ -84,8 +84,8 @@ namespace Simulant.Content.U6b.Presets
         /// <summary>建立仇恨，假队员在入场对白期间留在各自的随机出生点。</summary>
         protected override void SetOpeningEnmity()
         {
-            Scene.StartP3Combat();
-            Scene.OmegaP3.BattleTalk(35808, 4000);
+            Scene.StartP34Combat();
+            Scene.OmegaP34.BattleTalk(35808, 4000);
             MoveAll(slot => Scene.Party[slot].Pos, Now, Now + StartDelay);
         }
 
@@ -137,7 +137,7 @@ namespace Simulant.Content.U6b.Presets
             BuildMovement(timeline);
             foreach (var time in AutoAttackTimes)
                 timeline.At(time, AutoAttackP3, "欧米茄普攻");
-            timeline.At(105.5, () => Scene.OmegaP3.Cast(Actions.严重错误).OnHit(ResolveCriticalError), "严重错误读条");
+            timeline.At(105.5, () => Scene.OmegaP34.Cast(Actions.严重错误).OnHit(ResolveCriticalError), "严重错误读条");
             timeline.At(113.5, () => SetWeather(Phase.Weather, 1), "恢复 P3 天气");
             return timeline;
         }
@@ -145,14 +145,14 @@ namespace Simulant.Content.U6b.Presets
         /// <summary>起读时播放对白，读条结算后按命中名单施加首轮状态。</summary>
         private void StartHelloWorld()
         {
-            Scene.OmegaP3.BattleTalk(35809, 6000);
-            Scene.OmegaP3.Cast(Actions.你好世界).OnHit(ApplyHelloWorld);
+            Scene.OmegaP34.BattleTalk(35809, 6000);
+            Scene.OmegaP34.Cast(Actions.你好世界).OnHit(ApplyHelloWorld);
         }
 
         /// <summary>以本轮相对北为基准，大圈塔在左右 45°，分摊塔在左右 135°。</summary>
         private void CastTowers(int round)
         {
-            Scene.OmegaP3.Cast(Actions.潜在错误);
+            Scene.OmegaP34.Cast(Actions.潜在错误);
             var dir8 = _大圈Dir8s[round];
             CastTower(round, dir8 + 1, IsRed大圈);
             CastTower(round, dir8 - 1, IsRed大圈);

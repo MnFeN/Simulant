@@ -159,7 +159,7 @@ namespace Simulant.Content.U6b.Presets
             for (var side = 0; side < 2; side++)
             {
                 var heading = (float)Mod(angle + side * π, π2, -π);
-                Scene.NextDummy(Scene.OmegaP1.Pos, heading).Cast(action, omenDelay: wave == 0 ? 0 : 2.00f)
+                Scene.NextDummy(Scene.OmegaP1.Pos, heading).Cast(action)
                     .OnHit(hit => CheckAvoidance($"第 {wave + 1} 轮火炎放射", hit));
             }
         }

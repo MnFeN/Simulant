@@ -55,26 +55,26 @@ namespace Simulant.Simulation.Runtime
 
         /// <summary>对自身或指定目标读条，到期自动结算。通过返回值读取结果或登记命中回调。</summary>
         public SimCast Cast(ActionDef action, SimActor target = null, float? heading = null,
-            Vector3? omenPosition = null, float omenDelay = 0)
+            Vector3? omenPosition = null, float? omenDelay = null)
             => StartCast(action, target ?? this, omenPosition, heading, true, omenDelay);
 
         /// <summary>无主目标读条，到期在落点发送技能结算事件。</summary>
         public SimCast CastUntargeted(ActionDef action, Vector3? omenPosition = null, float? heading = null,
-            float omenDelay = 0)
+            float? omenDelay = null)
             => StartCast(action, null, omenPosition, heading, true, omenDelay);
 
         /// <summary>只显示读条。由独立时间轴节点决定结算时刻或结算技能。</summary>
         public void BeginCast(ActionDef action, SimActor target = null, float? heading = null,
-            Vector3? omenPosition = null, float omenDelay = 0)
+            Vector3? omenPosition = null, float? omenDelay = null)
             => StartCast(action, target ?? this, omenPosition, heading, false, omenDelay);
 
         /// <summary>只显示无主目标读条及预兆，由机制另行结算。</summary>
         public void BeginCastUntargeted(ActionDef action, Vector3? omenPosition = null, float? heading = null,
-            float omenDelay = 0)
+            float? omenDelay = null)
             => StartCast(action, null, omenPosition, heading, false, omenDelay);
 
         private SimCast StartCast(ActionDef definition, SimActor target, Vector3? omenPosition, float? omenHeading,
-            bool automatic, float omenDelay)
+            bool automatic, float? omenDelay)
         {
             var state = new SimCast(definition, target)
             {
@@ -108,7 +108,7 @@ namespace Simulant.Simulation.Runtime
 
                 var targetPos = omenPosition ?? Entity.Pos3D;
                 var castHeading = omenHeading ?? Entity.Heading;
-                Entity.ActorCast((ushort)actionId, ActionType.Action, omenDelay, actionId, duration,
+                Entity.ActorCast((ushort)actionId, ActionType.Action, omenDelay ?? definition.OmenDelay, actionId, duration,
                     target?.Id ?? 0xE0000000u, castHeading, definition.Interruptible, targetPos);
 
                 var scheduler = Manager.Scheduler;

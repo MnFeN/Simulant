@@ -87,7 +87,7 @@ namespace Simulant.Content.U7a.Mechanics
                 var action = first ? FirstHits[segment.Side] : Steps[segment.Side];
                 var name = first ? "地火首段" : "地火推进";
                 if (first)
-                    timeline.At(CastAt, () => scene.NextDummy(segment.Position, segment.Heading).BeginCast(action, omenDelay: 5), "地火光暗预兆");
+                    timeline.At(CastAt, () => scene.NextDummy(segment.Position, segment.Heading).BeginCast(action), "地火光暗预兆");
                 timeline.At(Lead + segment.At, Hit, name);
 
                 void Hit() => scene.Run(preset.Avoid(name, action, segment.Position, segment.Heading,

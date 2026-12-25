@@ -78,7 +78,7 @@ namespace Simulant.Content.U6b.Presets
         /// <summary>点名前保持开场队列，避免近战提前靠近本体。</summary>
         protected override void SetOpeningEnmity()
         {
-            Scene.StartP3Combat();
+            Scene.StartP34Combat();
             MoveAll(slot => Scene.Party[slot].Pos, Now, Now + StartDelay);
         }
 
@@ -142,7 +142,7 @@ namespace Simulant.Content.U6b.Presets
             foreach (var slot in _screens)
                 Scene.Party[slot].SetStatus(ScreenStatus(slot));
 
-            var boss = Scene.OmegaP3;
+            var boss = Scene.OmegaP34;
             boss.ActorMove(boss.Pos3D, πf, 0);
             var action = BossMonitor == Monitor.Right ? Actions.探测式波动炮_右 : Actions.探测式波动炮_左;
             boss.Cast(action, heading: πf).OnHit(ResolveMonitors);

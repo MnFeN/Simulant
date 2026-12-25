@@ -83,7 +83,7 @@ namespace Simulant.Content.U6a.Presets
                 Scene.ThordanP7.SuspendBehavior(HitAt(count - 1));
                 Scene.ThordanP7.Cast(Actions.死亡轮回剑_读条, heading: heading);
                 for (var i = 0; i < centers.Length; i++)
-                    Scene.NextDummy(centers[i]).BeginCast(casts[i], omenDelay: TowerOmenDelays[i]);
+                    Scene.NextDummy(centers[i]).BeginCast(casts[i]);
             }, name + "本体与三塔读条");
             timeline.At(0.94, () =>
             {

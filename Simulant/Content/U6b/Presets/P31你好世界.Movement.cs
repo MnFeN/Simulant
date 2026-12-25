@@ -77,7 +77,7 @@ namespace Simulant.Content.U6b.Presets
 
         /// <summary>按本轮分工选择绕圈半径。大圈走目标圈外 2.75 米，分摊走圈内 1 米。</summary>
         private float TravelRadius(Group group)
-            => Scene.OmegaP3.Entity.HitboxRadius + (group == Group.大圈 ? 2.75f : -1f);
+            => Scene.OmegaP34.Entity.HitboxRadius + (group == Group.大圈 ? 2.75f : -1f);
 
         /// <summary>持毒者沿各自当前方位径向移动，先分开两组路线，再绕向塔位。</summary>
         private void StagePoisons(int round)
@@ -202,7 +202,7 @@ namespace Simulant.Content.U6b.Presets
 
             void StageLinks()
             {
-                var radius = Scene.OmegaP3.Entity.HitboxRadius - 5;
+                var radius = Scene.OmegaP34.Entity.HitboxRadius - 5;
                 var staging = spots.Select(spot => SimPosition.Ellipse(Center + Polar(radius, Center.HeadingTo(spot.Pos)), 1)).ToArray();
                 MoveToNearestSides(pair, staging, hit - 7.2, hit - 2.9);
             }
