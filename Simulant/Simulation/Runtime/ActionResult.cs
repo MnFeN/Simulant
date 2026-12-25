@@ -17,10 +17,10 @@ namespace Simulant.Simulation.Runtime
         public float Heading { get; }
         public IReadOnlyList<PartyMemberSnapshot> Hits { get; }
         public IReadOnlyList<SimActor> HitActors { get; }
-        internal bool IsArea { get; }
+        internal bool HasHitList { get; }
 
         internal ActionResult(ActionDef action, SimActor caster, SimActor target, Vector3? origin, float facing,
-            PartySnapshot snapshot, CheckResult result)
+            PartySnapshot snapshot, CheckResult result, IEnumerable<SimActor> hits)
         {
             Action = action;
             Caster = caster;
@@ -32,7 +32,16 @@ namespace Simulant.Simulation.Runtime
                 Center = result.Center;
                 Heading = result.Heading;
                 Hits = result.Participants;
-                IsArea = true;
+                HasHitList = true;
+            }
+            else if (hits != null)
+            {
+                // 点名或回放已给出有序名单，演出目标和当前站位不再影响命中。
+                Snapshot = PartySnapshot.Capture(hits, caster.Manager.Party);
+                Center = origin.HasValue ? new Vector2(origin.Value.X, origin.Value.Y) : Snapshot.PositionOf(caster);
+                Heading = facing;
+                Hits = Snapshot.Members;
+                HasHitList = true;
             }
             else
             {
@@ -45,7 +54,7 @@ namespace Simulant.Simulation.Runtime
                 Hits = mode == ActionTargeting.Single
                     ? Array.AsReadOnly(Snapshot.Members.Where(member => member.Actor == target).ToArray())
                     : ActionDef.SelectHits(Snapshot, area, Center, facing, mode == ActionTargeting.Gaze ? target : null, mode);
-                IsArea = mode != ActionTargeting.Single && mode != ActionTargeting.None;
+                HasHitList = mode != ActionTargeting.Single && mode != ActionTargeting.None;
             }
 
             HitActors = Array.AsReadOnly(Hits.Select(hit => hit.Actor).ToArray());

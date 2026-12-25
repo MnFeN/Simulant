@@ -6,7 +6,7 @@ namespace Simulant.Content.U7a.ActionDefs
     internal static partial class Actions
     {
         // P3-1 时间压缩·绝
-        internal static readonly ActionDef 时间压缩ꞏ绝 = new ActionDef(40266, targeting: ActionTargeting.Party).Lock(4.1);
+        internal static readonly ActionDef 时间压缩ꞏ绝 = new ActionDef(40266).Lock(4.1);
         internal static readonly ActionDef 限速 = new ActionDef(40293).Lock(3.1);
         internal static readonly ActionDef 神速 = new ActionDef(40294);
         internal static readonly ActionDef 减速 = new ActionDef(40295);
@@ -46,7 +46,7 @@ namespace Simulant.Content.U7a.ActionDefs
         internal static readonly ActionDef 暗夜舞蹈_读条 = new ActionDef(40181).Lock(0.2);
 
         internal static readonly ActionDef 暗夜舞蹈_死刑 = new ActionDef(40182, packetByHitCount: true).Lock(2.8);
-        internal static readonly ActionDef 暗夜舞蹈_跳跃 = new ActionDef(40183, targeting: ActionTargeting.Party).Lock(3.3);
-        internal static readonly ActionDef 脉冲星震波 = new ActionDef(40282, targeting: ActionTargeting.Party).Lock(3.1);
+        internal static readonly ActionDef 暗夜舞蹈_跳跃 = new ActionDef(40183).Lock(3.3);
+        internal static readonly ActionDef 脉冲星震波 = new ActionDef(40282).Lock(3.1);
     }
 }

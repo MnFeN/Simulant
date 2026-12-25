@@ -60,7 +60,6 @@ namespace Simulant.Replay
             _writer.WriteLine("using Simulant.Game;");
             _writer.WriteLine("using Simulant.Game.FFCS.Client.Game.Network;");
             _writer.WriteLine("using Simulant.Simulation;");
-            _writer.WriteLine("using Simulant.Simulation.Checks;");
             _writer.WriteLine("using Simulant.Simulation.Runtime;");
             _writer.WriteLine("using Simulant.Simulation.Timeline;");
             _writer.WriteLine("using System;");
@@ -75,7 +74,7 @@ namespace Simulant.Replay
             {
                 var (id, capacity) = action.Value;
                 var argument = capacity.HasValue ? $", targetCapacity: {capacity}" : string.Empty;
-                _writer.WriteLine($"        private static readonly ActionDef {action.Key} = new ActionDef({Hex(id)}{argument}, targeting: ActionTargeting.Party);");
+                _writer.WriteLine($"        private static readonly ActionDef {action.Key} = new ActionDef({Hex(id)}{argument});");
             }
             _writer.WriteLine();
             _writer.WriteLine("        private readonly SimScene _scene;");
@@ -271,10 +270,10 @@ namespace Simulant.Replay
                 case "ActionEffect":
                     if (entity.Kind != "Npc" || e.ActionType != 1 || e.ActionId != e.SpellId || !e.ActionId.HasValue || heading == null)
                         return null;
-                    var snapshot = RecordedHits(e.Targets, reference);
+                    var hits = RecordedHits(e.Targets, reference);
                     if (e.Target.HasValue)
-                        return $"{actor}?.Execute({Skill(e)}, {reference(e.Target.Value)}, {heading}, snapshot: {snapshot})";
-                    return pos == null ? null : $"{actor}?.ExecuteAt({Skill(e)}, {pos}, {heading}, snapshot: {snapshot})";
+                        return $"{actor}?.Execute({Skill(e)}, {reference(e.Target.Value)}, {heading}, hits: {hits})";
+                    return pos == null ? null : $"{actor}?.ExecuteAt({Skill(e)}, {pos}, {heading}, hits: {hits})";
 
                 case "StatusSet":
                     return e.Status?.Source != null && e.Status.Seconds > 0 && ReplayPosition.Finite(e.Status.Seconds)
@@ -334,8 +333,8 @@ namespace Simulant.Replay
             var actors = (targets ?? Array.Empty<ReplayActionTarget>()).Where(target => target?.Actor != null)
                 .Select(target => reference(target.Actor.Value)).ToArray();
             return actors.Length == 0
-                ? "PartySnapshot.Empty"
-                : $"PartySnapshot.Capture(new[] {{ {string.Join(", ", actors)} }})";
+                ? "Array.Empty<SimActor>()"
+                : $"new[] {{ {string.Join(", ", actors)} }}";
         }
 
         private static string PresentationCategory(string kind)

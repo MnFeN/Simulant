@@ -6,7 +6,7 @@ namespace Simulant.Content.U7a.ActionDefs
     {
         // P4-1 光与暗的龙诗
         internal static readonly ActionDef 光与暗的龙诗_暗 = new ActionDef(40301).Lock(3.1);
-        internal static readonly ActionDef 光与暗的龙诗_光 = new ActionDef(40239, targeting: ActionTargeting.Party).Lock(3.1);
+        internal static readonly ActionDef 光与暗的龙诗_光 = new ActionDef(40239).Lock(3.1);
         internal static readonly ActionDef 光之波动_双塔读条 = new ActionDef(40187).Lock(2.1);
 
         internal static readonly ActionDef 光之波动_引导 = new ActionDef(40190, packetByHitCount: true)
@@ -22,9 +22,9 @@ namespace Simulant.Content.U7a.ActionDefs
         internal static readonly ActionDef 真夜舞蹈_最近 = new ActionDef(40285, packetByHitCount: true).Lock(2.8);
 
         // P4-2 时间结晶
-        internal static readonly ActionDef 时间结晶_暗 = new ActionDef(40298, targeting: ActionTargeting.Party).Lock(4.1);
+        internal static readonly ActionDef 时间结晶_暗 = new ActionDef(40298).Lock(4.1);
         internal static readonly ActionDef 时间结晶_光 = new ActionDef(40240).Lock(3.1);
-        internal static readonly ActionDef 忘却的此岸 = new ActionDef(40174, targeting: ActionTargeting.Party);
+        internal static readonly ActionDef 忘却的此岸 = new ActionDef(40174);
         internal static readonly ActionDef 巨漩涡 = new ActionDef(40299);
 
         // 龙头接触爆炸即使只命中一人，也按八目标包记录。
@@ -35,9 +35,9 @@ namespace Simulant.Content.U7a.ActionDefs
         internal static readonly ActionDef 光之巨浪_读条 = new ActionDef(40251).Lock(2.1);
         internal static readonly ActionDef 光之巨浪_首段 = new ActionDef(40252);
         internal static readonly ActionDef 光之巨浪_后续 = new ActionDef(40253);
-        internal static readonly ActionDef 寂灭 = new ActionDef(40281, targeting: ActionTargeting.Party);
+        internal static readonly ActionDef 寂灭 = new ActionDef(40281);
         internal static readonly ActionDef 神圣之翼_首段 = new ActionDef(40229).Lock(1.4);
-        internal static readonly ActionDef 神圣之翼_击退 = new ActionDef(40332, targeting: ActionTargeting.Party).Lock(2.1);
+        internal static readonly ActionDef 神圣之翼_击退 = new ActionDef(40332).Lock(2.1);
 
         // 第二次圣翼保留 0.2 秒读条，另有技能表指定的 1.3 秒延长显示。
         internal static readonly ActionDef 神圣之翼_后续 = new ActionDef(40230)

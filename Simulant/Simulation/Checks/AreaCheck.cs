@@ -60,8 +60,9 @@ namespace Simulant.Simulation.Checks
 
         /// <summary>延迟检查已结算技能的实际命中名单，不重新取站位和筛选范围。</summary>
         public AreaCheck(string name, ActionResult hit)
-            : this(name, hit.Action, hit.Center)
+            : this(name, default(ActionArea), hit.Center)
         {
+            _action = hit.Action;
             _resolved = hit;
             LockedSnapshot = hit.Snapshot;
             Heading = hit.Heading;
@@ -134,8 +135,9 @@ namespace Simulant.Simulation.Checks
             if (RequiredPlayers < 0 || MinPlayers < 0 || MaxPlayers < 0 || MinPlayers > MaxPlayers)
                 throw new InvalidOperationException("判定人数范围无效。");
 
-            // 即使候选列表为空，也应在开始前发现未配置的范围或无效坐标。
-            Area.Contains(Center, Center, Heading);
+            // 已结算的技能只核对名单，直接点名的技能也可以没有几何范围。
+            if (_resolved == null)
+                Area.Contains(Center, Center, Heading);
         }
 
         protected override CheckResult Evaluate(PartySnapshot snapshot)

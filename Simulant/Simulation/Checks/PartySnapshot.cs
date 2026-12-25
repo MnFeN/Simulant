@@ -7,7 +7,7 @@ using System.Numerics;
 
 namespace Simulant.Simulation.Checks
 {
-    /// <summary>某次判定中的队员位置；Slot 保留传入候选列表中的原始下标。</summary>
+    /// <summary>某次判定中的角色位置。Slot 保留候选列表的原始下标，直接指定受击者时保留其小队槽位。</summary>
     public readonly struct PartyMemberSnapshot
     {
         public SimActor Actor { get; }
@@ -53,6 +53,10 @@ namespace Simulant.Simulation.Checks
         }
 
         public static PartySnapshot Capture(IEnumerable<SimActor> candidates)
+            => Capture(candidates, null);
+
+        /// <summary>指定受击名单时按传入顺序取点，保留小队槽位，队外实体的编号排在小队之后。</summary>
+        internal static PartySnapshot Capture(IEnumerable<SimActor> candidates, List<SimActor> party)
         {
             if (candidates == null)
                 throw new ArgumentNullException(nameof(candidates));
@@ -60,16 +64,17 @@ namespace Simulant.Simulation.Checks
             var actors = candidates.ToArray();
             var members = new List<PartyMemberSnapshot>(actors.Length);
 
-            for (var slot = 0; slot < actors.Length; slot++)
+            for (var i = 0; i < actors.Length; i++)
             {
-                var actor = actors[slot];
+                var actor = actors[i];
 
                 if (actor == null || !actor.IsActive)
                     continue;
 
                 try
                 {
-                    members.Add(new PartyMemberSnapshot(actor, actor.JudgementPosition, slot));
+                    var slot = party?.IndexOf(actor) ?? i;
+                    members.Add(new PartyMemberSnapshot(actor, actor.JudgementPosition, slot < 0 ? party.Count + i : slot));
                 }
                 catch (InvalidOperationException) when (!actor.IsActive)
                 {

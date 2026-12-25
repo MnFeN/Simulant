@@ -427,15 +427,13 @@ namespace Simulant.Content.U7a.Presets
 
         private void BeginWing(int wave, ActionResult hit)
         {
-            var positions = Enumerable.Range(0, Scene.Party.Count).Select(slot => hit.Snapshot.Get(slot).Position).ToArray();
-            var order = FrontFour(positions, wave, wave == 0 ? FirstSide : SecondSide);
-            var front = order.Take(4).ToArray();
+            var front = FrontFour(hit.Hits, wave, wave == 0 ? FirstSide : SecondSide);
 
             // 圣翼演出时锁定前排，命中时再施加易伤和击退。
             SimKnockback.Resolve(Scheduler, hit.HitActors, KnockbackEffect.DirectionalFromRow(WaveHeading(wave), 108),
                 movementAt: Origin + (wave == 0 ? 54.625 : 59.065),
                 beforeMovement: MarkFront,
-                afterMovement: () => CheckWingOrder(wave, order, front), name: "圣翼命中与击退");
+                afterMovement: () => CheckWingOrder(wave, front), name: "圣翼命中与击退");
 
             foreach (var actor in hit.HitActors)
                 actor.SuspendBehavior(wave == 0 ? 6.9 : 2.4);
@@ -449,18 +447,18 @@ namespace Simulant.Content.U7a.Presets
             }
         }
 
-        private void CheckWingOrder(int wave, int[] order, int[] front)
+        private void CheckWingOrder(int wave, int[] front)
         {
             var tankCount = IsY && wave == 1 ? 2 : 1;
-            var wrongTank = !WingTanksCorrect(order, wave);
+            var wrongTank = !WingTanksCorrect(front, wave);
             // Y 字的重复前排伤害按已有减伤处理，只检查第一次首位、第二次前两位的坦克。
             var repeated = wave == 0 || IsY ? Array.Empty<int>() : front.Intersect(_firstFront).ToArray();
 
-            // 先提交全队击退动画，再报告排队错误。
+            // 先提交受击者的击退动画，再报告排队错误。
             if (wrongTank || repeated.Length != 0)
             {
-                var offenders = repeated.Concat(wrongTank ? order.Take(tankCount).Where(slot => slot >= 2) : Array.Empty<int>()).ToList();
-                if (wrongTank && Self < 2 && !order.Take(tankCount).Contains(Self))
+                var offenders = repeated.Concat(wrongTank ? front.Take(tankCount).Where(slot => slot >= 2) : Array.Empty<int>()).ToList();
+                if (wrongTank && Self < 2 && !front.Take(tankCount).Contains(Self))
                     offenders.Add(Self);
 
                 Fail(MechanicError.Rule($"第 {wave + 1} 次圣翼排队", front,
@@ -1082,7 +1080,8 @@ namespace Simulant.Content.U7a.Presets
         internal static SimPosition AkhMorn(int slot) => Circle(Center + new Vector2(slot % 2 == 0 ? -5 : 5, 3));
         internal static SimPosition MornAfah => Circle(Center + new Vector2(0, 4));
 
-        internal static int[] FrontFour(Vector2[] positions, int wave, int side)
-            => Enumerable.Range(0, 8).OrderByDescending(i => side * (wave == 0 ? positions[i].X : positions[i].Y)).ToArray();
+        internal static int[] FrontFour(IEnumerable<PartyMemberSnapshot> hits, int wave, int side)
+            => hits.OrderByDescending(member => side * (wave == 0 ? member.Position.X : member.Position.Y))
+                .Take(4).Select(member => member.Slot).ToArray();
     }
 }

@@ -10,7 +10,7 @@ namespace Simulant.Content.U7a.ActionDefs
         internal static readonly ActionDef AutoAttack_P5伤害 = new ActionDef(40115);
 
         // P5-1 光尘之剑
-        internal static readonly ActionDef 光尘之剑 = new ActionDef(40306, targeting: ActionTargeting.Party).Lock(3.1);
+        internal static readonly ActionDef 光尘之剑 = new ActionDef(40306).Lock(3.1);
 
         // 地火线由 Mechanics.地火线 组合，下面四个是其中的单个技能。
         internal static readonly ActionDef 光之波动_首段 = new ActionDef(40307);
@@ -62,7 +62,7 @@ namespace Simulant.Content.U7a.ActionDefs
             HitStatus = Statuses.魔法受伤加重.Duration(7).Delay(0.60)
         };
 
-        internal static readonly ActionDef 大爆炸 = new ActionDef(40321, targeting: ActionTargeting.Party);
+        internal static readonly ActionDef 大爆炸 = new ActionDef(40321);
 
         // P5-3 星灵之剑
         internal static readonly ActionDef 星灵之剑_首轮 = new ActionDef(40316).Lock(2.1);
@@ -82,8 +82,8 @@ namespace Simulant.Content.U7a.ActionDefs
         internal static readonly ActionDef 暗之波涛_余波 = new ActionDef(40120);
 
         // 潘多拉魔盒、失乐园
-        internal static readonly ActionDef 潘多拉魔盒 = new ActionDef(40326, targeting: ActionTargeting.Party).Lock(6.1);
+        internal static readonly ActionDef 潘多拉魔盒 = new ActionDef(40326).Lock(6.1);
         internal static readonly ActionDef 失乐园_读条 = new ActionDef(40327, targeting: ActionTargeting.None).Lock(13.8);
-        internal static readonly ActionDef 失乐园_预兆 = new ActionDef(40328, targeting: ActionTargeting.Party);
+        internal static readonly ActionDef 失乐园_预兆 = new ActionDef(40328);
     }
 }

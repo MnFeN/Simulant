@@ -10,13 +10,19 @@ using ActionRow = Lumina.Excel.Sheets.Action;
 
 namespace Simulant.Simulation.Runtime
 {
-    /// <summary>默认按技能表选取目标。纯演出、单体、全队和凝视可在技能定义中指定。</summary>
+    /// <summary>技能结算时选取受击者的规则。已指定受击名单或传入判定结果时，直接沿用该名单。</summary>
     public enum ActionTargeting
     {
+        /// <summary>优先使用指定的范围，否则查技能表。没有范围时，仅命中施法者以外的主目标。</summary>
         Auto,
+
+        /// <summary>只播放演出，即使指定了主目标也无人受击。</summary>
         None,
+
+        /// <summary>仅命中主目标，允许命中施法者自身。没有主目标时无人受击。</summary>
         Single,
-        Party,
+
+        /// <summary>只命中技能范围内面向凝视源的队员（正前方左右各 45°），主目标除外。</summary>
         Gaze
     }
 
@@ -133,8 +139,6 @@ namespace Simulant.Simulation.Runtime
         internal static IReadOnlyList<PartyMemberSnapshot> SelectHits(PartySnapshot snapshot, ActionArea area,
             Vector2 center, float heading, SimActor exclude, ActionTargeting targeting)
         {
-            if (targeting == ActionTargeting.Party)
-                return snapshot.Members;
             if (targeting == ActionTargeting.None)
                 return Array.Empty<PartyMemberSnapshot>();
 

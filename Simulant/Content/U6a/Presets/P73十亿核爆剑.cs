@@ -81,10 +81,15 @@ namespace Simulant.Content.U6a.Presets
 
                 void ResolveFlare(ActionResult result)
                 {
-                    var distance = Vector2.Distance(result.Snapshot.Get(Self).Position, impact);
-                    // 21 米外伤害固定，向内每约 2.37 米增加一份最低伤害（数据源：宝宝椅触发器）。
-                    var damage = (int)Math.Round(maxHp * minimumRatio * (1 + Math.Max(0, 21 - distance) / 2.37));
-                    ReportFlareDamage(name + $"／第 {round + 1} 颗核爆", damage, maxHp);
+                    var self = result.Hits.FirstOrDefault(member => member.Slot == Self);
+                    if (self.Actor != null)
+                    {
+                        var distance = Vector2.Distance(self.Position, impact);
+                        // 21 米外伤害固定，向内每约 2.37 米增加一份最低伤害（数据源：宝宝椅触发器）。
+                        var damage = (int)Math.Round(maxHp * minimumRatio * (1 + Math.Max(0, 21 - distance) / 2.37));
+                        ReportFlareDamage(name + $"／第 {round + 1} 颗核爆", damage, maxHp);
+                    }
+
                     if (round == 2)
                         CrossCenter();
                 }

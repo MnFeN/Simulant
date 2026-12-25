@@ -159,7 +159,7 @@ namespace Simulant.Content.U6b.Presets
             active.Remove();
             _activeTowers.Remove(tower);
 
-            // 第一座塔结算并移除状态后，再读取第二座塔的踩塔资格。漏塔时仍按完整小队结算。
+            // 第一座塔结算并移除状态后，再读取第二座塔的踩塔资格。漏塔时对完整小队判定爆炸范围。
             var snapshot = Scene.Snapshot();
             var loopers = new PartySnapshot(snapshot.Members.Where(member => member.Actor.HasStatus(Statuses.循环程序)));
             var check = new AreaCheck(name, Actions.清除记忆污染, active.Position)

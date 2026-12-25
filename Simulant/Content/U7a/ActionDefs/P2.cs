@@ -8,7 +8,7 @@ namespace Simulant.Content.U7a.ActionDefs
         // P2-1 钻石星尘
         internal static readonly ActionDef AutoAttack_P2 = new ActionDef(40176);
         internal static readonly ActionDef 镜中显影 = new ActionDef(40180).Lock(2.1);
-        internal static readonly ActionDef 钻石星尘 = new ActionDef(40197, targeting: ActionTargeting.Party).Lock(2.6);
+        internal static readonly ActionDef 钻石星尘 = new ActionDef(40197).Lock(2.6);
         internal static readonly ActionDef 冰柱冲击 = new ActionDef(40198);
         internal static readonly ActionDef 阔斧回旋踢 = new ActionDef(40202);
         internal static readonly ActionDef 镰形回旋踢 = new ActionDef(40203)
@@ -31,7 +31,7 @@ namespace Simulant.Content.U7a.ActionDefs
         internal static readonly ActionDef 冰针_圆形 = new ActionDef(40200);
         internal static readonly ActionDef 冰针_十字 = new ActionDef(40201);
         internal static readonly ActionDef 罪神圣_读条 = new ActionDef(40208);
-        internal static readonly ActionDef 天降一击 = new ActionDef(40207, targeting: ActionTargeting.Party).Lock(3.1);
+        internal static readonly ActionDef 天降一击 = new ActionDef(40207).Lock(3.1);
         internal static readonly ActionDef 罪神圣_分摊 = new ActionDef(40209)
         {
             HitStatus = Statuses.魔法受伤加重.Duration(0.956f)
@@ -89,15 +89,15 @@ namespace Simulant.Content.U7a.ActionDefs
         };
 
         // P2-3 光之失控
-        internal static readonly ActionDef 光之失控 = new ActionDef(40212, targeting: ActionTargeting.Party).Lock(3.1);
+        internal static readonly ActionDef 光之失控 = new ActionDef(40212).Lock(3.1);
         internal static readonly ActionDef 光流侵蚀 = new ActionDef(40218)
         {
             HitStatus = Statuses.魔法受伤加重.Duration(0.956f)
         };
 
-        internal static readonly ActionDef 光之束缚 = new ActionDef(40215, targeting: ActionTargeting.Party);
+        internal static readonly ActionDef 光之束缚 = new ActionDef(40215);
         internal static readonly ActionDef 侵蚀光 = new ActionDef(40213);
-        internal static readonly ActionDef 曝露光 = new ActionDef(40214, targeting: ActionTargeting.Party);
+        internal static readonly ActionDef 曝露光 = new ActionDef(40214);
         internal static readonly ActionDef 过量光 = new ActionDef(40216);
         internal static readonly ActionDef 爆炸_光球 = new ActionDef(40219);
         internal static readonly ActionDef 光爆 = new ActionDef(40217);

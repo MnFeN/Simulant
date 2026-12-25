@@ -11,7 +11,7 @@ namespace Simulant.Content.U6b.ActionDefs
         /// <summary>记忆污染塔判定</summary>
         internal static readonly ActionDef 清除记忆污染 = new ActionDef(31492, packetByHitCount: true).Lock(1.10);
         /// <summary>记忆污染塔失误爆炸</summary>
-        internal static readonly ActionDef 引爆记忆污染 = new ActionDef(31494, packetByHitCount: true, targeting: ActionTargeting.Party);
+        internal static readonly ActionDef 引爆记忆污染 = new ActionDef(31494, packetByHitCount: true);
         internal static readonly ActionDef 冲击波_读条 = new ActionDef(31495, targeting: ActionTargeting.Single).Lock(0.20);
         internal static readonly ActionDef 冲击波 = new ActionDef(31496, targeting: ActionTargeting.Single).Lock(9.00);
         internal static readonly ActionDef 冲击波_末轮 = new ActionDef(31497, targeting: ActionTargeting.Single).Lock(3.10);
@@ -55,6 +55,6 @@ namespace Simulant.Content.U6b.ActionDefs
         {
             HitStatus = Statuses.魔法受伤加重.Duration(10.00f)
         };
-        internal static readonly ActionDef 原子射线 = new ActionDef(31480, targeting: ActionTargeting.Party).Lock(3.10);
+        internal static readonly ActionDef 原子射线 = new ActionDef(31480).Lock(3.10);
     }
 }
