@@ -140,6 +140,7 @@ namespace Simulant.Simulation.Runtime
                     _movement = new SimMovementController(value);
                     _behaviors = new SimActorBehaviorController(value, _movement, SetSprintEffect, BehaviorRandom);
                     _castsEnabled = true;
+                    _contactUpdatesEnabled = true;
                     _acceptingEntities = true;
                 }
             }
@@ -270,7 +271,7 @@ namespace Simulant.Simulation.Runtime
         /// <summary>结束自动攻击和首领追仇，保留场上的实体与已排定的演出。</summary>
         internal void EndCombat()
         {
-            StopTetherUpdates();
+            StopContactUpdates();
             SetCombatTarget(null);
             _behaviors.StopEnmityFollow();
         }
@@ -599,7 +600,7 @@ namespace Simulant.Simulation.Runtime
                 StartAfterCountdown = null;
                 _enemiesAwaitingCombat = null;
                 _castsEnabled = false;
-                StopTetherUpdates();
+                StopContactUpdates();
                 _partyEnmityPoll?.Cancel();
                 _partyEnmityPoll = null;
                 _enemyListPoll?.Cancel();

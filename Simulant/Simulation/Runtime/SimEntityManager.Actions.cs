@@ -37,6 +37,9 @@ namespace Simulant.Simulation.Runtime
             /// <summary>状态持有者在本会话中的模拟角色，用于移动限制和小队状态判定。</summary>
             internal SimActor Participant;
 
+            /// <summary>传毒规则。</summary>
+            internal TransferRule TransferRule;
+
             /// <summary>施加时随本次施放保存的数值，状态事件经钩子参数读出。</summary>
             internal uint Value;
 
@@ -360,8 +363,8 @@ namespace Simulant.Simulation.Runtime
         }
 
         /// <summary>施加本会话的状态。来源为空表示没有施加者，0 秒表示常驻。</summary>
-        internal void SetStatus(SimActor actor, ushort statusId, float seconds, ushort param, SimActor source)
-            => ApplyStatus(actor, statusId, seconds, param, source);
+        internal void SetStatus(SimActor actor, StatusDef status, ushort param, SimActor source)
+            => ApplyStatus(actor, status.Id, status.Seconds, param, source, transferRule: status.TransferRule);
 
         internal void SetMovementLockStatus(SimActor actor, ushort statusId, float seconds, ushort param, SimActor source)
             => ApplyStatus(actor, statusId, seconds, param, source, lockMovement: true);
@@ -375,7 +378,8 @@ namespace Simulant.Simulation.Runtime
         /// <param name="tickInterval">状态自行计时的刻度间隔。0 表示保留已登记的间隔。</param>
         private void ApplyStatus(SimActor actor, ushort statusId, float seconds, ushort param, SimActor source,
             bool lockMovement = false, bool breaksOnDamage = false, double? expiresAt = null,
-            uint periodicAmount = 0, bool periodicHealing = false, double tickInterval = 0, uint value = 0)
+            uint periodicAmount = 0, bool periodicHealing = false, double tickInterval = 0, uint value = 0,
+            TransferRule transferRule = null)
         {
             if (actor == null)
                 throw new ArgumentNullException(nameof(actor));
@@ -414,6 +418,10 @@ namespace Simulant.Simulation.Runtime
                 owned.ExpiresAt = expiresAt ?? (seconds > 0 ? _scheduler.ElapsedSeconds + seconds : double.PositiveInfinity);
                 owned.Expiry?.Cancel();
                 owned.Expiry = seconds > 0 ? ScheduleStatusExpiry(owned, owned.ExpiresAt) : null;
+                var hadTransferRule = owned.TransferRule != null;
+                owned.TransferRule = expiresAt.HasValue ? transferRule : transferRule?.WithDuration(seconds);
+                if (hadTransferRule != (owned.TransferRule != null))
+                    RefreshContactSchedule();
                 if (tickInterval > 0)
                 {
                     owned.TickInterval = tickInterval;
@@ -556,6 +564,8 @@ namespace Simulant.Simulation.Runtime
         private void ForgetStatus(OwnedStatus owned)
         {
             _statuses.Remove(owned);
+            if (owned.TransferRule != null)
+                RefreshContactSchedule();
             owned.Expiry?.Cancel();
             owned.Expiry = null;
             owned.IntervalTick?.Cancel();
@@ -639,7 +649,8 @@ namespace Simulant.Simulation.Runtime
             return null;
         }
 
-        internal int AdjustStatusStacks(SimActor actor, ushort statusId, int delta, float? seconds, SimActor source)
+        internal int AdjustStatusStacks(SimActor actor, ushort statusId, int delta, float? seconds, SimActor source,
+            TransferRule transferRule = null)
         {
             lock (_gate)
             {
@@ -656,7 +667,7 @@ namespace Simulant.Simulation.Runtime
                 {
                     ApplyStatus(actor, statusId, seconds ?? remaining, stacks, source ?? owned?.SourceActor,
                         lockMovement: owned?.LockMovement == true, breaksOnDamage: owned?.BreaksOnDamage == true,
-                        expiresAt: seconds.HasValue ? null : owned?.ExpiresAt);
+                        expiresAt: seconds.HasValue ? null : owned?.ExpiresAt, transferRule: transferRule ?? owned?.TransferRule);
                 }
                 return stacks;
             }
@@ -678,7 +689,7 @@ namespace Simulant.Simulation.Runtime
                 else
                     ApplyStatus(actor, statusId, remaining, (ushort)(stacks - 1), owned.SourceActor,
                         lockMovement: owned.LockMovement, breaksOnDamage: owned.BreaksOnDamage,
-                        expiresAt: owned.ExpiresAt);
+                        expiresAt: owned.ExpiresAt, transferRule: owned.TransferRule);
 
                 return true;
             }

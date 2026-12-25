@@ -43,7 +43,7 @@ namespace Simulant.Simulation.Runtime
 
         /// <summary>按定义的延迟和持续时间施加状态。省略来源表示无来源，自身施加时显式传入自身。</summary>
         public void SetStatus(StatusDef status, ushort param = 0, SimActor source = null)
-            => status.Apply(Manager.Scheduler, () => SetStatus(status.Id, status.Seconds, param, source));
+            => status.Apply(Manager.Scheduler, () => Manager.SetStatus(this, status, param, source));
 
         /// <summary>保留旧状态到生效时，再移除首条同编号状态并按指定来源重新施加。</summary>
         public void RefreshStatus(StatusDef status, ushort param = 0, SimActor source = null)
@@ -52,7 +52,7 @@ namespace Simulant.Simulation.Runtime
         internal void RefreshStatusNow(StatusDef status, ushort param, SimActor source)
         {
             RemoveStatus(status.Id);
-            SetStatus(status.Id, status.Seconds, param, source);
+            Manager.SetStatus(this, status, param, source);
         }
 
         /// <summary>检查当前模拟会话施加且仍然生效的状态。</summary>
@@ -67,7 +67,7 @@ namespace Simulant.Simulation.Runtime
 
         /// <summary>增减层数并按定义刷新持续时间。</summary>
         public int AdjustStatusStacks(StatusDef status, int delta, SimActor source = null)
-            => AdjustStatusStacks(status.Id, delta, status.Seconds, source);
+            => Manager.AdjustStatusStacks(this, status.Id, delta, status.Seconds, source, status.TransferRule);
 
         /// <inheritdoc cref="SetStatus(ushort, float, ushort, SimActor)"/>
         public void SetStatus<TStatusEnum>(TStatusEnum statusId, float seconds, ushort param = 0, SimActor source = null)
@@ -81,7 +81,7 @@ namespace Simulant.Simulation.Runtime
         /// 对层数型状态，<paramref name="param"/> 是写入后的层数。
         /// </summary>
         public void SetStatus(ushort statusId, float seconds, ushort param = 0, SimActor source = null)
-            => Manager.SetStatus(this, statusId, seconds, param, source);
+            => Manager.SetStatus(this, new StatusDef(statusId).Duration(seconds), param, source);
 
         /// <inheritdoc cref="AdjustStatusStacks(ushort, int, float?, SimActor)"/>
         public int AdjustStatusStacks<TStatusEnum>(TStatusEnum statusId, int delta, float? seconds = null, SimActor source = null)

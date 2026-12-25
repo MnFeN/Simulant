@@ -83,7 +83,7 @@ namespace Simulant.Simulation.Runtime
         {
             _dynamicRule = (nearId, farId, distance);
             Apply(Source, Target, IdAt(Source.JudgementPosition, Target.JudgementPosition));
-            Source.Manager.ScheduleTetherUpdates();
+            Source.Manager.ScheduleTetherDistances();
             return this;
         }
 
@@ -97,12 +97,16 @@ namespace Simulant.Simulation.Runtime
             PickupEnd = end;
             _taken = taken;
             _onTransfer = onTransfer;
-            Source.Manager.ScheduleTetherUpdates();
+            Source.Manager.RefreshContactSchedule();
             return this;
         }
 
         /// <summary>固定当前两端，距离换线仍然生效。</summary>
-        public void DisablePickup() => PickupEnd = null;
+        public void DisablePickup()
+        {
+            PickupEnd = null;
+            Source.Manager.RefreshContactSchedule();
+        }
 
         /// <summary>按指定快照立即检查接线和距离，供结算前使用。</summary>
         public void Refresh(PartySnapshot snapshot) => Refresh(snapshot, checkPickup: true);
