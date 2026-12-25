@@ -41,10 +41,11 @@ namespace Simulant.Simulation
         /// <summary>开场模拟公开场地标点，按设置生成 ACT 日志。停止时本地清除，无标点时保持 null。</summary>
         public virtual WaymarkLayout Waymarks => null;
         public abstract string Description { get; }
+        protected const string ManualStartHint = "需要手动开怪的预设使用战斗倒计时触发开怪，如 /cd 10。";
         /// <summary>占位预设设为 false，保留展示信息但禁止创建模拟会话。</summary>
         public virtual bool IsImplemented => true;
         /// <summary>默认布置好场地后立即开战。设为 true 时，由玩家发起倒计时，归零时开战。</summary>
-        public virtual bool ManualStart => false;
+        public virtual bool ManualStart { get; internal set; }
         /// <summary>开战到机制开始的间隔，单位为秒。</summary>
         protected virtual double StartDelay => 2;
 

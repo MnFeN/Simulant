@@ -28,6 +28,7 @@ namespace Simulant.Content.U6b.Presets
         public override int TerritoryId => 1122;
         public override WaymarkLayout Waymarks => Scene.Waymarks;
         public override int Level => 90;
+        protected override double StartDelay => ManualStart ? 0.00 : base.StartDelay;
 
         protected const string DefaultPriority = "23184567";
         protected const bool DefaultEqualGroups = true;
@@ -66,10 +67,15 @@ namespace Simulant.Content.U6b.Presets
             StartCombat(SetOpeningEnmity, BeginExercise);
         }
 
-        protected virtual void PrepareBosses() => Scene.PrepareP1Omega();
+        protected virtual void PrepareBosses() => Scene.PrepareP1Omega(ManualStart);
 
         protected virtual SimPosition InitialPartyPosition(int slot)
-            => SimPosition.Rectangle(Center + Polar(13, 0), 2, 0.25f);
+        {
+            // 欧米茄追到距一仇约 14.5 米时停下。手动开怪时 MT 站在正南，把欧米茄带到场中。
+            if (ManualStart && slot == 0)
+                return Center + Polar(14.50, 0);
+            return SimPosition.Rectangle(Center + Polar(13, 0), 2, 0.25f);
+        }
 
         private void BeginExercise()
         {
@@ -79,13 +85,23 @@ namespace Simulant.Content.U6b.Presets
 
         internal abstract SimTimeline BuildExercise();
 
+        protected const double Opening = 10.20;
+
+        protected SimTimeline BuildOpening()
+            => new SimTimeline().Repeat(3.10, 3.00, 3, _ => AutoAttack(), "欧米茄开场普攻");
+
         protected void AutoAttack() => Scene.OmegaP1.Execute(Actions.AutoAttack_P1, Scene.OmegaP1.GetPartyEnmityOrder()[0]);
+
+        // 循环程序结束后，MT 在正北调整首领朝向，其他队员到场中集合。
+        protected static SimPosition 全能之主Start(int slot)
+            => slot == 0 ? Center + Polar(9, π) : SimPosition.Ellipse(Center, 2);
 
         protected virtual void SetOpeningEnmity()
         {
             Scene.StartP1Combat();
+            Scene.OmegaP1.FollowTopEnmity = ManualStart ? EnmityFollowMode.MoveAndFace : EnmityFollowMode.FacingOnly;
             // 保持开场站位，避免近战在读条前自行靠近欧米茄。
-            MoveAll(slot => Scene.Party[slot].Pos, Now, Now + StartDelay);
+            MoveAll(slot => Scene.Party[slot].Pos, Now, Now + (ManualStart ? Opening : StartDelay));
         }
 
         protected override void LoadSubPresetOptions(PresetConfiguration options)

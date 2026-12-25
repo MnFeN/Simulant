@@ -26,5 +26,22 @@ namespace Simulant.Content.U6b.StatusDefs
             Seconds = 9.00f,
             DelaySeconds = 0.63
         };
+
+        internal static readonly StatusDef[] 跟踪导弹P_分散 =
+        {
+            new StatusDef(3424).Duration(12.00f),
+            new StatusDef(3495).Duration(18.00f),
+            new StatusDef(3496).Duration(24.00f),
+            new StatusDef(3497).Duration(30.00f)
+        };
+        internal static readonly StatusDef[] 大功率波动炮P_分摊 =
+        {
+            new StatusDef(3507).Duration(12.00f),
+            new StatusDef(3508).Duration(18.00f),
+            new StatusDef(3509).Duration(24.00f),
+            new StatusDef(3510).Duration(30.00f)
+        };
+        internal static readonly StatusDef 伤害降低 = new StatusDef(2911).Duration(180.00f);
+        internal static readonly StatusDef 魔法受伤加重 = new StatusDef(2941);
     }
 }

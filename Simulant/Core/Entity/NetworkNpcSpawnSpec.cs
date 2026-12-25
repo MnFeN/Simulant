@@ -15,7 +15,7 @@ namespace Simulant.Core.Entity
     {
         internal const uint DefaultMaxHp = 10000;
         internal const uint DefaultDisplayFlags = 0x4000B;
-        private const byte InCombatFlag = 0x02;
+        private const uint InCombatFlag = 0x02;
         internal const byte DefaultCharacterDataFlags = 3;
         private const uint NoTarget = 0xE0000000;
 
@@ -44,11 +44,13 @@ namespace Simulant.Core.Entity
         public byte AnimationState;
         /// <summary>模型部件显隐标志；按实体生成包设置，与武器装备编号无关。</summary>
         public byte ModelAttributeFlags;
+        /// <summary>生成时的显示与战斗状态，0x02 表示进战。</summary>
         public uint DisplayFlags = DefaultDisplayFlags;
         /// <summary>角色进入战斗列表后，通过 ActorControl 初始化可选中状态；可见不等于可选中。</summary>
         public bool Targetable = true;
         /// <summary>敌对列表的初始成员状态。未指定时首次可选中即加入，暂时不可选中时仍留在列表。</summary>
         public bool? EnemyListVisibility;
+        /// <summary>生成包中的敌对关系值，2、3、5 表示敌对。客户端据此设置 IsHostile。</summary>
         public byte CharacterDataFlags = DefaultCharacterDataFlags;
         public byte LinkRange = 0x14;
 
@@ -70,13 +72,13 @@ namespace Simulant.Core.Entity
         /// <summary>随生成包初始化的状态，最多 30 条；永久状态的 RemainingTime 可以为 0。</summary>
         public CommonSpawnData.StatusEffect[] InitialStatuses;
 
-        internal bool SpawnsInCombat => (CharacterDataFlags & InCombatFlag) != 0;
+        internal bool SpawnsInCombat => (DisplayFlags & InCombatFlag) != 0;
 
         /// <summary>保留敌对和可选中状态，只移除本次生成包的进战标志。</summary>
         internal NetworkNpcSpawnSpec OutOfCombat()
         {
             var spec = (NetworkNpcSpawnSpec)MemberwiseClone();
-            spec.CharacterDataFlags = (byte)(CharacterDataFlags & ~InCombatFlag);
+            spec.DisplayFlags &= ~InCombatFlag;
             return spec;
         }
 

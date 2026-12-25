@@ -63,8 +63,8 @@ namespace Simulant.Content.U6b
         internal SimActor OmegaP1 { get; private set; }
         internal SimActor OmegaP6 { get; private set; }
 
-        internal void PrepareP1Omega()
-            => OmegaP1 = SpawnEnemy(Npcs.欧米茄_P1, Center, 0);
+        internal void PrepareP1Omega(bool manualStart = false)
+            => OmegaP1 = SpawnEnemy(Npcs.欧米茄_P1, manualStart ? Center + Polar(10, π) : Center, 0);
 
         internal void StartP1Combat()
             => OmegaP1.SetPartyEnmity(100, 90, 30, 30, 50, 50, 50, 50);

@@ -24,17 +24,18 @@ namespace Simulant.Content.U6b.Presets
     {
         public override string Name => "P1 循环程序";
         public override string Author => "Codaaaaaa, 阿洛";
-        public override DateTime LastUpdated => new DateTime(2026, 12, 24);
+        public override DateTime LastUpdated => new DateTime(2026, 12, 25);
         public override PhaseData Phase => Scene.P1;
         public override string Description =>
-            "严格遵守交规：\n开场在正南集合，非接线者在外侧，接线者在场中接线，延迟出圈以免拦路。";
+            "严格遵守交规：\n开场在正南集合，非接线者在外侧，接线者在场中接线，延迟出圈以免拦路。\n\n" + ManualStartHint;
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             Role8Option(),
             PriorityOption(),
             NumberOption(),
-            EqualGroupsOption()
+            EqualGroupsOption(),
+            new CheckBoxOption(nameof(ManualStart), "手动开怪", false, "从战斗倒计时归零开始，包含循环程序读条前的三次普攻。")
         };
 
         // 每轮两座塔和两次冲击波各取一名木人。
@@ -56,8 +57,10 @@ namespace Simulant.Content.U6b.Presets
 
         internal override SimTimeline BuildExercise()
         {
-            var timeline = BuildMechanic();
-            timeline.At(循环程序EndAt + 1.00, Complete, "循环程序结束");
+            var start = ManualStart ? Opening : 0.00;
+            var timeline = ManualStart ? BuildOpening() : new SimTimeline();
+            timeline.At(start, BuildMechanic());
+            timeline.At(start + 循环程序EndAt + 1.00, Complete, "循环程序结束");
             return timeline;
         }
 
@@ -161,7 +164,6 @@ namespace Simulant.Content.U6b.Presets
             var loopers = new PartySnapshot(snapshot.Members.Where(member => member.Actor.HasStatus(Statuses.循环程序)));
             var check = new AreaCheck(name, Actions.清除记忆污染, active.Position)
             {
-                FailureSeverity = MechanicFailureSeverity.Warning,
                 Visual = PlayTower
             }.RequireSlots(expected).ReportTo(this);
             if (index == 0)
@@ -229,10 +231,6 @@ namespace Simulant.Content.U6b.Presets
         private void ResolveTethers(int round)
         {
             var holders = Holders.ToArray();
-            var expected = _pairs[LineNumber(round)];
-            var error = MechanicError.Fixed($"第 {round + 1} 轮连线（{LineNumber(round) + 1} 号接线）", expected, holders);
-            if (error.Missing.Count != 0 && !Scheduler.HasFailed)
-                FailPickup(error);
 
             // 前三轮保留原线供下一组接取。末轮消线后仍按消线前的持线人放圈。
             if (round == 3)
@@ -241,6 +239,12 @@ namespace Simulant.Content.U6b.Presets
             Scene.OmegaP1.Execute(round < 3 ? Actions.冲击波 : Actions.冲击波_末轮);
             foreach (var holder in holders)
                 Scene.Run(Blast(round, holder));
+
+            // 漏接时两次冲击波仍按实际持线人分别结算。
+            var expected = _pairs[LineNumber(round)];
+            var error = MechanicError.Fixed($"第 {round + 1} 轮连线（{LineNumber(round) + 1} 号接线）", expected, holders);
+            if (error.Missing.Count != 0 && !Scheduler.HasFailed)
+                FailPickup(error);
         }
 
         private AreaCheck Blast(int round, int holder)
