@@ -58,9 +58,9 @@ namespace Simulant.Simulation.Checks
             _action = action;
         }
 
-        /// <summary>延迟检查已结算技能的实际命中名单，不重新取站位和筛选范围。</summary>
+        /// <summary>复用已结算技能的命中名单和选人时使用的范围，不重新读取站位或筛选队员。</summary>
         public AreaCheck(string name, ActionResult hit)
-            : this(name, default(ActionArea), hit.Center)
+            : this(name, hit.Area, hit.Center)
         {
             _action = hit.Action;
             _resolved = hit;

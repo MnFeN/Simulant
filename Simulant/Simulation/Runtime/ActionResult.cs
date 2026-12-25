@@ -1,4 +1,5 @@
 using Simulant.Simulation.Checks;
+using Simulant.Simulation.Geometry;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -17,6 +18,8 @@ namespace Simulant.Simulation.Runtime
         public float Heading { get; }
         public IReadOnlyList<PartyMemberSnapshot> Hits { get; }
         public IReadOnlyList<SimActor> HitActors { get; }
+        /// <summary>保留本次筛选受击者时使用的范围，供场地物件判定复用。</summary>
+        internal ActionArea Area { get; }
         internal bool HasHitList { get; }
 
         internal ActionResult(ActionDef action, SimActor caster, SimActor target, Vector3? origin, float facing,
@@ -47,13 +50,13 @@ namespace Simulant.Simulation.Runtime
             {
                 var mode = action.ResolveTargeting(caster, target);
                 Snapshot = snapshot ?? Capture(mode, caster, target);
-                var area = mode == ActionTargeting.Auto || mode == ActionTargeting.Gaze ? action.Area : default;
-                var anchor = area.CenteredOnTarget || mode == ActionTargeting.Single ? target ?? caster : caster;
+                Area = mode == ActionTargeting.Auto || mode == ActionTargeting.Gaze ? action.Area : default;
+                var anchor = Area.CenteredOnTarget || mode == ActionTargeting.Single ? target ?? caster : caster;
                 Center = origin.HasValue ? new Vector2(origin.Value.X, origin.Value.Y) : Snapshot.PositionOf(anchor);
                 Heading = facing;
                 Hits = mode == ActionTargeting.Single
                     ? Array.AsReadOnly(Snapshot.Members.Where(member => member.Actor == target).ToArray())
-                    : ActionDef.SelectHits(Snapshot, area, Center, facing, mode == ActionTargeting.Gaze ? target : null, mode);
+                    : ActionDef.SelectHits(Snapshot, Area, Center, facing, mode == ActionTargeting.Gaze ? target : null, mode);
                 HasHitList = mode != ActionTargeting.Single && mode != ActionTargeting.None;
             }
 
