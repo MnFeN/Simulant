@@ -1,4 +1,5 @@
-﻿using Simulant.Core;
+﻿using Simulant.ACT;
+using Simulant.Core;
 using Simulant.Core.Entity;
 using Simulant.Core.Environment;
 using Simulant.Game;
@@ -48,6 +49,9 @@ namespace Simulant.Simulation
         public virtual bool ManualStart { get; internal set; }
         /// <summary>开战到机制开始的间隔，单位为秒。</summary>
         protected virtual double StartDelay => 2;
+        /// <summary>开启 ACT 日志时，进战 0.5 秒后向 Triggernometry 单独发送初始化日志 <c>SimulantInit:此内容</c>，用于不方便拆分初始化的机制。</summary>
+        /// <remarks>预设需预留至少 1 秒开场时间。作为子预设运行时不生效。</remarks>
+        protected virtual string TriggernometryInitLog => null;
 
         /// <summary> 全部 Option，包括纯 Label 这种仅用于显示 UI 的假 Option。</summary>
         public abstract List<SimOptionBase> Options { get; }
@@ -326,7 +330,13 @@ namespace Simulant.Simulation
 
             void Begin()
             {
+                var initLog = TriggernometryInitLog;
+                if (initLog != null && StartDelay < 1)
+                    throw new InvalidOperationException($"指定 {nameof(TriggernometryInitLog)} 的预设必须将 {nameof(StartDelay)} 设为至少 1 秒。");
+
                 Scene.EntityManager.EnterCombat(Scene.Party[Self].Entity);
+                if (initLog != null && _host.Configuration.GenerateActLogs)
+                    Scheduler.ScheduleAfter(0.5, () => TriggernometryInterop.QueueInitLog(initLog), "初始化 Triggernometry");
                 onCombat();
                 if (startMechanic != null)
                     Scheduler.ScheduleAfter(StartDelay, startMechanic, "开始阶段机制");

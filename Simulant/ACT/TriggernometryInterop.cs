@@ -1,3 +1,4 @@
+using Simulant.Core;
 using Simulant.Simulation.Runtime;
 using System;
 using System.Collections;
@@ -9,14 +10,33 @@ using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
 
 namespace Simulant.ACT
 {
-    internal static class TriggernometryPartyVariables
+    internal static class TriggernometryInterop
     {
         private const string VariableNamespace = "Triggernometry.Core.Variables.";
         private const string Changer = "Simulant";
 
+        /// <summary>只在 Triggernometry 当前区域的内部队列发送初始化标识，不追加到 ACT 战斗记录。</summary>
+        internal static void QueueInitLog(string key)
+        {
+            try
+            {
+                var plugin = FindPlugin();
+                if (plugin == null)
+                    return;
+
+                var helper = plugin.GetType().Assembly.GetType("Triggernometry.Core.Scripting.ScriptHelper", throwOnError: true);
+                var queue = GetMethod(helper, "QueueLogACT", typeof(string), typeof(bool), typeof(string));
+                queue.Invoke(null, new object[] { "SimulantInit:" + key, false, null });
+            }
+            catch (Exception error)
+            {
+                PluginHost.Instance?.LogWarning("向 Triggernometry 发送初始化日志失败：" + error.GetBaseException().Message);
+            }
+        }
+
         /// <summary>按 PartyListPanel 的字段和类型写入临时变量。</summary>
         // to-do: Triggernometry 增加自动设置所有变量的方法，直接指定小队顺序即可调用，不需手动构造
-        internal static void Write(uint[] ids, string[] names, Job[] jobs, int myIndex, Action<string> warn)
+        internal static void WritePartyVariables(uint[] ids, string[] names, Job[] jobs, int myIndex)
         {
             try
             {
@@ -107,7 +127,7 @@ namespace Simulant.ACT
             }
             catch (Exception error)
             {
-                warn?.Invoke("写入 Triggernometry 模拟小队变量失败：" + error.GetBaseException().Message);
+                PluginHost.Instance?.LogWarning("写入 Triggernometry 模拟小队变量失败：" + error.GetBaseException().Message);
             }
         }
 

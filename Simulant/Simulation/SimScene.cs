@@ -255,7 +255,7 @@ namespace Simulant.Simulation
             void SyncPartyIds(uint[] ids)
             {
                 ids[self] = myself.Id;
-                TriggernometryPartyVariables.Write(ids, partyNames, partyJobs, myPartyIdx, _host.LogWarning);
+                TriggernometryInterop.WritePartyVariables(ids, partyNames, partyJobs, myPartyIdx);
             }
         }
     }
