@@ -199,8 +199,7 @@ namespace Simulant.Content.U6b.Presets
             var snapshot = Scene.Snapshot();
             var heading = (float)Center.HeadingTo(snapshot.Get(_chargeTarget).Position);
             var direction = UnitVector(heading);
-            var front = snapshot.Members.OrderBy(member => Vector2.Dot(member.Position - Center, direction))
-                .ThenBy(member => member.Slot).Take(2).Select(member => member.Slot).ToArray();
+            int[] front = null;
 
             var target = Scene.Party[_chargeTarget];
             Scene.OmegaP6.FaceNetwork((float)Center.HeadingTo(target.Pos));
@@ -209,9 +208,16 @@ namespace Simulant.Content.U6b.Presets
                 Heading = heading,
                 RequiredPlayers = 8,
                 FailureSeverity = MechanicFailureSeverity.Warning,
-                Rule = members => front.All(slot => slot < 2) ? null : "双 T 必须站在分摊队列最前方挡枪。",
+                Rule = CheckFront,
                 Failed = ReportFailure
             }.From(Scene.OmegaP6, target));
+
+            string CheckFront(IReadOnlyList<PartyMemberSnapshot> members)
+            {
+                front = members.OrderBy(member => Vector2.Dot(member.Position - Center, direction))
+                    .ThenBy(member => member.Slot).Take(2).Select(member => member.Slot).ToArray();
+                return front.All(slot => slot < 2) ? null : "双 T 必须站在分摊队列最前方挡枪。";
+            }
 
             void ReportFailure(CheckResult result)
             {
