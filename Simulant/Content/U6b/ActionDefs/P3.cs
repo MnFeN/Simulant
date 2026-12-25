@@ -34,5 +34,13 @@ namespace Simulant.Content.U6b.ActionDefs
         {
             HitStatus = Statuses.魔法受伤加重.Duration(1.0f)
         }.Lock(3.1);
+
+        internal static readonly ActionDef 探测式波动炮_右 = new ActionDef(31595, targeting: ActionTargeting.Single).Lock(3.1);
+        internal static readonly ActionDef 探测式波动炮_左 = new ActionDef(31596, targeting: ActionTargeting.Single).Lock(3.1);
+        internal static readonly ActionDef 探测式波动炮 = new ActionDef(31597, packetByHitCount: true)
+        {
+            HitStatus = Statuses.魔法受伤加重.Duration(5),
+            KeepExistingHitStatus = true
+        }.Lock(1.1);
     }
 }

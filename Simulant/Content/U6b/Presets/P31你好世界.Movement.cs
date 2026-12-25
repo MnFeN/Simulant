@@ -18,7 +18,7 @@ namespace Simulant.Content.U6b.Presets
         protected override bool KeepPlayerPosition => true;
 
         /// <summary>单练入场时，假队员各自在距场中 10 米以内随机取点。</summary>
-        protected override SimPosition InitialPartyPosition(int slot)
+        internal override SimPosition InitialPartyPosition(int slot)
             => SimPosition.Ellipse(Center, 10);
 
         /// <summary>你好世界起读后按职能分散到八方，距场中 6～14 米，方向允许左右各偏 6 度。</summary>

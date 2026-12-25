@@ -49,7 +49,7 @@ namespace Simulant.Content.U6b.Presets
         private int _chargeTarget;
 
         protected override void PrepareBosses() => Scene.PrepareP6Omega();
-        protected override SimPosition InitialPartyPosition(int slot) => SpawnArea;
+        internal override SimPosition InitialPartyPosition(int slot) => SpawnArea;
         protected override void SetOpeningEnmity() => Scene.StartP6Combat();
 
         internal override SimTimeline BuildExercise()

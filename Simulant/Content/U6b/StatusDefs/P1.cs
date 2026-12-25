@@ -11,10 +11,7 @@ namespace Simulant.Content.U6b.StatusDefs
         internal static readonly StatusDef[] 目标序号 = { 第一目标, 第二目标, 第三目标, 第四目标 };
         internal static readonly StatusDef 循环程序 = new StatusDef(3456);
 
-        internal static readonly StatusDef 破灭之印_贰 = new StatusDef(2534)
-        {
-            Seconds = 11.00f
-        };
+        internal static readonly StatusDef 破灭之印_贰 = new StatusDef(2534);
 
         internal static readonly StatusDef 死亡宣告 = new StatusDef(2519)
         {

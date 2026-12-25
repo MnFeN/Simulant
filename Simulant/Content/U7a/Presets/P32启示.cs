@@ -355,7 +355,7 @@ namespace Simulant.Content.U7a.Presets
             var balanceSelf = equalGroups && rank > 0 && rank < prio.Length - 1;
             Orders = balanceSelf && solution == ApocalypseSolution.SingleBalanced
                 ? DrawBalanced(self, initial, random)
-                : AssignmentRandom.Draw(Enumerable.Range(0, 8).Select(i => i / 2).ToArray(), random, self,
+                : AssignmentRandom.EqualDraw(Enumerable.Range(0, 8).Select(i => i / 2).ToArray(), random, self,
                     value => value == initial, balanceSelf ? prio : null);
             var ordered = OrderForGroups(Orders, prio, solution == ApocalypseSolution.SingleBalanced);
             var doubleGroups = !IsSingleGroup;

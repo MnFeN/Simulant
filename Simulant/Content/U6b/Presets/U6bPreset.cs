@@ -1,4 +1,5 @@
 using Simulant.Content.U6b.ActionDefs;
+using Simulant.Content.U6b.StatusDefs;
 using Simulant.Core;
 using Simulant.Core.Environment;
 using Simulant.Simulation;
@@ -69,7 +70,8 @@ namespace Simulant.Content.U6b.Presets
 
         protected virtual void PrepareBosses() => Scene.PrepareP1Omega(ManualStart);
 
-        protected virtual SimPosition InitialPartyPosition(int slot)
+        /// <summary>单练开场按此区域放置队员，完整阶段可用同一子预设的点位安排机制前集合。</summary>
+        internal virtual SimPosition InitialPartyPosition(int slot)
         {
             // 欧米茄追到距一仇约 14.5 米时停下。手动开怪时 MT 站在正南，把欧米茄带到场中。
             if (ManualStart && slot == 0)
@@ -92,9 +94,20 @@ namespace Simulant.Content.U6b.Presets
 
         protected void AutoAttack() => Scene.OmegaP1.Execute(Actions.AutoAttack_P1, Scene.OmegaP1.GetPartyEnmityOrder()[0]);
 
-        // 循环程序结束后，MT 在正北调整首领朝向，其他队员到场中集合。
-        protected static SimPosition 全能之主Start(int slot)
-            => slot == 0 ? Center + Polar(9, π) : SimPosition.Ellipse(Center, 2);
+        /// <summary>三阶段普攻在出手时读取当前一仇。</summary>
+        protected void AutoAttackP3() => Scene.OmegaP3.Execute(Actions.AutoAttack_P3, Scene.OmegaP3.GetPartyEnmityOrder()[0]);
+
+        /// <summary>循环程序的破灭之印持续 11 秒，探测式波动炮持续 7 秒。再次受击时由本次施法者施加死亡宣告。</summary>
+        internal static void ApplyDoom(SimActor actor, SimActor source, float seconds)
+        {
+            if (actor.HasStatus(Statuses.破灭之印_贰))
+            {
+                actor.RemoveStatus(Statuses.破灭之印_贰);
+                actor.SetStatus(Statuses.死亡宣告, source: source);
+            }
+            else if (!actor.HasStatus(Statuses.死亡宣告))
+                actor.SetStatus(Statuses.破灭之印_贰.Duration(seconds), 1, source);
+        }
 
         protected virtual void SetOpeningEnmity()
         {
@@ -114,7 +127,7 @@ namespace Simulant.Content.U6b.Presets
         protected (int[] Numbers, int[][] Pairs) DrawNumbers()
         {
             var order = AllSlots.OrderBy(slot => Priority[slot]).ToArray();
-            var numbers = AssignmentRandom.Draw(new[] { 0, 0, 1, 1, 2, 2, 3, 3 }, Random, Self,
+            var numbers = AssignmentRandom.EqualDraw(new[] { 0, 0, 1, 1, 2, 2, 3, 3 }, Random, Self,
                 number => number == (int)SelfNumber, EqualGroups ? order : null);
             var pairs = order.GroupBy(slot => numbers[slot]).OrderBy(pair => pair.Key).Select(pair => pair.ToArray()).ToArray();
             return (numbers, pairs);

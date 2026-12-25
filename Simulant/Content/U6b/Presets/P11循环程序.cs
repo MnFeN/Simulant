@@ -184,7 +184,7 @@ namespace Simulant.Content.U6b.Presets
                 {
                     member.Actor.RemoveStatus(Statuses.目标序号[_number[member.Slot]]);
                     member.Actor.RemoveStatus(Statuses.循环程序);
-                    ApplyDoom(member.Actor, helper);
+                    ApplyDoom(member.Actor, helper, 11);
                 }
             }
         }
@@ -263,20 +263,8 @@ namespace Simulant.Content.U6b.Presets
                 var helper = Scene.NextDummy(Center, heading);
                 helper.Execute(action, Scene.Party[holder], heading, result: result);
                 foreach (var actor in result.HitActors)
-                    ApplyDoom(actor, helper);
+                    ApplyDoom(actor, helper, 11);
             }
-        }
-
-        /// <summary>踩塔与冲击波共用破灭之印，11 秒内第二次受击时由本次施法者施加死亡宣告。</summary>
-        internal static void ApplyDoom(SimActor actor, SimActor source)
-        {
-            if (actor.HasStatus(Statuses.破灭之印_贰))
-            {
-                actor.RemoveStatus(Statuses.破灭之印_贰);
-                actor.SetStatus(Statuses.死亡宣告, source: source);
-            }
-            else
-                actor.SetStatus(Statuses.破灭之印_贰, 1, source);
         }
 
         private int Rank(int slot) => Array.IndexOf(_pairs[_number[slot]], slot);

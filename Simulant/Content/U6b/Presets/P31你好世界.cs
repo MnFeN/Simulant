@@ -114,7 +114,7 @@ namespace Simulant.Content.U6b.Presets
         private void DrawAssignments()
         {
             var pool = new[] { Group.大圈, Group.大圈, Group.远线, Group.远线, Group.分摊, Group.分摊, Group.近线, Group.近线 };
-            var groups = AssignmentRandom.Draw(pool, Random, Self, group => group == FirstGroup);
+            var groups = AssignmentRandom.EqualDraw(pool, Random, Self, group => group == FirstGroup);
             _pairs = AllSlots.GroupBy(slot => groups[slot]).OrderBy(pair => pair.Key).Select(pair => pair.ToArray()).ToArray();
             for (var round = 0; round < RoundCount; round++)
                 _大圈Dir8s[round] = Random.Next(8);
@@ -148,9 +148,6 @@ namespace Simulant.Content.U6b.Presets
             Scene.OmegaP3.BattleTalk(35809, 6000);
             Scene.OmegaP3.Cast(Actions.你好世界).OnHit(ApplyHelloWorld);
         }
-
-        /// <summary>每次普攻在出手时读取当前一仇。</summary>
-        private void AutoAttackP3() => Scene.OmegaP3.Execute(Actions.AutoAttack_P3, Scene.OmegaP3.GetPartyEnmityOrder()[0]);
 
         /// <summary>以本轮相对北为基准，大圈塔在左右 45°，分摊塔在左右 135°。</summary>
         private void CastTowers(int round)

@@ -35,5 +35,8 @@ namespace Simulant.Content.U6b.StatusDefs
 
         internal static readonly StatusDef 魔法受伤加重_补丁 = new StatusDef(3516).Duration(1.0f);
         internal static readonly StatusDef 破灭之印_叁 = new StatusDef(2530).Duration(1.0f);
+
+        internal static readonly StatusDef 探测式波动炮_右 = new StatusDef(3452);
+        internal static readonly StatusDef 探测式波动炮_左 = new StatusDef(3453);
     }
 }

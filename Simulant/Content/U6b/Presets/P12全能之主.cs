@@ -12,6 +12,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using static Simulant.Content.U6b.Scene;
 using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U6b.Presets
@@ -50,7 +51,9 @@ namespace Simulant.Content.U6b.Presets
         internal bool ChaseFire { get; set; }
         protected override int HelperCount => 32;
 
-        protected override SimPosition InitialPartyPosition(int slot) => 全能之主Start(slot);
+        /// <summary>MT 在正北调整首领朝向，其他队员到场中集合。</summary>
+        internal override SimPosition InitialPartyPosition(int slot)
+            => slot == 0 ? Center + Polar(9, π) : SimPosition.Ellipse(Center, 6);
 
         public override IReadOnlyList<ushort?> InitialMapEffects
         {

@@ -333,7 +333,7 @@ namespace Simulant.Content.U7a.Presets
             for (var start = 0; start < 8; start += 4)
             {
                 var constrainSelf = initial >= 0 && self >= start && self < start + 4;
-                var group = AssignmentRandom.Draw(Codes.Skip(start).Take(4).ToArray(), random,
+                var group = AssignmentRandom.EqualDraw(Codes.Skip(start).Take(4).ToArray(), random,
                     constrainSelf ? self - start : -1, constrainSelf ? (Predicate<int>)(code => Kind(code) == initial) : null);
                 Array.Copy(group, 0, Codes, start, 4);
             }

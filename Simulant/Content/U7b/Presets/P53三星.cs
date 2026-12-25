@@ -140,7 +140,7 @@ namespace Simulant.Content.U7b.Presets
         }
 
         private static TowerColor?[] DrawStatuses(Random random, int self, TowerAssignment assignment) =>
-            AssignmentRandom.Draw(
+            AssignmentRandom.EqualDraw(
                 new TowerColor?[] { 火, 火, 雷, 雷, 冰, 冰, null, null },
                 random,
                 self,
