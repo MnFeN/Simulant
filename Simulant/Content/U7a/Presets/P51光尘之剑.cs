@@ -261,7 +261,7 @@ namespace Simulant.Content.U7a.Presets
                 // 按队员还要走的距离分配反应余量，实际取点和走位继续交给实体。
                 var distance = Distance(Scene.Party[member].Pos, destination.Midpoint()) + destination.DeviationRadius;
                 var spare = arrive - Now - distance / 6 - 0.18;
-                var delay = Max(0, Min(0.58, spare)) * (0.15 + 0.85 * Random.NextDouble());
+                var delay = Max(0, Min(0.58, spare)) * (0.15 + 0.85 * MovementRandom.NextDouble());
                 Scheduler.ScheduleAfter(delay, () => Move(member, destination, arrive, SplitFormationAt), "队员穿地火");
             }
 

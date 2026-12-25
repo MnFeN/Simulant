@@ -168,7 +168,7 @@ namespace Simulant.Content.U6a.Presets
             void PositionTanks(double arrive)
             {
                 var radius = Scene.ThordanP7.Entity.HitboxRadius;
-                var second = OffTankPosition(front, Scene.Party[tanks.Second].Pos, radius, Random);
+                var second = OffTankPosition(front, Scene.Party[tanks.Second].Pos, radius, MovementRandom);
                 Move(tanks.First, OutsideHitbox(radius, front.Heading()), arrive, firstHit + 4.18, urgent: true);
                 Move(tanks.Second, second, arrive, firstHit + 4.18, urgent: true);
             }

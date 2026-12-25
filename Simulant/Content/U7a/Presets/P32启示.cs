@@ -132,7 +132,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(SpiritTakerAt, 碎灵一击.Build(this));
             timeline.At(15.61, () =>
             {
-                var positions = SampleFirstJump(Random);
+                var positions = SampleFirstJump(MovementRandom);
                 MoveAll(slot => positions[slot], 17.32, 18.7, true);
             }, "水分摊后散开躲碎灵一击");
             timeline.At(20.34, () =>

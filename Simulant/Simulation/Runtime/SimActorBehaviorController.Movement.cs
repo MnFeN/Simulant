@@ -37,8 +37,8 @@ namespace Simulant.Simulation.Runtime
                 var plan = new MovePlan
                 {
                     Follow = destination,
-                    SampleFirst = _random.NextDouble(),
-                    SampleSecond = _random.NextDouble(),
+                    SampleFirst = _movementRandom.NextDouble(),
+                    SampleSecond = _movementRandom.NextDouble(),
                     NorthHeading = northHeading,
                     Latest = until,
                     HoldUntil = until,
@@ -117,7 +117,7 @@ namespace Simulant.Simulation.Runtime
                     throw new InvalidOperationException("只有本会话生成的有效网络假玩家可以接收机制移动意图。");
 
                 // 取点与相对北只在接收指令时解析一次，后续滑步、转折和截止判断共用同一个终点。
-                var destination = area.Sample(_random, northHeading);
+                var destination = area.Sample(_movementRandom, northHeading);
 
                 if (Math.Abs(destination.X) > 1000 || Math.Abs(destination.Y) > 1000)
                     throw new ArgumentOutOfRangeException(nameof(area), "移动目的地必须位于网络坐标范围内。");
@@ -137,7 +137,7 @@ namespace Simulant.Simulation.Runtime
                     GapCloseOnly = gapCloseOnly,
                     Immediate = immediate,
                     NotBefore = immediate ? now : arriveBy - 1,
-                    Arrival = immediate ? now : arriveBy - 0.25 - _random.NextDouble() * 0.35
+                    Arrival = immediate ? now : arriveBy - 0.25 - _movementRandom.NextDouble() * 0.35
                 };
                 var origin = position;
 
@@ -180,13 +180,13 @@ namespace Simulant.Simulation.Runtime
                         plan.RequiredRoute = new Queue<Vector2>(plan.Points);
                     }
                     else
-                        plan.Points.AddRange(CreateRoute(origin, destination, immediate ? 0 : state.Actor.BehaviorOptions.RouteAngleDegrees, _random));
+                        plan.Points.AddRange(CreateRoute(origin, destination, immediate ? 0 : state.Actor.BehaviorOptions.RouteAngleDegrees, _movementRandom));
 
                     if (plan.StageFirst && now + TravelTime(position, plan) + 1 > plan.Arrival)
                     {
                         plan.Points.Clear();
                         plan.StageFirst = false;
-                        plan.Points.AddRange(CreateRoute(position, destination, state.Actor.BehaviorOptions.RouteAngleDegrees, _random));
+                        plan.Points.AddRange(CreateRoute(position, destination, state.Actor.BehaviorOptions.RouteAngleDegrees, _movementRandom));
                     }
 
                     if (!hasWaypoints && now + TravelTime(position, plan) > arriveBy)
@@ -202,7 +202,7 @@ namespace Simulant.Simulation.Runtime
                     {
                         // 贪刀前也留出各自的反应时间；只使用往返和输出之外的空闲，不挤占机制走位。
                         var spare = Math.Max(0, plan.Arrival - now - TravelTime(position, plan) - 1);
-                        plan.StageAt = now + Math.Min(spare, 0.5 + _random.NextDouble() * 1.5);
+                        plan.StageAt = now + Math.Min(spare, 0.5 + _movementRandom.NextDouble() * 1.5);
                     }
 
                     // 延迟到达只推迟实体自己的出发安排，仍预留更新余量；关闭或紧急时尽早出发。

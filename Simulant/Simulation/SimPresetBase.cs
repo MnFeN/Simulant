@@ -89,6 +89,7 @@ namespace Simulant.Simulation
             internal SimPresetBase Preset;
             internal SimScheduler Scheduler;
             internal Random Random;
+            internal Random MovementRandom;
             internal Role8 PlayerSlot = Role8.MT;
             internal double TimelineStartedAt;
             internal double Origin;
@@ -113,11 +114,18 @@ namespace Simulant.Simulation
             set => _state.Scheduler = value;
         }
 
-        /// <summary>本场模拟的机制随机源。在加载选项、构建时间轴和执行节点时可用。</summary>
+        /// <summary>整场共享的机制随机源，用于选项、点名、分组和技能变化。</summary>
         protected internal Random Random
         {
             get => _state.Random;
             internal set => _state.Random = value;
+        }
+
+        /// <summary>整场共享的走位随机源，用于落点、路线、面向和假队员的行动时机。</summary>
+        protected internal Random MovementRandom
+        {
+            get => _state.MovementRandom;
+            internal set => _state.MovementRandom = value;
         }
 
         /// <summary>为会话创建独立的执行实例，界面保存的选项在每轮开始时读入。</summary>
@@ -367,7 +375,7 @@ namespace Simulant.Simulation
                     continue;
 
                 var actor = Scene.Party[slot];
-                actor.Pos = destination(slot).Sample(Random);
+                actor.Pos = destination(slot).Sample(MovementRandom);
                 actor.Heading = faceTowards.HasValue ? (float)actor.Pos.HeadingTo(faceTowards.Value) : πf;
             }
         }

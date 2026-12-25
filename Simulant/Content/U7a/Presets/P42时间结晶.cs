@@ -549,7 +549,7 @@ namespace Simulant.Content.U7a.Presets
             const double stopFollowingAt = 24.8;
             foreach (var groupSide in new[] { -1, 1 })
             {
-                var enter = SandHits[0] + Random.NextDouble();
+                var enter = SandHits[0] + MovementRandom.NextDouble();
                 timeline.At(enter, () =>
                 {
                     Move(Red(CrystalDebuff.RedWind, groupSide), Wind(groupSide), enter + 1, DefaultHoldUntil, urgent: true);
@@ -649,7 +649,7 @@ namespace Simulant.Content.U7a.Presets
                         continue;
 
                     var member = slot;
-                    timeline.At(ReturnDebuffEnd - 1 - Random.NextDouble() * 2,
+                    timeline.At(ReturnDebuffEnd - 1 - MovementRandom.NextDouble() * 2,
                         () => Scene.Party[member].UseKnockbackImmunity(), "假队员使用防击退");
                 }
             }

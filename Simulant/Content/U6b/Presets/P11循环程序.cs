@@ -355,7 +355,7 @@ namespace Simulant.Content.U6b.Presets
             }
             else
             {
-                var to = Spot(slot, _round, from).Sample(Random);
+                var to = Spot(slot, _round, from).Sample(MovementRandom);
                 var until = TimelineOrigin + end;
                 Scene.Party[slot].MoveForMechanic(to, AroundBoss(from, to), until - 2.00, until, urgent: false);
             }
@@ -367,7 +367,7 @@ namespace Simulant.Content.U6b.Presets
             var start = Center.HeadingTo(from);
             var turn = start.RelAngleTo(Center.HeadingTo(to));
             var steps = Math.Max(1, (int)Math.Ceiling(Math.Abs(turn) / 30.Deg()));
-            var radius = 10.50 + 0.50 * Random.NextDouble();
+            var radius = 10.50 + 0.50 * MovementRandom.NextDouble();
             return Enumerable.Range(0, steps + 1).Select(i => Center + Polar(radius, start + turn * i / steps)).ToArray();
         }
 
@@ -382,7 +382,7 @@ namespace Simulant.Content.U6b.Presets
                 var other = Holders.First(otherSlot => otherSlot != holder);
                 var otherDir4 = Center.HeadingTo(Position(other)).RadToDir4();
                 var viaDir4 = Mod(startDir4 + 1, 4) == otherDir4 ? startDir4 - 1 : startDir4 + 1;
-                via = SimPosition.AnnularSector(Center, 3, viaDir4.Dir4ToRad(), 0.5f, 5.Deg()).Sample(Random);
+                via = SimPosition.AnnularSector(Center, 3, viaDir4.Dir4ToRad(), 0.5f, 5.Deg()).Sample(MovementRandom);
             }
 
             Scene.Party[slot].FollowForMechanic(NextPoint, TimelineOrigin + end);

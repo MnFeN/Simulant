@@ -169,7 +169,7 @@ namespace Simulant.Content.U6b.Presets
 
             // 先完成同侧换位，再让被点名的假 T 抽 50% 概率去北边单吃。单吃只改变坦克本人的去向。
             foreach (var slot in targets)
-                if (slot < 2 && slot != Self && Random.Next(2) == 0)
+                if (slot < 2 && slot != Self && MovementRandom.Next(2) == 0)
                     groups[slot] += 2;
 
             var stackAt = markAt + 7.45;
@@ -183,10 +183,10 @@ namespace Simulant.Content.U6b.Presets
             else
             {
                 // 末轮只抽一次。分摊结算后再看本机是否仍在南侧，北上单吃时队友不抢跑。
-                if (Random.Next(2) == 0)
+                if (MovementRandom.Next(2) == 0)
                 {
                     var self = Self;
-                    var runner = Random.Shuffled(AllSlots).First(slot => slot != self && groups[slot] == groups[self]);
+                    var runner = MovementRandom.Shuffled(AllSlots).First(slot => slot != self && groups[slot] == groups[self]);
                     timeline.At(markAt + 8.05, () =>
                     {
                         if (Scene.Party[self].Pos.Y > Center.Y)
@@ -196,7 +196,7 @@ namespace Simulant.Content.U6b.Presets
 
                 // 第二圈在 48.96 秒结算，第三圈在 51.02 秒结算。错开起步，避免全队同时跑向场中提示穿圈。
                 foreach (var slot in AllSlots)
-                    timeline.At(49.75 + Random.NextDouble() * 0.4, () => StepInside(slot), "末轮分摊后向内微调");
+                    timeline.At(49.75 + MovementRandom.NextDouble() * 0.4, () => StepInside(slot), "末轮分摊后向内微调");
             }
 
             // 第二轮朝本轮分摊方向斜切 15° 穿到二环内，然后从半径 9.5～10.5 米处开始走弧线去自己分摊方向。
@@ -212,7 +212,7 @@ namespace Simulant.Content.U6b.Presets
                     var stack = Spot(StackDir16s[groups[slot]]).Pos;
                     var turn = Math.Sign(from.RelAngleTo(stack - Center));
                     var entry = Center + from.Rotate(turn * 15.Deg());
-                    var arc = SimPath.ArcWaypoints(Center, entry, stack, 9.5f + (float)Random.NextDouble());
+                    var arc = SimPath.ArcWaypoints(Center, entry, stack, 9.5f + (float)MovementRandom.NextDouble());
                     actor.MoveForMechanic(arc.Last(), arc.Take(arc.Count - 1).ToArray(), TimelineOrigin + stackAt);
                 }
             }
@@ -262,7 +262,7 @@ namespace Simulant.Content.U6b.Presets
                     continue;
 
                 var actor = Scene.Party[slot];
-                var destination = SpreadPosition(slot).Sample(Random);
+                var destination = SpreadPosition(slot).Sample(MovementRandom);
                 var arc = SimPath.ArcWaypoints(Center, actor.Pos, destination, 13);
                 actor.MoveForMechanic(destination, arc, TimelineOrigin + 31.3, TimelineOrigin + 32.3);
             }

@@ -223,7 +223,7 @@ namespace Simulant.Content.U7a.Presets
                 return;
             }
 
-            var sampledTurnPoint = turnPoint.Sample(Random);
+            var sampledTurnPoint = turnPoint.Sample(MovementRandom);
             tank.MoveNetworkTo(sampledTurnPoint, speedParam: 60, onArrived: Turn);
 
             void Turn()

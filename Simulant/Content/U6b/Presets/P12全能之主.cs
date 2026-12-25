@@ -287,7 +287,7 @@ namespace Simulant.Content.U6b.Presets
 
             // 自己是坦克时，让随机 HD 站在 11.9 米处，自己进圈就会漏掉死刑。
             // 自己是治疗或 DPS 时，让随机 T 站在 12.1 米处，自己出圈就会引到死刑。
-            var fixedSlot = Self < 2 ? Random.Next(2, 8) : Random.Next(2);
+            var fixedSlot = Self < 2 ? MovementRandom.Next(2, 8) : MovementRandom.Next(2);
 
             // 从正南向两侧依次为近战、治疗、远程。远程向北偏 10° 就会压到死刑边缘，预留 0.5°。
             var angles = new[] { 180, 180, -63, 63, -21, 21, -105, 105 };

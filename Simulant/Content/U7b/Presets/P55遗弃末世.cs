@@ -55,7 +55,7 @@ namespace Simulant.Content.U7b.Presets
             const double interval = 8.16;
             const int roundCount = 4;
             // 整场只抽一次，50% 概率从第 2～4 轮中选一轮抢跑。轮次下标从 0 开始，-1 表示全程无人抢跑。
-            var falseStartRound = Random.Next(2) == 0 ? Random.Next(1, roundCount) : -1;
+            var falseStartRound = MovementRandom.Next(2) == 0 ? MovementRandom.Next(1, roundCount) : -1;
             var teammates = AllSlots.Where(slot => slot != Self);
             var holes = new List<Vector2>();
             var holeArea = Actions.遗弃末地.Area;
@@ -82,8 +82,8 @@ namespace Simulant.Content.U7b.Presets
 
                 // 故意选几个人随机一轮抢跑：从 MT、ST、D1、D2、D3 中排除本机，再随机选 1～3 名模拟队员。
                 var runners = round == falseStartRound
-                    ? Random.Shuffled(0, 1, 4, 5, 6).Where(slot => slot != Self)
-                        .Take(Random.Next(1, 4)).ToArray()
+                    ? MovementRandom.Shuffled(0, 1, 4, 5, 6).Where(slot => slot != Self)
+                        .Take(MovementRandom.Next(1, 4)).ToArray()
                     : Array.Empty<int>();
 
                 // 上一轮分摊在 hit - interval + 0.01 秒结算。再过 0.25 秒，抢跑者立即沿本轮路线前往下一集合区。
@@ -120,7 +120,7 @@ namespace Simulant.Content.U7b.Presets
                     var origin = TimelineOrigin;
                     foreach (var slot in slots)
                     {
-                        var via = new[] { firstTurn.Sample(Random), secondTurn.Sample(Random) };
+                        var via = new[] { firstTurn.Sample(MovementRandom), secondTurn.Sample(MovementRandom) };
                         Scene.Party[slot].MoveForMechanic(destination, via, origin + hit - 0.2, origin + holdUntil, urgent: urgent);
                     }
                 }

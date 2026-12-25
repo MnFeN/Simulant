@@ -33,6 +33,8 @@ namespace Simulant.Simulation.Runtime
         private readonly SimScheduler _scheduler;
         private readonly SimMovementController _movement;
         private readonly Random _random;
+        // 机制移动只在收到指令时取样，攻击和闲逛的轮询次数不影响下一次取点。
+        private readonly Random _movementRandom;
         private readonly Action _update;
         private readonly Action<SimActor, bool> _sprintEffect;
         private SimScheduledAction _tick;
@@ -52,6 +54,7 @@ namespace Simulant.Simulation.Runtime
             _update = Tick;
             _sprintEffect = sprintEffect;
             _random = random ?? new Random();
+            _movementRandom = new Random(_random.Next());
         }
 
         internal void Add(SimActor actor, SimActorBehaviorOptions options)

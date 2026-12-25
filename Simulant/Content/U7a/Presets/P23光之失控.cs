@@ -793,7 +793,7 @@ namespace Simulant.Content.U7a.Presets
                 return;
 
             var actor = Scene.Party[slot];
-            var destination = area.Sample(Random) - Center;
+            var destination = area.Sample(MovementRandom) - Center;
             actor.FollowForMechanic(NextWaypoint, Origin + until);
 
             SimPosition NextWaypoint()

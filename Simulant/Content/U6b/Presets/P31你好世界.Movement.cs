@@ -106,7 +106,7 @@ namespace Simulant.Content.U6b.Presets
             foreach (var slot in Members(round, Group.近线).Concat(Members(round, Group.远线)))
             {
                 // 首轮每人独立安排在起读后 14.8～18.3 秒到达。第二、三轮炸毒后距预站只剩 1.5 秒。
-                var arrive = round == 0 ? 14.8 + Random.NextDouble() * 3.5 : hit - 9.3;
+                var arrive = round == 0 ? 14.8 + MovementRandom.NextDouble() * 3.5 : hit - 9.3;
                 Move(slot, LinkGatherArea(slot), arrive, hit - 9, urgent: round != 0);
             }
         }
@@ -268,7 +268,7 @@ namespace Simulant.Content.U6b.Presets
                 Vector2 point;
                 do
                 {
-                    point = area.Sample(Random);
+                    point = area.Sample(MovementRandom);
                 }
                 while (stacks.Any(stack => blast.IntersectsCircle(point, SimMovementController.NetworkArrivalTolerance, stack)));
                 Move(slot, point, hit + 4, hit + 10.5);

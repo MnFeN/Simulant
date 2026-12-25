@@ -188,7 +188,7 @@ namespace Simulant.Content.U6b.Presets
                     heading = right == north ? -πf / 2 : πf / 2;
                 }
 
-                var offset = (Random.NextDouble() * 2 - 1) * 3.Deg();
+                var offset = (MovementRandom.NextDouble() * 2 - 1) * 3.Deg();
                 var actor = Scene.Party[slot];
                 actor.SuspendBehavior(2.6);
                 actor.ActorMove(actor.Pos3D, (float)NormalizeRad(heading + offset), 0);

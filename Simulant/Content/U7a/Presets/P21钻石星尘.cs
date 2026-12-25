@@ -528,12 +528,12 @@ namespace Simulant.Content.U7a.Presets
 
         private void TryExtraSlide(double holdUntil, bool walkBack = false)
         {
-            if (Random.Next(3) != 0)
+            if (MovementRandom.Next(3) != 0)
                 return;
             var candidates = Enumerable.Range(0, 8).Where(CanSlide).ToArray();
             if (candidates.Length == 0)
                 return;
-            var slot = candidates[Random.Next(candidates.Length)];
+            var slot = candidates[MovementRandom.Next(candidates.Length)];
             var behind = IsBehind(Center, Scene.Party[slot].Pos);
             if (walkBack)
                 _lateWalkBackSlot = slot;
@@ -556,7 +556,7 @@ namespace Simulant.Content.U7a.Presets
         {
             var actor = Scene.Party[slot];
             actor.SuspendBehavior(Math.Max(SlideDuration, holdUntil - Now));
-            var destination = new Vector3(IceArea(Center, slot, behind).Sample(Random), actor.Pos3D.Z);
+            var destination = new Vector3(IceArea(Center, slot, behind).Sample(MovementRandom), actor.Pos3D.Z);
             var heading = (float)actor.Pos.HeadingTo(new Vector2(destination.X, destination.Y));
             var xy = (uint)PacketCodec.EncodeUShortCoord(destination.X) << 16 | PacketCodec.EncodeUShortCoord(destination.Z);
             var zh = (uint)PacketCodec.EncodeUShortCoord(destination.Y) << 16 | PacketCodec.EncodeUShortHeading(heading);

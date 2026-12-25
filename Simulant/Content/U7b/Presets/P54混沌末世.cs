@@ -276,7 +276,7 @@ namespace Simulant.Content.U7b.Presets
                 {
                     var preferred = Center + PartyOffsets[member];
                     var spread = ExaflareSpread(member);
-                    var route = Find(blasts, preferred, spread, Random);
+                    var route = Find(blasts, preferred, spread, MovementRandom);
                     var first = route[0];
                     timeline.At(0, () => Move(member, SimPosition.Ellipse(first.Position, 0.14f), 3.66, first.Arrival),
                         "假队员进入各职能地火安全区");

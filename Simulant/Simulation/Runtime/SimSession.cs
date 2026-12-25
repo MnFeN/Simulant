@@ -85,11 +85,11 @@ namespace Simulant.Simulation.Runtime
 
                 try
                 {
-                    // 假队员的轮询读盘与技能间隔不影响机制随机序列。
-                    var random = new Random(RandomSeed);
-                    _entityManager.BehaviorRandom = new Random(random.Next());
                     _run = _preset.CreateRun(_host);
-                    _run.Random = random;
+                    // 只在开场派生随机源，接线顺序和绕路重抽不影响后续机制点名。
+                    _run.Random = new Random(RandomSeed);
+                    _run.MovementRandom = new Random(_run.Random.Next());
+                    _entityManager.BehaviorRandom = new Random(_run.MovementRandom.Next());
                     _entityManager.Scheduler = _scheduler;
                     _run.Scheduler = _scheduler;
                     // 行为来自插件全局配置；每次模拟取独立快照，不受窗口编辑或预设切换影响。
