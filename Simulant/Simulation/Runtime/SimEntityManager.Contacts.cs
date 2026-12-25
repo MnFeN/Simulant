@@ -10,17 +10,16 @@ namespace Simulant.Simulation.Runtime
     public sealed partial class SimEntityManager
     {
         private SimScheduledAction _contactUpdate;
-        private bool _contactUpdatesEnabled;
 
         /// <summary>接线和状态传递共用每秒三次的判定，后加入的规则从下一次判定开始参与。</summary>
         internal void RefreshContactSchedule()
         {
             lock (_gate)
             {
-                if (!_contactUpdatesEnabled)
+                if (!_mechanicUpdatesEnabled)
                     return;
 
-                if (!Tethers.Any(line => line.PickupEnd.HasValue) && !_statuses.Any(status => status.TransferRule != null))
+                if (!Tethers.Any(line => line.PickupEnd.HasValue) && !_statuses.Any(status => status.Definition.TransferRule != null))
                 {
                     _contactUpdate?.Cancel();
                     _contactUpdate = null;
@@ -44,7 +43,7 @@ namespace Simulant.Simulation.Runtime
             TransferStatuses(snapshot);
             foreach (var line in lines)
             {
-                if (!_contactUpdatesEnabled)
+                if (!_mechanicUpdatesEnabled)
                     return;
                 line.Refresh(snapshot);
             }
@@ -57,24 +56,26 @@ namespace Simulant.Simulation.Runtime
             {
                 // 交接会增删状态。只遍历本轮开始时的持有者，新接收者从下一轮起传递。
                 var now = Scheduler.ElapsedSeconds;
-                foreach (var status in _statuses.Where(s => s.TransferRule != null && s.ExpiresAt > now).ToArray())
+                foreach (var status in _statuses.Where(s => s.Definition.TransferRule != null && s.ExpiresAt > now).ToArray())
                 {
                     var holder = snapshot.Members.FirstOrDefault(member => member.Actor == status.Participant);
                     if (holder.Actor == null || holder.Actor.Entity.Hp == 0 || !status.TryGetParam(out var param))
                         continue;
 
-                    var rule = status.TransferRule;
+                    var definition = status.Definition;
+                    var rule = definition.TransferRule;
                     IEnumerable<PartyMemberSnapshot> candidates = snapshot.InArea(rule.Area, holder.Position, exclude: holder.Actor);
                     if (!rule.KeepOriginal)
                         candidates = candidates.OrderBy(member => Vector2.DistanceSquared(member.Position, holder.Position));
 
-                    var seconds = rule.RestartSeconds;
-                    double? expiresAt = null;
+                    (float Seconds, double ExpiresAt)? remaining = null;
                     if (rule.KeepExpiry)
                     {
-                        seconds = double.IsPositiveInfinity(status.ExpiresAt) ? 0 : (float)(status.ExpiresAt - now);
-                        expiresAt = status.ExpiresAt;
+                        var seconds = double.IsPositiveInfinity(status.ExpiresAt) ? 0 : (float)(status.ExpiresAt - now);
+                        remaining = (seconds, status.ExpiresAt);
                     }
+                    else if (rule.RestartSeconds.HasValue)
+                        definition.Seconds = rule.RestartSeconds.Value;
 
                     foreach (var member in candidates)
                     {
@@ -83,8 +84,7 @@ namespace Simulant.Simulation.Runtime
                             (other.StatusId == status.StatusId || other.StatusId == rule.Immunity.Id) && other.TryGetParam(out _)))
                             continue;
 
-                        ApplyStatus(target, status.StatusId, seconds, param, status.SourceActor,
-                            expiresAt: expiresAt, transferRule: rule);
+                        ApplyStatus(target, definition, param, status.SourceActor, remaining: remaining);
                         if (rule.OnTransfer != null)
                             notifications.Add((rule, holder.Actor, target));
                         if (rule.KeepOriginal)
@@ -101,18 +101,18 @@ namespace Simulant.Simulation.Runtime
 
             foreach (var item in notifications)
             {
-                if (!_contactUpdatesEnabled)
+                if (!_mechanicUpdatesEnabled)
                     return;
                 item.Rule.OnTransfer(item.From, item.To);
             }
         }
 
-        private void StopContactUpdates()
+        private void StopMechanicUpdates()
         {
             lock (_gate)
             {
                 // 完成后仍能施加延迟状态，但不再启动判定。
-                _contactUpdatesEnabled = false;
+                _mechanicUpdatesEnabled = false;
                 _contactUpdate?.Cancel();
                 _contactUpdate = null;
                 StopTetherDistances();

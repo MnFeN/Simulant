@@ -47,7 +47,7 @@ namespace Simulant.Simulation.Runtime
                 _partyEnmityPoll = null;
                 _enemyListPoll?.Cancel();
                 _enemyListPoll = null;
-                StopContactUpdates();
+                StopMechanicUpdates();
                 StopLimitBreakCharge();
                 _networkGeneration++;
                 _networkPoll?.Cancel();

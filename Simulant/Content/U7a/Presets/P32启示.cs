@@ -128,12 +128,8 @@ namespace Simulant.Content.U7a.Presets
                     }
             }, "延迟水点名演出");
             timeline.At(5.54, AssignWater, "赋予三组延迟水分摊");
-            timeline.At(10.52, () => ShowWater(0), "延迟水分摊标记");
-            timeline.At(28.52, () => ShowWater(1), "延迟水分摊标记");
-            timeline.At(38.55, () => ShowWater(2), "延迟水分摊标记");
             timeline.At(ApocalypseAt, BuildApocalypse());
             timeline.At(SpiritTakerAt, 碎灵一击.Build(this));
-            timeline.At(15.56, () => ResolveWater(0), "第一轮四人水分摊");
             timeline.At(15.61, () =>
             {
                 var positions = SampleFirstJump(Random);
@@ -160,12 +156,10 @@ namespace Simulant.Content.U7a.Presets
             }, "分散后离开地火夹角");
             timeline.At(30.45, () => MoveAll(SecondStack, 33.4, 34.65, true), "沿安全方向按分摊组回中");
             timeline.At(31.41, () => Scene.OracleP3.CastUntargeted(Actions.暗夜舞蹈_读条), "至黑之舞读条");
-            timeline.At(34.53, () => ResolveWater(1), "第二轮四人水分摊");
             timeline.At(34.55, () => Move(TankSlot, TankPosition, 36.35, 37.84, true), "分摊后坦克边出人群边转至 45° 贴边引导");
             timeline.At(36.81, BeginDance, "至黑之舞远点跳跃");
             timeline.At(39.599, Knockback, "至黑之舞击退演出与锁定");
             timeline.At(40.5, () => MoveAll(i => FinalStack(i, _dance), 42.6, 44.2, true, gapClose: true), "击退后近战突进并准备第三轮分摊");
-            timeline.At(43.56, () => ResolveWater(2), "第三轮四人水分摊");
             timeline.At(43.65, () => MoveAll(AfterFinalStack(_dance), 45.2, 49.1), "分摊结束后回到 Boss 身后集合");
             timeline.At(43.96, () =>
             {
@@ -245,35 +239,27 @@ namespace Simulant.Content.U7a.Presets
                 if (GroupMarkers[slot] is MarkerType marker)
                     MarkPartyMember(slot, marker);
 
-            for (var i = 0; i < 8; i++)
-                if (Orders[i] != 0)
-                {
-                    var round = Orders[i];
-                    var (waterSeconds, markerSeconds) = round == 1 ? (10, 5) : round == 2 ? (29, 23) : (38, 33);
-                    延迟咏唱.ApplyDarkWater(this, i, waterSeconds, markerSeconds);
-                }
+            for (var round = 0; round < 3; round++)
+            {
+                var (waterSeconds, markerSeconds) = round == 0 ? (10, 5) : round == 1 ? (29, 23) : (38, 33);
+                for (var group = 0; group < 2; group++)
+                    延迟咏唱.ApplyDarkWater(this, Target(round, group), waterSeconds, markerSeconds, ResolveWater);
+            }
             if (IsSingleGroup)
                 for (var slot = 0; slot < 8; slot++)
                     if (PositionOwners[slot] != slot)
                         Move(slot, InitialStack(slot), 13.9, 15.65);
         }
 
-        private void ShowWater(int round)
+        private void ResolveWater(SimActor holder)
         {
-            for (var group = 0; group < 2; group++)
-                延迟咏唱.ShowWaterMarker(this, Target(round, group));
-        }
-
-        private void ResolveWater(int round)
-        {
-            for (var group = 0; group < 2; group++)
-            {
-                var target = Target(round, group);
-                var water = 延迟咏唱.DarkWater(this, $"第{round + 1}轮{Roles[target]}的黑暗狂水", target, Group(group));
-                if (round == 2 && group == 1)
-                    water.Resolved += _ => ClearPartyMarks();
-                Scene.Run(water);
-            }
+            var target = Scene.Party.IndexOf(holder);
+            var round = Orders[target];
+            var group = StackGroups[target];
+            var water = 延迟咏唱.DarkWater(this, $"第{round}轮{Roles[target]}的黑暗狂水", target, Group(group));
+            if (round == 3 && group == 1)
+                water.Resolved += _ => ClearPartyMarks();
+            Scene.Run(water);
         }
 
         private void ResolveEruptions()

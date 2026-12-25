@@ -403,7 +403,7 @@ namespace Simulant.Content.U7a.Presets
 
         private const double AssignLightAt = 5.825;
         private const double FirstTowerHit = 16.154;
-        private const double PowerfulLightAt = 21.883;
+        private static readonly double PowerfulLightAt = AssignLightAt + Statuses.强光之兆.Seconds;
         private const double CenterTowerHit = 30.906;
         private const double CurseAt = 15.797;
         private const double LinksEnd = 24.821;
@@ -476,7 +476,6 @@ namespace Simulant.Content.U7a.Presets
                 CastOrbs(FirstOrbParity);
                 SpawnOrbs(1 - FirstOrbParity);
             }, "第一批光球咏唱，第二批出现");
-            timeline.At(PowerfulLightAt, ResolvePowerfulLight, "两组四人光之重负分摊");
             timeline.At(22.398, () => CastOrbs(1 - FirstOrbParity), "第二批光球咏唱");
             timeline.At(24.327, () => ResolveOrbs(FirstOrbParity), "第一批光球爆炸");
             timeline.At(24.51, () => MoveAll(slot => OrbArea(slot, true), 26.8, 27.35, urgent: true), "移动至第二批光球的贴边安全区");
@@ -532,7 +531,7 @@ namespace Simulant.Content.U7a.Presets
                 if (InitialStacks[slot] != 0)
                     Status(slot, Statuses.过量光, (ushort)InitialStacks[slot]);
             foreach (var target in Weights)
-                Status(target, Statuses.强光之兆);
+                Status(target, Statuses.强光之兆.OnExpire(ResolvePowerfulLight));
             foreach (var slot in Baits)
                 Icon(slot, 375);
 
@@ -682,9 +681,9 @@ namespace Simulant.Content.U7a.Presets
                 var destination = OrbArea(slot, false);
                 var via = StackViaTower(tower);
                 if (via.HasValue)
-                    Scene.Party[slot].MoveForMechanic(destination, new[] { TowerPosition(via.Value) }, hitAt, hitAt + 0.04);
+                    Scene.Party[slot].MoveForMechanic(destination, new[] { TowerPosition(via.Value) }, hitAt - 0.1, hitAt + 0.1);
                 else
-                    Move(slot, destination, PowerfulLightAt, PowerfulLightAt + 0.04, urgent: true);
+                    Move(slot, destination, PowerfulLightAt - 0.1, PowerfulLightAt + 0.1, urgent: true);
             }
         }
 
@@ -729,27 +728,21 @@ namespace Simulant.Content.U7a.Presets
 
         private SimPosition OrbArea(int slot, bool afterFirst) => OrbSafeArea(Center, Side(slot), afterFirst);
 
-        private void ResolvePowerfulLight()
+        private void ResolvePowerfulLight(SimActor holder)
         {
-            foreach (var slot in Weights)
-                Scene.Run(Stack(slot));
+            var slot = Scene.Party.IndexOf(holder);
+            var side = Side(slot);
+            var expected = AllSlots.Where(player => Side(player) == side).ToArray();
+            var check = AssignedArea(new AreaCheck("光之重负四人分摊", Actions.光爆, centerSlot: slot), expected);
+            check.Visual = ResolveWeight;
+            Scene.Run(check);
 
-            AreaCheck Stack(int slot)
+            void ResolveWeight(CheckResult result)
             {
-                var side = Side(slot);
-                var expected = Enumerable.Range(0, 8).Where(player => Side(player) == side).ToArray();
-                var check = AssignedArea(new AreaCheck("光之重负四人分摊", Actions.光爆, centerSlot: slot), expected);
-                check.Visual = ResolveWeight;
-                return check;
-
-                void ResolveWeight(CheckResult result)
-                {
-                    var source = Scene.NextDummy(result.Center);
-                    source.Execute(Actions.光爆, Scene.Party[slot], 0, result: result);
-                    死亡刻印.ApplyIfUnderfilled(result, 4, Scene.ShivaP2);
-                    ClearStatus(slot, Statuses.强光之兆);
-                    GrantStacks(result, source);
-                }
+                var source = Scene.NextDummy(result.Center);
+                source.Execute(Actions.光爆, holder, 0, result: result);
+                死亡刻印.ApplyIfUnderfilled(result, 4, Scene.ShivaP2);
+                GrantStacks(result, source);
             }
         }
 

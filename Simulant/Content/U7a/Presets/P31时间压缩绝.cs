@@ -110,7 +110,6 @@ namespace Simulant.Content.U7a.Presets
             {
                 var wave = round;
                 var hitAt = laserHits[wave];
-                timeline.At(FireAt(round), () => ResolveFire(wave), $"第 {round + 1} 次火与分摊");
                 timeline.At(FireAt(round) + 0.2, () => MoveAll(i => Between(i, wave), hitAt - 0.65, hitAt + 0.15), "引导激光或记录回返");
 
                 foreach (var dir8 in Enumerable.Range(0, _hourglasses.Length).Where(i => HourglassWave(i) == wave))
@@ -154,7 +153,6 @@ namespace Simulant.Content.U7a.Presets
                 for (var i = 0; i < 8; i++)
                     ClearStatus(i, Statuses.延迟咏唱_计时);
             }, "移除回返头顶计时图标");
-            timeline.At(53.88, ResolveRewinds, "回返后的分散、分摊和石化");
             timeline.At(54.74, () =>
             {
                 MoveAll(Spot(Center, 1), 57.0, 58.2, true);
@@ -187,13 +185,19 @@ namespace Simulant.Content.U7a.Presets
             for (var i = 0; i < 8; i++)
             {
                 var kind = Kind(Codes[i]);
-                Status(i, kind == 0 ? Statuses.延迟咏唱黑暗冰封.Duration(21.1f) : Statuses.延迟咏唱黑暗爆炎.Duration(kind * 10 + 1.1f));
+                Status(i, kind == 0
+                    ? Statuses.延迟咏唱黑暗冰封.Duration(21.1f).OnExpire(ResolveBlizzard)
+                    : Statuses.延迟咏唱黑暗爆炎.Duration(kind * 10 + 1.1f).OnExpire(ResolveFire));
                 Status(i, Statuses.延迟咏唱回返_时间压缩.Duration(EarlyReturn(i) ? 16 : 26));
-                Status(i, Gaze(i) ? Statuses.延迟咏唱暗影之眼 :
-                    (Water(i) ? Statuses.延迟咏唱黑暗狂水 : Statuses.延迟咏唱暗炎喷发).Duration(43.1f));
+                if (Gaze(i))
+                    Status(i, Statuses.延迟咏唱暗影之眼.OnExpire(ResolveGaze));
+                else if (Water(i))
+                    Status(i, Statuses.延迟咏唱黑暗狂水.Duration(43.1f).OnExpire(ResolveWater));
+                else
+                    Status(i, Statuses.延迟咏唱暗炎喷发.Duration(43.1f).OnExpire(ResolveEruption));
             }
             for (var wave = 0; wave < 3; wave++)
-                Status(StackTargets[wave], Statuses.延迟咏唱黑暗神圣.Duration(11.1f + wave * 10));
+                Status(StackTargets[wave], Statuses.延迟咏唱黑暗神圣.Duration(11.1f + wave * 10).OnExpire(ResolveHoly));
             MoveAll(i => FirePosition(i, 0), 20.7, 22.05);
         }
 
@@ -228,22 +232,22 @@ namespace Simulant.Content.U7a.Presets
                     _hourglasses[i].TetherTo(Scene.OracleP3, HourglassWave(i) == 0 ? 134u : 133u);
         }
 
-        private void ResolveFire(int wave)
+        private void ResolveFire(SimActor holder)
         {
-            for (var i = 0; i < 8; i++)
-            {
-                if (HasFire(i, wave))
-                {
-                    ClearStatus(i, Statuses.延迟咏唱黑暗爆炎);
-                    Scene.Run(Spread($"{Roles[i]}的黑暗爆炎", i, Actions.黑暗爆炎));
-                }
-                else if (wave == 1 && Kind(Codes[i]) == 0)
-                {
-                    ClearStatus(i, Statuses.延迟咏唱黑暗冰封);
-                    Scene.Run(延迟咏唱.DarkBlizzard(this, "黑暗冰封月环", i, MechanicFailureSeverity.Fatal, innerRadius: 4));
-                }
-            }
-            var stack = StackTargets[wave];
+            var slot = Scene.Party.IndexOf(holder);
+            Scene.Run(Spread($"{Roles[slot]}的黑暗爆炎", slot, Actions.黑暗爆炎));
+        }
+
+        private void ResolveBlizzard(SimActor holder)
+        {
+            var slot = Scene.Party.IndexOf(holder);
+            Scene.Run(延迟咏唱.DarkBlizzard(this, "黑暗冰封月环", slot, MechanicFailureSeverity.Fatal, innerRadius: 4));
+        }
+
+        private void ResolveHoly(SimActor holder)
+        {
+            var stack = Scene.Party.IndexOf(holder);
+            var wave = Array.IndexOf(StackTargets, stack);
             var expected = Enumerable.Range(0, 8).Where(i => !HasFire(i, wave)).ToArray();
             Scene.Run(延迟咏唱.DarkHoly(this, $"第{wave + 1}轮黑暗神圣", stack, expected, minimum: 5));
         }
@@ -282,15 +286,16 @@ namespace Simulant.Content.U7a.Presets
                 }
         }
 
-        private AreaCheck GazeHit(int target)
+        private void ResolveGaze(SimActor holder)
         {
             const string name = "暗影之眼";
-            return new AreaCheck(Roles[target] + "的" + name, Actions.暗影之眼, centerSlot: target)
+            var target = Scene.Party.IndexOf(holder);
+            Scene.Run(new AreaCheck(Roles[target] + "的" + name, Actions.暗影之眼, centerSlot: target)
             {
-                Exclude = Scene.Party[target],
+                Exclude = holder,
                 Rule = members => members.Count == 0 ? null : "面前 90° 范围内存在石化源。",
                 Failed = ReportGaze
-            }.FromDummy(Scene, Scene.Party[target]);
+            }.FromDummy(Scene, holder));
 
             void ReportGaze(CheckResult result)
             {
@@ -299,26 +304,16 @@ namespace Simulant.Content.U7a.Presets
             }
         }
 
-        private void ResolveRewinds()
+        private void ResolveWater(SimActor holder)
         {
-            for (var i = 0; i < 8; i++)
-            {
-                if (Gaze(i))
-                {
-                    ClearStatus(i, Statuses.延迟咏唱暗影之眼);
-                    Scene.Run(GazeHit(i));
-                }
-                else if (Water(i))
-                {
-                    var group = Enumerable.Range(0, 8).Where(s => Gaze(s) || Water(s)).ToArray();
-                    Scene.Run(延迟咏唱.DarkWater(this, "回返黑暗狂水", i, group));
-                }
-                else
-                {
-                    ClearStatus(i, Statuses.延迟咏唱暗炎喷发);
-                    Scene.Run(Spread(Roles[i] + "的回返暗炎喷发", i, Actions.暗炎喷发_结算));
-                }
-            }
+            var group = Enumerable.Range(0, 8).Where(s => Gaze(s) || Water(s)).ToArray();
+            Scene.Run(延迟咏唱.DarkWater(this, "回返黑暗狂水", Scene.Party.IndexOf(holder), group));
+        }
+
+        private void ResolveEruption(SimActor holder)
+        {
+            var slot = Scene.Party.IndexOf(holder);
+            Scene.Run(Spread(Roles[slot] + "的回返暗炎喷发", slot, Actions.暗炎喷发_结算));
         }
 
         internal int[] Codes;

@@ -25,7 +25,8 @@ namespace Simulant.Simulation.Runtime
             internal SimActor SourceActor;
             internal Character Source => SourceActor?.Entity;
             internal uint SourceId => Source?.Id ?? SimCombatLog.NoTarget;
-            internal ushort StatusId;
+            internal StatusDef Definition;
+            internal ushort StatusId => Definition.Id;
 
             internal bool TryGetParam(out ushort param)
             {
@@ -36,9 +37,6 @@ namespace Simulant.Simulation.Runtime
 
             /// <summary>状态持有者在本会话中的模拟角色，用于移动限制和小队状态判定。</summary>
             internal SimActor Participant;
-
-            /// <summary>传毒规则。</summary>
-            internal TransferRule TransferRule;
 
             /// <summary>施加时随本次施放保存的数值，状态事件经钩子参数读出。</summary>
             internal uint Value;
@@ -364,29 +362,31 @@ namespace Simulant.Simulation.Runtime
 
         /// <summary>施加本会话的状态。来源为空表示没有施加者，0 秒表示常驻。</summary>
         internal void SetStatus(SimActor actor, StatusDef status, ushort param, SimActor source)
-            => ApplyStatus(actor, status.Id, status.Seconds, param, source, transferRule: status.TransferRule);
+            => ApplyStatus(actor, status, param, source);
 
         internal void SetMovementLockStatus(SimActor actor, ushort statusId, float seconds, ushort param, SimActor source)
-            => ApplyStatus(actor, statusId, seconds, param, source, lockMovement: true);
+            => ApplyStatus(actor, new StatusDef(statusId).Duration(seconds), param, source, lockMovement: true);
 
         /// <summary>施加可被伤害直接击破的护盾状态。</summary>
         internal void SetShieldStatus(SimActor actor, ushort statusId, float seconds, ushort param, SimActor source)
-            => ApplyStatus(actor, statusId, seconds, param, source, breaksOnDamage: true);
+            => ApplyStatus(actor, new StatusDef(statusId).Duration(seconds), param, source, breaksOnDamage: true);
 
         /// <summary>施加并登记本会话的状态。</summary>
         /// <param name="periodicAmount">每次刻度结算的持续伤害或治疗量。0 表示保留已登记的持续效果。</param>
         /// <param name="tickInterval">状态自行计时的刻度间隔。0 表示保留已登记的间隔。</param>
-        private void ApplyStatus(SimActor actor, ushort statusId, float seconds, ushort param, SimActor source,
-            bool lockMovement = false, bool breaksOnDamage = false, double? expiresAt = null,
-            uint periodicAmount = 0, bool periodicHealing = false, double tickInterval = 0, uint value = 0,
-            TransferRule transferRule = null)
+        /// <param name="remaining">沿用原到期时刻时，单独传入剩余秒数，保留定义中的完整时长供后续传递使用。</param>
+        private void ApplyStatus(SimActor actor, StatusDef definition, ushort param, SimActor source,
+            bool lockMovement = false, bool breaksOnDamage = false, (float Seconds, double ExpiresAt)? remaining = null,
+            uint periodicAmount = 0, bool periodicHealing = false, double tickInterval = 0, uint value = 0)
         {
             if (actor == null)
                 throw new ArgumentNullException(nameof(actor));
 
+            var statusId = definition.Id;
             if (statusId == 0)
                 throw new ArgumentOutOfRangeException(nameof(statusId), "状态编号不能为零。");
 
+            var seconds = remaining?.Seconds ?? definition.Seconds;
             if (float.IsNaN(seconds) || float.IsInfinity(seconds) || seconds < 0)
                 throw new ArgumentOutOfRangeException(nameof(seconds), "状态持续时间必须为非负有限秒数，0 表示常驻。");
 
@@ -401,7 +401,7 @@ namespace Simulant.Simulation.Runtime
                     status.StatusId == statusId && status.Source?.Identity == source?.Entity.Identity);
                 if (owned == null)
                 {
-                    owned = new OwnedStatus { Participant = actor, SourceActor = source, StatusId = statusId };
+                    owned = new OwnedStatus { Participant = actor, SourceActor = source, Definition = new StatusDef(statusId) };
                     // 原生写入部分成功后抛错时，会话仍能清理。
                     _statuses.Add(owned);
                 }
@@ -415,12 +415,12 @@ namespace Simulant.Simulation.Runtime
                     owned.PeriodicAmount = periodicAmount;
                     owned.PeriodicHealing = periodicHealing;
                 }
-                owned.ExpiresAt = expiresAt ?? (seconds > 0 ? _scheduler.ElapsedSeconds + seconds : double.PositiveInfinity);
+                owned.ExpiresAt = remaining?.ExpiresAt ?? (seconds > 0 ? _scheduler.ElapsedSeconds + seconds : double.PositiveInfinity);
                 owned.Expiry?.Cancel();
                 owned.Expiry = seconds > 0 ? ScheduleStatusExpiry(owned, owned.ExpiresAt) : null;
-                var hadTransferRule = owned.TransferRule != null;
-                owned.TransferRule = expiresAt.HasValue ? transferRule : transferRule?.WithDuration(seconds);
-                if (hadTransferRule != (owned.TransferRule != null))
+                var hadTransferRule = owned.Definition.TransferRule != null;
+                owned.Definition = definition;
+                if (hadTransferRule != (definition.TransferRule != null))
                     RefreshContactSchedule();
                 if (tickInterval > 0)
                 {
@@ -442,7 +442,7 @@ namespace Simulant.Simulation.Runtime
         /// <summary>施加随刻度结算持续伤害或治疗的状态。</summary>
         internal void SetPeriodicStatus(SimActor actor, ushort statusId, float seconds, ushort param, SimActor source,
             uint amount, bool isHealing)
-            => ApplyStatus(actor, statusId, seconds, param, source, periodicAmount: amount, periodicHealing: isHealing);
+            => ApplyStatus(actor, new StatusDef(statusId).Duration(seconds), param, source, periodicAmount: amount, periodicHealing: isHealing);
 
         internal bool BreakShields(Character target, ushort? statusId = null)
         {
@@ -543,6 +543,10 @@ namespace Simulant.Simulation.Runtime
                 if (_acceptingEntities && actor.IsAlive && owned.Source?.IsAlive == true)
                     RaiseStatusEvent(StatusEvent.Expired, owned);
             }
+
+            var onExpire = owned.Definition.ExpiryCallback;
+            if (onExpire != null && _mechanicUpdatesEnabled && owned.Participant.IsActive)
+                onExpire(owned.Participant);
         }
 
         /// <summary>按状态自身的间隔安排下一次刻度。先安排下一次，刻度中移除状态时一并取消。</summary>
@@ -564,7 +568,7 @@ namespace Simulant.Simulation.Runtime
         private void ForgetStatus(OwnedStatus owned)
         {
             _statuses.Remove(owned);
-            if (owned.TransferRule != null)
+            if (owned.Definition.TransferRule != null)
                 RefreshContactSchedule();
             owned.Expiry?.Cancel();
             owned.Expiry = null;
@@ -649,12 +653,11 @@ namespace Simulant.Simulation.Runtime
             return null;
         }
 
-        internal int AdjustStatusStacks(SimActor actor, ushort statusId, int delta, float? seconds, SimActor source,
-            TransferRule transferRule = null)
+        internal int AdjustStatusStacks(SimActor actor, StatusDef definition, int delta, float? seconds, SimActor source)
         {
             lock (_gate)
             {
-                var owned = GetOwnedStatus(actor, statusId, out var current, out var remaining);
+                var owned = GetOwnedStatus(actor, definition.Id, out var current, out var remaining);
                 if (delta == 0 && !seconds.HasValue && source == null)
                     return current;
                 var stacks = (ushort)Math.Max(0L, Math.Min(ushort.MaxValue, (long)current + delta));
@@ -665,9 +668,15 @@ namespace Simulant.Simulation.Runtime
                 }
                 if (stacks > 0)
                 {
-                    ApplyStatus(actor, statusId, seconds ?? remaining, stacks, source ?? owned?.SourceActor,
+                    definition.Seconds = seconds ?? owned?.Definition.Seconds ?? 0;
+                    definition.TransferRule = definition.TransferRule ?? owned?.Definition.TransferRule;
+                    definition.ExpiryCallback = definition.ExpiryCallback ?? owned?.Definition.ExpiryCallback;
+                    (float Seconds, double ExpiresAt)? expiry = null;
+                    if (!seconds.HasValue && owned != null)
+                        expiry = (remaining, owned.ExpiresAt);
+                    ApplyStatus(actor, definition, stacks, source ?? owned?.SourceActor,
                         lockMovement: owned?.LockMovement == true, breaksOnDamage: owned?.BreaksOnDamage == true,
-                        expiresAt: seconds.HasValue ? null : owned?.ExpiresAt, transferRule: transferRule ?? owned?.TransferRule);
+                        remaining: expiry);
                 }
                 return stacks;
             }
@@ -687,9 +696,9 @@ namespace Simulant.Simulation.Runtime
                     RefreshMovementLocks();
                 }
                 else
-                    ApplyStatus(actor, statusId, remaining, (ushort)(stacks - 1), owned.SourceActor,
+                    ApplyStatus(actor, owned.Definition, (ushort)(stacks - 1), owned.SourceActor,
                         lockMovement: owned.LockMovement, breaksOnDamage: owned.BreaksOnDamage,
-                        expiresAt: owned.ExpiresAt, transferRule: owned.TransferRule);
+                        remaining: (remaining, owned.ExpiresAt));
 
                 return true;
             }

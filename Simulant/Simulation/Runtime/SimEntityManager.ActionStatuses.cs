@@ -101,7 +101,7 @@ namespace Simulant.Simulation.Runtime
         /// <summary>立即施加状态，并为本机来源分发状态生效事件。</summary>
         private void ApplyActionStatusCore(ActionStatus status)
         {
-            ApplyStatus(status.Target, status.Id, status.Seconds, status.Param, status.Source,
+            ApplyStatus(status.Target, new StatusDef(status.Id).Duration(status.Seconds), status.Param, status.Source,
                 breaksOnDamage: status.BreaksOnDamage, periodicAmount: status.PeriodicAmount,
                 periodicHealing: status.PeriodicHealing, tickInterval: status.TickInterval, value: status.Value);
             if (status.Source.Entity.Identity.Slot == 0)

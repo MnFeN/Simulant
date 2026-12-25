@@ -35,7 +35,7 @@ namespace Simulant.Content.U7a.ActionDefs
         internal static readonly ActionDef 光之巨浪_读条 = new ActionDef(40251).Lock(2.1);
         internal static readonly ActionDef 光之巨浪_首段 = new ActionDef(40252);
         internal static readonly ActionDef 光之巨浪_后续 = new ActionDef(40253);
-        internal static readonly ActionDef 寂灭 = new ActionDef(40281);
+        internal static readonly ActionDef 寂灭 = new ActionDef(40281, targetCapacity: 16);
         internal static readonly ActionDef 神圣之翼_首段 = new ActionDef(40229).Lock(1.4);
         internal static readonly ActionDef 神圣之翼_击退 = new ActionDef(40332).Lock(2.1);
 

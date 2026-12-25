@@ -99,7 +99,6 @@ namespace Simulant.Content.U6b.Presets
             timeline.Repeat(14.60, 2.00, 10, DropMissiles, "导弹命中P 记录落点");
             // 32.60 秒取最后一批黄圈，4 号仍和前三轮一样向场边移动，躲避这批黄圈和最后一次火炎放射。
             timeline.AtEach(Enumerable.Range(1, 11), step => DepartureTime(step, ChaseFire), MoveParty, _ => "绕场躲避导弹和火炎放射");
-            timeline.Repeat(17.05, 6.00, 4, ResolveNumbers, "跟踪导弹和大功率波动炮");
             timeline.At(37.25, Spread, "坦克去正北，其余队员分散");
             timeline.At(42.80, UseInvulnerability, "坦克使用无敌");
 
@@ -130,14 +129,17 @@ namespace Simulant.Content.U6b.Presets
 
         private void AssignNumbers()
         {
-            foreach (var slot in AllSlots)
+            // 同轮先结算两侧的跟踪导弹，再结算两侧的波动炮，各自按高、低优先级依次施加。
+            var slots = _pairs.SelectMany(pair => pair);
+            foreach (var slot in slots)
             {
                 var actor = Scene.Party[slot];
                 var number = _numbers[slot];
-                actor.SetStatus(Statuses.跟踪导弹P_分散[number]);
+                actor.SetStatus(Statuses.跟踪导弹P_分散[number].OnExpire(ResolveMissile));
                 actor.SetStatus(Statuses.目标序号[number]);
-                actor.SetStatus(Statuses.大功率波动炮P_分摊[(number + 2) % 4]);
             }
+            foreach (var slot in slots)
+                Scene.Party[slot].SetStatus(Statuses.大功率波动炮P_分摊[CannonRound(slot)].OnExpire(ResolveCannon));
         }
 
         /// <summary> 背部不断发射火箭的模型状态。 </summary>
@@ -167,7 +169,8 @@ namespace Simulant.Content.U6b.Presets
                     .OnHit(hit => CheckAvoidance($"第 {wave + 1} 轮 {Roles[member.Slot]} 脚下的导弹", hit));
         }
 
-        private double Side(int slot) => _pairs[_numbers[slot]][0] == slot ? _highSide : _highSide + π;
+        private int SideIndex(int slot) => _pairs[_numbers[slot]][0] == slot ? 0 : 1;
+        private double Side(int slot) => _highSide + SideIndex(slot) * π;
 
         private void MoveToSides()
         {
@@ -226,25 +229,25 @@ namespace Simulant.Content.U6b.Presets
             });
         }
 
-        private void ResolveNumbers(int round)
+        private void ResolveMissile(SimActor holder)
         {
-            // 每侧一人单独承受跟踪导弹，另外三人分摊指向 3、4、1、2 号的直线。
-            for (var side = 0; side < 2; side++)
-            {
-                var slot = _pairs[round][side];
-                var actor = Scene.Party[slot];
-                // 两个倒计时状态各自到期，常驻序号随本人的跟踪导弹移除。
-                actor.RemoveStatus(Statuses.目标序号[round]);
-                Scene.Run(new AreaCheck($"第 {round + 1} 轮跟踪导弹", Actions.跟踪导弹P_分散圆形, centerSlot: slot)
-                    .RequireSlots(slot).ReportTo(this, slot).FromDummy(Scene, actor, Scene.OmegaP1.Pos));
-            }
+            var slot = Scene.Party.IndexOf(holder);
+            var round = _numbers[slot];
+            holder.RemoveStatus(Statuses.目标序号[round]);
+            Scene.Run(new AreaCheck($"第 {round + 1} 轮跟踪导弹", Actions.跟踪导弹P_分散圆形, centerSlot: slot)
+                .RequireSlots(slot).ReportTo(this, slot).FromDummy(Scene, holder, Scene.OmegaP1.Pos));
+        }
 
-            for (var side = 0; side < 2; side++)
-            {
-                var target = _pairs[(round + 2) % 4][side];
-                var group = _pairs.Select(pair => pair[side]).Where(slot => slot != _pairs[round][side]).ToArray();
-                Scene.Run(AimedAt($"第 {round + 1} 轮大功率波动炮分摊", Actions.大功率波动炮P_分摊激光, target, group));
-            }
+        // 波动炮依次指向 3、4、1、2 号，由同侧未被跟踪导弹点名的三人分摊。
+        private int CannonRound(int slot) => (_numbers[slot] + 2) % 4;
+
+        private void ResolveCannon(SimActor holder)
+        {
+            var target = Scene.Party.IndexOf(holder);
+            var round = CannonRound(target);
+            var side = SideIndex(target);
+            var group = _pairs.Select(pair => pair[side]).Where(slot => slot != _pairs[round][side]).ToArray();
+            Scene.Run(AimedAt($"第 {round + 1} 轮大功率波动炮分摊", Actions.大功率波动炮P_分摊激光, target, group));
         }
 
         private AreaCheck AimedAt(string name, ActionDef action, int target, params int[] expected)

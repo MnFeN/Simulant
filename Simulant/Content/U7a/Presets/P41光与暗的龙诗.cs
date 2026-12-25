@@ -143,7 +143,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(5, () =>
             {
                 foreach (var slot in Waters)
-                    延迟咏唱.ApplyDarkWater(this, slot, 19.1f, 14.015f);
+                    延迟咏唱.ApplyDarkWater(this, slot, 19.1f, 14.015f, ResolveWater);
             }, "给予两组延迟水分摊");
             timeline.At(5.79, () =>
             {
@@ -174,11 +174,6 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(17.04, ResolveProteans, "四近点光之波动判定");
             timeline.At(17.15, () => MoveAll(Spread, 19.15, 20.55, true), "后退分散，避开北侧水晶");
             timeline.At(18.951, () => ShowDialogue(9, Scene.GaiaPhantom), "ShowDialogue 盖娅的幻影：诶？给我戴着吗？这不是你的……");
-            timeline.At(19.015, () =>
-            {
-                foreach (var slot in Waters)
-                    延迟咏唱.ShowWaterMarker(this, slot);
-            }, "黑暗狂水分摊标记");
             timeline.At(19.3, () => Scene.ShivaP4.BeginCastUntargeted(WingAction, new Vector3(WingOrigin, 0), πf), "希瓦神圣之翼半场刀");
             timeline.At(20.55, () =>
             {
@@ -186,11 +181,6 @@ namespace Simulant.Content.U7a.Presets
                 MoveAll(slot => Stack(slot, Scene.Crystal.Pos, safeDistance), 23.55, 24.3, true);
             }, "穿到安全半场，南北四人分摊");
             timeline.At(22.35, () => Scene.OracleP4.CastUntargeted(Actions.真夜舞蹈_读条), "真夜舞蹈读条");
-            timeline.At(24.12, () =>
-            {
-                foreach (var target in Waters)
-                    Scene.Run(延迟咏唱.DarkWater(this, Roles[target] + "的黑暗狂水", target, Group(Quadrants[target])));
-            }, "两组黑暗狂水判定");
             timeline.At(24.2, () => Scene.Run(AvoidGround("神圣之翼", WingAction, WingOrigin, πf, Scene.ShivaP4)), "半场刀判定");
             timeline.At(24.35, () => MoveAll(FirstBait, 27.25, 27.9, true), "指定坦克引导最远死刑");
             timeline.At(26.3, () =>
@@ -212,6 +202,12 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(31.02, () => ResolveDance(true), "真夜舞蹈最近死刑");
             timeline.At(33, Complete, "完成光与暗的龙诗练习");
             return timeline;
+        }
+
+        private void ResolveWater(SimActor holder)
+        {
+            var target = Scene.Party.IndexOf(holder);
+            Scene.Run(延迟咏唱.DarkWater(this, Roles[target] + "的黑暗狂水", target, Group(Quadrants[target])));
         }
 
         private bool RefreshTowerPreview()

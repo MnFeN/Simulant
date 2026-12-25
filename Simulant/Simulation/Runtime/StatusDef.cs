@@ -18,7 +18,8 @@ namespace Simulant.Simulation.Runtime
         /// <summary>从命中到状态实际生效的秒数。</summary>
         public double DelaySeconds { get; set; }
         /// <summary>传毒类规则。</summary>
-        internal TransferRule TransferRule { get; private set; }
+        internal TransferRule TransferRule { get; set; }
+        internal Action<SimActor> ExpiryCallback { get; set; }
 
         /// <summary>按状态延迟施加效果，零延迟时在当前节点立即生效。</summary>
         internal void Apply(SimScheduler scheduler, Action effect)
@@ -40,6 +41,14 @@ namespace Simulant.Simulation.Runtime
         {
             var copy = this;
             copy.DelaySeconds = seconds;
+            return copy;
+        }
+
+        /// <summary>状态自然到期并移除后通知持有者。提前移除、转交和清场不触发。</summary>
+        public StatusDef OnExpire(Action<SimActor> onExpire)
+        {
+            var copy = this;
+            copy.ExpiryCallback = onExpire;
             return copy;
         }
 
@@ -71,16 +80,14 @@ namespace Simulant.Simulation.Runtime
     /// <summary>可传递的 Status 的传递规则，如传毒。</summary>
     internal sealed class TransferRule
     {
-        private readonly bool _useStatusDuration;
-
         /// <summary>带有此状态的人不会被传毒（即相应的疫苗）。</summary>
         internal StatusDef Immunity { get; }
         internal ActionArea Area { get; }
         /// <summary>传毒时原本的毒是否消除。</summary>
         internal bool KeepOriginal { get; }
         internal bool KeepExpiry { get; }
-        /// <summary>接收者重新计时的完整秒数，0 表示常驻。</summary>
-        internal float RestartSeconds { get; private set; }
+        /// <summary>接收者重新计时的完整秒数，省略时沿用本次施加的完整时长，0 表示常驻。</summary>
+        internal float? RestartSeconds { get; }
         internal Action<SimActor, SimActor> OnTransfer { get; private set; }
 
         internal TransferRule(StatusDef immunity, bool keepOriginal, bool keepExpiry, float radius, float? seconds)
@@ -89,18 +96,7 @@ namespace Simulant.Simulation.Runtime
             Area = ActionArea.Circle(radius);
             KeepOriginal = keepOriginal;
             KeepExpiry = keepExpiry;
-            _useStatusDuration = !keepExpiry && !seconds.HasValue;
-            RestartSeconds = seconds.GetValueOrDefault();
-        }
-
-        internal TransferRule WithDuration(float seconds)
-        {
-            if (!_useStatusDuration || RestartSeconds == seconds)
-                return this;
-
-            var copy = (TransferRule)MemberwiseClone();
-            copy.RestartSeconds = seconds;
-            return copy;
+            RestartSeconds = seconds;
         }
 
         internal TransferRule WithCallback(Action<SimActor, SimActor> onTransfer)

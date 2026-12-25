@@ -67,7 +67,7 @@ namespace Simulant.Simulation.Runtime
 
         /// <summary>增减层数并按定义刷新持续时间。</summary>
         public int AdjustStatusStacks(StatusDef status, int delta, SimActor source = null)
-            => Manager.AdjustStatusStacks(this, status.Id, delta, status.Seconds, source, status.TransferRule);
+            => Manager.AdjustStatusStacks(this, status, delta, status.Seconds, source);
 
         /// <inheritdoc cref="SetStatus(ushort, float, ushort, SimActor)"/>
         public void SetStatus<TStatusEnum>(TStatusEnum statusId, float seconds, ushort param = 0, SimActor source = null)
@@ -94,7 +94,7 @@ namespace Simulant.Simulation.Runtime
         /// 省略时长或来源时沿用已有状态的值。首次施加时默认常驻且无来源。
         /// </summary>
         public int AdjustStatusStacks(ushort statusId, int delta, float? seconds = null, SimActor source = null)
-            => Manager.AdjustStatusStacks(this, statusId, delta, seconds, source);
+            => Manager.AdjustStatusStacks(this, new StatusDef(statusId), delta, seconds, source);
 
         /// <inheritdoc cref="RemoveStatus(ushort, SimActor)"/>
         public void RemoveStatus<TStatusEnum>(TStatusEnum statusId, SimActor source = null) where TStatusEnum : struct, Enum

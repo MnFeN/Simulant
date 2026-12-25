@@ -112,7 +112,6 @@ namespace Simulant.Content.U7a.Presets
         internal CrystalPurple Purple { get; set; }
         internal bool FastOpening { get; set; }
 
-        // 为八个延迟点名、两组各四段光波、两只龙头和寂灭留出轮换余量。
         protected override int HelperCount => 19;
 
         protected override double OpeningLeadIn => FastOpening ? -9 : 0;
@@ -174,7 +173,7 @@ namespace Simulant.Content.U7a.Presets
             }
 
             foreach (var slot in Enumerable.Range(0, 8).OrderBy(_ => Random.Next()).Take(3))
-                Status(slot, Statuses.延迟咏唱寂灭);
+                Status(slot, Statuses.延迟咏唱寂灭.OnExpire(ResolveQuietus));
 
             for (var i = 0; i < 4; i++)
                 MarkPartyMember(BlueOrder[i], (MarkerType)i);
@@ -233,46 +232,46 @@ namespace Simulant.Content.U7a.Presets
                         caster: _sand[i], severity: MechanicFailureSeverity.Warning));
         }
 
-        private void ResolveWater()
+        private void ResolveWater(SimActor holder)
         {
-            var slot = Slot(CrystalDebuff.BlueWater);
+            var slot = Scene.Party.IndexOf(holder);
             Scene.Run(延迟咏唱.DarkWater(this, "黑暗狂水四人分摊", slot, WaterGroup, MechanicFailureSeverity.Fatal));
         }
 
-        private void ResolveEarth()
+        private void ResolveEarth(SimActor holder)
         {
-            var slot = Slot(CrystalDebuff.BlueEarth);
+            var slot = Scene.Party.IndexOf(holder);
             Scene.Run(延迟咏唱.DarkHoly(this, "黑暗神圣五人分摊", slot, EarthGroup));
         }
 
-        private void ResolveIceWindDark()
+        private void ResolveDark(SimActor holder)
         {
-            foreach (var slot in WaterGroup.Where(i => !IsRed(i) && i != Self))
-                Scene.Party[slot].StopMoving();
+            var slot = Scene.Party.IndexOf(holder);
+            Scene.Run(Targeted("暗炎喷发分散", Actions.暗炎喷发_结算, slot, new[] { slot }));
+        }
 
-            for (var slot = 0; slot < 8; slot++)
-            {
-                var target = slot;
-                var debuff = Debuffs[slot];
+        private void ResolveWind(SimActor holder)
+        {
+            var slot = Scene.Party.IndexOf(holder);
+            var expected = RedSide[slot] == -NorthSlowSide ? WaterGroup : new[] { slot };
+            var check = Targeted("黑暗暴风击退", Actions.黑暗暴风, slot, expected);
+            check.Visual += result => SimKnockback.Resolve(Scheduler, result.HitActors,
+                KnockbackEffect.Radial(result.Center, 30, 0.8f), exclude: holder, suspendFor: 0.9);
+            Scene.Run(check);
+        }
 
-                if (debuff == CrystalDebuff.BlueWater || debuff == CrystalDebuff.BlueEarth)
-                    continue;
+        private void ResolveIce(SimActor holder)
+        {
+            var slot = Scene.Party.IndexOf(holder);
+            Scene.Run(延迟咏唱.DarkBlizzard(this, Roles[slot] + " 的黑暗冰封", slot, MechanicFailureSeverity.Warning));
+        }
 
-                ClearStatus(slot, DebuffStatus(debuff));
-
-                if (debuff == CrystalDebuff.BlueDark)
-                    Scene.Run(Targeted("暗炎喷发分散", Actions.暗炎喷发_结算, slot, new[] { slot }));
-                else if (debuff == CrystalDebuff.RedWind)
-                {
-                    var expected = RedSide[slot] == -NorthSlowSide ? WaterGroup : new[] { slot };
-                    var check = Targeted("黑暗暴风击退", Actions.黑暗暴风, slot, expected);
-                    check.Visual += result => SimKnockback.Resolve(Scheduler, result.HitActors,
-                        KnockbackEffect.Radial(result.Center, 30, 0.8f), exclude: Scene.Party[target], suspendFor: 0.9);
-                    Scene.Run(check);
-                }
-                else
-                    Scene.Run(延迟咏唱.DarkBlizzard(this, Roles[slot] + " 的黑暗冰封", target, MechanicFailureSeverity.Warning));
-            }
+        private void ResolveQuietus(SimActor holder)
+        {
+            // 寂灭从持有者脚下发动，持有者排在受击名单首位，水晶排在小队之后。
+            var candidates = Scene.Party.OrderByDescending(actor => actor == holder).Append(Scene.Crystal.Actor);
+            var snapshot = PartySnapshot.Capture(candidates, Scene.Party);
+            Scene.NextDummy(snapshot.PositionOf(holder)).Execute(Actions.寂灭, snapshot: snapshot);
         }
 
         private bool WatchHeads()
@@ -533,7 +532,7 @@ namespace Simulant.Content.U7a.Presets
                 var index = wave;
                 timeline.At(SandHits[wave], () => ResolveSand(index), $"第 {wave + 1} 组沙漏判定");
                 var firstSlot = wave == 0 ? 0x22u : (wave == 2) == (Purple == CrystalPurple.MainDiagonal) ? 0x24u : 0x23u;
-                // 第三次预告与水分摊结算同时发生。
+                // 第三次预告紧随水分摊。
                 timeline.At(22.888 - (2 - wave) * 2.023, () => FloorEffect(0x80), "地板时间线预告");
                 timeline.At(fadeTimes[wave], () => FloorEffect(0x200), "地板时间线消退");
 
@@ -547,6 +546,7 @@ namespace Simulant.Content.U7a.Presets
 
         private void AddWindAndWaves(SimTimeline timeline)
         {
+            const double stopFollowingAt = 24.8;
             foreach (var groupSide in new[] { -1, 1 })
             {
                 var enter = SandHits[0] + Random.NextDouble();
@@ -564,11 +564,10 @@ namespace Simulant.Content.U7a.Presets
                     {
                         var wind = Scene.Party[Red(CrystalDebuff.RedWind, groupSide)];
                         foreach (var slot in WaterGroup.Where(i => !IsRed(i) && i != Self))
-                            Scene.Party[slot].FollowForMechanic(() => WindRider(wind.Pos), Origin + 24.837);
+                            Scene.Party[slot].FollowForMechanic(() => WindRider(wind.Pos), Origin + stopFollowingAt);
                     }, "穿入一秒后蓝组持续对准红风");
             }
 
-            timeline.At(22.888, ResolveWater, "黑暗狂水四人分摊");
             timeline.At(22.888, () => Scene.OracleP4.PlayTimeline(4576), "暗之巫女隐藏");
             timeline.At(42.026, () => Scene.OracleP4.PlayTimeline(4564), "暗之巫女显现");
 
@@ -576,13 +575,18 @@ namespace Simulant.Content.U7a.Presets
             AddJump(timeline, Scene.ShivaP4, 33.456, 34.173, WaveStart(1), 34.423);
             AddJump(timeline, Scene.ShivaP4, 45.309, 45.942, Center, 46.226);
 
+            timeline.At(stopFollowingAt, () =>
+            {
+                foreach (var slot in WaterGroup.Where(i => !IsRed(i) && i != Self))
+                    Scene.Party[slot].StopMoving();
+            }, "击退前停止跟随红风");
+
             timeline.At(24.837, () =>
             {
                 // 希瓦先在场中播放回场动作，之后再去场边释放光波。
                 Scene.ShivaP4.ActorSetPos(new Vector3(Center, 0), 0);
                 Scene.ShivaP4.PlayTimeline(0x1E43);
-                ResolveIceWindDark();
-            }, "希瓦显现与冰、风、暗同时结算");
+            }, "希瓦显现");
 
             timeline.At(24.94, () =>
             {
@@ -599,7 +603,6 @@ namespace Simulant.Content.U7a.Presets
 
             timeline.At(27.5, MoveLateWind, "第二轮沙漏后红风撞头");
             timeline.At(27.7, () => CheckCleansed(Enumerable.Range(0, 8).Where(i => Debuffs[i] == CrystalDebuff.RedIce), "红冰龙头"), "红冰清除检查");
-            timeline.At(27.885, ResolveEarth, "黑暗神圣五人分摊");
 
             timeline.At(27.98, () =>
             {
@@ -620,14 +623,6 @@ namespace Simulant.Content.U7a.Presets
 
         private void AddRewindAndWings(SimTimeline timeline)
         {
-            timeline.At(41.875, () =>
-            {
-                for (var i = 0; i < 8; i++)
-                    ClearStatus(i, Statuses.延迟咏唱寂灭);
-
-                Scene.NextDummy(Center).ExecuteUntargeted(Actions.寂灭);
-            }, "寂灭");
-
             timeline.At(RewindTime, SaveRewind, "记录回返位置");
 
             timeline.At(SpiritTakerAt, () => Scene.OracleP4.ActorMove(new Vector3(Center + new Vector2(0, 5), 0), 0, 0), "暗之巫女准备碎灵一击");
@@ -876,10 +871,25 @@ namespace Simulant.Content.U7a.Presets
             Red(CrystalDebuff.RedIce, NorthSlowSide)
         }).ToArray();
 
-        internal static StatusDef DebuffStatus(CrystalDebuff kind) => kind == CrystalDebuff.RedWind ? Statuses.延迟咏唱黑暗暴风 :
-            kind == CrystalDebuff.BlueWater ? Statuses.延迟咏唱黑暗狂水.Duration(12) :
-            kind == CrystalDebuff.BlueEarth ? Statuses.延迟咏唱黑暗神圣.Duration(17) :
-            kind == CrystalDebuff.BlueDark ? Statuses.延迟咏唱暗炎喷发.Duration(14) : Statuses.延迟咏唱黑暗冰封.Duration(14);
+        private StatusDef DebuffStatus(CrystalDebuff kind)
+        {
+            switch (kind)
+            {
+                case CrystalDebuff.RedWind:
+                    return Statuses.延迟咏唱黑暗暴风.OnExpire(ResolveWind);
+                case CrystalDebuff.BlueWater:
+                    return Statuses.延迟咏唱黑暗狂水.Duration(12).OnExpire(ResolveWater);
+                case CrystalDebuff.BlueEarth:
+                    return Statuses.延迟咏唱黑暗神圣.Duration(17).OnExpire(ResolveEarth);
+                case CrystalDebuff.BlueDark:
+                    return Statuses.延迟咏唱暗炎喷发.Duration(14).OnExpire(ResolveDark);
+                case CrystalDebuff.RedIce:
+                case CrystalDebuff.BlueIce:
+                default:
+                    return Statuses.延迟咏唱黑暗冰封.Duration(14).OnExpire(ResolveIce);
+            }
+        }
+
         internal static string Label(CrystalDebuff kind) => kind == CrystalDebuff.RedWind ? "红风" : kind == CrystalDebuff.RedIce ? "红冰" :
             kind == CrystalDebuff.BlueWater ? "蓝水" : kind == CrystalDebuff.BlueEarth ? "蓝土" : kind == CrystalDebuff.BlueDark ? "蓝暗" : "蓝冰";
         internal static SimPosition Circle(Vector2 point, float tolerance = 1) => SimPosition.Ellipse(point, tolerance);
