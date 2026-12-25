@@ -42,8 +42,18 @@ namespace Simulant.Content.U7a.Mechanics
             Segments = Plan(position, heading).ToArray();
         }
 
-        internal void Spawn(Scene scene, ushort index)
-            => Object = scene.SpawnEObj(index, 2014199, new Vector3(Position, 0), Segments[0].Heading);
+        internal void Spawn(Scene scene, byte index)
+        {
+            Object = scene.SpawnEObj(new EventObjectSpawnSpec
+            {
+                Index = index,
+                BaseId = 2014199,
+                Pos = new Vector3(Position, 0),
+                // 物件正面为光，背面为暗。初始熄灭，六条细线随后同时显现。
+                Heading = Segments[0].Heading,
+                SharedTimelineState = 4
+            });
+        }
 
         /// <summary>走位与判定共用每段的落点和朝向，时间相对首段结算。</summary>
         private static IEnumerable<(double At, Vector2 Position, float Heading, int Side)> Plan(Vector2 origin, float heading)
@@ -77,7 +87,7 @@ namespace Simulant.Content.U7a.Mechanics
                 var action = first ? FirstHits[segment.Side] : Steps[segment.Side];
                 var name = first ? "地火首段" : "地火推进";
                 if (first)
-                    timeline.At(CastAt, () => scene.NextDummy(segment.Position, segment.Heading).BeginCast(action), "地火光暗预兆");
+                    timeline.At(CastAt, () => scene.NextDummy(segment.Position, segment.Heading).BeginCast(action, omenDelay: 5), "地火光暗预兆");
                 timeline.At(Lead + segment.At, Hit, name);
 
                 void Hit() => scene.Run(preset.Avoid(name, action, segment.Position, segment.Heading,

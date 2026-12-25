@@ -27,7 +27,7 @@ namespace Simulant.Content.U7a.Presets
 
         public override string Name { get; } = "P5-1 光尘之剑";
         public override string Author { get; } = "阿洛";
-        public override DateTime LastUpdated { get; } = new DateTime(2026, 11, 23);
+        public override DateTime LastUpdated { get; } = new DateTime(2026, 12, 25);
         public override string Description { get; } = "躲避光尘之剑地火，随后处理死亡轮回。面向 Boss 一组左二组右。开启模拟队友后可练习两组四人分摊。";
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
@@ -174,7 +174,7 @@ namespace Simulant.Content.U7a.Presets
         {
             // 从最后一条开始生成，让先亮的线拥有较大的实体 ID。
             for (var index = _lines.Length - 1; index >= 0; index--)
-                _lines[index].Spawn(Scene, (ushort)index);
+                _lines[index].Spawn(Scene, (byte)index);
         }
 
         private void AddLine(SimTimeline timeline, int index)
@@ -435,18 +435,24 @@ namespace Simulant.Content.U7a.Presets
             }
         }
 
-        private static 地火线[] CalculateLines(Vector2 innerOffset, int firstDir8, int turn)
+        private 地火线[] CalculateLines(Vector2 innerOffset, int firstDir8, int turn)
         {
             var result = new 地火线[2 * LineGroups];
-            for (var index = 0; index < result.Length; index++)
+            for (var group = 0; group < LineGroups; group++)
             {
-                var dir8 = firstDir8 + turn * index;
-                var normal = PolarDir8(1, dir8);
-                var cardinal = dir8 % 2 == 0;
-                // 正向线到场心的垂距为 3、10、17 米，斜向线为 5.071、15.071 米。
-                var distance = 10 + Vector2.Dot(innerOffset, normal);
-                distance = cardinal ? (float)Round(distance) : distance + (float)Sqrt(50) - 7;
-                result[index] = new 地火线(Center + normal * distance, normal, (float)(cardinal ? dir8 + 4 : dir8).Dir8ToRad());
+                // 每组朝安全点推进的一侧必为一光一暗，但哪条线向内打光由组内独立抽取。
+                var inwardLight = Random.Next(2);
+                for (var line = 0; line < 2; line++)
+                {
+                    var index = 2 * group + line;
+                    var dir8 = firstDir8 + turn * index;
+                    var normal = PolarDir8(1, dir8);
+                    // 正向线到场心的垂距为 3、10、17 米，斜向线为 5.071、15.071 米。
+                    var distance = 10 + Vector2.Dot(innerOffset, normal);
+                    distance = line == 0 ? (float)Round(distance) : distance + (float)Sqrt(50) - 7;
+                    var lightDir8 = line == inwardLight ? dir8 + 4 : dir8;
+                    result[index] = new 地火线(Center + normal * distance, normal, (float)lightDir8.Dir8ToRad());
+                }
             }
 
             return result;
