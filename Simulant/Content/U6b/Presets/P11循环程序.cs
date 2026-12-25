@@ -22,7 +22,7 @@ namespace Simulant.Content.U6b.Presets
     [PhaseSelectionOrder(1.1)]
     internal sealed class P11循环程序 : U6bPreset
     {
-        public override string Name => "P1 循环程序";
+        public override string Name => "P1-1 循环程序";
         public override string Author => "Codaaaaaa, 阿洛";
         public override DateTime LastUpdated => new DateTime(2026, 12, 25);
         public override PhaseData Phase => Scene.P1;

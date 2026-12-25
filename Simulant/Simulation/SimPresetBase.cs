@@ -333,7 +333,7 @@ namespace Simulant.Simulation
             }
         }
 
-        /// <summary>按职能生成模拟队员，单练只借用本机角色。</summary>
+        /// <summary>按职能生成模拟队员，单人模式只借用本机角色。</summary>
         protected void PrepareParty()
         {
             if (IsSolo)
@@ -342,7 +342,10 @@ namespace Simulant.Simulation
                 Scene.GeneratePartyMembers((int)PlayerSlot);
         }
 
-        /// <summary>开场实体生成完毕后再放置全队，默认朝北。单练保留当前位置和面向。</summary>
+        /// <summary>开场只放置假队员，保留本机角色的位置和面向。</summary>
+        protected virtual bool KeepPlayerPosition => false;
+
+        /// <summary>开场实体生成完毕后放置队员，默认朝北。单人模式跳过放置。</summary>
         protected void PositionParty(Func<int, SimPosition> destination, Vector2? faceTowards = null)
         {
             if (IsSolo)
@@ -350,6 +353,9 @@ namespace Simulant.Simulation
 
             for (var slot = 0; slot < Scene.Party.Count; slot++)
             {
+                if (KeepPlayerPosition && slot == Self)
+                    continue;
+
                 var actor = Scene.Party[slot];
                 actor.Pos = destination(slot).Sample(Random);
                 actor.Heading = faceTowards.HasValue ? (float)actor.Pos.HeadingTo(faceTowards.Value) : πf;

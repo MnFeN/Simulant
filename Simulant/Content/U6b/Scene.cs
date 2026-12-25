@@ -13,7 +13,8 @@ namespace Simulant.Content.U6b
     [SimTerritory(1122)]
     public sealed class Scene : SimScene
     {
-        public static readonly WaymarkLayout Waymarks = WaymarkLayout.Center(100, 100, 0).Circle("A4D3C2B1", true, 13);
+        internal const string WaymarkOrder = "A4D3C2B1";
+        public static readonly WaymarkLayout Waymarks = WaymarkLayout.Center(100, 100, 0).Circle(WaymarkOrder, true, 13);
 
         [PhaseSelectionOrder(1)]
         public static readonly PhaseData P1;
@@ -61,6 +62,7 @@ namespace Simulant.Content.U6b
         internal static readonly Vector2 Center = new Vector2(100, 100);
 
         internal SimActor OmegaP1 { get; private set; }
+        internal SimActor OmegaP3 { get; private set; }
         internal SimActor OmegaP6 { get; private set; }
 
         internal void PrepareP1Omega(bool manualStart = false)
@@ -68,6 +70,15 @@ namespace Simulant.Content.U6b
 
         internal void StartP1Combat()
             => OmegaP1.SetPartyEnmity(100, 90, 30, 30, 50, 50, 50, 50);
+
+        internal void PrepareP3Omega()
+            => OmegaP3 = SpawnEnemy(Npcs.欧米茄_P3, Center, πf);
+
+        internal void StartP3Combat()
+        {
+            OmegaP3.SetPartyEnmity(100, 90, 30, 30, 50, 50, 50, 50);
+            OmegaP3.FollowTopEnmity = EnmityFollowMode.FacingOnly;
+        }
 
         internal void PrepareP6Omega()
             => OmegaP6 = SpawnEnemy(Npcs.欧米茄_P6, Center, πf);

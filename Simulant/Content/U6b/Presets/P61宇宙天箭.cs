@@ -18,7 +18,7 @@ namespace Simulant.Content.U6b.Presets
     [PhaseSelectionOrder(6)]
     internal sealed class P61宇宙天箭 : U6bPreset
     {
-        public override string Name => "P6 宇宙天箭";
+        public override string Name => "P6-1 宇宙天箭";
         public override string Author => "阿洛";
         public override DateTime LastUpdated => new DateTime(2026, 11, 14);
         public override PhaseData Phase => Scene.P6;

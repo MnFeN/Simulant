@@ -45,13 +45,14 @@ namespace Simulant.Simulation.Runtime
         public void SetStatus(StatusDef status, ushort param = 0, SimActor source = null)
             => status.Apply(Manager.Scheduler, () => Manager.SetStatus(this, status, param, source));
 
-        /// <summary>保留旧状态到生效时，再移除首条同编号状态并按指定来源重新施加。</summary>
+        /// <summary>生效时原位刷新同编号、同来源的状态。找不到同来源时，替换首条同编号状态或直接新增。</summary>
         public void RefreshStatus(StatusDef status, ushort param = 0, SimActor source = null)
             => status.Apply(Manager.Scheduler, () => RefreshStatusNow(status, param, source));
 
         internal void RefreshStatusNow(StatusDef status, ushort param, SimActor source)
         {
-            RemoveStatus(status.Id);
+            if (!Entity.TryGetStatus(status.Id, out _, source?.Id ?? SimCombatLog.NoTarget))
+                RemoveStatus(status.Id);
             Manager.SetStatus(this, status, param, source);
         }
 

@@ -53,12 +53,12 @@ namespace Simulant.Simulation.Runtime
         }
 
         /// <summary>接触时将状态传给范围内未持有同种状态且未免疫的队员。</summary>
-        /// <param name="immunity">阻止接收的免疫状态。交出原状态后，原持有者获得该免疫。</param>
+        /// <param name="immunity">阻止接收的免疫状态，交出原状态后由原持有者获得。传入 null 时不检查也不施加免疫。</param>
         /// <param name="keepOriginal">为 true 时保留原状态并传给所有合格队员，为 false 时只交给最近的一人。</param>
         /// <param name="keepExpiry">为 true 时沿用原到期时刻，为 false 时从接触时重新计时。</param>
         /// <param name="radius">接触半径，单位为米。</param>
         /// <param name="restartSeconds">仅重新计时时使用，默认采用本次施加的完整时长，0 表示常驻。</param>
-        public StatusDef Transfer(StatusDef immunity, bool keepOriginal, bool keepExpiry, float radius = 1f, float? restartSeconds = null)
+        public StatusDef Transfer(StatusDef? immunity, bool keepOriginal, bool keepExpiry, float radius = 1f, float? restartSeconds = null)
         {
             var copy = this;
             copy.TransferRule = new TransferRule(immunity, keepOriginal, keepExpiry, radius, restartSeconds);
@@ -80,8 +80,8 @@ namespace Simulant.Simulation.Runtime
     /// <summary>可传递的 Status 的传递规则，如传毒。</summary>
     internal sealed class TransferRule
     {
-        /// <summary>带有此状态的人不会被传毒（即相应的疫苗）。</summary>
-        internal StatusDef Immunity { get; }
+        /// <summary>带有此状态的队员不会被传毒，null 表示没有对应疫苗。</summary>
+        internal StatusDef? Immunity { get; }
         internal ActionArea Area { get; }
         /// <summary>传毒时原本的毒是否消除。</summary>
         internal bool KeepOriginal { get; }
@@ -90,7 +90,7 @@ namespace Simulant.Simulation.Runtime
         internal float? RestartSeconds { get; }
         internal Action<SimActor, SimActor> OnTransfer { get; private set; }
 
-        internal TransferRule(StatusDef immunity, bool keepOriginal, bool keepExpiry, float radius, float? seconds)
+        internal TransferRule(StatusDef? immunity, bool keepOriginal, bool keepExpiry, float radius, float? seconds)
         {
             Immunity = immunity;
             Area = ActionArea.Circle(radius);

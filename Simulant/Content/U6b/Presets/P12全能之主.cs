@@ -28,7 +28,7 @@ namespace Simulant.Content.U6b.Presets
     internal sealed class P12全能之主 : U6bPreset
     {
         public override PhaseData Phase => Scene.P1;
-        public override string Name => "P1 全能之主";
+        public override string Name => "P1-2 全能之主";
         public override string Author => "阿洛";
         public override DateTime LastUpdated => new DateTime(2026, 12, 25);
         public override string Description =>

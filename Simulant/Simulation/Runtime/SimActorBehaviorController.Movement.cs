@@ -358,6 +358,11 @@ namespace Simulant.Simulation.Runtime
                     return;
                 }
             }
+            else if (_movement.HasSentDestination(actor, plan.Destination))
+            {
+                // 终点包已发出，等待客户端位置同步，避免切换冲刺时发回旧坐标。
+                return;
+            }
 
             // 到位时间只用于规划和冲刺，迟到也继续赶路；机制是否成功按判定时的实际位置决定。
             // 延迟或原生插值较慢时，先删去可选绕路，再按需要开启冲刺。

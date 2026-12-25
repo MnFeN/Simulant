@@ -81,7 +81,7 @@ namespace Simulant.Simulation.Runtime
                     {
                         var target = member.Actor;
                         if (target.Entity.Hp == 0 || _statuses.Any(other => other.Participant == target && now < other.ExpiresAt &&
-                            (other.StatusId == status.StatusId || other.StatusId == rule.Immunity.Id) && other.TryGetParam(out _)))
+                            (other.StatusId == status.StatusId || other.StatusId == rule.Immunity?.Id) && other.TryGetParam(out _)))
                             continue;
 
                         ApplyStatus(target, definition, param, status.SourceActor, remaining: remaining);
@@ -93,7 +93,8 @@ namespace Simulant.Simulation.Runtime
                         RemoveOwnedStatus(status);
                         if (status.LockMovement)
                             RefreshMovementLocks();
-                        holder.Actor.SetStatus(rule.Immunity, source: status.SourceActor);
+                        if (rule.Immunity.HasValue)
+                            holder.Actor.SetStatus(rule.Immunity.Value, source: status.SourceActor);
                         break;
                     }
                 }

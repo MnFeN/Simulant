@@ -318,6 +318,17 @@ namespace Simulant.Simulation.Runtime
             }
         }
 
+        /// <summary>当前移动是否已向客户端发出指定终点的坐标包。</summary>
+        internal bool HasSentDestination(SimActor actor, Vector2 destination)
+        {
+            lock (_gate)
+            {
+                var index = Find(actor);
+                return index >= 0 && _moving[index].NetworkDestinationSent
+                    && _moving[index].Target == destination;
+            }
+        }
+
         internal bool IsKnockingBack(SimActor actor)
         {
             lock (_gate)
