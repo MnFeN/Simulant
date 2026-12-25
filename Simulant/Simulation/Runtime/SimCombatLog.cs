@@ -326,8 +326,10 @@ namespace Simulant.Simulation.Runtime
 
         private static string Skill(uint id, ActionRow? action)
         {
-            var name = action.HasValue ? TextField(action.Value.Name.ExtractText()) : FormattableString.Invariant($"Unknown_{id:X}");
-            return FormattableString.Invariant($"{id:X2}|{name}");
+            var name = action?.Name.ExtractText();
+            if (string.IsNullOrEmpty(name))
+                name = FormattableString.Invariant($"Unknown_{id:X}");
+            return FormattableString.Invariant($"{id:X2}|{TextField(name)}");
         }
 
         private static string TextField(string text)
