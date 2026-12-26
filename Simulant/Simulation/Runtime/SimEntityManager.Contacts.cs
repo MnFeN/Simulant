@@ -114,6 +114,7 @@ namespace Simulant.Simulation.Runtime
             {
                 // 完成后仍能施加延迟状态，但不再启动判定。
                 _mechanicUpdatesEnabled = false;
+                PlayerAbility = null;
                 _contactUpdate?.Cancel();
                 _contactUpdate = null;
                 StopTetherDistances();

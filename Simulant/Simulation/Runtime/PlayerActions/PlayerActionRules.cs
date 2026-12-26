@@ -26,6 +26,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         internal ActionRequest Request { get; }
         internal IReadOnlyList<Character> Targets { get; }
         internal IReadOnlyList<Character> DamagedTargets { get; }
+        /// <summary>本次直接命中或施加持续伤害的主目标。地面技能和无目标技能为空。</summary>
+        internal Character PrimaryAttackTarget { get; }
         internal double ResolvedAt { get; }
         internal bool IsAutoAttack => Request == null;
         internal bool IsSpell => !IsAutoAttack && Category == 2;
@@ -34,7 +36,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         private uint Category => GameDataService.Instance.GetSheet<ActionRow>().GetRowOrDefault(ActionId)?.ActionCategory.RowId ?? 0;
 
         internal PlayerActionResult(Character source, uint actionId, ActionRequest request,
-            IReadOnlyList<Character> targets, IReadOnlyList<Character> damagedTargets, double resolvedAt)
+            IReadOnlyList<Character> targets, IReadOnlyList<Character> damagedTargets, double resolvedAt,
+            IReadOnlyList<ActionStatus> statuses = null)
         {
             Source = source;
             ActionId = actionId;
@@ -42,6 +45,15 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             Targets = targets;
             DamagedTargets = damagedTargets;
             ResolvedAt = resolvedAt;
+
+            PrimaryAttackTarget = request == null ? damagedTargets[0] : null;
+            if (request?.Kind == ActionRequestKind.Normal && request.TargetId is ulong id)
+            {
+                // 蛊毒法等技能只有持续伤害，不计入职业状态使用的直伤名单。
+                PrimaryAttackTarget = damagedTargets.FirstOrDefault(target => target.Id == id)
+                    ?? statuses?.FirstOrDefault(status => status.PeriodicAmount > 0 && !status.PeriodicHealing &&
+                        status.Target.Id == id)?.Target.Entity;
+            }
         }
     }
 

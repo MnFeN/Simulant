@@ -7,6 +7,7 @@ using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Checks;
 using Simulant.Simulation.Options;
 using Simulant.Simulation.Runtime;
+using Simulant.Simulation.Runtime.PlayerActions;
 using Simulant.Simulation.Timeline;
 using System;
 using System.Collections.Generic;
@@ -181,6 +182,11 @@ namespace Simulant.Simulation
         protected virtual void OnStart()
             => throw new NotSupportedException("本预设没有定义开场流程。");
 
+        /// <summary>进战后在副本时间轴接收本机技能结算。平 A 可用 IsAutoAttack 区分，子预设由完整阶段按需转发。</summary>
+        internal virtual void OnPlayerAbility(PlayerActionResult result)
+        {
+        }
+
         protected virtual void OnStop()
         {
         }
@@ -343,6 +349,7 @@ namespace Simulant.Simulation
                     throw new InvalidOperationException($"指定 {nameof(TriggernometryInitLog)} 的预设必须将 {nameof(StartDelay)} 设为至少 1 秒。");
 
                 Scene.EntityManager.EnterCombat(Scene.Party[Self].Entity);
+                Scene.EntityManager.PlayerAbility = OnPlayerAbility;
                 if (initLog != null && _host.Configuration.GenerateActLogs)
                     Scheduler.ScheduleAfter(0.5, () => TriggernometryInterop.QueueInitLog(initLog), "初始化 Triggernometry");
                 onCombat();

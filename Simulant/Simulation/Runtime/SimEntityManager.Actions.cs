@@ -175,7 +175,7 @@ namespace Simulant.Simulation.Runtime
                 var targets = target == null ? Array.Empty<Character>() : new[] { target };
                 var damaged = requestEffects?.Any(effect => effect.Type == 0x03) == true ? targets : Array.Empty<Character>();
                 PluginHost.Instance?.PlayerActions.Entities?.PublishPlayerAction(
-                    new PlayerActionResult(source, actionId, request, targets, damaged, resolvedAt));
+                    new PlayerActionResult(source, actionId, request, targets, damaged, resolvedAt, statuses));
             }
 
             // 时间轴触发的本机技能需补播动作，网络假角色由结算演出驱动。
@@ -217,7 +217,7 @@ namespace Simulant.Simulation.Runtime
                 var targets = hits.Select(hit => hit.Target).ToArray();
                 var damaged = hits.Where(hit => hit.Effects.Any(effect => effect.Type == 0x03)).Select(hit => hit.Target).ToArray();
                 PluginHost.Instance?.PlayerActions.Entities?.PublishPlayerAction(
-                    new PlayerActionResult(source, actionId, request, targets, damaged, resolvedAt));
+                    new PlayerActionResult(source, actionId, request, targets, damaged, resolvedAt, statuses));
             }
         }
 
@@ -477,6 +477,8 @@ namespace Simulant.Simulation.Runtime
             }
         }
 
+        internal Action<PlayerActionResult> PlayerAbility { get; set; }
+
         internal void PublishPlayerAction(PlayerActionResult result)
         {
             lock (_gate)
@@ -484,6 +486,25 @@ namespace Simulant.Simulation.Runtime
                     status.Source.Identity == result.Source.Identity).ToArray())
                     if (IsStatusActive(owned))
                         RaiseStatusEvent(StatusEvent.SourceAction, owned, result);
+
+            PluginHost.Instance?.PlayerActions.EncounterEntities?.QueuePlayerAbility(result);
+        }
+
+        // 本机技能和副本使用不同的调度器。入队后若已结束战斗，就不再调用预设。
+        private void QueuePlayerAbility(PlayerActionResult result)
+        {
+            var scheduler = _scheduler;
+            if (PlayerAbility == null)
+                return;
+
+            try
+            {
+                scheduler.ScheduleAfter(0, () => PlayerAbility?.Invoke(result), "本机技能结算");
+            }
+            catch (InvalidOperationException) when (!scheduler.IsRunning)
+            {
+                // 停止模拟时先关闭副本调度器，再断开本机技能与副本的关联。
+            }
         }
 
         private static bool IsFromPlayer(OwnedStatus owned) => owned.Source?.Identity.Slot == 0;
