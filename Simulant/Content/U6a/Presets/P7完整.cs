@@ -68,7 +68,6 @@ namespace Simulant.Content.U6a.Presets
 
         protected override void OnStart()
         {
-            PrepareParty();
             var previous = Scene.PrepareThordanTransition(InitialBossPosition);
             if (!SkipTransition)
                 SetEnvironment(Scene.P6);

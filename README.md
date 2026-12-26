@@ -44,6 +44,8 @@ Encounters run entirely on the client, with no need to set up or connect to a pr
 
 - 需要 64 位 ACT 和 FFXIV 解析插件（不再需要 Triggernometry、PostNamazu 等插件）。
 
+- 开启“生成 ACT 日志”后，额外需要 OverlayPlugin。
+
 - 将此插件 dll 加载至 ACT 的插件列表即可完成加载，可置于列表中比较靠后的位置。
 
   <img width="800" alt="image" src="https://github.com/user-attachments/assets/957070e3-1255-4859-8cc0-6a21c782e84b" />

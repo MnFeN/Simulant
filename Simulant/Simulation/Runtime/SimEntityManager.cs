@@ -282,6 +282,10 @@ namespace Simulant.Simulation.Runtime
 
         internal void EnterCombat(Character player)
         {
+            // 开启日志的自动开怪已在小队就绪后进战，预设建立仇恨时不重复通知客户端和 ACT。
+            if (_combatPlayerToRestore != null)
+                return;
+
             _combatPlayerToRestore = player;
             player.ActorControl(ActorControlCategory.SetBattle, 1);
             if (_enemiesAwaitingCombat != null)

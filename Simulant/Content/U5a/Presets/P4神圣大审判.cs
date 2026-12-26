@@ -17,6 +17,7 @@ namespace Simulant.Content.U5a.Presets
     {
         protected override Scene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
 
+        internal override bool IsSolo => true;
         public override int TerritoryId => 887;
         public override string Name => "P4 神圣大审判";
         public override string Author => "阿洛";
@@ -61,7 +62,7 @@ namespace Simulant.Content.U5a.Presets
             timeline.At(0, () => boss.CastUntargeted(Actions.神圣大审判_读条), "神圣大审判读条");
             timeline.At(6.1, BuildFlares());
 
-            var myself = Scene.PrepareSoloParty();
+            var myself = Scene.Party[Self];
             // 神圣大审判读条 2.7 秒，结束 3.5 秒后持续朝向玩家，直到株连开始读条。
             timeline.At(6.2, () => boss.FollowTopEnmity = EnmityFollowMode.FacingOnly, "完美亚历山大开始跟随一仇转向");
 

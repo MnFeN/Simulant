@@ -153,7 +153,7 @@ namespace Simulant.Simulation
         }
 
         internal abstract void Prepare(SimEntityManager entities);
-        internal abstract void Start();
+        internal abstract void Start(Action<Character> onPartyReady = null);
 
         internal void Stop()
         {
@@ -358,15 +358,6 @@ namespace Simulant.Simulation
             }
         }
 
-        /// <summary>按职能生成模拟队员，单人模式只借用本机角色。</summary>
-        protected void PrepareParty()
-        {
-            if (IsSolo)
-                Scene.PrepareSoloParty();
-            else
-                Scene.GeneratePartyMembers((int)PlayerSlot);
-        }
-
         /// <summary>开场只放置假队员，保留本机角色的位置和面向。</summary>
         protected virtual bool KeepPlayerPosition => false;
 
@@ -553,9 +544,15 @@ namespace Simulant.Simulation
             LoadOptions();
         }
 
-        internal sealed override void Start()
+        internal sealed override void Start(Action<Character> onPartyReady = null)
         {
-            Scene.EntityManager.Attach(_host.EntityProvider.GetMyself());
+            // 触发器收到 104 时会逐个查找队员实体，自动开怪须在队员就绪后、生成木人和首领前确认进战。
+            if (IsSolo)
+                Scene.PrepareSoloParty();
+            else
+                Scene.GeneratePartyMembers((int)PlayerSlot, checked((byte)Level));
+            onPartyReady?.Invoke(Scene.Party[Self].Entity);
+
             if (HelperCount > 0)
                 Scene.SpawnHelpers(HelperCount);
             if (ManualStart)

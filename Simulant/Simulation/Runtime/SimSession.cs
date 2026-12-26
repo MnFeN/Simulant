@@ -22,6 +22,7 @@ namespace Simulant.Simulation.Runtime
         private readonly SimPresetBase _preset;
         private readonly object _lifecycleLock = new object();
         private SimScheduler _scheduler;
+        private CancellationTokenSource _combatWait;
         private int _failureRetained;
         private volatile bool _waymarksPendingCleanup;
         private volatile IReadOnlyList<ushort?> _initialMapEffects;
@@ -30,13 +31,12 @@ namespace Simulant.Simulation.Runtime
         private volatile bool _disposed;
         private bool _roundStarted;
         private int _stopping;
-        private long _wipeStartedAt;
 
         public int RandomSeed { get; }
         public bool IsRunning => _scheduler?.IsRunning == true;
         internal bool HasPendingCleanup => _entityManager.HasPendingCleanup || _waymarksPendingCleanup ||
             _initialMapEffects != null || Volatile.Read(ref _failureRetained) != 0;
-        internal long RestartNotBefore => _wipeStartedAt == 0 ? 0 : _wipeStartedAt + Stopwatch.Frequency / 2;
+        internal long RestartNotBefore { get; private set; }
 
         internal static int DelayMillisecondsUntil(long timestamp)
             => (int)Math.Ceiling(Math.Max(0, timestamp - Stopwatch.GetTimestamp()) * 1000d / Stopwatch.Frequency);
@@ -80,9 +80,9 @@ namespace Simulant.Simulation.Runtime
 
                 _environmentWorld = world;
                 WaitUntil(RestartNotBefore);
-                _wipeStartedAt = 0;
+                RestartNotBefore = 0;
 
-                _scheduler = new SimScheduler(HandleFailure, () => Interrupt(cancelCasts: false));
+                _scheduler = new SimScheduler(HandleFailure, InterruptAfterFailure);
 
                 try
                 {
@@ -114,10 +114,17 @@ namespace Simulant.Simulation.Runtime
                         _entityManager.CombatLog.Waymarks(waymarks);
                     }
 
-                    _host.PlayerActions.BeginSimulation(_entityManager, checked((byte)_preset.Level));
-                    _host.PlayerActions.ResetCooldowns();
-                    _roundStarted = true;
-                    _scheduler.Start(_run.Start);
+                    Action<Character> onPartyReady = null;
+                    if (!_run.ManualStart && _host.Configuration.GenerateActLogs)
+                    {
+                        _combatWait = new CancellationTokenSource();
+                        var cancellation = _combatWait.Token;
+                        onPartyReady = player => WaitForCombatLog(player, cancellation);
+                    }
+                    else
+                        PreparePlayer();
+
+                    _scheduler.Start(() => _run.Start(onPartyReady));
                 }
                 catch
                 {
@@ -126,6 +133,30 @@ namespace Simulant.Simulation.Runtime
                     throw;
                 }
             }
+        }
+
+        private void WaitForCombatLog(Character player, CancellationToken cancellation)
+        {
+            _host.Commands.Combat.Wait(() =>
+            {
+                // 若确认前取消，给这次请求的 104 留出完整的一秒，避免迟到的日志启动下一轮。
+                RestartNotBefore = Stopwatch.GetTimestamp() + Stopwatch.Frequency;
+                _entityManager.EnterCombat(player);
+            }, cancellation);
+            RestartNotBefore = 0;
+            cancellation.ThrowIfCancellationRequested();
+            if (_environmentWorld != _host.WorldGeneration)
+                throw new OperationCanceledException("模拟所属区域已变更。");
+
+            PreparePlayer();
+        }
+
+        private void PreparePlayer()
+        {
+            // 学者和召唤师的职业初始化也会生成实体。
+            _host.PlayerActions.BeginSimulation(_entityManager, checked((byte)_preset.Level));
+            _host.PlayerActions.ResetCooldowns();
+            _roundStarted = true;
         }
 
         private void HandleFailure(Exception error, string node)
@@ -159,6 +190,15 @@ namespace Simulant.Simulation.Runtime
             }
         }
 
+        private void InterruptAfterFailure()
+        {
+            // 进战确认或职业初始化失败时还没有可保留的现场，立即还原战斗状态和场地。
+            if (!_roundStarted)
+                StopCore();
+            else
+                Interrupt(cancelCasts: false);
+        }
+
         private void Interrupt(bool cancelCasts)
         {
             try
@@ -186,8 +226,16 @@ namespace Simulant.Simulation.Runtime
 
         private void StopCore()
         {
-            // Dispose 先取消并等待当前节点退出，再允许释放节点引用的原生实体。
+            // 先停调度再唤醒等待，手动停止引发的取消不会被报告为初始化失败。
+            var wait = Interlocked.Exchange(ref _combatWait, null);
+            if (wait != null)
+            {
+                _scheduler.Cancel();
+                wait.Cancel();
+            }
+
             _scheduler?.Dispose();
+            wait?.Dispose();
             if (Interlocked.Exchange(ref _stopping, 1) != 0)
                 return;
 
@@ -206,7 +254,12 @@ namespace Simulant.Simulation.Runtime
                         StopRound();
                     }
                     else
+                    {
+                        // 重开还要满足停止后至少半秒的间隔。
+                        if (wait != null)
+                            RestartNotBefore = Math.Max(RestartNotBefore, Stopwatch.GetTimestamp() + Stopwatch.Frequency / 2);
                         Cleanup();
+                    }
                 }
                 finally
                 {
@@ -239,10 +292,11 @@ namespace Simulant.Simulation.Runtime
         private void StopRound()
         {
             Interrupt(cancelCasts: true);
-            _wipeStartedAt = Stopwatch.GetTimestamp();
+            var wipeStartedAt = Stopwatch.GetTimestamp();
+            RestartNotBefore = wipeStartedAt + Stopwatch.Frequency / 2;
             _entityManager.LogDirector(DirectorCommand.FadeOut);
 
-            WaitUntil(_wipeStartedAt, 100);
+            WaitUntil(wipeStartedAt, 100);
             _entityManager.LogDirector(DirectorCommand.ClearBattleTalk);
             ExceptionDispatchInfo cleanupError = null;
             try
@@ -255,11 +309,11 @@ namespace Simulant.Simulation.Runtime
                 cleanupError = ExceptionDispatchInfo.Capture(error);
             }
 
-            WaitUntil(_wipeStartedAt, 200);
+            WaitUntil(wipeStartedAt, 200);
             _entityManager.LogDirector(DirectorCommand.Reset);
-            WaitUntil(_wipeStartedAt, 300);
+            WaitUntil(wipeStartedAt, 300);
             _entityManager.LogDirector(DirectorCommand.Ready);
-            WaitUntil(_wipeStartedAt, 400);
+            WaitUntil(wipeStartedAt, 400);
             _entityManager.LogDirector(DirectorCommand.Recommence);
             _host.PlayerActions.ResetCooldowns();
 

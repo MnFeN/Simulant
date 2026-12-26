@@ -90,7 +90,7 @@ namespace Simulant.UI
                 new DecimalOption(nameof(Configuration.SlidecastWindow), "本机滑步窗口（秒）", _draft.SlidecastWindow,
                     max: 1, decimalPlaces: 2, hint: "防火墙开启时，读条剩余时间在此范围内的走动可以保留读条。设为 0 时，读条期间的走动都会打断。"),
                 new CheckBoxOption(nameof(Configuration.GenerateActLogs), "生成 ACT 日志（实验性）", _draft.GenerateActLogs,
-                    "开启后可生成对应的 ACT 及网络日志，供 Triggernometry 等插件使用。"),
+                    "开启后生成 ACT 及网络日志，供触发器等插件使用。需要确保已开启 OverlayPlugin 插件。"),
                 developerMode
             };
             miscTab.Controls.Add(miscTable);

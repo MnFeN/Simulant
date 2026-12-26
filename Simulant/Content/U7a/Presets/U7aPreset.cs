@@ -35,7 +35,6 @@ namespace Simulant.Content.U7a.Presets
         protected sealed override void OnStart()
         {
             PrepareExercise();
-            PrepareParty();
             Boss = PrepareBosses();
             PrepareAdditionalActors();
             PositionParty(InitialPartyPosition);

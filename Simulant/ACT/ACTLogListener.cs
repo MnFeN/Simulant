@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace Simulant.ACT
 {
-    /// <summary>从 ACT 解析后的实时默语日志中提取模拟命令。</summary>
+    /// <summary>从 ACT 实时日志中读取模拟命令和游戏战斗状态。</summary>
     internal sealed class SimCommandListener
     {
         private static readonly Regex CommandPattern = new Regex(
@@ -14,6 +14,7 @@ namespace Simulant.ACT
         private readonly Action<string> _logError;
         private FormActMain _source;
         private volatile bool _listening;
+        internal ACTCombatStart Combat { get; private set; } = new ACTCombatStart();
 
         internal SimCommandListener(Action<string> logError)
         {
@@ -46,6 +47,7 @@ namespace Simulant.ACT
 
             _source.OnLogLineRead -= OnLogLineRead;
             _source = null;
+            Combat = new ACTCombatStart();
         }
 
         private void OnLogLineRead(bool isImport, LogLineEventArgs logInfo)
@@ -55,6 +57,12 @@ namespace Simulant.ACT
 
             try
             {
+                if (logInfo.detectedType == 0x104)
+                {
+                    Combat.Read(logInfo.originalLogLine);
+                    return;
+                }
+
                 var match = CommandPattern.Match(logInfo.logLine);
                 if (!match.Success)
                     return;
@@ -63,7 +71,7 @@ namespace Simulant.ACT
             }
             catch (Exception error)
             {
-                ReportError("读取模拟命令日志失败：" + error);
+                ReportError("读取 ACT 实时日志失败：" + error);
             }
         }
 

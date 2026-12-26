@@ -81,7 +81,6 @@ namespace Simulant.Content.U7b.Presets
             _host.LogSim($"[遗弃末世] 你的职能为 {Roles[Self]}，{(GroupA[Self] ? "A 组（1238）" : "B 组（4567）")}，初始{MarkerName(InitialMarkers[Self])}；假队员自行安排走位，在目标时间前到达。");
 
             // 开场全队按职能预站位；进入机制后只控制假队员，真实玩家自行走位。
-            PrepareParty();
             Scene.PrepareForsakenCasters();
             PositionParty(slot => InitialPosition(slot, SimJobActions.For(Scene.Party[slot].Job)?.Melee == true), Center);
             StartCombat(Scene.StartForsakenCombat, StartMechanic);

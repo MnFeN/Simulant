@@ -132,7 +132,6 @@ namespace Simulant.Content.U6b.Presets
 
         protected sealed override void OnStart()
         {
-            PrepareParty();
             PrepareBosses();
             PositionParty(InitialPartyPosition, Center);
             StartCombat(SetOpeningEnmity, BeginExercise);

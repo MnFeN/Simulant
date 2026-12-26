@@ -36,7 +36,6 @@ namespace Simulant.Content.U7b.Presets
 
         protected sealed override void OnStart()
         {
-            PrepareParty();
             Scene.PrepareKefka();
             PositionParty(InitialPartyPosition, Center);
             StartCombat(() => Scene.StartKefkaCombat(InitialMainTank), BeginExercise);

@@ -22,6 +22,7 @@ namespace Simulant.Content.Training
 
         internal const int ArenaTerritoryId = 1083;
 
+        internal override bool IsSolo => true;
         public override int TerritoryId => ArenaTerritoryId;
         public override string Name => "打木桩";
         public override string Author => "Simulant";
@@ -55,7 +56,7 @@ namespace Simulant.Content.Training
 
         protected override void OnStart()
         {
-            var player = Scene.PrepareSoloParty();
+            var player = Scene.Party[Self];
             var sheep = Scene.EntityManager.PrepareNpcs(SheepSpecs(player.Pos).ToArray());
             var attackTimes = new double?[sheep.Length];
             StartCombat(Begin);

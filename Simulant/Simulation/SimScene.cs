@@ -49,12 +49,7 @@ namespace Simulant.Simulation
         }
 
         /// <summary>单人练习借用本机角色作为唯一队员。</summary>
-        internal SimActor PrepareSoloParty()
-        {
-            var player = EntityManager.Attach(_host.EntityProvider.GetMyself());
-            Party.Add(player);
-            return player;
-        }
+        internal void PrepareSoloParty() => Party.Add(EntityManager.Attach(_host.EntityProvider.GetMyself()));
 
         internal void SetCombatTarget(SimActor target) => EntityManager.SetCombatTarget(target);
 
@@ -230,7 +225,7 @@ namespace Simulant.Simulation
         };
 
         /// <summary>按职能顺序准备网络玩家，全部就绪后一次登记小队。自己只借用。</summary>
-        internal void GeneratePartyMembers(int myPartyIdx, IReadOnlyList<AutoRole> partyRoles = null)
+        internal void GeneratePartyMembers(int myPartyIdx, byte level, IReadOnlyList<AutoRole> partyRoles = null)
         {
             if (Party.Count != 0)
                 throw new InvalidOperationException("本次模拟已准备小队，不能重复追加队员；请停止并完成清理后重新开始。");
@@ -277,6 +272,7 @@ namespace Simulant.Simulation
                     specs[i] = new NetworkPlayerSpawnSpec
                     {
                         Job = partyJobs[i],
+                        Level = level,
                         Name = partyNames[i],
                         AppearanceSource = myself,
                         Pos = position,

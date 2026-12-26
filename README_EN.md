@@ -34,6 +34,8 @@ Simulant is still in development. Errors and crashes can occur, so please follow
 
 - You need 64-bit ACT and the FFXIV Parsing Plugin. Simulant no longer requires Triggernometry or PostNamazu.
 
+- With ACT log generation enabled, OverlayPlugin is also required.
+
 - Add the plugin DLL to ACT's plugin list. You can place it near the end of the list.
 
   <img width="800" alt="image" src="https://github.com/user-attachments/assets/957070e3-1255-4859-8cc0-6a21c782e84b" />

@@ -42,7 +42,6 @@ namespace Simulant.Content.U6a.Presets
 
         protected override void OnStart()
         {
-            PrepareParty();
             var front = Random.Next(4).Dir4ToRad();
             Scene.PrepareThordan(Center, (float)front);
             PreparePhase(front);
