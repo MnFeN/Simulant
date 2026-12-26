@@ -51,7 +51,11 @@ namespace Simulant.Content.U6b.Presets
         internal static readonly SimPosition SpawnArea = SimPosition.Ellipse(Center, 8);
         internal override SimPosition InitialPartyPosition(int slot) => SpawnArea;
 
-        protected override void SetOpeningEnmity() => Scene.StartP6Combat();
+        protected override void SetOpeningEnmity()
+        {
+            Scene.StartP6Combat();
+            Scene.ApplyBrilliantLight();
+        }
 
         protected override void LoadSubPresetOptions(PresetConfiguration options)
             => ArrowMode = ArrowMode.Random.ResolveRandom(Random);

@@ -160,7 +160,7 @@ namespace Simulant.Content.U6b.Presets
             {
                 var heading = (float)Mod(angle + side * π, π2, -π);
                 Scene.NextDummy(Scene.OmegaP1.Pos, heading).Cast(action)
-                    .OnHit(hit => CheckAvoidance($"第 {wave + 1} 轮火炎放射", hit));
+                    .OnHit(hit => CheckDamageDown($"第 {wave + 1} 轮火炎放射", hit));
             }
         }
 
@@ -169,7 +169,7 @@ namespace Simulant.Content.U6b.Presets
             // 同一轮八个圆同时取点，重合的落点仍分别结算。
             foreach (var member in Scene.Snapshot().Members)
                 Scene.NextDummy(member.Position).CastUntargeted(Actions.导弹命中P_黄圈, new Vector3(member.Position, 0))
-                    .OnHit(hit => CheckAvoidance($"第 {wave + 1} 轮 {Roles[member.Slot]} 脚下的导弹", hit));
+                    .OnHit(hit => CheckDamageDown($"第 {wave + 1} 轮 {Roles[member.Slot]} 脚下的导弹", hit));
         }
 
         private int SideIndex(int slot) => _pairs[_numbers[slot]][0] == slot ? 0 : 1;
@@ -217,19 +217,6 @@ namespace Simulant.Content.U6b.Presets
             foreach (var slot in Tanks)
                 if (slot != Self)
                     Scene.Party[slot].UseInvulnerability();
-        }
-
-        private void CheckAvoidance(string name, ActionResult hit)
-        {
-            if (hit.Hits.Count == 0)
-                return;
-            Scene.Run(new AreaCheck(name, hit)
-            {
-                MaxPlayers = 0,
-                FailureSeverity = MechanicFailureSeverity.Warning,
-                Failed = result => Report(result.DescribeFailure(name, Array.Empty<int>())
-                    .WithAttribution(result.Participants.Select(member => member.Slot)), result)
-            });
         }
 
         private void ResolveMissile(SimActor holder)

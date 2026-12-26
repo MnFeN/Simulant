@@ -204,15 +204,8 @@ namespace Simulant.Content.U7a.Presets
 
         protected override void OnStop()
         {
-            try
-            {
-                if (_clearTransitionActive && IsCurrentWorld)
-                    FinishClearTransition(0);
-            }
-            finally
-            {
-                base.OnStop();
-            }
+            if (_clearTransitionActive && IsCurrentWorld)
+                FinishClearTransition(0);
         }
     }
 }

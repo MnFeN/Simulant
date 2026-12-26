@@ -224,9 +224,10 @@ namespace Simulant.UI
                 cbxPhase.Items.AddRange(phases.Cast<object>().ToArray());
 
                 var sims = Assembly.GetExecutingAssembly().GetTypes() // 应该放在别的地方
-                .Where(type =>
+                    .Where(type =>
                         typeof(SimPresetBase).IsAssignableFrom(type)
                         && !type.IsAbstract
+                        && !type.IsDefined(typeof(IgnoreAttribute), inherit: false)
                         && type.GetConstructor(Type.EmptyTypes) != null)
                     .Select(type => (SimPresetBase)Activator.CreateInstance(type))
                     .Where(preset => preset.TerritoryId == _selectedTerritoryId)

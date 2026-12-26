@@ -3,6 +3,7 @@ using Simulant.Content.U6b.Mechanics;
 using Simulant.Content.U6b.StatusDefs;
 using Simulant.Core;
 using Simulant.Core.Environment;
+using Simulant.Game.FFCS.Client.Game.UI;
 using Simulant.Simulation;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Options;
@@ -38,6 +39,7 @@ namespace Simulant.Content.U6b.Presets
         {
             Role8Option(),
             PriorityOption(),
+            AutoMarkByPriorityOption(),
             new CheckBoxOption(nameof(EqualGroups), "等概率练习组内序号", DefaultEqualGroups,
                 "抽到屏幕或闲人后，使本人在该组内能排到的各个序号等概率出现。不会改变有无屏幕点名的概率。"),
             Choice(nameof(BossMonitor), "本体屏幕", Monitor.Either,
@@ -62,6 +64,13 @@ namespace Simulant.Content.U6b.Presets
         // 本体最多覆盖全队，三名持屏者各点两人。
         protected override int HelperCount => 14;
 
+        // 按优先级给三名持屏者标锁链、五名闲人标攻击（数据源：宝宝椅触发器）。
+        private static readonly MarkerType[] MonitorMarks =
+        {
+            MarkerType.Bind1, MarkerType.Bind2, MarkerType.Bind3,
+            MarkerType.Attack1, MarkerType.Attack2, MarkerType.Attack3, MarkerType.Attack4, MarkerType.Attack5
+        };
+
         private Monitor[] _sides;
         private int[] _screens;
         private int[] _idle;
@@ -82,10 +91,11 @@ namespace Simulant.Content.U6b.Presets
             MoveAll(slot => Scene.Party[slot].Pos, Now, Now + StartDelay);
         }
 
-        /// <summary>完整阶段沿用单练的优先级和等概率设置，本体方向和三人点名重新抽取。</summary>
+        /// <summary>完整阶段沿用单练的优先级、自动标点和等概率设置，本体方向和三人点名重新抽取。</summary>
         protected override void LoadSubPresetOptions(PresetConfiguration options)
         {
             Priority = options.Read(nameof(Priority), PrioHTDH);
+            AutoMarkByPriority = options.Read(nameof(AutoMarkByPriority), false);
             EqualGroups = options.Read(nameof(EqualGroups), DefaultEqualGroups);
             BossMonitor = Monitor.Either.ResolveRandom(Random);
             SelfMonitor = Monitor.Random;
@@ -107,6 +117,7 @@ namespace Simulant.Content.U6b.Presets
             timeline.At(0, Spread, "三名屏幕和五名闲人分散");
             // 读条显示 9.7 秒，倒计时剩 2 秒时停手，波动炮在起读后 10 秒判定。
             timeline.At(7.7, FaceMonitors, "屏幕停手转向");
+            timeline.At(11, () => ClearPriorityMarks(MonitorMarks), "清除屏幕分组标记");
             timeline.At(13.1, AutoAttackP3, "欧米茄普攻");
             return timeline;
         }
@@ -146,6 +157,7 @@ namespace Simulant.Content.U6b.Presets
             boss.ActorMove(boss.Pos3D, πf, 0);
             var action = BossMonitor == Monitor.Right ? Actions.探测式波动炮_右 : Actions.探测式波动炮_左;
             boss.Cast(action, heading: πf).OnHit(ResolveMonitors);
+            MarkByPriority(_screens.Concat(_idle), MonitorMarks);
         }
 
         /// <summary>按场中相对坐标分散。两套站位中，2、3 号屏幕都在西侧。</summary>

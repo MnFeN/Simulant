@@ -110,17 +110,7 @@ namespace Simulant.Content.U7a.Presets
             }
         }
 
-        protected override void OnStop()
-        {
-            try
-            {
-                CancelChains();
-            }
-            finally
-            {
-                base.OnStop();
-            }
-        }
+        protected override void OnStop() => CancelChains();
 
         internal const float PositionTolerance = 2;
         internal const float DefaultOpeningRadius = 6;

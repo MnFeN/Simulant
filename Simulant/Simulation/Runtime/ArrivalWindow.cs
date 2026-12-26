@@ -2,7 +2,7 @@ using System;
 
 namespace Simulant.Simulation.Runtime
 {
-    /// <summary>机制走位的计划到达时间（秒）。只传截止时刻时，沿用队员默认的提前量。</summary>
+    /// <summary>机制走位的计划到达时间（秒）。可由 (double earliest, double latest) 或 double latest 隐式转换。</summary>
     public readonly struct ArrivalWindow
     {
         public double? Earliest { get; }

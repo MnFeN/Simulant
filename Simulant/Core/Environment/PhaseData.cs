@@ -53,6 +53,7 @@ namespace Simulant.Core.Environment
 
                 result.AddRange(typeOfTerritory
                     .GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+                    .Where(phaseField => !phaseField.IsDefined(typeof(IgnoreAttribute), inherit: false))
                     .Select(phaseField => new
                     {
                         Field = phaseField,

@@ -1,4 +1,5 @@
 using Simulant.Content.U6b.ActionDefs;
+using Simulant.Content.U6b.Presets;
 using Simulant.Content.U6b.StatusDefs;
 using Simulant.Simulation;
 using Simulant.Simulation.Checks;
@@ -15,7 +16,7 @@ namespace Simulant.Content.U6b.Mechanics
     internal static class 波动炮P4
     {
         /// <summary>以两次 5779 点名为零点。随机点两名不同的队员分摊，预设根据点名安排走位。</summary>
-        internal static SimTimeline Build(SimPresetBase<Scene> preset, int round, out int[] targets)
+        internal static SimTimeline Build(U6bPreset preset, int round, out int[] targets)
         {
             var scene = preset.Scene;
             var name = $"第 {round} 轮波动炮";
@@ -44,12 +45,12 @@ namespace Simulant.Content.U6b.Mechanics
                 var heading = (float)Center.HeadingTo(scene.Party[target].JudgementPosition);
                 var label = $"{name}追击（{Roles[target]} 引导）";
                 scene.NextDummy(Center, heading).Cast(Actions.波动炮_追击, heading: heading)
-                    .OnHit(hit => scene.Run(new AreaCheck(label, hit).RequireSlots().ReportTo(preset)));
+                    .OnHit(hit => preset.CheckDamageDown(label, hit));
             }
         }
 
         /// <summary>从场中朝点名者当前位置打出宽 6 米的直线。命中后立即施加 2 秒魔法受伤加重。</summary>
-        private static void Fire(SimPresetBase<Scene> preset, string name, int target, bool isSpread)
+        private static void Fire(U6bPreset preset, string name, int target, bool isSpread)
         {
             var action = isSpread ? Actions.波动炮_P4分散 : Actions.波动炮_P4分摊;
             var check = new AreaCheck(name, action, Center)

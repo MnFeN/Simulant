@@ -1,9 +1,11 @@
 using Simulant.Content.U6b.ActionDefs;
+using Simulant.Content.U6b.EntityDefs;
 using Simulant.Content.U6b.Presets;
 using Simulant.Content.U6b.StatusDefs;
 using Simulant.Simulation;
 using Simulant.Simulation.Checks;
 using Simulant.Simulation.Runtime;
+using Simulant.Simulation.Timeline;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -22,18 +24,28 @@ namespace Simulant.Content.U6b.Mechanics
             actor.SetModelState(4);
         }
 
-        internal static void Liquid(SimActor actor, bool fromMale)
+        internal static void Liquid(SimActor actor, bool isFromMale, bool p2 = true)
         {
-            actor.SetModelState(fromMale ? (byte)6 : (byte)5);
-            actor.RemoveStatus(fromMale ? Statuses.欧米茄M_P2 : Statuses.欧米茄F);
+            actor.SetModelState(isFromMale ? (byte)6 : (byte)5);
+            actor.RemoveStatus(isFromMale ? (p2 ? Statuses.欧米茄M_P2 : Statuses.欧米茄M) : Statuses.欧米茄F);
             actor.SetStatus(Statuses.液化, 493, actor);
         }
 
-        internal static void Restore(SimActor actor, bool male)
+        internal static void Restore(SimActor actor, bool male, bool p2 = true)
         {
             actor.SetModelState(male ? (byte)6 : (byte)5);
             actor.RemoveStatus(Statuses.液化);
-            actor.SetStatus(male ? Statuses.欧米茄M_P2 : Statuses.欧米茄F, male ? (ushort)490 : (ushort)491, actor);
+            if (p2)
+                actor.SetStatus(male ? Statuses.欧米茄M_P2 : Statuses.欧米茄F, male ? (ushort)490 : (ushort)491, actor);
+            else
+                ApplyP5FemaleForm(actor);
+        }
+
+        /// <summary>P5 本体换成 F 时同时切换后续对白名称。</summary>
+        internal static void ApplyP5FemaleForm(SimActor actor)
+        {
+            actor.BNpcNameId = Npcs.欧米茄F分身.BNpcNameId;
+            actor.SetStatus(Statuses.欧米茄F, 492, actor);
         }
 
         /// <summary>合成盾命中时装配盾牌，4.1 秒后切至持盾姿态。本体和协作程序 LB 分身共用。</summary>
@@ -177,7 +189,7 @@ namespace Simulant.Content.U6b.Mechanics
                     if (self.Slot >= 2)
                         return party.Members.Where(member => member.Slot < 2)
                             .OrderBy(member => Vector2.DistanceSquared(self.Position, member.Position)).First().Slot;
-
+                    
                     // 如果自己是 T 且自己周围有人，则必定点名自己
                     if (party.AnyInArea(Actions.盾连击S_单体.Area, self.Position, exclude: self.Actor))
                         return self.Slot;
@@ -242,6 +254,23 @@ namespace Simulant.Content.U6b.Mechanics
             preset.Scheduler.ScheduleRelativeToNode(0.05, () => male.Cast(Actions.宇宙记忆_M), "宇宙记忆（M）");
             preset.Scheduler.ScheduleRelativeToNode(5.05, () => scene.PlayMapEffect(1, 0x800, 1), "宇宙记忆眼睛发射");
             preset.Scheduler.ScheduleRelativeToNode(5.15, () => scene.OpticalUnit.Cast(Actions.宇宙记忆), "宇宙记忆全屏伤害");
+        }
+
+        /// <summary>P5 追击重新选择当时的一仇。允许坦克开无敌连吃两发，只检查每发是否由一名坦克单吃。</summary>
+        internal static SimTimeline BuildSolarRay(U6bPreset preset, bool isFemale)
+        {
+            var boss = preset.Scene.OmegaM;
+            var first = isFemale ? Actions.太阳射线_P5F咏唱 : Actions.太阳射线_P5M咏唱;
+            var second = isFemale ? Actions.太阳射线_P5F二段 : Actions.太阳射线_P5M二段;
+            return new SimTimeline()
+                .At(0, () => SolarRay(preset, boss, first, "太阳射线首发"), "太阳射线读条")
+                .At(8.2, FollowUp, "太阳射线追击");
+
+            void FollowUp()
+            {
+                var hit = boss.Execute(second, boss.GetPartyEnmityOrder()[0]);
+                ResolveSolarRay(preset, hit, "太阳射线追击");
+            }
         }
 
         /// <summary>P2、P5 太阳射线起读时给一仇显示死刑头标，结算时在同一目标脚下半径 5 米内判定。P5 追击不再标记。</summary>

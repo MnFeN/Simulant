@@ -3,6 +3,7 @@ using Simulant.Core;
 using Simulant.Core.Entity;
 using Simulant.Core.Environment;
 using Simulant.Game;
+using Simulant.Game.FFCS.Client.Game.UI;
 using Simulant.Simulation.Checks;
 using Simulant.Simulation.Timeline;
 using System;
@@ -198,6 +199,7 @@ namespace Simulant.Simulation.Runtime
             {
                 try
                 {
+                    ClearPartyMarks();
                     if (_roundStarted)
                     {
                         _roundStarted = false;
@@ -210,6 +212,27 @@ namespace Simulant.Simulation.Runtime
                 {
                     Volatile.Write(ref _stopping, 0);
                 }
+            }
+        }
+
+        /// <summary>调度停止后按客户端当前头标立即清除，队员回收前逐条记录实际被清标的人。</summary>
+        private void ClearPartyMarks()
+        {
+            var party = _entityManager.Party;
+            if (party.Count == 0 || _environmentWorld != _host.WorldGeneration)
+                return;
+
+            // 外部标记和换标都可能改变目标，不能按预设曾经安排的头标清理。
+            var targets = GameMarkers.ReadTargetMarkers();
+            var source = _host.EntityProvider.GetMyself();
+            for (var i = 0; i < targets.Length; i++)
+            {
+                var target = party.Find(actor => actor.Id == targets[i]);
+                if (target == null)
+                    continue;
+
+                GameMarkers.ClearMarker((MarkerType)i, source?.Id ?? MarkingController.NoTarget);
+                _entityManager.CombatLog.Mark(false, i, source, target.Id, target.Entity);
             }
         }
 

@@ -93,7 +93,7 @@ namespace Simulant.Content.U7a.Presets
 
         protected void MarkParty((SimActor Target, MarkerType Marker)[] marks)
         {
-            // 调度前登记整批标记，中途停止或写入失败时仍可清除。
+            // 本机制结束时只撤销这批标记。停止模拟时由会话统一清理全队头标。
             _partyMarks.UnionWith(marks.Select(mark => mark.Marker));
             Scene.MarkParty(marks);
         }
@@ -168,8 +168,6 @@ namespace Simulant.Content.U7a.Presets
                 throw new SimMechanicFailedException("电网", "有人触碰了场外电网。", alreadyReported: true);
             return true;
         }
-
-        protected override void OnStop() => ClearPartyMarks();
 
         protected override string FormatFailure(MechanicError error) => TimedFailure(_preset.Name, error);
 

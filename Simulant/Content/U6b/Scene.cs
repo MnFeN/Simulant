@@ -26,6 +26,7 @@ namespace Simulant.Content.U6b
         public static readonly PhaseData P3;
         [PhaseSelectionOrder(4)]
         public static readonly PhaseData P4;
+        [Ignore]
         [PhaseSelectionOrder(5)]
         public static readonly PhaseData P5;
         [PhaseSelectionOrder(6)]
@@ -70,6 +71,9 @@ namespace Simulant.Content.U6b
         internal SimActor OmegaM2F { get; private set; }
         /// <summary>P2 东侧本体（15713），协作程序 PT 期间由 F 变为 M。</summary>
         internal SimActor OmegaF2M { get; private set; }
+        /// <summary>P5 的 M 中途变身为 F，仍沿用同一具实体。</summary>
+        internal SimActor OmegaM { get; private set; }
+        internal SimActor OmegaF { get; private set; }
         internal SimActor OpticalUnit { get; private set; }
         internal SimActor OmegaP6 { get; private set; }
 
@@ -175,10 +179,41 @@ namespace Simulant.Content.U6b
             OmegaP34.FollowTopEnmity = EnmityFollowMode.FacingOnly;
         }
 
+        /// <summary>完整 P5 以两具不可选中的实体登场。后续变形和三次运动会始终使用同一个 15720。</summary>
+        internal void PrepareP5Twins()
+        {
+            var male = Npcs.欧米茄M;
+            male.DisplayFlags = 0x6000B;
+            OmegaF = SpawnEnemy(Npcs.欧米茄F分身, Center + new Vector2(3, 0), 0);
+            OmegaM = SpawnEnemy(male, Center - new Vector2(3, 0), 0, false);
+        }
+
+        /// <summary>一运盾击后本体恢复普通部件。三运单练直接生成 F 外观，战斗日志沿用 M 的初生名。</summary>
+        internal void PrepareP5Omega(int operation)
+        {
+            var definition = Npcs.欧米茄M;
+            if (operation >= 2)
+                definition.ModelAttributeFlags = 50;
+            if (operation == 3)
+                definition.ModelCharaId = 3803;
+            OmegaM = SpawnEnemy(definition, Center, πf);
+        }
+
         internal void PrepareP6Omega()
             => OmegaP6 = SpawnEnemy(Npcs.欧米茄_P6, Center, πf);
 
         internal void StartP6Combat()
             => OmegaP6.SetPartyEnmity(100, 90, 30, 30, 50, 50, 50, 50);
+
+        /// <summary>宇宙记忆后本体取得代码，全员消耗三层潜能量高涨，获得一次用三级极限技补满量表的机会。</summary>
+        internal void ApplyBrilliantLight()
+        {
+            OmegaP6.SetStatus(Statuses.代码能量, source: OmegaP6);
+            foreach (var actor in Party)
+            {
+                actor.RemoveStatus(Statuses.潜能量高涨);
+                actor.SetStatus(Statuses.潜能量的光芒);
+            }
+        }
     }
 }
