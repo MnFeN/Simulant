@@ -101,6 +101,26 @@ namespace Simulant.Simulation
         internal void Mark(MarkerType marker, SimActor target) => SetMarker(marker, target.Id);
         internal void ClearMark(MarkerType marker) => SetMarker(marker, SimCombatLog.NoTarget);
 
+        /// <summary>一批头标在请求后约 0.25 秒开始显示，之后每隔 50 毫秒标一人，八人首尾相隔约 0.35 秒。</summary>
+        internal void MarkParty(params (SimActor Target, MarkerType Marker)[] marks)
+        {
+            if (marks.Length == 0)
+                return;
+
+            var scheduler = EntityManager.Scheduler;
+            var index = 0;
+            scheduler.ScheduleAfter(0.25, MarkNext, "小队头标");
+
+            void MarkNext()
+            {
+                var (target, marker) = marks[index++];
+                Mark(marker, target);
+                // 从实际写入时刻起算，避免调度稍晚时把多枚头标一次补齐。
+                if (index < marks.Length)
+                    scheduler.ScheduleAfter(0.05, MarkNext, "小队头标");
+            }
+        }
+
         /// <summary>按给定头标顺序读取客户端的实际队员下标。缺标、重复或标在队外时不采用这组分工。</summary>
         internal int[] ReadPartyMarkers(MarkerType[] markers)
         {

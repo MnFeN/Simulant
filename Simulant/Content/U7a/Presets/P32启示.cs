@@ -235,9 +235,8 @@ namespace Simulant.Content.U7a.Presets
 
         private void AssignWater()
         {
-            for (var slot = 0; slot < 8; slot++)
-                if (GroupMarkers[slot] is MarkerType marker)
-                    MarkPartyMember(slot, marker);
+            MarkParty(AllSlots.Where(slot => GroupMarkers[slot].HasValue)
+                .Select(slot => (Scene.Party[slot], GroupMarkers[slot].Value)).ToArray());
 
             for (var round = 0; round < 3; round++)
             {

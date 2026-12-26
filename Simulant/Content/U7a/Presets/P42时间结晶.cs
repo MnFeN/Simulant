@@ -175,8 +175,7 @@ namespace Simulant.Content.U7a.Presets
             foreach (var slot in Enumerable.Range(0, 8).OrderBy(_ => Random.Next()).Take(3))
                 Status(slot, Statuses.延迟咏唱寂灭.OnExpire(ResolveQuietus));
 
-            for (var i = 0; i < 4; i++)
-                MarkPartyMember(BlueOrder[i], (MarkerType)i);
+            MarkParty(BlueOrder.Select((slot, i) => (Scene.Party[slot], (MarkerType)i)).ToArray());
 
             MoveAll(Initial, (SandHits[0] - 4.2, SandHits[0] - 1.2), DefaultHoldUntil);
         }

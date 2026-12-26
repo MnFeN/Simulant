@@ -91,11 +91,11 @@ namespace Simulant.Content.U7a.Presets
 
         protected void ClearStatus(int slot, StatusDef status) => Scene.Party[slot].RemoveStatus(status);
 
-        protected void MarkPartyMember(int slot, MarkerType markType)
+        protected void MarkParty((SimActor Target, MarkerType Marker)[] marks)
         {
-            // 写入前登记标记，调用失败后仍可在停止时清除。
-            _partyMarks.Add(markType);
-            Scene.Mark(markType, Scene.Party[slot]);
+            // 调度前登记整批标记，中途停止或写入失败时仍可清除。
+            _partyMarks.UnionWith(marks.Select(mark => mark.Marker));
+            Scene.MarkParty(marks);
         }
 
         protected void ClearPartyMarks()
