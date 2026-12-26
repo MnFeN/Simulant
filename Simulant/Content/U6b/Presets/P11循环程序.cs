@@ -175,7 +175,7 @@ namespace Simulant.Content.U6b.Presets
                 var helper = Scene.NextDummy(result.Center);
                 if (result.Participants.Count == 0)
                 {
-                    helper.Execute(Actions.引爆记忆污染, snapshot: snapshot);
+                    记忆污染塔.Detonate(helper, snapshot);
                     return;
                 }
 

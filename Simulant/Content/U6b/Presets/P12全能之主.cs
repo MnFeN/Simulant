@@ -123,7 +123,7 @@ namespace Simulant.Content.U6b.Presets
             boss.FollowTopEnmity = EnmityFollowMode.Disabled;
             boss.Cast(Actions.全能之主);
             LogGroups("全能之主", _pairs);
-            MoveAll(SimPosition.Ellipse(boss.Pos, 2), 5.00, 7.10);
+            MoveAll(SimPosition.Ellipse(boss.Pos, 2), (1.50, 5.00), 7.10);
 
             // 首个扇形相对欧米茄朝向偏转 30° 的整数倍。高优先级组取 105°～285° 一侧的安全方向（数据源：宝宝椅触发器）。
             _firstFlame = boss.Heading + Random.Next(6) * 30.Deg();
@@ -303,7 +303,7 @@ namespace Simulant.Content.U6b.Presets
                 }
 
                 var area = SimPosition.AnnularSector(center, radius, angles[slot].Deg(), radial, (tank ? 5 : 9.5).Deg());
-                Move(slot, area, 42.80, End);
+                Move(slot, area, (39.50, 42.80), End);
             }
         }
 

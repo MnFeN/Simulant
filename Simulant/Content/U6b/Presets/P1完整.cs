@@ -46,7 +46,7 @@ namespace Simulant.Content.U6b.Presets
 
             var 全能之主Preset = CreateSubPreset<P12全能之主>();
             timeline.At(Opening + P11循环程序.循环程序EndAt + 1.00,
-                () => MoveAll(全能之主Preset.InitialPartyPosition, 全能之主At - 2.00, 全能之主At), "全能之主前集合");
+                () => MoveAll(全能之主Preset.InitialPartyPosition, (全能之主At - 5.50, 全能之主At - 2.00), 全能之主At), "全能之主前集合");
             timeline.At(全能之主At, 全能之主Preset.BuildMechanic());
             timeline.At(全能之主At + 58.54, ResetModel, "欧米茄恢复原形");
             timeline.At(EnrageAt, () => Scene.OmegaP1.Cast(Actions.原子射线), "原子射线狂暴读条");

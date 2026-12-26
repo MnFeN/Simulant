@@ -30,6 +30,7 @@ namespace Simulant.Content.U6b.ActionDefs
         internal static readonly ActionDef 潜在错误_性能漏塔 = new ActionDef(31586);
 
         internal static readonly ActionDef 补丁 = new ActionDef(31587);
+        internal static readonly ActionDef 补丁_超时 = new ActionDef(32505);
         internal static readonly ActionDef 严重错误 = new ActionDef(31588)
         {
             HitStatus = Statuses.魔法受伤加重.Duration(1.0f)

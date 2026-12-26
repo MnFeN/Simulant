@@ -32,13 +32,5 @@ namespace Simulant.Content.U6b.ActionDefs
             OmenDelay = 4.3f,
             HitStatus = Statuses.伤害降低
         };
-
-        internal static readonly ActionDef 速射式波动炮 = new ActionDef(31567) { HitStatus = Statuses.伤害降低 };
-        internal static readonly ActionDef[] 速射式波动炮_环 =
-        {
-            new ActionDef(31568) { InnerRadius = 6, HitStatus = Statuses.伤害降低 },
-            new ActionDef(31569) { InnerRadius = 12, HitStatus = Statuses.伤害降低 },
-            new ActionDef(31570) { InnerRadius = 18, HitStatus = Statuses.伤害降低 }
-        };
     }
 }

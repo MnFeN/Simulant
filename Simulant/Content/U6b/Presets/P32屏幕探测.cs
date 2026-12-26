@@ -1,9 +1,9 @@
 using Simulant.Content.U6b.ActionDefs;
+using Simulant.Content.U6b.Mechanics;
 using Simulant.Content.U6b.StatusDefs;
 using Simulant.Core;
 using Simulant.Core.Environment;
 using Simulant.Simulation;
-using Simulant.Simulation.Checks;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Options;
 using Simulant.Simulation.Runtime;
@@ -154,16 +154,16 @@ namespace Simulant.Content.U6b.Presets
             // 在宝宝椅点位附近调整中心，给屏幕转向和 7 米伤害圈留出余量。
             var east = BossMonitor == Monitor.Right;
             var x = east ? -1.4f : 1.4f;
-            Move(_screens[0], east ? Spot(-7.5f, -17) : Spot(6.75f, -17.4f), 7.2, 10.5);
-            Move(_screens[1], Spot(-11, -6.25f), 7.2, 10.5);
-            Move(_screens[2], Spot(east ? -12.4f : -10.36f, 6.25f), 7.2, 10.5);
+            Move(_screens[0], east ? Spot(-7.5f, -17) : Spot(6.75f, -17.4f), (2.7, 7.2), 10.5);
+            Move(_screens[1], Spot(-11, -6.25f), (2.7, 7.2), 10.5);
+            Move(_screens[2], Spot(east ? -12.4f : -10.36f, 6.25f), (2.7, 7.2), 10.5);
 
             // 本体左屏时二、三号闲人的中心只相距 9 米，收窄东西偏移。五号闲人沿南侧场边横向散开。
-            Move(_idle[0], Spot(x, -9.5f), 8.8, 10.5);
-            Move(_idle[1], east ? Spot(6, 0) : Spot(10, 0, 1), 8.8, 10.5);
-            Move(_idle[2], Spot(19, 0, 0.9f), 8.8, 10.5);
-            Move(_idle[3], Spot(x, 9.5f), 8.8, 10.5);
-            Move(_idle[4], Spot(x, 19, 0.85f, π / 2), 8.8, 10.5);
+            Move(_idle[0], Spot(x, -9.5f), (3.8, 8.8), 10.5);
+            Move(_idle[1], east ? Spot(6, 0) : Spot(10, 0, 1), (3.8, 8.8), 10.5);
+            Move(_idle[2], Spot(19, 0, 0.9f), (3.8, 8.8), 10.5);
+            Move(_idle[3], Spot(x, 9.5f), (3.8, 8.8), 10.5);
+            Move(_idle[4], Spot(x, 19, 0.85f, π / 2), (3.8, 8.8), 10.5);
 
             SimPosition Spot(float dx, float dy, float? semiMinor = null, double heading = π)
                 => SimPosition.Ellipse(Center + new Vector2(dx, dy), 1.2f, semiMinor, heading);
@@ -198,60 +198,12 @@ namespace Simulant.Content.U6b.Presets
         /// <summary>读条结算时按实际位置与面向选人。各屏幕独立选取，同一人可以被不同屏幕重复点名。</summary>
         private void ResolveMonitors(ActionResult cast)
         {
-            Scan(cast.Caster, cast.Center, cast.Heading, BossMonitor);
+            探测式波动炮.Scan(this, cast.Caster, cast.Center, cast.Heading, BossMonitor == Monitor.Right);
             foreach (var slot in _screens)
             {
                 var holder = Scene.Party[slot];
-                Scan(holder, holder.JudgementPosition, holder.JudgementHeading, _sides[slot]);
+                探测式波动炮.Scan(this, holder, holder.JudgementPosition, holder.JudgementHeading, _sides[slot] == Monitor.Right);
                 holder.RemoveStatus(ScreenStatus(slot));
-            }
-
-            void Scan(SimActor source, Vector2 origin, float heading, Monitor side)
-            {
-                // 半场的分界线沿持有者面向延伸，持有者本人不参与自己的扫描。
-                var right = side == Monitor.Right;
-                var candidates = AllSlots.Where(slot => Scene.Party[slot] != source).ToArray();
-                var inside = candidates.Where(slot =>
-                    (Scene.Party[slot].JudgementPosition - origin).Project(heading).Right * (right ? 1 : -1) > 0).ToArray();
-
-                // 实战已确认：屏幕侧不足 2 人时，缺的人随机补足。
-                // 但超过 2 人时行为有所差异：玩家屏幕会在该侧随机抽 2 人，Boss 屏幕疑似会攻击该侧全体。
-                // 实战确认了 Boss 侧有 3 人的情况会判定 9 次技能，但未确认人数更多的情况。
-                var selected = inside;
-                if (inside.Length < 2)
-                {
-                    var outside = Random.Shuffled(candidates.Except(inside).ToArray());
-                    selected = inside.Concat(outside.Take(2 - inside.Length)).ToArray();
-                }
-                else if (inside.Length > 2 && source != cast.Caster)
-                    selected = Random.Shuffled(inside).Take(2).ToArray();
-
-                foreach (var target in selected)
-                    FireCannon(target);
-            }
-        }
-
-        /// <summary>每发波动炮独立判定 7 米范围，先检查命中者已有的易伤，再施加本次易伤和破灭之印。</summary>
-        private void FireCannon(int target)
-        {
-            var name = $"探测式波动炮（点名 {Roles[target]}）";
-            int[] vulnerable = null;
-            Scene.Run(new AreaCheck(name, Actions.探测式波动炮, centerSlot: target)
-            {
-                Rule = hits =>
-                {
-                    vulnerable = hits.Where(hit => hit.Actor.HasStatus(Statuses.魔法受伤加重)).Select(hit => hit.Slot).ToArray();
-                    return vulnerable.Length == 0 ? null : "受击时已有魔法受伤加重。";
-                },
-                Visual = ApplyHits,
-                Failed = result => Report(MechanicError.Rule(name, vulnerable, result.Reason), result)
-            });
-
-            void ApplyHits(CheckResult result)
-            {
-                var hit = Scene.NextDummy(result.Center).Execute(Actions.探测式波动炮, Scene.Party[target], result: result);
-                foreach (var actor in hit.HitActors)
-                    ApplyDoom(actor, hit.Caster, 7);
             }
         }
     }

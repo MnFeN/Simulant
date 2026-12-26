@@ -28,7 +28,7 @@ namespace Simulant.Content.U6b.Presets
         /// <summary>以每轮塔判定为基准，安排持毒者绕圈、拉线队员预站和塔后的交接。</summary>
         private void BuildMovement(SimTimeline timeline)
         {
-            timeline.At(0, () => MoveAll(OpeningSpread, 4.4, 8.2), "你好世界八方分散");
+            timeline.At(0, () => MoveAll(OpeningSpread, (2, 4.4), 8.2), "你好世界八方分散");
             foreach (var round in Enumerable.Range(0, RoundCount - 1))
             {
                 var hit = TowerAt(round);
@@ -70,7 +70,7 @@ namespace Simulant.Content.U6b.Presets
                     var spots = group == Group.大圈 || group == Group.分摊
                         ? new[] { TowerSpot(round, group, 0), TowerSpot(round, group, 1) }
                         : new[] { LinkSpot(round, group, 0), LinkSpot(round, group, 1) };
-                    MoveToNearestSides(pair, spots, hit - 3.5, hit + 10.5);
+                    MoveToNearestSides(pair, spots, (hit - 7, hit - 3.5), hit + 10.5);
                 }
             }
         }
@@ -105,9 +105,11 @@ namespace Simulant.Content.U6b.Presets
             var hit = TowerAt(round);
             foreach (var slot in Members(round, Group.近线).Concat(Members(round, Group.远线)))
             {
-                // 首轮每人独立安排在起读后 14.8～18.3 秒到达。第二、三轮炸毒后距预站只剩 1.5 秒。
-                var arrive = round == 0 ? 14.8 + MovementRandom.NextDouble() * 3.5 : hit - 9.3;
-                Move(slot, LinkGatherArea(slot), arrive, hit - 9, urgent: round != 0);
+                // 第二、三轮炸毒后距预站只剩 1.5 秒。
+                if (round == 0)
+                    Move(slot, LinkGatherArea(slot), (14.8, 18.3), hit - 9);
+                else
+                    Move(slot, LinkGatherArea(slot), hit - 9.3, hit - 9, urgent: true);
             }
         }
 
@@ -133,7 +135,7 @@ namespace Simulant.Content.U6b.Presets
         }
 
         /// <summary>按到两个落点的直线距离总和就近分边，保留本次分配供后续交接或断线使用。</summary>
-        private void MoveToNearestSides(int[] pair, SimPosition[] spots, double arrive, double hold)
+        private void MoveToNearestSides(int[] pair, SimPosition[] spots, ArrivalWindow arrive, double hold)
         {
             AssignSides(pair, spots, (from, to) => Vector2.Distance(from, to));
             for (var side = 0; side < pair.Length; side++)
@@ -170,7 +172,8 @@ namespace Simulant.Content.U6b.Presets
                         continue;
                     var actor = Scene.Party[pair[side]];
                     var arc = SimPath.ArcWaypoints(Center, actor.Pos, spots[side].Pos, TravelRadius(group));
-                    actor.MoveForMechanic(arc.Last(), arc.Take(arc.Count - 1).ToArray(), towerHit - 3.8, towerHit - 3.1, urgent: false);
+                    actor.MoveForMechanic(arc.Last(), arc.Take(arc.Count - 1).ToArray(),
+                        (towerHit - 6, towerHit - 3.8), towerHit - 3.1, urgent: false);
                 }
             }
 

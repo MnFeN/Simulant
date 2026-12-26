@@ -21,7 +21,7 @@ namespace Simulant.Simulation.Runtime
 {
     public sealed partial class SimEntityManager
     {
-        private enum LimitBreakActionId : uint
+        internal enum LimitBreakActionId : uint
         {
             铜墙铁盾 = 197, // 坦克 1
             坚守要塞 = 198, // 坦克 2
@@ -136,6 +136,9 @@ namespace Simulant.Simulation.Runtime
 
         internal static bool IsTankJob(Job job)
             => GameDataService.Instance.GetSheet<ClassJob>().TryGetRow((uint)job, out var row) && row.Role == 1;
+
+        /// <summary>极限技实际结算并扣除量表后，通知本场机制施法者、等级、技能编号和命中实体。</summary>
+        internal event Action<SimActor, int, uint, IReadOnlyList<SimActor>> LimitBreakResolved;
 
         internal bool TankLimitBreakActive
         {
@@ -255,13 +258,15 @@ namespace Simulant.Simulation.Runtime
             }
         }
 
-        internal bool UsePartyLimitBreak(SimActor actor, int requiredLevel)
+        /// <summary>让假队员对指定敌人或地面坐标使用极限技，省略目标时沿用当前选中目标。</summary>
+        internal bool UsePartyLimitBreak(SimActor actor, int requiredLevel, SimActor target = null, Vector3? point = null)
         {
             lock (_gate)
-                return QueueLimitBreak(actor, 0, requiredLevel);
+                return QueueLimitBreak(actor, 0, requiredLevel, selected: target, ground: point);
         }
 
-        private bool QueueLimitBreak(SimActor source, uint requestedAction, int requiredLevel, ActionRequest request = null)
+        private bool QueueLimitBreak(SimActor source, uint requestedAction, int requiredLevel, ActionRequest request = null,
+            SimActor selected = null, Vector3? ground = null)
         {
             var level = (int)(_limitBreakUnits / LimitBreakBarUnits);
             if (!_acceptingEntities || !_scheduler.IsRunning || _limitBreakPending || level < requiredLevel ||
@@ -278,16 +283,16 @@ namespace Simulant.Simulation.Runtime
 
             var action = data.GetSheet<ActionRow>().GetRow(id);
             var hostile = action.CanTargetHostile || action.TargetArea;
+            // 地面极限技有明确落点时，不绑定选中目标。读条中敌人消失也应在原地结算。
+            ground = action.TargetArea ? request?.GroundPosition ?? ground : null;
             SimActor target = source;
-            if (hostile)
+            if (hostile && !ground.HasValue)
             {
                 var enemies = _partyEnmity.Keys.Where(actor => actor.IsActive && actor.Entity.Hp != 0 && actor.Entity.IsTargetable).ToArray();
                 if (request != null)
-                {
                     target = enemies.FirstOrDefault(actor => request.TargetId == actor.Id);
-                    if (target == null && action.TargetArea && request.GroundPosition.HasValue)
-                        target = enemies.FirstOrDefault();
-                }
+                else if (selected != null)
+                    target = enemies.FirstOrDefault(actor => actor == selected);
                 else
                 {
                     var softTarget = SimPartyService.GetSelectedTarget(preferSoftTarget: true);
@@ -299,17 +304,18 @@ namespace Simulant.Simulation.Runtime
                     return false;
             }
 
-            _scheduler.ScheduleAfter(0, () => BeginLimitBreak(source, target, action, level, hostile, request), "开始模拟极限技");
+            _scheduler.ScheduleAfter(0, () => BeginLimitBreak(source, target, action, level, hostile, request, ground), "开始模拟极限技");
             _limitBreakPending = true;
             return true;
         }
 
-        private void BeginLimitBreak(SimActor source, SimActor target, ActionRow action, int level, bool hostile, ActionRequest request)
+        private void BeginLimitBreak(SimActor source, SimActor target, ActionRow action, int level, bool hostile,
+            ActionRequest request, Vector3? ground)
         {
             lock (_gate)
             {
                 if (!source.IsActive || source.Entity.Hp == 0 ||
-                    hostile && (!target.IsActive || target.Entity.Hp == 0 || !target.Entity.IsTargetable))
+                    hostile && !ground.HasValue && (!target.IsActive || target.Entity.Hp == 0 || !target.Entity.IsTargetable))
                 {
                     _limitBreakPending = false;
                     return;
@@ -322,7 +328,7 @@ namespace Simulant.Simulation.Runtime
                     return;
                 }
 
-                var point = request?.GroundPosition ?? target.Pos3D;
+                var point = ground ?? target.Pos3D;
                 var facing = request?.Facing ?? (hostile ? (float)(new Vector2(point.X, point.Y) - source.Pos).Heading() : source.Heading);
                 var duration = SimActor.CastDuration(action.Cast100ms);
                 if (request != null || duration <= 0)
@@ -334,8 +340,11 @@ namespace Simulant.Simulation.Runtime
                 var player = _limitBreakPlayer;
                 _lastLimitBreakAction = action.RowId;
                 player.ActorControl(ActorControlCategory.LimitBreakStart, action.RowId, source == player ? 0u : 1u);
-                source.BeginCast(new ActionDef(action.RowId).Duration(duration), target, facing,
-                    omenPosition: action.TargetArea ? (Vector3?)point : null);
+                var cast = new ActionDef(action.RowId).Duration(duration);
+                if (action.TargetArea)
+                    source.BeginCastUntargeted(cast, point, facing);
+                else
+                    source.BeginCast(cast, target, facing);
 
                 _scheduler.ScheduleRelativeToNode(duration + 0.3,
                     () => FinishLimitBreak(source, target, action, level, point, facing, hostile), "模拟极限技结算");
@@ -349,7 +358,7 @@ namespace Simulant.Simulation.Runtime
             {
                 _limitBreakPending = false;
                 if (!source.IsActive || source.Entity.Hp == 0 ||
-                    hostile && (!target.IsActive || target.Entity.Hp == 0 || !target.Entity.IsTargetable))
+                    hostile && !action.TargetArea && (!target.IsActive || target.Entity.Hp == 0 || !target.Entity.IsTargetable))
                 {
                     _limitBreakPlayer.ActorControl(ActorControlCategory.EndLimitBreakHud, action.RowId);
                     return;
@@ -377,6 +386,8 @@ namespace Simulant.Simulation.Runtime
                 });
                 foreach (var member in Party.Where(member => member != player && member.IsActive))
                     member.ActorControl(ActorControlCategory.LimitBreakPartyStart, action.RowId, member == source ? 0u : 1u, LimitBreakHudTenths);
+
+                LimitBreakResolved?.Invoke(source, level, action.RowId, hits.Select(hit => _actors[hit.Target.Identity]).ToArray());
             }
         }
 
@@ -446,6 +457,7 @@ namespace Simulant.Simulation.Runtime
         {
             lock (_gate)
             {
+                LimitBreakResolved = null;
                 StopLimitBreakCharge();
                 if (_limitBreakPlayer?.IsActive == true)
                 {

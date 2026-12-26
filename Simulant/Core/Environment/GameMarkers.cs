@@ -19,6 +19,11 @@ namespace Simulant.Core.Environment
         internal static void ClearMarker(MarkerType marker, uint sourceEntityId = MarkingController.NoTarget)
             => Mark(marker, MarkingController.NoTarget, sourceEntityId);
 
+        /// <summary>按 MarkerType 顺序一次读取全部目标标记。非实体对象的 ObjectId 不能作为实体编号使用。</summary>
+        internal static uint[] ReadTargetMarkers()
+            => Array.ConvertAll(MarkingController.Instance.Markers.Get(),
+                target => target.Type == 0 ? target.ObjectId : MarkingController.NoTarget);
+
         public static void PlaceWaymarks(WaymarkLayout layout)
         {
             if (layout == null)

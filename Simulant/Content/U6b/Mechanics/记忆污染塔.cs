@@ -1,8 +1,11 @@
 using Simulant.Content.U6b.ActionDefs;
+using Simulant.Content.U6b.Presets;
 using Simulant.Content.U6b.StatusDefs;
 using Simulant.Core.Entity;
 using Simulant.Simulation;
+using Simulant.Simulation.Checks;
 using Simulant.Simulation.Geometry;
+using Simulant.Simulation.Runtime;
 using System.Numerics;
 
 namespace Simulant.Content.U6b.Mechanics
@@ -72,6 +75,14 @@ namespace Simulant.Content.U6b.Mechanics
                 _state = current;
             }
             return true;
+        }
+
+        /// <summary>漏塔爆炸对完整小队判定范围。已踩过塔的队员也会受击，已有破灭之印时触发死亡宣告。</summary>
+        internal static void Detonate(SimActor helper, PartySnapshot party)
+        {
+            var hit = helper.Execute(Actions.引爆记忆污染, snapshot: party);
+            foreach (var actor in hit.HitActors)
+                U6bPreset.ApplyDoom(actor, helper, 11);
         }
 
         internal void Remove()

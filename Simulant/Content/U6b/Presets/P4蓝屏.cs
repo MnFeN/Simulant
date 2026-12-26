@@ -76,7 +76,7 @@ namespace Simulant.Content.U6b.Presets
             var boss = Scene.OmegaP34;
             var timeline = new SimTimeline();
             timeline.At(0, ShutDown, "系统关闭");
-            timeline.At(0, () => MoveAll(SpreadPosition, RestartAt, 22.15), "波动炮八方分散");
+            timeline.At(0, () => MoveAll(SpreadPosition, (2.1, RestartAt), 22.15), "波动炮八方分散");
             timeline.At(0.8, () => boss.SetModelState(4), "欧米茄停机");
             timeline.At(1.9, ChangeArena, "切换 P4 场地");
             timeline.At(RestartAt, Restart, "强制重启");

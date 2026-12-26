@@ -101,6 +101,22 @@ namespace Simulant.Simulation
         internal void Mark(MarkerType marker, SimActor target) => SetMarker(marker, target.Id);
         internal void ClearMark(MarkerType marker) => SetMarker(marker, SimCombatLog.NoTarget);
 
+        /// <summary>按给定头标顺序读取客户端的实际队员下标。缺标、重复或标在队外时不采用这组分工。</summary>
+        internal int[] ReadPartyMarkers(MarkerType[] markers)
+        {
+            var targets = GameMarkers.ReadTargetMarkers();
+            var slots = new int[markers.Length];
+            for (var i = 0; i < markers.Length; i++)
+            {
+                var id = targets[(int)markers[i]];
+                var slot = Party.FindIndex(actor => actor.Id == id);
+                if (slot < 0 || Array.IndexOf(slots, slot, 0, i) >= 0)
+                    return null;
+                slots[i] = slot;
+            }
+            return slots;
+        }
+
         private void SetMarker(MarkerType marker, uint entityId)
         {
             var source = _host.EntityProvider.GetMyself();

@@ -1,3 +1,4 @@
+using Simulant.Game.FFCS.Client.Game.Object;
 using System;
 using System.Numerics;
 using System.Runtime.InteropServices;
@@ -17,7 +18,8 @@ namespace Simulant.Game.FFCS.Client.Game.UI
         public static MarkingController Instance => InstancePtr.As<MarkingController>();
         public IntPtr Ptr { get; set; }
 
-        internal MemoryArray<uint> LetterMarkers => Ptr.ArrayField<uint>(0x98, LetterCount);
+        internal MemoryArray<GameObjectId> Markers => Ptr.ArrayField<GameObjectId>(0x10, 17); //17 * GameObjectId
+        internal MemoryArray<uint> LetterMarkers => Ptr.ArrayField<uint>(0x98, LetterCount); //26 * ObjectId
 
         [StructLayout(LayoutKind.Explicit, Size = 0x20)]
         internal struct FieldMarker
