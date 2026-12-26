@@ -71,10 +71,11 @@ namespace Simulant.Content.U6a.Presets
                 var cast = actions[round];
                 var hit = 8.99 + round * 4;
                 var moveStart = round == 0 ? 0.95 : hit - (round == 1 ? 3.7 : 3.85);
+                var arrival = (hit - (round == 0 ? 5.5 : 1.6), hit - 0.5);
                 var safe = SwordSector(-direction, round == 0 && ice, 20.Deg());
                 var hold = round == 2 ? prepareTrinity : hit + 0.22;
                 timeline.At(0, () => Scene.NextDummy(impact).Cast(cast).OnHit(ResolveFlare), name + $"第 {round + 1} 颗核爆读条");
-                timeline.At(moveStart, () => MoveAll(safe, hit - 0.15, hold, urgent: round != 0),
+                timeline.At(moveStart, () => MoveAll(safe, arrival, hold),
                     name + $"远离第 {round + 1} 颗核爆");
 
                 void ResolveFlare(ActionResult result)

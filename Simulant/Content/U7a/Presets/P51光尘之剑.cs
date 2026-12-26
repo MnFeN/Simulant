@@ -194,7 +194,7 @@ namespace Simulant.Content.U7a.Presets
             var firstHit = FirstHitAt(0);
             var glow = firstHit - 地火线.Lead;
             timeline.At(FineLinesAt, () => MoveAll(_approachArea, glow, glow), "细线出现后靠近地火一侧");
-            AddMove(glow, 0, SafePocket(0, 11), firstHit, true, "首组发光后确定地火安全区");
+            AddMove(glow, 0, SafePocket(0, 11), (firstHit - 4.5, firstHit - 0.5), true, "首组发光后确定地火安全区");
 
             for (var group = 0; group < LineGroups; group++)
             {
@@ -212,7 +212,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(SplitFormationAt, ApproachStacks, "地火末段分成两组");
             timeline.At(SplitAfterFlareAt, EnterStacks, "最后一组地火通过后进入分摊区");
 
-            void AddMove(double time, int leg, Vector2 pocket, double arrive, bool moveBoth, string name)
+            void AddMove(double time, int leg, Vector2 pocket, ArrivalWindow arrive, bool moveBoth, string name)
                 => timeline.At(time, () => MoveToSafeAreas(leg, pocket, arrive, moveBoth), name);
         }
 
@@ -236,7 +236,7 @@ namespace Simulant.Content.U7a.Presets
                     Move(slot, _stackAreas[slot & 1], SplitHit - 0.12, SplitHit, urgent: true);
         }
 
-        private void MoveToSafeAreas(int leg, Vector2 pocket, double arrive, bool moveBoth)
+        private void MoveToSafeAreas(int leg, Vector2 pocket, ArrivalWindow arrive, bool moveBoth)
         {
             var mainTank = Scene.PandoraMainTank;
             for (var slot = 0; slot < Scene.Party.Count; slot++)
@@ -260,7 +260,7 @@ namespace Simulant.Content.U7a.Presets
 
                 // 按队员还要走的距离分配反应余量，实际取点和走位继续交给实体。
                 var distance = Distance(Scene.Party[member].Pos, destination.Midpoint()) + destination.DeviationRadius;
-                var spare = arrive - Now - distance / 6 - 0.18;
+                var spare = arrive.Latest - Now - distance / 6 - 0.18;
                 var delay = Max(0, Min(0.58, spare)) * (0.15 + 0.85 * MovementRandom.NextDouble());
                 Scheduler.ScheduleAfter(delay, () => Move(member, destination, arrive, SplitFormationAt), "队员穿地火");
             }

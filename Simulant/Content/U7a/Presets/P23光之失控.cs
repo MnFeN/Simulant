@@ -445,7 +445,7 @@ namespace Simulant.Content.U7a.Presets
                 Scene.ShivaP2.PlayVoice(8205524);
                 var radius = Scene.ShivaP2.Entity.HitboxRadius;
                 _openingRadius = radius >= 1.5f && !float.IsInfinity(radius) ? radius : DefaultOpeningRadius;
-                MoveAll(slot => OpeningArea(Center, slot, _openingRadius), 4.7, AssignLightAt, urgent: true);
+                MoveAll(slot => OpeningArea(Center, slot, _openingRadius), (2.5, 4.7), AssignLightAt);
             }, "光之失控读条及语音");
             timeline.At(AssignLightAt, AssignLight, "连线、光之锤、光之重负与初始层数");
             timeline.At(8.045, OpenOuterTowers, "外圈六塔出现");
@@ -500,12 +500,13 @@ namespace Simulant.Content.U7a.Presets
             const double banishCast = 29.116;
             const double banishHit = banishCast + 强放逐.HitAt;
             timeline.At(banishCast, 强放逐.Build(this, _spread, LightBanishPartners));
-            timeline.At(30.97, () => MoveForBanish(banishHit - 0.3, banishHit + 0.2), "移动到放逐站位");
+            timeline.At(30.97, () => MoveAll(BanishArea, (banishHit - 2, banishHit - 0.5), banishHit + 0.2), "移动到放逐站位");
         }
 
         private void AddFinalWaves(SimTimeline timeline)
         {
-            timeline.At(35.0, () => MoveAll(slot => Spot(Center + SpreadOffset(slot), PositionTolerance), 40, 43.3), "八方分散准备光之波动");
+            timeline.At(35.0, () => MoveAll(slot => Spot(Center + SpreadOffset(slot), PositionTolerance),
+                (36.5, 40), 43.3), "八方分散准备光之波动");
             timeline.At(37.13, () => Scene.ShivaP2.SetTargetable(true), "冰巫女恢复可选中");
             timeline.At(37.223, () => Scene.ShivaP2.Cast(Actions.光之海啸_读条), "光之波动读条");
             timeline.At(43.119, () => 光之海啸.Resolve(this, Center, AllSlots, Actions.光之海啸_失控扇形, GrantStacks), "最后八道光之波动及光层");
@@ -551,7 +552,7 @@ namespace Simulant.Content.U7a.Presets
                 Fail(MechanicError.Rule("初始站位", new[] { slot, other }, reason));
             }
             for (var side = 0; side < 2; side++)
-                Move(Baits[side], HammerArea(side, 0), 12.2, HammerAt(0), urgent: true);
+                Move(Baits[side], HammerArea(side, 0), (8.7, 12.2), HammerAt(0));
             Poll(0.15, WatchChains, "检查永恒光连线距离");
         }
 
@@ -567,7 +568,7 @@ namespace Simulant.Content.U7a.Presets
                 var center = TowerPosition(tower);
                 Scene.PlayMapEffect(map, 2, 1);
                 Scene.PlayMapEffect(map + 6, 1, 4);
-                Move(TowerPlayers[tower], OuterTowerArea(Center, tower), 10.7, FirstTowerHit);
+                Move(TowerPlayers[tower], OuterTowerArea(Center, tower), (9.3, 10.7), FirstTowerHit);
                 WatchTower(map, center, 16.064);
             }
         }
@@ -807,8 +808,6 @@ namespace Simulant.Content.U7a.Presets
         }
 
         private static Vector2 SpreadOffset(int slot) => PolarDir8(9.5f, P2SpreadDir8[slot]);
-
-        private void MoveForBanish(double arrive, double hold) => MoveAll(BanishArea, arrive, hold, urgent: true);
 
         private SimPosition BanishArea(int slot)
         {

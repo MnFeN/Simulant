@@ -110,7 +110,7 @@ namespace Simulant.Content.U7a.Presets
                 Scene.ShivaP2.BeginCast(Actions.镰形回旋踢);
                 var boss = Scene.ShivaP2.Pos;
                 foreach (var slot in NearGroup)
-                    Move(slot, _layout.BossBait(slot, boss), 15.8, 18.02, urgent: true);
+                    Move(slot, _layout.BossBait(slot, boss), (13, 15.8), 18.02);
 
                 Scene.ShivaP2.NpcYell(18188);
                 Scene.ShivaP2.PlayVoice(8205520);
@@ -159,7 +159,7 @@ namespace Simulant.Content.U7a.Presets
             const double banishCast = 28.259;
             const double banishHit = banishCast + 强放逐.HitAt;
             timeline.At(banishCast, 强放逐.Build(this, _layout.Spread, MirrorLayout.BanishPartners));
-            timeline.At(banishCast, () => MoveForBanish(banishHit - 0.3, banishHit + 0.2), "移动到放逐站位");
+            timeline.At(banishCast, () => MoveForBanish(banishHit), "移动到放逐站位");
             timeline.At(35.2, Complete, "镜中奇遇结束");
             return timeline;
         }
@@ -176,7 +176,7 @@ namespace Simulant.Content.U7a.Presets
             FollowOtherMelee(FirstCast);
             Move(0, Scene.Party[0].Pos, FirstPullStart, FirstPullStart, urgent: true);
             foreach (var slot in FarGroup)
-                Move(slot, _layout.WhiteBait(slot), 15.8, 18.02);
+                Move(slot, _layout.WhiteBait(slot), (10.8, 15.8), 18.02);
         }
 
         private void StartFirstPull()
@@ -188,6 +188,7 @@ namespace Simulant.Content.U7a.Presets
         private void MoveToRedMirrors()
         {
             Scene.ShivaP2.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
+            // 白镜和红镜的引导点都贴近场边，向外绕路会越过 20 米边界。
             foreach (var slot in FarGroup)
                 Move(slot, _layout.RedBait(slot), RedArrive, RedHold, urgent: true);
 
@@ -252,9 +253,9 @@ namespace Simulant.Content.U7a.Presets
             }
         }
 
-        private void MoveForBanish(double arrive, double hold)
+        private void MoveForBanish(double hit)
             => MoveAll(_layout.BanishPositions(Scene.ShivaP2.Pos, Scene.ShivaP2.Entity.HitboxRadius),
-                arrive, hold, urgent: true);
+                (hit - 3, hit - 0.5), hit + 0.2);
     }
 
     /// <summary>镜中奇遇的镜面布局，同时提供光之失控开场沿用的上一轮站位。</summary>

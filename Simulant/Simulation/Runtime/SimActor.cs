@@ -306,23 +306,23 @@ namespace Simulant.Simulation.Runtime
         }
 
         /// <summary>
-        /// 提交目的范围和目标时间（会话的绝对秒数）；实体自行安排出发、途中停顿与提前到达。
-        /// 可用 holdUntil 指定机制结束前保持站位，省略时保持至目标时间。
+        /// 按会话绝对秒数指定到达时限或（最早，最晚）区间。允许延迟时，队员在可达区间内独立随机。
+        /// holdUntil 指定保持站位的结束时刻，省略时保持至最晚到达时刻。
         /// northHeading 是本机制相对北的场地朝向；接收指令时固定下来，不随其他机制改变。
         /// 紧急移动立即直达，不绕路、贪刀或等待读条；Vector2 可直接作为零容差点位传入。
         /// 目标时间仅用于规划和冲刺，赶不上时继续移动；机制是否成功由实际参与情况判定。
         /// gapClose 允许 T 和近战先突进当前 Boss，再前往安全范围；会等待击退等强制移动结束。
         /// </summary>
-        public void MoveForMechanic(SimPosition destination, double arriveBy, double? holdUntil = null,
+        public void MoveForMechanic(SimPosition destination, ArrivalWindow arriveBy, double? holdUntil = null,
             bool urgent = false, double northHeading = π, bool gapClose = false)
             => MoveForMechanic(destination, arriveBy, holdUntil, urgent, northHeading, gapClose, null);
 
         /// <summary>依次经过指定的绝对坐标。默认立即出发，非紧急时按整条路线安排出发时间，赶路仍保留途经点。</summary>
-        public void MoveForMechanic(SimPosition destination, IReadOnlyList<Vector2> waypoints, double arriveBy,
+        public void MoveForMechanic(SimPosition destination, IReadOnlyList<Vector2> waypoints, ArrivalWindow arriveBy,
             double? holdUntil = null, double northHeading = π, bool urgent = true)
             => MoveForMechanic(destination, arriveBy, holdUntil, urgent, northHeading, false, waypoints);
 
-        private void MoveForMechanic(SimPosition destination, double arriveBy, double? holdUntil, bool urgent,
+        private void MoveForMechanic(SimPosition destination, ArrivalWindow arriveBy, double? holdUntil, bool urgent,
             double northHeading, bool gapClose, IReadOnlyList<Vector2> waypoints)
         {
             EnsureActive();
@@ -330,7 +330,7 @@ namespace Simulant.Simulation.Runtime
             if (BehaviorController == null)
                 throw new InvalidOperationException("机制走位只支持本会话生成的网络假玩家。");
 
-            BehaviorController.MoveForMechanic(this, destination, arriveBy, holdUntil ?? arriveBy, urgent, northHeading, gapClose,
+            BehaviorController.MoveForMechanic(this, destination, arriveBy, holdUntil ?? arriveBy.Latest, urgent, northHeading, gapClose,
                 waypoints: waypoints);
         }
 

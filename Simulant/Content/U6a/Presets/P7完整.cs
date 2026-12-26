@@ -294,14 +294,14 @@ namespace Simulant.Content.U6a.Presets
             timeline.At(0.93, () =>
             {
                 for (var i = 0; i < firstSoakers.Length; i++)
-                    Move(firstSoakers[i], positions[i], 10.44, 10.90);
+                    Move(firstSoakers[i], positions[i], (5.2, 10.2), 10.90);
                 foreach (var slot in AllSlots.Except(firstSoakers))
-                    Move(slot, SimPosition.Ellipse(Center, 0.22f), 10.44, 13.92);
+                    Move(slot, SimPosition.Ellipse(Center, 0.22f), (5.2, 10.2), 13.92);
             }, "无尽顿悟剑安排三座单人塔");
             timeline.At(10.8, () =>
             {
                 for (var i = 0; i < secondSoakers.Length; i++)
-                    Move(secondSoakers[i], positions[i], 13.68, 13.98);
+                    Move(secondSoakers[i], positions[i], (12.4, 13.5), 13.98);
             }, "无尽顿悟剑安排后续踩塔");
             var pulses = new[] { (Swing: 13.11, Hit: 13.92, Blast: 14.99), (Swing: 16.16, Hit: 16.97, Blast: 18.05) };
             for (var pulse = 0; pulse < pulses.Length; pulse++)

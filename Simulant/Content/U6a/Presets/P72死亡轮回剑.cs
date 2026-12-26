@@ -91,7 +91,7 @@ namespace Simulant.Content.U6a.Presets
                 {
                     var safe = TowerPosition(directions[i], ice);
                     foreach (var slot in assignments[i])
-                        Move(slot, safe, 6.47, 6.75 + count * 1.07);
+                        Move(slot, safe, (3.0, 6.2), 6.75 + count * 1.07);
                 }
             }, name + "分组进入安全半侧塔");
             if (soloTank.HasValue && soloTank.Value != Self)

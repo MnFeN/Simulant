@@ -132,7 +132,7 @@ namespace Simulant.Content.U7a.Presets
             Scene.ShivaP4.Cast(light);
             foreach (var slot in Waters)
                 Icon(slot, 62);
-            MoveAll(InitialPosition, 5.4, 5.8);
+            MoveAll(InitialPosition, (2.5, 5.4), 5.8);
         }
 
         protected override SimTimeline BuildExercise()
@@ -150,7 +150,7 @@ namespace Simulant.Content.U7a.Presets
                 for (var i = 0; i < 8; i++)
                     Status(i, Statuses.过量光.Duration(600), 3);
                 Tethers(110);
-                MoveAll(TowerOrBait, 14.9, 17.15);
+                MoveAll(TowerOrBait, (9.9, 14.9), 17.15);
             }, "光之锁连线、换位与双塔");
             timeline.At(7.956, () => ShowDialogue(7, Scene.GaiaPhantom), "ShowDialogue 盖娅的幻影：你看，做成项链不错吧！");
             timeline.At(8.06, () =>
@@ -178,11 +178,11 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(20.55, () =>
             {
                 var safeDistance = Scene.Crystal.HitboxRadius + Actions.黑暗狂水_分摊.Row.EffectRange;
-                MoveAll(slot => Stack(slot, Scene.Crystal.Pos, safeDistance), 23.55, 24.3, true);
+                MoveAll(slot => Stack(slot, Scene.Crystal.Pos, safeDistance), (22.3, 23.55), 24.3);
             }, "穿到安全半场，南北四人分摊");
             timeline.At(22.35, () => Scene.OracleP4.CastUntargeted(Actions.真夜舞蹈_读条), "真夜舞蹈读条");
             timeline.At(24.2, () => Scene.Run(AvoidGround("神圣之翼", WingAction, WingOrigin, πf, Scene.ShivaP4)), "半场刀判定");
-            timeline.At(24.35, () => MoveAll(FirstBait, 27.25, 27.9, true), "指定坦克引导最远死刑");
+            timeline.At(24.35, () => MoveAll(FirstBait, (26, 27.25), 27.9), "指定坦克引导最远死刑");
             timeline.At(26.3, () =>
             {
                 if (NeedsInvulnerability && FirstTank != Self)

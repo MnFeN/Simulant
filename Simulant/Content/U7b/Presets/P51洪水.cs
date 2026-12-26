@@ -45,7 +45,7 @@ namespace Simulant.Content.U7b.Presets
                 Scene.Kefka.Cast(Actions.洪水_读条);
                 Scene.Kefka.NpcYell(19494);
                 Scene.Kefka.PlayVoice(8206499);
-                MoveAll(first, 5.75, 9.25);
+                MoveAll(first, (2.1, 5.6), 9.25);
             }, "洪水读条与四连水波起跑");
 
             for (var wave = 0; wave < 4; wave++)

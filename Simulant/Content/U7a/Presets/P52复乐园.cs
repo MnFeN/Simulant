@@ -216,7 +216,7 @@ namespace Simulant.Content.U7a.Presets
             _firstCleaveTarget = Scene.PandoraMainTank;
             Scene.Pandora.SetModelState(Npcs.潘多拉孤翼);
             StartTether(0);
-            MoveAll(FirstPosition, 13.75, moveAt);
+            MoveAll(FirstPosition, (9.75, 13.75), moveAt);
         }
 
         private void Provoke()

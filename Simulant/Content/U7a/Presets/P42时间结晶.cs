@@ -178,7 +178,7 @@ namespace Simulant.Content.U7a.Presets
             for (var i = 0; i < 4; i++)
                 MarkPartyMember(BlueOrder[i], (MarkerType)i);
 
-            MoveAll(Initial, SandHits[0] - 1.2, DefaultHoldUntil);
+            MoveAll(Initial, (SandHits[0] - 4.2, SandHits[0] - 1.2), DefaultHoldUntil);
         }
 
         protected override string FormatFailure(MechanicError error) => TimedFailure("时间结晶", error);
@@ -668,7 +668,7 @@ namespace Simulant.Content.U7a.Presets
                 for (var i = 0; i < 8; i++)
                     ClearStatus(i, Statuses.眩晕);
 
-                MoveAll(AkhMorn, 66.9, 71.5);
+                MoveAll(AkhMorn, (62.4, 66.9), 71.5);
             }, "击退落地后左右分组");
 
             timeline.At(61.55, () =>
@@ -709,7 +709,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 Scene.ShivaP4.Cast(Actions.无尽顿悟_光读条, target: Scene.MT);
                 Scene.OracleP4.Cast(Actions.无尽顿悟_暗读条, target: Scene.MT);
-                MoveAll(MornAfah, 75.8, 79);
+                MoveAll(MornAfah, (72.8, 75.8), 79);
             }, "无尽顿悟双读条与八人集合");
 
             timeline.At(78.318, () => Scene.NextDummy(Scene.MT.Pos).Execute(Actions.无尽顿悟_光结算, Scene.MT), "无尽顿悟演出");

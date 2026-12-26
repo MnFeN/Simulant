@@ -139,7 +139,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 Scene.OracleP3.ExecuteAt(Actions.跳跃_暗, new Vector3(Center, 0), πf);
                 Scene.OracleP3.ActorMove(new Vector3(Center, 0), πf, 0);
-                MoveAll(Spread, 25.1, 28.95, true);
+                MoveAll(Spread, (22.8, 25.1), 28.95);
             }, "回场并进入启示分散安全区");
             timeline.At(23.7, () =>
             {
@@ -160,7 +160,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(36.81, BeginDance, "至黑之舞远点跳跃");
             timeline.At(39.599, Knockback, "至黑之舞击退演出与锁定");
             timeline.At(40.5, () => MoveAll(i => FinalStack(i, _dance), 42.6, 44.2, true, gapClose: true), "击退后近战突进并准备第三轮分摊");
-            timeline.At(43.65, () => MoveAll(AfterFinalStack(_dance), 45.2, 49.1), "分摊结束后回到 Boss 身后集合");
+            timeline.At(43.65, () => MoveAll(AfterFinalStack(_dance), (44.6, 46), 49.1), "分摊结束后回到 Boss 身后集合");
             timeline.At(43.96, () =>
             {
                 Scene.OracleP3.PlayVoice(8205574);
@@ -230,7 +230,7 @@ namespace Simulant.Content.U7a.Presets
             if (IsSingleGroup)
                 MoveAll(slot => Scene.Party[slot].Pos, 13.9, 15.65);
             else
-                MoveAll(InitialStack, 13.9, 15.65);
+                MoveAll(InitialStack, (8.9, 13.9), 15.65);
         }
 
         private void AssignWater()
@@ -248,7 +248,7 @@ namespace Simulant.Content.U7a.Presets
             if (IsSingleGroup)
                 for (var slot = 0; slot < 8; slot++)
                     if (PositionOwners[slot] != slot)
-                        Move(slot, InitialStack(slot), 13.9, 15.65);
+                        Move(slot, InitialStack(slot), (8.9, 13.9), 15.65);
         }
 
         private void ResolveWater(SimActor holder)

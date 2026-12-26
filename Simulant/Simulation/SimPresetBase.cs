@@ -380,26 +380,26 @@ namespace Simulant.Simulation
             }
         }
 
-        /// <summary>按本轮机制的相对时刻指挥假队员到位和保持站位。</summary>
-        internal void Move(int slot, SimPosition position, double arrive, double hold, bool urgent = false,
+        /// <summary>按本轮相对时间指定到达时限或（最早，最晚）区间，每名假队员独立安排到位并保持至 hold。</summary>
+        internal void Move(int slot, SimPosition position, ArrivalWindow arrive, double hold, bool urgent = false,
             bool gapClose = false, double northHeading = π)
         {
             if (IsSolo || slot == Self)
                 return;
 
             var origin = TimelineOrigin;
-            Scene.Party[slot].MoveForMechanic(position, origin + arrive, origin + hold, urgent, northHeading, gapClose);
+            Scene.Party[slot].MoveForMechanic(position, arrive.FromOrigin(origin), origin + hold, urgent, northHeading, gapClose);
         }
 
-        internal void MoveAll(SimPosition destination, double arrive, double hold, bool urgent = false,
+        internal void MoveAll(SimPosition destination, ArrivalWindow arrive, double hold, bool urgent = false,
             bool gapClose = false, double northHeading = π)
             => MoveAll(_ => destination, arrive, hold, urgent, gapClose, northHeading);
 
-        internal void MoveAll(IReadOnlyList<SimPosition> destinations, double arrive, double hold, bool urgent = false,
+        internal void MoveAll(IReadOnlyList<SimPosition> destinations, ArrivalWindow arrive, double hold, bool urgent = false,
             bool gapClose = false, double northHeading = π)
             => MoveAll(slot => destinations[slot], arrive, hold, urgent, gapClose, northHeading);
 
-        internal void MoveAll(Func<int, SimPosition> destination, double arrive, double hold, bool urgent = false,
+        internal void MoveAll(Func<int, SimPosition> destination, ArrivalWindow arrive, double hold, bool urgent = false,
             bool gapClose = false, double northHeading = π)
         {
             for (var slot = 0; slot < Scene.Party.Count; slot++)

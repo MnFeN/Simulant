@@ -290,7 +290,7 @@ namespace Simulant.Content.U7a.Presets
                 Scene.ShivaP2.SetTargetable(false);
                 foreach (var slot in Marked)
                     Icon(slot, 345);
-                MoveAll(slot => KickArea(Center, slot), 18.35, 19.78);
+                MoveAll(slot => KickArea(Center, slot), (15.5, 18.35), 19.78);
             }, "本体不可选中，分配冰石头标和扇形站位");
             timeline.At(13.247, () => Scene.ShivaP2.PlayTimeline(4581), "本体隐去");
             timeline.At(14.018, () => _reflection.SetModelAttributes(Npcs.希瓦镰踢部件), "回旋踢模型属性");
@@ -312,7 +312,7 @@ namespace Simulant.Content.U7a.Presets
 
         private void AddKnockbackAndFlowers(SimTimeline timeline)
         {
-            timeline.At(21.74, () => MoveAll(slot => KnockbackArea(Center, slot % 2), 25.24, KnockbackStartsAt, urgent: true),
+            timeline.At(21.74, () => MoveAll(slot => KnockbackArea(Center, slot % 2), (23.8, 25), KnockbackStartsAt),
                 "两队就位等待天降一击");
             timeline.At(22.432, () => _reflection.ExecuteAt(Actions.跳跃_光, Scene.Ground(ReflectionPoint),
                 (float)Reflection.Dir8ToRad()), "镜像跳向场边");
@@ -588,7 +588,7 @@ namespace Simulant.Content.U7a.Presets
             if (melee && slot != _lateWalkBackSlot)
                 actor.GapCloseForMechanic(Origin + 58.2);
             else
-                Move(slot, RayGatherArea(Center, Scene.ShivaP2.Entity.HitboxRadius), 55.8, 58.2, urgent: true);
+                Move(slot, RayGatherArea(Center, Scene.ShivaP2.Entity.HitboxRadius), (52.5, 55.8), 58.2);
         }
 
         private void AddRay(SimTimeline timeline)

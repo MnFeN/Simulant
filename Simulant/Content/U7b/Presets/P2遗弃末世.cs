@@ -442,7 +442,8 @@ namespace Simulant.Content.U7b.Presets
 
             // 奇数轮（第一轮除外）必须等前后刀全部锁面向；偶数轮则等待上一轮点名伤害结束。
             var earliest = TowerMovementAvailable(index);
-            var arrival = TowerArrival(index);
+            var latest = TowerArrival(index) - 0.5;
+            var arrival = (Math.Max(earliest + 1.5, latest - 5), latest);
             timeline.At(earliest, () => MoveAll(round.SafePositions,
                 arrival, SpellHit(index) + 0.1, northHeading: round.NorthHeading),
                 $"安排第 {index + 1} 轮队员站位");
@@ -482,9 +483,10 @@ namespace Simulant.Content.U7b.Presets
                 }
             }
 
+            var lockAt = GatheringArrival(pair);
             timeline.At(SpellHit(pair * 2 + 1) + 0.15, () =>
                 MoveAll(slot => round.GatheringPosition(SimJobActions.For(Scene.Party[slot].Job)?.Melee == true),
-                    GatheringArrival(pair), RowMax(CleaveLock, pair), northHeading: northHeading),
+                    (lockAt - 2.5, lockAt - 0.5), RowMax(CleaveLock, pair), northHeading: northHeading),
                 $"安排第 {pair + 1} 次前后刀集合");
 
             if (pair == 3 && round.FutureEnd)
@@ -492,7 +494,7 @@ namespace Simulant.Content.U7b.Presets
                 var firstHit = RowMin(CleaveHit, pair);
                 timeline.At(RowMax(CleaveLock, pair) + 0.1, () =>
                     MoveAll(slot => round.GatheringPosition(SimJobActions.For(Scene.Party[slot].Job)?.Melee == true, finalDodge: true),
-                        firstHit, RowMax(CleaveHit, pair) + 0.2, urgent: true, northHeading: northHeading),
+                        (firstHit - 2, firstHit - 0.4), RowMax(CleaveHit, pair) + 0.2, northHeading: northHeading),
                     "四名施法者锁定后安排最终穿背");
             }
         }

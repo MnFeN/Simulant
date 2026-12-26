@@ -65,7 +65,7 @@ namespace Simulant.Content.U7b.Presets
             {
                 Scene.Kefka.Cast(Actions.遗弃末世_读条);
                 stackHeading = Scene.Kefka.Heading;
-                MoveAll(StackArea(StartDir8), 4.5, 10.05);
+                MoveAll(StackArea(StartDir8), (2.0, 4.5), 10.05);
             }, "遗弃末世读条与集合");
             for (var i = 0; i < roundCount; i++)
             {

@@ -232,7 +232,7 @@ namespace Simulant.Content.U7b.Presets
 
             void MoveToTowers()
             {
-                MoveAll(slot => TowerArea(dirN9BySlot[slot], isRing, slot < 2), hitAt - 0.24, hitAt + 0.35);
+                MoveAll(slot => TowerArea(dirN9BySlot[slot], isRing, slot < 2), (hitAt - 2.5, hitAt - 0.4), hitAt + 0.35);
             }
 
             void ResolveTowers()

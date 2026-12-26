@@ -123,7 +123,7 @@ namespace Simulant.Content.U7a.Presets
                 _lockedHeading = Scene.PandoraHeading;
                 Scene.LockPandoraFacing();
             }
-            MoveAll(slot => InitialPosition(slot, Heading), BeamCastAt(0) - 0.35, BeamHitAt(0));
+            MoveAll(slot => InitialPosition(slot, Heading), (2.5, BeamCastAt(0) - 0.35), BeamHitAt(0));
         }
 
         private void AddStrike(SimTimeline timeline, int round)

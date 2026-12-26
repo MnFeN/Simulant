@@ -122,16 +122,17 @@ namespace Simulant.Content.U7b.Presets
             void MoveForSecondHoly()
             {
                 // 引导点距场中 8 米，相邻两人各浮动 0.5 米后仍相距超过 5 米。
+                var arrival = (7.5, 8.6);
                 foreach (var slot in Tanks)
-                    Move(slot, SimPosition.Ellipse(Center + PolarDir4(9.5, 0), 0.5f), 8.88, 9.12, urgent: true);
+                    Move(slot, SimPosition.Ellipse(Center + PolarDir4(9.5, 0), 0.5f), arrival, 9.12);
                 foreach (var slot in secondHoly)
-                    Move(slot, SpreadArea(slot, 8), 8.88, 9.12, urgent: true);
+                    Move(slot, SpreadArea(slot, 8), arrival, 9.12);
                 foreach (var slot in firstHoly)
                 {
                     // 正八方 D3 退到正西引导点外侧。
                     var area = Spread八方 == OrchestraSpread.正八方 && slot == (int)Role8.D3 - 1
                         ? SimPosition.Ellipse(Center + PolarDir4(14.5, 1), 0.5f) : SpreadArea(slot, 14.5);
-                    Move(slot, area, 8.88, 9.12, urgent: true);
+                    Move(slot, area, arrival, 9.12);
                 }
             }
 
@@ -158,7 +159,7 @@ namespace Simulant.Content.U7b.Presets
                 Move(holy, SimPosition.Ellipse(Center + PolarDir4(8, 0), 0.5f), 12.20, 12.7, urgent: true);
                 var south = SimPosition.AnnularSector(Center, Scene.Kefka.Entity.HitboxRadius + 1.5f, 2.Dir4ToRad(), 1.5f, 15.Deg());
                 for (var slot = 2; slot < 8; slot++)
-                    Move(slot, south, 12.20, 12.7, urgent: true);
+                    Move(slot, south, (10.7, 12.0), 12.7);
             }
 
             void ResolveFlare(SimActor holder)

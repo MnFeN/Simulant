@@ -110,7 +110,8 @@ namespace Simulant.Content.U7a.Presets
             {
                 var wave = round;
                 var hitAt = laserHits[wave];
-                timeline.At(FireAt(round) + 0.2, () => MoveAll(i => Between(i, wave), hitAt - 0.65, hitAt + 0.15), "引导激光或记录回返");
+                timeline.At(FireAt(round) + 0.2, () => MoveAll(i => Between(i, wave),
+                    (hitAt - 2.8, hitAt - 0.65), hitAt + 0.15), "引导激光或记录回返");
 
                 foreach (var dir8 in Enumerable.Range(0, _hourglasses.Length).Where(i => HourglassWave(i) == wave))
                 {
@@ -155,7 +156,7 @@ namespace Simulant.Content.U7a.Presets
             }, "移除回返头顶计时图标");
             timeline.At(54.74, () =>
             {
-                MoveAll(Spot(Center, 1), 57.0, 58.2, true);
+                MoveAll(Spot(Center, 1), (55.8, 57), 58.2);
                 Scene.OracleP3.CastUntargeted(Actions.破盾一击_读条);
             }, "眩晕结束，破盾一击读条");
             timeline.At(58.15, ResolveShockwave, "破盾一击判定");
@@ -198,7 +199,7 @@ namespace Simulant.Content.U7a.Presets
             }
             for (var wave = 0; wave < 3; wave++)
                 Status(StackTargets[wave], Statuses.延迟咏唱黑暗神圣.Duration(11.1f + wave * 10).OnExpire(ResolveHoly));
-            MoveAll(i => FirePosition(i, 0), 20.7, 22.05);
+            MoveAll(i => FirePosition(i, 0), (15.7, 20.7), 22.05);
         }
 
         private void SpawnHourglasses()

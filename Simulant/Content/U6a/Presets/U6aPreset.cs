@@ -142,6 +142,9 @@ namespace Simulant.Content.U6a.Presets
                 front = UnitVector(firstBaitOrigin?.Heading ?? Scene.ThordanP7.Heading);
                 tanks = Scene.EnmitySlots();
                 PositionTanks(firstHit - 0.12);
+                // 地火第四拍后距首刀只剩约 2.6 秒，接刀者和近战立即转移。
+                var urgent = firstHit < TrinityLead;
+                var arrival = (firstHit - 2.4, firstHit - (urgent ? 0.12 : 0.55));
                 foreach (var slot in AllSlots)
                 {
                     if (slot == tanks.First || slot == tanks.Second)
@@ -149,7 +152,7 @@ namespace Simulant.Content.U6a.Presets
                     if (slot != firstBait && moveOutside?.Invoke(slot) == false)
                         continue;
                     var hold = slot == firstBait || slot == secondBait ? firstHit + 0.12 : firstHit + 4.18;
-                    Move(slot, slot == firstBait ? Bait() : Outside(slot), firstHit - 0.12, hold, urgent: true);
+                    Move(slot, slot == firstBait ? Bait() : Outside(slot), arrival, hold, urgent);
                 }
             }
 
@@ -161,8 +164,9 @@ namespace Simulant.Content.U6a.Presets
                     tanks = order;
                     PositionTanks(firstHit + 3.9);
                 }
-                Move(firstBait, Outside(firstBait), firstHit + 3.9, firstHit + 4.22, urgent: true);
-                Move(secondBait, Bait(), firstHit + 3.9, firstHit + 4.22, urgent: true);
+                var arrival = (firstHit + 1.9, firstHit + 3.6);
+                Move(firstBait, Outside(firstBait), arrival, firstHit + 4.22);
+                Move(secondBait, Bait(), arrival, firstHit + 4.22);
             }
 
             void PositionTanks(double arrive)
