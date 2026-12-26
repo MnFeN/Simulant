@@ -2,6 +2,7 @@
 using Simulant.Content.U6b.StatusDefs;
 using Simulant.Core;
 using Simulant.Core.Environment;
+using Simulant.Game;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation;
 using System.Linq;
@@ -78,6 +79,24 @@ namespace Simulant.Content.U6b
         internal void StartP1Combat()
             => OmegaP1.SetPartyEnmity(100, 90, 30, 30, 50, 50, 50, 50);
 
+        /// <summary>交换形态前，15712 在西侧为 M，15713 在东侧为 F。只有完整阶段等待 7747 显形。</summary>
+        internal void PrepareTwins(bool entrance)
+        {
+            var west = Npcs.欧米茄M2F;
+            var east = Npcs.欧米茄F2M;
+            if (entrance)
+            {
+                west.DisplayFlags = 0x6000B;
+                east.DisplayFlags = 0x6000B;
+            }
+            var heading = entrance ? 0 : πf;
+            OmegaF2M = SpawnEnemy(east, Center + new Vector2(3, 0), heading);
+            OmegaM2F = SpawnEnemy(west, Center - new Vector2(3, 0), heading);
+            OpticalUnit = SpawnEnemy(Npcs.光学单元, Center - new Vector2(0, 45), 0);
+            OmegaM2F.SetStatus(Statuses.欧米茄M_P2, 490);
+            OmegaF2M.SetStatus(Statuses.欧米茄F, 491);
+        }
+
         /// <summary>二运起读时 M 已持盾面北。步进环形开始时 M 已液化，F 已回到北侧。</summary>
         internal void PrepareLandedTwins(Vector2 malePosition, bool transition)
         {
@@ -103,6 +122,32 @@ namespace Simulant.Content.U6b
                 OmegaF2M.SetStatus(Statuses.欧米茄M_P2, 490, OmegaF2M);
             }
             OmegaM2F.SetStatus(Statuses.欧米茄F, 491, OmegaM2F);
+        }
+
+        /// <summary>按当前形态建立仇恨。交换形态落地后，M 开始追随一仇移动。</summary>
+        internal void StartP2Combat(bool landed)
+        {
+            var male = landed ? OmegaF2M : OmegaM2F;
+            var female = landed ? OmegaM2F : OmegaF2M;
+            male.SetTargetable(true);
+            female.SetTargetable(true);
+            male.SetPartyEnmity(100, 90, 30, 30, 50, 50, 50, 50);
+            female.SetPartyEnmity(false, 90, 100, 30, 30, 50, 50, 50, 50);
+            male.FollowTopEnmity = landed ? EnmityFollowMode.MoveAndFace : EnmityFollowMode.FacingOnly;
+            female.FollowTopEnmity = EnmityFollowMode.FacingOnly;
+        }
+
+        /// <summary>双子归位或盾击突进结束时，先结束动作位移，再同步落点。</summary>
+        internal static void FinishJump(SimActor actor, Vector2 destination, float heading)
+        {
+            actor.ActorControl(ActorControlCategory.FinishTimelineMoveAtServerPosition);
+            actor.ActorMove(new Vector3(destination, 0), heading, 90);
+        }
+
+        internal static void HideTwin(SimActor boss)
+        {
+            boss.FollowTopEnmity = EnmityFollowMode.Disabled;
+            boss.SetTargetable(false);
         }
 
         internal void SpawnP3Omega()

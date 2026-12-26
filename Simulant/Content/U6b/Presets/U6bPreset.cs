@@ -34,6 +34,50 @@ namespace Simulant.Content.U6b.Presets
         public override int Level => 90;
         protected override double StartDelay => ManualStart ? 0.00 : base.StartDelay;
 
+        internal enum Glitch
+        {
+            [RandomEnum(Mid, Far)]
+            Random,
+            Mid,
+            Far
+        }
+
+        internal enum WeaponTypeM
+        {
+            [RandomEnum(Steel, Shield)]
+            Random,
+            Steel,
+            Shield
+        }
+
+        internal enum WeaponTypeF
+        {
+            [RandomEnum(Cross, Sword)]
+            Random,
+            Cross,
+            Sword
+        }
+
+        internal Glitch LinkDistance { get; set; }
+        internal WeaponTypeM WeaponM { get; set; }
+        internal WeaponTypeF WeaponF { get; set; }
+        protected bool Far => LinkDistance == Glitch.Far;
+        protected bool Shield => WeaponM == WeaponTypeM.Shield;
+        protected bool Sword => WeaponF == WeaponTypeF.Sword;
+
+        /// <summary>故障连线：远/中。</summary>
+        protected static ComboBoxOption<Glitch> GlitchLinkDistanceOption()
+            => Choice(nameof(LinkDistance), "故障连线", Glitch.Random,
+                (Glitch.Random, "随机"), (Glitch.Mid, "中线"), (Glitch.Far, "远线"));
+
+        protected static ComboBoxOption<WeaponTypeM> WeaponTypeOptionM()
+            => Choice(nameof(WeaponM), "欧米茄 M", WeaponTypeM.Random,
+                (WeaponTypeM.Random, "随机"), (WeaponTypeM.Steel, "无（钢铁）"), (WeaponTypeM.Shield, "盾（月环）"));
+
+        protected static ComboBoxOption<WeaponTypeF> WeaponTypeOptionF()
+            => Choice(nameof(WeaponF), "欧米茄 F", WeaponTypeF.Random,
+                (WeaponTypeF.Random, "随机"), (WeaponTypeF.Cross, "无（十字）"), (WeaponTypeF.Sword, "剑（辣翅）"));
+
         protected const string DefaultPriority = "23184567";
         protected const bool DefaultEqualGroups = true;
 

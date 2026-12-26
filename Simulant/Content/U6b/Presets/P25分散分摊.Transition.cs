@@ -17,7 +17,7 @@ namespace Simulant.Content.U6b.Presets
             var male = Scene.OmegaF2M;
             var female = Scene.OmegaM2F;
             timeline.At(1.5, () => Scene.NextDummy(female.Pos).Execute(Actions.变形演出3), "F 液化特效");
-            timeline.At(1.7, () => 欧米茄变形.Liquid(female, false), "F 液化");
+            timeline.At(1.7, () => OmegaMF.Liquid(female, false), "F 液化");
             timeline.At(2.1, () => female.Execute(Actions.变形演出5), "F 液化动作");
             timeline.At(2.7, () => female.SetModelState(11), "F 液态待机");
             timeline.At(6.3, () => Scene.EntityManager.BattleTalk(7666, 35805, 5000), "双子合体对白");
