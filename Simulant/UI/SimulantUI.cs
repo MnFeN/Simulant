@@ -429,6 +429,9 @@ namespace Simulant.UI
                 TryCleanup("恢复小队失败", () => _host.PartyService?.RestoreAll());
                 TryCleanup("回收模拟实体失败", _host.EntitySpawner.Clear);
 
+                if (presetControl?.HasPendingSessionCleanup == true)
+                    throw new InvalidOperationException("当前模拟会话仍有未清理的玩家战斗或状态记录，已阻止关闭防火墙；请再次点击停止或重试关闭防火墙。");
+
                 _host.FirewallService.Disable();
                 _host.LogSim("防火墙已成功关闭。");
                 SetFirewallToggleChecked(false);

@@ -3,6 +3,7 @@ using Simulant.Game.NetworkC2S;
 using System;
 using System.Collections.Generic;
 using System.Linq.Expressions;
+using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 
 namespace Simulant.Core.Firewall
@@ -191,11 +192,62 @@ namespace Simulant.Core.Firewall
 
         private void DisableSendHook()
         {
+            List<Exception> errors = null;
+            var upstreamFailed = false;
+
             // 所有上游入口恢复后，才能释放底层补丁持有的共享洞。
-            for (var i = _upstreamSendPatches.Length - 1; i >= 0; --i)
-                Patch.Disable(ref _upstreamSendPatches[i]);
-            if (Patch.Disable(ref _sendPacketPatch))
-                _host.LogRuntime("发包 Hook 已关闭，恢复正常发包。");
+            if (_upstreamSendPatches != null)
+            {
+                for (var i = _upstreamSendPatches.Length - 1; i >= 0; --i)
+                {
+                    if (_upstreamSendPatches[i] == null)
+                        continue;
+
+                    try
+                    {
+                        Patch.Disable(ref _upstreamSendPatches[i]);
+                    }
+                    catch (Exception error)
+                    {
+                        upstreamFailed = true;
+                        if (errors == null)
+                            errors = new List<Exception>();
+
+                        errors.Add(error);
+                    }
+
+                    if (_upstreamSendPatches[i] != null)
+                        upstreamFailed = true;
+                }
+            }
+
+            if (!upstreamFailed)
+            {
+                try
+                {
+                    if (Patch.Disable(ref _sendPacketPatch))
+                        _host.LogRuntime("发包 Hook 已关闭，恢复正常发包。");
+                }
+                catch (Exception error)
+                {
+                    if (errors == null)
+                        errors = new List<Exception>();
+
+                    errors.Add(error);
+                }
+            }
+            else
+            {
+                _host.LogError("部分上游发包 Hook 恢复失败，已暂缓释放共享代码洞以防游戏崩溃，请重试关闭防火墙。");
+            }
+
+            if (errors == null)
+                return;
+
+            if (errors.Count == 1)
+                ExceptionDispatchInfo.Capture(errors[0]).Throw();
+
+            throw new AggregateException("卸载发包 Hook 时发生错误。", errors);
         }
 
         private void AppendActionRequestCapture(List<byte> code, Patch patch, ushort heartbeatOpcode)

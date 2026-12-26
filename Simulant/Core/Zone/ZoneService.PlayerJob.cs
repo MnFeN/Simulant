@@ -88,10 +88,12 @@ namespace Simulant.Core.Zone
             if (cast.IsCasting)
                 player.ActorControl(ActorControlCategory.CancelCast, a2: cast.ActionType.Get(), a3: cast.ActionId.Get(), a4: 1);
 
+            var state = PlayerState.Instance();
             int worldVersion;
             lock (_stateGate)
             {
-                if (!_playerJobChangePending && player.Job == job)
+                var stateMatches = !state.IsNull() && state.CurrentClassJobId.Get() == (byte)job;
+                if (!_playerJobChangePending && player.Job == job && stateMatches)
                     return;
 
                 worldVersion = _worldVersion;
@@ -100,7 +102,6 @@ namespace Simulant.Core.Zone
 
             // 角色实体与本机技能查询使用不同的职业状态，量谱和界面也各有原生更新入口。
             player.Native.CharacterData.SetClassJob((byte)job);
-            var state = PlayerState.Instance();
             state.SetCurrentClassJob((byte)job);
             state.TrackedTraitUnlocksDirty.Set(true);
             state.TrackedActionUnlocksDirty.Set(true);

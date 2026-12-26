@@ -1,5 +1,6 @@
 using Simulant.ACT;
 using Simulant.Game;
+using System;
 
 namespace Simulant.Core.Firewall
 {
@@ -31,7 +32,15 @@ namespace Simulant.Core.Firewall
             if (_receivePatch == null)
                 return;
 
-            XivPluginInterop.TryRestoreNetworkTimeout();
+            try
+            {
+                XivPluginInterop.TryRestoreNetworkTimeout();
+            }
+            catch (Exception error)
+            {
+                _host.LogWarning("恢复解析插件收包计时器失败（继续卸载收包 Hook）：" + error.Message);
+            }
+
             if (Patch.Disable(ref _receivePatch))
                 _host.LogRuntime("收包 Hook 已关闭，恢复正常收包。");
         }

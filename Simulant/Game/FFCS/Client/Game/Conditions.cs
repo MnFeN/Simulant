@@ -31,6 +31,7 @@ namespace Simulant.Game.FFCS.Client.Game
         public MemoryField<bool> RidingPillion => Ptr.Field<bool>(10);
         public MemoryField<bool> InThatPosition => Ptr.Field<bool>(11);
         public MemoryField<bool> Occupied => Ptr.Field<bool>(25);
+        public MemoryField<bool> InCombat => Ptr.Field<bool>(26);
         public MemoryField<bool> Casting => Ptr.Field<bool>(27);
         public MemoryField<bool> SufferingStatusAffliction => Ptr.Field<bool>(28);
         public MemoryField<bool> SufferingStatusAffliction2 => Ptr.Field<bool>(29);
@@ -71,5 +72,8 @@ namespace Simulant.Game.FFCS.Client.Game
 
         /// <summary>只更新禁止自主移动的异常状态标志，不改写其他操作限制。</summary>
         public void SetMovementLocked(bool locked) => Set(28, locked);
+
+        /// <summary>只更新本机战斗状态标志，不改写其他操作限制。</summary>
+        public void SetInCombat(bool inCombat) => Set(26, inCombat);
     }
 }

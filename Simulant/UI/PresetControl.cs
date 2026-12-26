@@ -171,6 +171,8 @@ namespace Simulant.UI
         private bool CanRetry => _lastAttempt?.World == _host?.WorldGeneration &&
             _host?.ZoneService?.IsInSimulatedTerritory == true;
 
+        internal bool HasPendingSessionCleanup => _session?.HasPendingCleanup == true;
+
         private async Task StartCurrentSessionAsync(bool retry)
         {
             var preset = _preset;

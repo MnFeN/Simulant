@@ -3,6 +3,7 @@ using Simulant.Game;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 
 namespace Simulant.Core.Firewall
 {
@@ -57,8 +58,8 @@ namespace Simulant.Core.Firewall
                 try
                 {
                     EnableInteractionHook();
-                    EnableReceiveHook();
                     EnableSendHook();
+                    EnableReceiveHook();
                     EnableZoneDisconnectHook();
                     EnablePlayerCustomizePatch();
                     _host.PlayerActions?.UnlockJobActions(); // 关闭时不复原
@@ -137,11 +138,36 @@ namespace Simulant.Core.Firewall
 
         private void DisableCore()
         {
-            DisablePlayerCustomizePatch();
-            DisableZoneDisconnectHook();
-            DisableReceiveHook();
-            DisableSendHook();
-            DisableInteractionHook();
+            List<Exception> errors = null;
+
+            void RunStep(Action step)
+            {
+                try
+                {
+                    step();
+                }
+                catch (Exception error)
+                {
+                    if (errors == null)
+                        errors = new List<Exception>();
+
+                    errors.Add(error);
+                }
+            }
+
+            RunStep(DisablePlayerCustomizePatch);
+            RunStep(DisableZoneDisconnectHook);
+            RunStep(DisableReceiveHook);
+            RunStep(DisableSendHook);
+            RunStep(DisableInteractionHook);
+
+            if (errors == null)
+                return;
+
+            if (errors.Count == 1)
+                ExceptionDispatchInfo.Capture(errors[0]).Throw();
+
+            throw new AggregateException("部分防火墙补丁未能恢复，已保留对应清理记录。", errors);
         }
 
         private bool EnableOptionalHook(ref Patch patch, Patch candidate, string warning)

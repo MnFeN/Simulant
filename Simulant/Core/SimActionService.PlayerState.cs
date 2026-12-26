@@ -90,16 +90,19 @@ namespace Simulant.Core
                     return;
 
                 var player = _host.EntityProvider.GetMyself();
-                if (player != null)
+                if (player == null)
                 {
-                    GameInterop.Connection.RunInFrame(() =>
-                    {
-                        var state = PlayerState.Instance();
-                        RestoreJobLevel(state, original.Value);
-                        player.SetNetworkVitals(null, null, checked((byte)state.CurrentLevel.Get()), 0);
-                        state.SetSyncedLevel(0);
-                    });
+                    _host.LogWarning("恢复模拟等级时未能获取本机玩家实体，已保留原等级快照以待重试。");
+                    return;
                 }
+
+                GameInterop.Connection.RunInFrame(() =>
+                {
+                    var state = PlayerState.Instance();
+                    RestoreJobLevel(state, original.Value);
+                    player.SetNetworkVitals(null, null, checked((byte)state.CurrentLevel.Get()), 0);
+                    state.SetSyncedLevel(0);
+                });
 
                 _originalJobLevel = null;
             }

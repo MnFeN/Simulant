@@ -187,7 +187,10 @@ namespace Simulant.Core
                 throw new InvalidOperationException("角色已倒地，请复活后再启用防火墙。");
 
             if (Configuration.DeveloperMode)
+            {
+                EnsureEquippedInventoryReady();
                 return;
+            }
 
             var game = GameMain.Instance.ThrowIfNull();
             if (game.TerritoryLoadState.Get() != 2)
@@ -196,6 +199,39 @@ namespace Simulant.Core
             var territory = GameDataService.Instance.GetSheet<TerritoryType>().GetRowOrDefault(game.CurrentTerritoryTypeId.Get());
             if (territory?.TerritoryIntendedUse.RowId != (uint)TerritoryIntendedUseEnum.Inn)
                 throw new InvalidOperationException("未开启开发者模式时，仅允许在旅馆地图内启用防火墙。");
+
+            EnsureEquippedInventoryReady();
+        }
+
+        private void EnsureEquippedInventoryReady()
+        {
+            if (!GameInterop.IsReady ||
+                InventoryManager.InstancePtr == IntPtr.Zero ||
+                InventoryManager.GetInventoryContainerFuncPtr == IntPtr.Zero)
+                return;
+
+            var equippedLoaded = true;
+            try
+            {
+                GameInterop.Connection?.RunInFrame(() =>
+                {
+                    var manager = InventoryManager.Instance();
+                    if (manager.IsNull())
+                        return;
+
+                    var container = manager.GetInventoryContainer(InventoryType.EquippedItems);
+                    if (!container.IsNull())
+                        equippedLoaded = container.IsLoaded.Get();
+                });
+            }
+            catch (Exception error)
+            {
+                LogWarning("开启防火墙前检查装备栏状态失败：" + error.Message);
+                return;
+            }
+
+            if (!equippedLoaded)
+                throw new InvalidOperationException("装备栏数据正在加载或同步中，请稍候再开启防火墙。");
         }
 
         internal void CancelCastBeforeFirewall()
@@ -304,6 +340,49 @@ namespace Simulant.Core
             {
                 LogWarning("解除卡死失败：" + error.Message);
             }
+
+            if (FirewallEnabled && GameInterop.IsReady)
+            {
+                try
+                {
+                    GameInterop.Connection?.RunInFrame(() =>
+                        ClearSimulatedCombatStateInFrame(EntityProvider.GetMyself()));
+                }
+                catch (Exception error)
+                {
+                    LogWarning("解除卡死时清理模拟战斗状态失败：" + error.Message);
+                }
+            }
+        }
+
+        /// <summary>在游戏帧内清理模拟战斗残留的战斗态，避免退出隔离后职业切换被锁定。</summary>
+        internal static bool ClearSimulatedCombatStateInFrame(Character myself)
+        {
+            var cleared = false;
+            var inCombatCondition = Conditions.InstancePtr != IntPtr.Zero && Conditions.Instance().InCombat.Get();
+            var inCombatFlag = myself != null && myself.Native.InCombat.Get();
+            if (!inCombatCondition && !inCombatFlag)
+                return false;
+
+            if (myself != null && PacketDispatcher.HandleActorControlFuncPtr != IntPtr.Zero)
+            {
+                myself.ActorControl(ActorControlCategory.SetBattle, 0);
+                cleared = true;
+            }
+
+            if (Conditions.InstancePtr != IntPtr.Zero && Conditions.SetFuncPtr != IntPtr.Zero)
+            {
+                Conditions.Instance().SetInCombat(false);
+                cleared = true;
+            }
+
+            if (myself != null && myself.Native.InCombat.Get())
+            {
+                myself.Native.InCombat.Set(false);
+                cleared = true;
+            }
+
+            return cleared;
         }
 
         private static void ClearInteraction(UIModuleInterface ui)
@@ -1304,6 +1383,9 @@ namespace Simulant.Core
 
         private void OnFFXIVZoneChanged(uint zoneId, string zoneName)
         {
+            if (ShouldIgnoreZoneChanged(zoneId))
+                return;
+
             lock (_initLock)
             {
                 if (_disposeCompleted || CurrentTerritoryId == zoneId)
@@ -1321,6 +1403,23 @@ namespace Simulant.Core
             }
 
             _ui?.OnEntityWorldChanged();
+        }
+
+        private bool ShouldIgnoreZoneChanged(uint zoneId)
+        {
+            var isolated = FirewallEnabled
+                || FirewallService?.HasPendingCleanup == true
+                || ZoneService?.IsInSimulatedTerritory == true
+                || ZoneService?.HasPendingReturn == true
+                || ZoneService?.HasOfflinePractice == true;
+            if (!isolated || !GameInterop.IsReady)
+                return false;
+
+            if (zoneId == 0 || ZoneService?.IsAtTitle() == true)
+                return false;
+
+            LogVerbose($"隔离/模拟期间忽略异步区域变化事件 (zoneId={zoneId}, current={CurrentTerritoryId})，保留职业与区域恢复快照。");
+            return true;
         }
 
         internal void RefreshSpawnPointPicker() => _ui?.RefreshSpawnPointPicker();
