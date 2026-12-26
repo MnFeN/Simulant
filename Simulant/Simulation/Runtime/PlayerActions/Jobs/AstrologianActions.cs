@@ -162,6 +162,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             if (GetAction(request).ActionCategory.RowId == 2 && !TryGetMpCost(player, request, out mpCost))
                 return false;
 
+            var enhancedHealing = player.Level >= 85;
             switch (action)
             {
                 case ActionId.凶星:
@@ -204,8 +205,10 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.天星交错:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))
                         return false;
-                    var healing = action == ActionId.吉星 ? 12500u : action == ActionId.福星 ? 20000u :
-                        action == ActionId.先天禀赋 ? DignityHealing(target) : action == ActionId.天星交错 ? 5000u : 6250u;
+                    var healing = action == ActionId.吉星 ? (enhancedHealing ? 12500u : 11250u) :
+                        action == ActionId.福星 ? (enhancedHealing ? 20000u : 17500u) :
+                        action == ActionId.先天禀赋 ? DignityHealing(target) : action == ActionId.天星交错 ? 5000u :
+                        enhancedHealing ? 6250u : 5000u;
                     var spell = action == ActionId.吉星 || action == ActionId.福星 || action == ActionId.吉星相位;
                     var sect = spell && HasStatus(player, StatusId.中间学派);
                     if (sect)
@@ -213,7 +216,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     main.AddHeal(target, healing);
                     if (action == ActionId.吉星相位)
                     {
-                        main.AddHoTDoT(target, StatusId.吉星相位, 15, 6250, isHealing: true);
+                        main.AddHoTDoT(target, StatusId.吉星相位, 15, enhancedHealing ? (ushort)6250 : (ushort)5000, isHealing: true);
                         if (sect)
                             main.AddStatus(target, StatusId.中间学派_护盾, 30,
                                 effectParam: (ushort)(healing * 25 / 10), breaksOnDamage: true);
@@ -238,7 +241,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     var isAspected = action == ActionId.阳星相位 || action == ActionId.阳星合相;
                     var helios = action != ActionId.天星冲日;
                     var neutral = helios && HasStatus(player, StatusId.中间学派);
-                    var groupHeal = action == ActionId.阳星 ? 10000u : action == ActionId.天星冲日 ? 5000u : 6250u;
+                    var groupHeal = action == ActionId.阳星 ? (enhancedHealing ? 10000u : 7500u) :
+                        action == ActionId.天星冲日 || !enhancedHealing ? 5000u : 6250u;
                     if (neutral)
                         groupHeal = groupHeal * 12 / 10;
                     foreach (var hit in hits)
@@ -247,7 +251,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         if (isAspected)
                         {
                             main.AddHoTDoT(hit.Target, action == ActionId.阳星合相 ? StatusId.阳星合相 : StatusId.阳星相位, 15,
-                                action == ActionId.阳星合相 ? (ushort)4375 : (ushort)3750, isHealing: true);
+                                action == ActionId.阳星合相 ? (ushort)4375 : enhancedHealing ? (ushort)3750 : (ushort)2500, isHealing: true);
                         }
                         else if (!helios)
                             main.AddHoTDoT(hit.Target, StatusId.天星冲日, 15, 2500, isHealing: true);

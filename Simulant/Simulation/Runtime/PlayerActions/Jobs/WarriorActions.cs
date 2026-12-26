@@ -20,12 +20,14 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             超压斧 = 41,
             暴风斩 = 42,
             死斗 = 43,
+            复仇 = 44,
             暴风碎 = 45,
             飞斧 = 46,
             守护 = 48,
             战嚎 = 52,
             裂石飞环 = 3549,
             地毁人亡 = 3550,
+            原初的直觉 = 3551,
             泰然自若 = 3552,
             猛攻 = 7386,
             动乱 = 7387,
@@ -47,10 +49,12 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         internal enum StatusId : ushort
         {
             战栗 = 87,
+            复仇 = 89,
             [KeepOnSimStart]
             守护 = 91,
             死斗 = 409,
             原初的解放 = 1177,
+            原初的直觉 = 735,
             摆脱 = 1457,
             原初的勇猛 = 1857,
             原初的武猛 = 1858,
@@ -172,7 +176,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     break;
                 case ActionId.原初的解放:
                     main.AddStatus(player, StatusId.原初的解放, 15, param: 3, atSource: true);
-                    main.AddStatus(player, StatusId.蛮荒崩裂预备, 30, atSource: true);
+                    if (player.Level >= 90)
+                        main.AddStatus(player, StatusId.蛮荒崩裂预备, 30, atSource: true);
                     main.AddStatus(player, StatusId.原初的觉悟, 15, atSource: true);
                     if (HasStatus(player, StatusId.战场风暴))
                         Extend战场风暴(main, player, 10);
@@ -196,7 +201,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         return false;
                     hits = AddAreaDamage(player, request, WeaponAttackType, decayPercent: 50, selectedTarget: target);
                     main.AddHits(hits);
-                    main.AddStatus(hits[0].Target, StatusId.尽毁预备, 20, atSource: true);
+                    if (player.Level >= 100)
+                        main.AddStatus(hits[0].Target, StatusId.尽毁预备, 20, atSource: true);
                     RemoveStatus(player, StatusId.蛮荒崩裂预备);
                     break;
                 case ActionId.尽毁:
@@ -236,7 +242,11 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     break;
                 case ActionId.泰然自若:
                     main.AddHeal(player, 30000, atSource: true);
-                    main.AddHoTDoT(player, StatusId.泰然自若, 15, 5000, isHealing: true);
+                    if (player.Level >= 84)
+                        main.AddHoTDoT(player, StatusId.泰然自若, 15, 5000, isHealing: true);
+                    break;
+                case ActionId.复仇:
+                    main.AddStatus(player, StatusId.复仇, 15, param: 55);
                     break;
                 case ActionId.戮罪:
                     main.AddStatus(player, StatusId.戮罪, 15, param: 100);
@@ -251,7 +261,10 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         main.AddHoTDoT(hit.Target, StatusId.持续摆脱, 15, 2500, isHealing: true);
                     }
                     RemoveStatus(player, StatusId.战栗);
-                    RemoveStatus(player, StatusId.戮罪);
+                    RemoveStatus(player, player.Level >= 92 ? StatusId.戮罪 : StatusId.复仇);
+                    break;
+                case ActionId.原初的直觉:
+                    main.AddStatus(player, StatusId.原初的直觉, 6, param: 400, atSource: true);
                     break;
                 case ActionId.原初的血气:
                     main.AddStatus(player, StatusId.原初的血气, 8, param: 400, atSource: true);
@@ -261,10 +274,14 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.原初的勇猛:
                     if (!TryGetPartyTarget(player, request, out target))
                         return false;
-                    main.AddStatus(target, StatusId.原初的武猛, 8, param: 100);
-                    main.AddStatus(target, StatusId.原初的血潮, 4);
-                    main.AddStatus(target, StatusId.原初的血烟, 20, breaksOnDamage: true);
-                    main.AddStatus(target, StatusId.原初的勇猛, 8, param: 400, atSource: true);
+                    var duration = player.Level >= 82 ? 8 : 6;
+                    main.AddStatus(target, StatusId.原初的武猛, duration, param: 100);
+                    if (player.Level >= 82)
+                    {
+                        main.AddStatus(target, StatusId.原初的血潮, 4);
+                        main.AddStatus(target, StatusId.原初的血烟, 20, breaksOnDamage: true);
+                    }
+                    main.AddStatus(target, StatusId.原初的勇猛, duration, param: 400, atSource: true);
                     break;
                 default:
                     return null;
@@ -291,6 +308,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
         {
             switch (status)
             {
+                case StatusId.原初的直觉:
                 case StatusId.原初的血气:
                 case StatusId.原初的勇猛:
                 case StatusId.原初的武猛:
@@ -332,6 +350,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 return TrySpendGauge(player, request, GetGauge().BeastGauge, 50);
 
             ConsumeStatusStack(player, StatusId.原初的解放);
+            if (player.Level < 96)
+                return true;
             var stack = TryGetStatus(player, StatusId.原初的搏动, out var 原初的搏动Status) ? 原初的搏动Status.Param + 1 : 1;
             if (stack == 3)
             {

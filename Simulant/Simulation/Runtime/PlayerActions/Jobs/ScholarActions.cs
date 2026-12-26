@@ -194,9 +194,10 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             var action = seraph ? ActionId.炽天的幕帘 : ActionId.仙光的拥抱;
             var packet = ActionEffects.FromPet(pet, action, player);
             packet.AnimationTarget = member;
-            packet.AddHeal(member, seraph ? 4500u : 3750u);
+            ushort heal = player.Level >= 85 ? (ushort)4500 : (ushort)3750;
+            packet.AddHeal(member, heal);
             if (seraph)
-                packet.AddStatus(member, StatusId.炽天的幕帘, 30, effectParam: 4500, breaksOnDamage: true);
+                packet.AddStatus(member, StatusId.炽天的幕帘, 30, effectParam: heal, breaksOnDamage: true);
             packet.AddCombo(member);
             Entities.ResolvePetAction(pet, packet, this);
         }
@@ -211,6 +212,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             var request = main.Request;
             var target = player;
             (Character Target, List<ActionEffect> Effects)[] hits;
+            var enhancedHealing = player.Level >= 85;
             var recitation = HasStatus(player, StatusId.秘策);
             var free = recitation && (action == ActionId.鼓舞激励之策 || action == ActionId.士气高扬之策 ||
                 action == ActionId.意气轩昂之策 || action == ActionId.显灵之章 || action == ActionId.降临之章 ||
@@ -323,11 +325,11 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))
                         return false;
                     if (action == ActionId.医术)
-                        main.AddHeal(target, HealingAmount(player, 11250));
+                        main.AddHeal(target, HealingAmount(player, enhancedHealing ? 11250u : 10000u));
                     else
                     {
                         var amount = HealingAmount(player, action == ActionId.显灵之章 ? 9000u : 7500u, free);
-                        var barrier = amount * 18 / 10;
+                        var barrier = amount * (enhancedHealing ? 180u : 125u) / 100;
                         AddShieldSpell(main, target, amount, barrier, free);
                     }
                     main.AddCombo(target);
@@ -336,7 +338,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.意气轩昂之策:
                 case ActionId.降临之章:
                     var heal = HealingAmount(player, action == ActionId.降临之章 ? 6000u : 5000u, free);
-                    var shield = heal * (action == ActionId.降临之章 ? 18u : 16u) / 10;
+                    var shield = heal * (action == ActionId.降临之章 ? 180u : enhancedHealing ? 160u : 115u) / 100;
                     hits = CreateHits(GetPartyInRange(player, request));
                     main.AddHits(hits);
                     foreach (var hit in hits)

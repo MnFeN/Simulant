@@ -174,6 +174,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             if (isSpell && !TryGetMpCost(player, request, out mpCost))
                 return false;
 
+            var enhancedHealing = player.Level >= 85;
             var healKardia = false;
             var has魂灵风息治疗 = false;
             switch (action)
@@ -242,10 +243,10 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true) ||
                         action == ActionId.均衡诊断 && !SpendEukrasia(player, request))
                         return false;
-                    var diagnosis = HealingAmount(player, action == ActionId.诊断 ? 11250u : 7500u);
+                    var diagnosis = HealingAmount(player, action == ActionId.诊断 ? (enhancedHealing ? 11250u : 10000u) : 7500u);
                     main.AddHeal(target, diagnosis);
                     if (action == ActionId.均衡诊断)
-                        AddEukrasianShield(main, target, StatusId.均衡诊断, diagnosis * 18 / 10);
+                        AddEukrasianShield(main, target, StatusId.均衡诊断, diagnosis * (enhancedHealing ? 180u : 125u) / 100);
                     ConsumeZoe(player);
                     main.AddCombo(target);
                     break;
@@ -262,7 +263,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         main.AddHeal(hit.Target, prognosis);
                         if (action != ActionId.预后)
                             AddEukrasianShield(main, hit.Target, StatusId.均衡预后,
-                                prognosis * (action == ActionId.均衡预后II ? 36u : 32u) / 10);
+                                prognosis * (action == ActionId.均衡预后II ? 36u : enhancedHealing ? 32u : 23u) / 10);
                         main.AddCombo(hit.Target);
                     }
                     ConsumeZoe(player);
@@ -293,7 +294,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     foreach (var hit in hits)
                     {
                         if (action == ActionId.自生II)
-                            main.AddStatus(hit.Target, StatusId.催进, 10, effectParam: 10);
+                            main.AddStatus(hit.Target, StatusId.催进, player.Level >= 98 ? 15 : 10, effectParam: 10);
                         main.AddHoTDoT(hit.Target, action == ActionId.自生II ? StatusId.自生II : StatusId.自生,
                             15, action == ActionId.自生II ? (ushort)3250 : (ushort)2500, isHealing: true);
                     }
@@ -564,7 +565,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 return;
 
             var soteria = HasStatus(player, StatusId.拯救);
-            ApplyPeriodicEffect(player, target, StatusId.心关, (ushort)(soteria ? 7225 : 4250), isHealing: true);
+            var healing = player.Level >= 85 ? 4250 : 3250;
+            ApplyPeriodicEffect(player, target, StatusId.心关, (ushort)(soteria ? healing * 17 / 10 : healing), isHealing: true);
             if (soteria)
                 ConsumeStatusStack(player, StatusId.拯救);
         }

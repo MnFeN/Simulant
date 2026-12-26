@@ -25,6 +25,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             迅连斩 = 16145,
             烈牙 = 16146,
             猛兽爪 = 16147,
+            星云 = 16148,
             恶魔杀 = 16149,
             凶禽爪 = 16150,
             极光 = 16151,
@@ -35,6 +36,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             穿目 = 16158,
             弓形冲波 = 16159,
             光之心 = 16160,
+            石之心 = 16161,
             爆发击 = 16162,
             命运之环 = 16163,
             血壤 = 16164,
@@ -57,6 +59,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             伪装 = 1832,
             [KeepOnSimStart]
             王室亲卫 = 1833,
+            星云 = 1834,
             极光 = 1835,
             超火流星 = 1836,
             音速破 = 1837,
@@ -66,6 +69,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             裂膛预备 = 1843,
             穿目预备 = 1844,
             残暴弹 = 1898,
+            石之心 = 1840,
             刚玉之心 = 2683,
             刚玉之清 = 2684,
             刚玉之净 = 2685,
@@ -213,13 +217,15 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     if (!TryGetEnemy(player, request, out target) || !TrySpendGauge(player, request, GetGauge().Ammo, 1))
                         return false;
                     main.AddDamage(target, WeaponAttackType);
-                    ready = StatusId.超高速预备;
+                    if (player.Level >= 86)
+                        ready = StatusId.超高速预备;
                     break;
                 case ActionId.命运之环:
                     if (!TrySpendGauge(player, request, GetGauge().Ammo, 1))
                         return false;
                     main.AddHits(AddAreaDamage(player, request, WeaponAttackType));
-                    ready = StatusId.命运之印预备;
+                    if (player.Level >= 96)
+                        ready = StatusId.命运之印预备;
                     break;
                 case ActionId.撕喉:
                 case ActionId.裂膛:
@@ -246,8 +252,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     if (!TryGetEnemy(player, request, out target))
                         return false;
                     main.AddStatus(target, StatusId.血壤, 30, atSource: true);
-                    AddAmmo(main, target, 3);
-                    main.AddStatus(target, StatusId.心有灵狮, 30, atSource: true);
+                    AddAmmo(main, target);
+                    if (player.Level >= 100)
+                        main.AddStatus(target, StatusId.心有灵狮, 30, atSource: true);
                     break;
                 case ActionId.崛起之心:
                     if (!TryGetEnemy(player, request, out target) || !RequireStatus(player, request, StatusId.心有灵狮))
@@ -300,6 +307,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     foreach (var hit in hits)
                         main.AddStatus(hit.Target, StatusId.光之心, 15);
                     break;
+                case ActionId.星云:
+                    main.AddStatus(player, StatusId.星云, 15);
+                    break;
                 case ActionId.大星云:
                     main.AddStatus(player, StatusId.大星云, 15);
                     main.AddHeal(player, (ushort)Math.Min(ushort.MaxValue, player.MaxHp / 5), atSource: true);
@@ -314,14 +324,21 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                         return false;
                     main.AddHoTDoT(target, StatusId.极光, 18, 5000, isHealing: true);
                     break;
+                case ActionId.石之心:
                 case ActionId.刚玉之心:
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))
                         return false;
-                    main.AddStatus(target, StatusId.刚玉之心, 8);
-                    main.AddStatus(target, StatusId.刚玉之清, 4);
+                    if (action == ActionId.石之心)
+                        main.AddStatus(target, StatusId.石之心, 7);
+                    else
+                    {
+                        main.AddStatus(target, StatusId.刚玉之心, 8);
+                        main.AddStatus(target, StatusId.刚玉之清, 4);
+                    }
                     if (target != player && HasStatus(player, StatusId.残暴弹))
                         main.AddStatus(target, StatusId.残暴弹, 30, breaksOnDamage: true);
-                    main.AddStatus(target, StatusId.刚玉之净, 20, param: 50);
+                    if (action == ActionId.刚玉之心)
+                        main.AddStatus(target, StatusId.刚玉之净, 20, param: 50);
                     break;
                 default:
                     return null;
@@ -359,16 +376,22 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     RestoreHp(holder, 22500);
                     break;
                 case StatusId.血壤:
-                    // 血壤结束后晶壤上限恢复为 3。
+                    // 血壤结束后晶壤上限恢复为当前等级的常规上限。
                     var ammo = GetGauge().Ammo;
-                    ammo.Set(Math.Min((byte)3, ammo.Get()));
+                    ammo.Set(Math.Min(AmmoCapacity(player), ammo.Get()));
                     break;
             }
         }
 
-        private void AddAmmo(ActionEffects packet, Character target, byte amount = 1)
+        private static byte AmmoCapacity(Character player) => player.Level >= 88 ? (byte)3 : (byte)2;
+
+        private void AddAmmo(ActionEffects packet, Character target)
         {
-            GainGauge(GetGauge().Ammo, amount, HasStatus(packet.Caster, StatusId.血壤) ? 6 : 3);
+            var capacity = AmmoCapacity(packet.Caster);
+            // 血壤状态在技能包结算后才生效，本次装填已使用提高后的上限。
+            var bloodfest = packet.ActionId == (uint)ActionId.血壤;
+            var amount = bloodfest ? capacity : (byte)1;
+            GainGauge(GetGauge().Ammo, amount, bloodfest || HasStatus(packet.Caster, StatusId.血壤) ? capacity * 2 : capacity);
             packet.AddGauge(target, 237, amount);
         }
 

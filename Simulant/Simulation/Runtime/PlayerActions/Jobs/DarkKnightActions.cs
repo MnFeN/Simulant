@@ -24,6 +24,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             深恶痛绝 = 3629,
             噬魂斩 = 3632,
             弃明投暗 = 3634,
+            暗影墙 = 3636,
             行尸走肉 = 3638,
             腐秽大地 = 3639,
             吸血深渊 = 3641,
@@ -38,8 +39,10 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             暗黑布道 = 16471,
             掠影示现 = 16472,
             吸血深渊_掠影 = 17904,
+            暗影波动_掠影 = 17907,
             暗影锋_掠影 = 17908,
             血溅_掠影 = 17909,
+            精雕怒斩_掠影 = 17915,
             献奉 = 25754,
             腐秽黑暗 = 25755,
             腐秽黑暗结算 = 25756,
@@ -63,6 +66,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             [KeepOnSimStart]
             深恶痛绝 = 743,
             弃明投暗 = 746,
+            暗影墙 = 747,
             腐秽大地 = 749,
             暗技 = 752,
             行尸走肉 = 810,
@@ -167,14 +171,20 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     main.AddStatus(player, StatusId.嗜血, 15, param: 3, atSource: true);
                     break;
                 case ActionId.血溅:
-                    if (!TryGetEnemy(player, request, out target) || !TrySpendGauge(player, request, GetGauge().Blood, 50))
-                        return false;
-                    main.AddDamage(target, WeaponAttackType);
-                    break;
                 case ActionId.寂灭:
-                    if (!TrySpendGauge(player, request, GetGauge().Blood, 50))
+                    if (action == ActionId.血溅 && !TryGetEnemy(player, request, out target))
                         return false;
-                    main.AddHits(AddAreaDamage(player, request, WeaponAttackType));
+                    if (player.Level < 96 && HasStatus(player, StatusId.血乱))
+                    {
+                        ConsumeStatusStack(player, StatusId.血乱);
+                        血乱Mp = action == ActionId.血溅 ? (ushort)200 : (ushort)500;
+                    }
+                    else if (!TrySpendGauge(player, request, GetGauge().Blood, 50))
+                        return false;
+                    if (action == ActionId.血溅)
+                        main.AddDamage(target, WeaponAttackType);
+                    else
+                        main.AddHits(AddAreaDamage(player, request, WeaponAttackType));
                     break;
                 case ActionId.血红乱:
                 case ActionId.报应:
@@ -248,7 +258,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 case ActionId.掠影示现:
                     GetGauge().ShadowTimer.Set(22000);
                     Summon掠影(player);
-                    main.AddStatus(player, StatusId.掠影的蔑视预备, 30, atSource: true);
+                    if (player.Level >= 100)
+                        main.AddStatus(player, StatusId.掠影的蔑视预备, 30, atSource: true);
                     break;
                 case ActionId.掠影的蔑视:
                     if (!TryGetEnemy(player, request, out target) || !RequireStatus(player, request, StatusId.掠影的蔑视预备))
@@ -276,6 +287,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     if (!TryGetEnemy(player, request, out target))
                         return false;
                     main.AddDamage(target, WeaponAttackType);
+                    if (player.Level >= 84)
+                        ReduceCooldown(ActionId.暗影步, 5);
                     break;
                 case ActionId.暗影步:
                     if (!TryGetEnemy(player, request, out target))
@@ -311,6 +324,9 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     if (!TryGetPartyTarget(player, request, out target, allowSelf: true))
                         return false;
                     main.AddStatus(target, StatusId.献奉, 10);
+                    break;
+                case ActionId.暗影墙:
+                    main.AddStatus(player, StatusId.暗影墙, 15);
                     break;
                 case ActionId.暗影卫:
                     main.AddStatus(player, StatusId.暗影卫, 15);
@@ -409,10 +425,16 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             {
                 Schedule掠影Attack(pet, player, ActionId.吸血深渊_掠影, 6);
                 Schedule掠影Attack(pet, player, ActionId.暗影步_掠影, 8.2);
-                Schedule掠影Attack(pet, player, ActionId.暗影使者_掠影, 10.4, 25);
+                if (player.Level >= 90)
+                    Schedule掠影Attack(pet, player, ActionId.暗影使者_掠影, 10.4, 25);
+                else
+                    Schedule掠影Attack(pet, player, ActionId.暗影波动_掠影, 10.4);
                 Schedule掠影Attack(pet, player, ActionId.暗影锋_掠影, 12.6);
                 Schedule掠影Attack(pet, player, ActionId.血溅_掠影, 14.8);
-                Schedule掠影Attack(pet, player, ActionId.掠影的蔑视_掠影, 17, 25);
+                if (player.Level >= 100)
+                    Schedule掠影Attack(pet, player, ActionId.掠影的蔑视_掠影, 17, 25);
+                else
+                    Schedule掠影Attack(pet, player, ActionId.精雕怒斩_掠影, 17);
             }, 22);
         }
 
