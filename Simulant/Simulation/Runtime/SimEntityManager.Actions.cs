@@ -150,17 +150,103 @@ namespace Simulant.Simulation.Runtime
             ResolveAction(source.Entity, request, target.Entity, action, Array.Empty<ActionEffect>());
         }
 
+        /// <summary>按副本中的实际角色逐目标判定，宠物按主人判定，结算包仍以宠物为施法者。</summary>
+        internal PlayerAbilityResolution ResolvePlayerAbility(Character source, Character target, uint actionId,
+            bool isAutoAttack = false, ushort statusId = 0)
+        {
+            var encounter = PluginHost.Instance?.PlayerActions.EncounterEntities ?? this;
+            var attacker = FindActor(source)?.PetOwner ?? source.Identity;
+            lock (encounter._gate)
+            {
+                if (!encounter._mechanicUpdatesEnabled || !encounter._actors.TryGetValue(attacker, out var from) ||
+                    !encounter._actors.TryGetValue(target.Identity, out var to))
+                    return PlayerAbilityResolution.Normal;
+
+                var context = new PlayerAbilityContext(from, to, actionId, isAutoAttack, statusId);
+                var resolution = encounter.BeforePlayerAbilityResolve(context, outgoing: true);
+                return resolution == PlayerAbilityResolution.Normal
+                    ? encounter.BeforePlayerAbilityResolve(context, outgoing: false) : resolution;
+            }
+        }
+
+        /// <summary>按状态登记顺序同步查询首个非 Normal 结果。回调只读现场，提示由预设在结算后处理。</summary>
+        private PlayerAbilityResolution BeforePlayerAbilityResolve(PlayerAbilityContext context, bool outgoing)
+        {
+            var holder = outgoing ? context.Source : context.Target;
+            foreach (var status in _statuses)
+            {
+                if (status.Participant != holder)
+                    continue;
+                var resolve = outgoing ? status.Definition.OutgoingAbility : status.Definition.IncomingAbility;
+                if (resolve == null || !IsStatusActive(status))
+                    continue;
+
+                var resolution = resolve(context);
+                if (resolution != PlayerAbilityResolution.Normal)
+                    return resolution;
+            }
+            return PlayerAbilityResolution.Normal;
+        }
+
+        /// <summary>只在目标效果有变化时生成副本，原始效果仍用于职业触发和定位状态的命中槽。</summary>
+        private List<ActionEffect> ResolveAbilityEffects(Character source, Character target, uint actionId,
+            bool isAutoAttack, IReadOnlyList<ActionEffect> effects, ref IReadOnlyList<ActionStatus> statuses)
+        {
+            var damage = effects.Any(effect => effect.Type == 0x03);
+            var targetStatus = effects.Any(effect => effect.Type == 0x0E);
+            if (!damage && !targetStatus)
+                return null;
+
+            var resolution = ResolvePlayerAbility(source, target, actionId, isAutoAttack);
+            if (resolution == PlayerAbilityResolution.Normal || !damage && resolution == PlayerAbilityResolution.ZeroDamage)
+                return null;
+
+            // 直伤附带的目标状态随伤害失效。独立施加的状态仅在技能无效时被挡住，来源效果照常生效。
+            if (targetStatus && statuses != null)
+                statuses = statuses.Where(status => status.Target.Entity.Identity != target.Identity).ToArray();
+
+            var result = new List<ActionEffect>(effects.Count);
+            foreach (var original in effects)
+            {
+                var effect = original;
+                if (effect.Type == 0x0E)
+                {
+                    if (damage)
+                        continue;
+                    effect = new ActionEffect { Type = 0x07, Value = original.Value };
+                }
+                else if (effect.Type == 0x03)
+                {
+                    if (resolution == PlayerAbilityResolution.Ineffective)
+                        effect = new ActionEffect { Type = 0x07 };
+                    else
+                    {
+                        // 零伤害保留属性和伤害类型，标记无敌，同时清空伤害高位及其标志。
+                        effect.Param0 |= 1;
+                        effect.Param3 = 0;
+                        effect.Param4 &= 0xBF;
+                        effect.Value = 0;
+                    }
+                }
+                result.Add(effect);
+            }
+            return result;
+        }
+
         internal void ResolveAction(Character source, ActionRequest request, Character target, uint actionId,
             ActionEffect[] requestEffects = null, IReadOnlyList<ActionStatus> statuses = null, JobActionsBase job = null)
         {
             var animationLock = PlayerActionRules.GetAnimationLock(request, actionId);
             var resolvedAt = _scheduler.ElapsedSeconds;
+            var effects = requestEffects;
             if (request == null)
                 source.ExecuteActionEffect(actionId, target, null, animationLock);
             else
             {
                 var position = request.GroundPosition ?? target?.Pos3D ?? source.Pos3D;
-                source.ReceiveActionResult(request, actionId, target, position, animationLock, requestEffects);
+                if (target != null && effects != null)
+                    effects = ResolveAbilityEffects(source, target, actionId, false, effects, ref statuses)?.ToArray() ?? effects;
+                source.ReceiveActionResult(request, actionId, target, position, animationLock, effects);
                 if (statuses != null)
                     ScheduleActionStatuses(statuses, job, actionId, null, resolvedAt, 0);
                 ConsumeSharedCastProc(source, request);
@@ -168,7 +254,7 @@ namespace Simulant.Simulation.Runtime
 
             var missed = target == null && request?.Kind == ActionRequestKind.Normal;
             CombatLog?.Ability(source, actionId, missed ? source : target, request?.GroundPosition, request?.Facing, animationLock,
-                missed ? Array.Empty<Character>() : null, null, request == null ? null : requestEffects);
+                missed ? Array.Empty<Character>() : null, null, request == null ? null : effects);
 
             if (request?.ActionType == ActionType.Action && source.Identity.Slot == 0)
             {
@@ -195,7 +281,7 @@ namespace Simulant.Simulation.Runtime
         internal void ResolveActionResults(Character source, ActionRequest request, Character animationTarget, uint actionId,
             IReadOnlyList<(Character Target, List<ActionEffect> Effects)> hits, float? animationLockOverride = null,
             Vector3? positionOverride = null, double? playerJudgementAt = null, float? facingOverride = null, int casterModelId = 0,
-            IReadOnlyList<ActionStatus> statuses = null, JobActionsBase job = null)
+            IReadOnlyList<ActionStatus> statuses = null, JobActionsBase job = null, bool isAutoAttack = false)
         {
             var groundPosition = positionOverride ?? request?.GroundPosition;
             var position = groundPosition ?? animationTarget?.Pos3D ?? source.Pos3D;
@@ -206,8 +292,9 @@ namespace Simulant.Simulation.Runtime
                 foreach (var hit in hits)
                     PlayerActionRules.Add浴血Healing(hit.Effects);
 
-            source.ReceiveActionResults(request, actionId, animationTarget, position, animationLock, hits, facing);
-            CombatLog?.AbilityResults(source, actionId, animationTarget, groundPosition, facing, animationLock, hits);
+            var results = ResolveAbilityHits(source, actionId, isAutoAttack, hits, ref statuses);
+            source.ReceiveActionResults(request, actionId, animationTarget, position, animationLock, results, facing);
+            CombatLog?.AbilityResults(source, actionId, animationTarget, groundPosition, facing, animationLock, results);
             if (statuses != null)
                 ScheduleActionStatuses(statuses, job, actionId, hits, resolvedAt, casterModelId);
             SchedulePlayerVitals(source, actionId, hits, resolvedAt, casterModelId);
@@ -219,6 +306,26 @@ namespace Simulant.Simulation.Runtime
                 PluginHost.Instance?.PlayerActions.Entities?.PublishPlayerAction(
                     new PlayerActionResult(source, actionId, request, targets, damaged, resolvedAt, statuses));
             }
+        }
+
+        /// <summary>保留原目标顺序，客户端和 ACT 共用逐目标判定后的效果。</summary>
+        private IReadOnlyList<(Character Target, List<ActionEffect> Effects)> ResolveAbilityHits(Character source,
+            uint actionId, bool isAutoAttack, IReadOnlyList<(Character Target, List<ActionEffect> Effects)> hits,
+            ref IReadOnlyList<ActionStatus> statuses)
+        {
+            (Character Target, List<ActionEffect> Effects)[] results = null;
+            for (var i = 0; i < hits.Count; i++)
+            {
+                var hit = hits[i];
+                var effects = ResolveAbilityEffects(source, hit.Target, actionId, isAutoAttack, hit.Effects, ref statuses);
+                if (effects == null)
+                    continue;
+
+                if (results == null)
+                    results = hits.ToArray();
+                results[i] = (hit.Target, effects);
+            }
+            return results ?? hits;
         }
 
         internal void ResolveAutoAttack<TActionEnum>(Character source, Character target, TActionEnum actionId,
@@ -234,7 +341,8 @@ namespace Simulant.Simulation.Runtime
             if (source.HasStatus(GeneralStatusId.浴血))
                 PlayerActionRules.Add浴血Healing(hits[0].Effects);
             var resolvedAt = _scheduler.ElapsedSeconds;
-            ResolveActionResults(source, null, target, actionId, hits, animationLockOverride: 0.5f, playerJudgementAt: resolvedAt);
+            ResolveActionResults(source, null, target, actionId, hits, animationLockOverride: 0.5f,
+                playerJudgementAt: resolvedAt, isAutoAttack: true);
             PublishPlayerAction(new PlayerActionResult(source, actionId, null, targets, targets, resolvedAt));
         }
 
@@ -518,7 +626,7 @@ namespace Simulant.Simulation.Runtime
         }
 
         private bool IsStatusActive(OwnedStatus owned)
-            => _acceptingEntities && owned.Actor.IsAlive && owned.Source.IsAlive && _statuses.Contains(owned) &&
+            => _acceptingEntities && owned.Actor.IsAlive && owned.Source?.IsAlive != false && _statuses.Contains(owned) &&
                 _scheduler.ElapsedSeconds < owned.ExpiresAt && owned.TryGetParam(out _);
 
         /// <summary>结算同一三秒刻度上的持续状态和地面效果。</summary>
@@ -539,7 +647,7 @@ namespace Simulant.Simulation.Runtime
 
                     if (status.PeriodicAmount != 0)
                         PlayerActionRules.ApplyPeriodicEffect(status.Source, status.Actor, status.StatusId,
-                            status.PeriodicAmount, status.PeriodicHealing);
+                            status.PeriodicAmount, status.PeriodicHealing, fromStatus: true);
                     RaiseStatusEvent(StatusEvent.Tick, status);
                 }
                 foreach (var effect in groundEffects)

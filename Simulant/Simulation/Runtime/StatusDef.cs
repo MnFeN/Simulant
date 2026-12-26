@@ -1,4 +1,5 @@
 using Simulant.Simulation.Geometry;
+using Simulant.Simulation.Runtime.PlayerActions;
 using Simulant.Simulation.Timeline;
 using System;
 
@@ -20,6 +21,8 @@ namespace Simulant.Simulation.Runtime
         /// <summary>传毒类规则。</summary>
         internal TransferRule TransferRule { get; set; }
         internal Action<SimActor> ExpiryCallback { get; set; }
+        internal Func<PlayerAbilityContext, PlayerAbilityResolution> OutgoingAbility { get; private set; }
+        internal Func<PlayerAbilityContext, PlayerAbilityResolution> IncomingAbility { get; private set; }
 
         /// <summary>按状态延迟施加效果，零延迟时在当前节点立即生效。</summary>
         internal void Apply(SimScheduler scheduler, Action effect)
@@ -49,6 +52,22 @@ namespace Simulant.Simulation.Runtime
         {
             var copy = this;
             copy.ExpiryCallback = onExpire;
+            return copy;
+        }
+
+        /// <summary>持有者发起攻击时逐目标判定。返回 Normal 时继续检查其余状态。</summary>
+        internal StatusDef OnOutgoingAbility(Func<PlayerAbilityContext, PlayerAbilityResolution> resolve)
+        {
+            var copy = this;
+            copy.OutgoingAbility = resolve;
+            return copy;
+        }
+
+        /// <summary>持有者受到攻击时判定，在攻击者的状态均返回 Normal 后执行。</summary>
+        internal StatusDef OnIncomingAbility(Func<PlayerAbilityContext, PlayerAbilityResolution> resolve)
+        {
+            var copy = this;
+            copy.IncomingAbility = resolve;
             return copy;
         }
 

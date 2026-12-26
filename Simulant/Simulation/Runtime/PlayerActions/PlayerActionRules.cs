@@ -18,7 +18,7 @@ using static Simulant.Utils.Maths;
 
 namespace Simulant.Simulation.Runtime.PlayerActions
 {
-    /// <summary>本机一次成功结算，目标列表以发给客户端的效果为准。</summary>
+    /// <summary>本机一次成功结算，职业触发使用应用副本伤害免疫前的命中名单。</summary>
     internal readonly struct PlayerActionResult
     {
         internal Character Source { get; }
@@ -697,12 +697,22 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             => ApplyPeriodicEffect(source, target, Convert.ToUInt16(statusId), amount, isHealing);
 
         /// <summary>向单个目标结算一次持续伤害或治疗，状态和地面效果共用。</summary>
-        internal static void ApplyPeriodicEffect(Character source, Character target, ushort statusId, uint amount, bool isHealing)
+        internal static void ApplyPeriodicEffect(Character source, Character target, ushort statusId, uint amount,
+            bool isHealing, bool fromStatus = false)
         {
             if (target.Hp == 0)
                 return;
             if (isHealing)
                 RestoreHp(target, amount);
+            else
+            {
+                var resolution = Entities.ResolvePlayerAbility(source, target, 0, statusId: statusId);
+                // 无敌期间保留已有的持续状态，跳过本跳。地面伤害单独结算为零。
+                if (resolution == PlayerAbilityResolution.Ineffective || fromStatus && resolution == PlayerAbilityResolution.ZeroDamage)
+                    return;
+                if (resolution == PlayerAbilityResolution.ZeroDamage)
+                    amount = 0;
+            }
             target.ActorControl(ActorControlCategory.HotDot, statusId, isHealing ? 4u : 3u, amount, source.Id);
             Entities.CombatLog?.PeriodicEffect(source, target, statusId, amount, isHealing);
         }
