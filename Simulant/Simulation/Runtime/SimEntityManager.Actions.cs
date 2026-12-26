@@ -188,16 +188,18 @@ namespace Simulant.Simulation.Runtime
             return PlayerAbilityResolution.Normal;
         }
 
-        /// <summary>只在目标效果有变化时生成副本，原始效果仍用于职业触发和定位状态的命中槽。</summary>
+        /// <summary>只在目标效果有变化时生成副本。零伤害保护允许独立状态生效，此时效果不变，仍要保留判定结果。</summary>
         private List<ActionEffect> ResolveAbilityEffects(Character source, Character target, uint actionId,
-            bool isAutoAttack, IReadOnlyList<ActionEffect> effects, ref IReadOnlyList<ActionStatus> statuses)
+            bool isAutoAttack, IReadOnlyList<ActionEffect> effects, ref IReadOnlyList<ActionStatus> statuses,
+            out PlayerAbilityResolution resolution)
         {
+            resolution = PlayerAbilityResolution.Normal;
             var damage = effects.Any(effect => effect.Type == 0x03);
             var targetStatus = effects.Any(effect => effect.Type == 0x0E);
             if (!damage && !targetStatus)
                 return null;
 
-            var resolution = ResolvePlayerAbility(source, target, actionId, isAutoAttack);
+            resolution = ResolvePlayerAbility(source, target, actionId, isAutoAttack);
             if (resolution == PlayerAbilityResolution.Normal || !damage && resolution == PlayerAbilityResolution.ZeroDamage)
                 return null;
 
@@ -239,16 +241,20 @@ namespace Simulant.Simulation.Runtime
             var animationLock = PlayerActionRules.GetAnimationLock(request, actionId);
             var resolvedAt = _scheduler.ElapsedSeconds;
             var effects = requestEffects;
+            var resolution = PlayerAbilityResolution.Normal;
             if (request == null)
                 source.ExecuteActionEffect(actionId, target, null, animationLock);
             else
             {
                 var position = request.GroundPosition ?? target?.Pos3D ?? source.Pos3D;
+                // 只过滤实际施加的状态。结算通知仍需识别被挡下的纯持续伤害技能。
+                var pendingStatuses = statuses;
                 if (target != null && effects != null)
-                    effects = ResolveAbilityEffects(source, target, actionId, false, effects, ref statuses)?.ToArray() ?? effects;
+                    effects = ResolveAbilityEffects(source, target, actionId, false, effects, ref pendingStatuses,
+                        out resolution)?.ToArray() ?? effects;
                 source.ReceiveActionResult(request, actionId, target, position, animationLock, effects);
-                if (statuses != null)
-                    ScheduleActionStatuses(statuses, job, actionId, null, resolvedAt, 0);
+                if (pendingStatuses != null)
+                    ScheduleActionStatuses(pendingStatuses, job, actionId, null, resolvedAt, 0);
                 ConsumeSharedCastProc(source, request);
             }
 
@@ -261,7 +267,7 @@ namespace Simulant.Simulation.Runtime
                 var targets = target == null ? Array.Empty<Character>() : new[] { target };
                 var damaged = requestEffects?.Any(effect => effect.Type == 0x03) == true ? targets : Array.Empty<Character>();
                 PluginHost.Instance?.PlayerActions.Entities?.PublishPlayerAction(
-                    new PlayerActionResult(source, actionId, request, targets, damaged, resolvedAt, statuses));
+                    new PlayerActionResult(source, actionId, request, targets, damaged, resolvedAt, resolution, statuses));
             }
 
             // 时间轴触发的本机技能需补播动作，网络假角色由结算演出驱动。
@@ -292,32 +298,42 @@ namespace Simulant.Simulation.Runtime
                 foreach (var hit in hits)
                     PlayerActionRules.Add浴血Healing(hit.Effects);
 
-            var results = ResolveAbilityHits(source, actionId, isAutoAttack, hits, ref statuses);
+            var pendingStatuses = statuses;
+            var results = ResolveAbilityHits(source, actionId, isAutoAttack, request?.TargetId, hits,
+                ref pendingStatuses, out var primaryResolution);
             source.ReceiveActionResults(request, actionId, animationTarget, position, animationLock, results, facing);
             CombatLog?.AbilityResults(source, actionId, animationTarget, groundPosition, facing, animationLock, results);
-            if (statuses != null)
-                ScheduleActionStatuses(statuses, job, actionId, hits, resolvedAt, casterModelId);
+            if (pendingStatuses != null)
+                ScheduleActionStatuses(pendingStatuses, job, actionId, hits, resolvedAt, casterModelId);
             SchedulePlayerVitals(source, actionId, hits, resolvedAt, casterModelId);
             ConsumeSharedCastProc(source, request);
-            if (request?.ActionType == ActionType.Action && source.Identity.Slot == 0)
+            if (isAutoAttack || request?.ActionType == ActionType.Action && source.Identity.Slot == 0)
             {
                 var targets = hits.Select(hit => hit.Target).ToArray();
-                var damaged = hits.Where(hit => hit.Effects.Any(effect => effect.Type == 0x03)).Select(hit => hit.Target).ToArray();
-                PluginHost.Instance?.PlayerActions.Entities?.PublishPlayerAction(
-                    new PlayerActionResult(source, actionId, request, targets, damaged, resolvedAt, statuses));
+                var damaged = isAutoAttack ? targets : hits.Where(hit => hit.Effects.Any(effect => effect.Type == 0x03))
+                    .Select(hit => hit.Target).ToArray();
+                var playerActions = isAutoAttack ? this : PluginHost.Instance?.PlayerActions.Entities;
+                playerActions?.PublishPlayerAction(
+                    new PlayerActionResult(source, actionId, request, targets, damaged, resolvedAt, primaryResolution, statuses));
             }
         }
 
         /// <summary>保留原目标顺序，客户端和 ACT 共用逐目标判定后的效果。</summary>
         private IReadOnlyList<(Character Target, List<ActionEffect> Effects)> ResolveAbilityHits(Character source,
-            uint actionId, bool isAutoAttack, IReadOnlyList<(Character Target, List<ActionEffect> Effects)> hits,
-            ref IReadOnlyList<ActionStatus> statuses)
+            uint actionId, bool isAutoAttack, ulong? primaryTargetId,
+            IReadOnlyList<(Character Target, List<ActionEffect> Effects)> hits,
+            ref IReadOnlyList<ActionStatus> statuses, out PlayerAbilityResolution primaryResolution)
         {
+            primaryResolution = PlayerAbilityResolution.Normal;
             (Character Target, List<ActionEffect> Effects)[] results = null;
             for (var i = 0; i < hits.Count; i++)
             {
                 var hit = hits[i];
-                var effects = ResolveAbilityEffects(source, hit.Target, actionId, isAutoAttack, hit.Effects, ref statuses);
+                var effects = ResolveAbilityEffects(source, hit.Target, actionId, isAutoAttack, hit.Effects,
+                    ref statuses, out var resolution);
+                // 平 A 只有一个目标。主动技能按请求中的主目标记录，避免溅射到受保护的敌人时误报。
+                if (isAutoAttack || hit.Target.Id == primaryTargetId)
+                    primaryResolution = resolution;
                 if (effects == null)
                     continue;
 
@@ -343,7 +359,6 @@ namespace Simulant.Simulation.Runtime
             var resolvedAt = _scheduler.ElapsedSeconds;
             ResolveActionResults(source, null, target, actionId, hits, animationLockOverride: 0.5f,
                 playerJudgementAt: resolvedAt, isAutoAttack: true);
-            PublishPlayerAction(new PlayerActionResult(source, actionId, null, targets, targets, resolvedAt));
         }
 
         /// <summary>技能结算后按请求记录的咏唱修正消耗即刻咏唱。</summary>
@@ -598,7 +613,7 @@ namespace Simulant.Simulation.Runtime
             PluginHost.Instance?.PlayerActions.EncounterEntities?.QueuePlayerAbility(result);
         }
 
-        // 本机技能和副本使用不同的调度器。入队后若已结束战斗，就不再调用预设。
+        // 副本收到通知时防护状态可能已变化，随通知传递结算当时的结果。入队后若已结束战斗，就不再调用预设。
         private void QueuePlayerAbility(PlayerActionResult result)
         {
             var scheduler = _scheduler;

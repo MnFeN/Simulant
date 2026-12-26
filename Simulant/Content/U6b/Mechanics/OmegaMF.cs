@@ -7,6 +7,7 @@ using Simulant.Simulation.Runtime;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using static Simulant.Simulation.SimPresetBase;
 using static Simulant.Utils.Maths;
 
@@ -158,33 +159,64 @@ namespace Simulant.Content.U6b.Mechanics
             }
         }
 
-        /// <summary>盾连击 S 从最近两人中选一人盾击。能量投射重新选最近一人，由指定组内未被盾击的队员分摊。</summary>
-        internal static void ShieldCombo(U6bPreset preset, SimActor caster, IEnumerable<int> group, Action<int> onBash, bool dash)
+        /// <summary>盾击与能量投射分别按结算时的站位选人。P2 优先检验本机站位，P5 按本体距离引导。</summary>
+        internal static void ShieldCombo(U6bPreset preset, SimActor caster, IEnumerable<int> group, Action<int> onBash)
         {
             var scene = preset.Scene;
+            var isP2 = preset.Phase == Scene.P2;
             caster.Cast(Actions.盾连击S);
-            preset.Scheduler.ScheduleRelativeToNode(dash ? 5.05 : 5.1, Bash, "盾连击 S 单体");
+            preset.Scheduler.ScheduleRelativeToNode(isP2 ? 5.05 : 5.1, Bash, "盾连击 S 单体");
+
+            int BashTarget(PartySnapshot party)
+            {
+                if (isP2)
+                {
+                    var self = party.Get(preset.Self);
+
+                    // P2 盾连击：如果自己不是 T，则固定点名离自己最近的 T
+                    if (self.Slot >= 2)
+                        return party.Members.Where(member => member.Slot < 2)
+                            .OrderBy(member => Vector2.DistanceSquared(self.Position, member.Position)).First().Slot;
+
+                    // 如果自己是 T 且自己周围有人，则必定点名自己
+                    if (party.AnyInArea(Actions.盾连击S_单体.Area, self.Position, exclude: self.Actor))
+                        return self.Slot;
+                }
+
+                return party.Nearest(caster.JudgementPosition, 2)[preset.Random.Next(2)].Slot;
+            }
 
             void Bash()
             {
                 var party = scene.Snapshot();
-                var slot = party.Nearest(caster.JudgementPosition, 2)[preset.Random.Next(2)].Slot;
+                var slot = BashTarget(party);
                 var hit = ShieldHit(preset, caster, Actions.盾连击S_单体, party, slot);
                 // 协作程序 LB 分身突进后 3.2 秒分摊。德尔塔本体留在场中，盾击后 5.1 秒分摊。
-                if (dash)
+                if (isP2)
                 {
                     var destination = party.Get(slot).Position - Polar(5.5, hit.Heading);
                     preset.Scheduler.ScheduleRelativeToNode(0.67, () => Scene.FinishJump(caster, destination, hit.Heading), "盾连击 S 突进落点");
                 }
-                preset.Scheduler.ScheduleRelativeToNode(dash ? 3.2 : 5.1, () => Stack(slot), "能量投射分摊");
+                preset.Scheduler.ScheduleRelativeToNode(isP2 ? 3.2 : 5.1, () => Stack(slot), "能量投射分摊");
                 scene.Run(new AreaCheck("盾连击 S", hit).RequireSlots(slot).ReportTo(preset, slot));
                 onBash(slot);
+            }
+
+            int StackTarget(PartySnapshot party, int bashed)
+            {
+                if (!isP2)
+                    return party.Nearest(caster.JudgementPosition).Value.Slot;
+                if (bashed != preset.Self)
+                    return preset.Self;
+
+                var self = party.Get(bashed);
+                return party.Nearest(self.Position, exclude: self.Actor).Value.Slot;
             }
 
             void Stack(int bashed)
             {
                 var party = scene.Snapshot();
-                var slot = party.Nearest(caster.JudgementPosition).Value.Slot;
+                var slot = StackTarget(party, bashed);
                 var hit = ShieldHit(preset, caster, Actions.能量投射, party, slot);
                 var expected = group.Where(member => member != bashed).ToArray();
                 scene.Run(new AreaCheck("能量投射", hit).RequireSlots(expected).ReportTo(preset, slot));
@@ -210,6 +242,30 @@ namespace Simulant.Content.U6b.Mechanics
             preset.Scheduler.ScheduleRelativeToNode(0.05, () => male.Cast(Actions.宇宙记忆_M), "宇宙记忆（M）");
             preset.Scheduler.ScheduleRelativeToNode(5.05, () => scene.PlayMapEffect(1, 0x800, 1), "宇宙记忆眼睛发射");
             preset.Scheduler.ScheduleRelativeToNode(5.15, () => scene.OpticalUnit.Cast(Actions.宇宙记忆), "宇宙记忆全屏伤害");
+        }
+
+        /// <summary>P2、P5 太阳射线起读时给一仇显示死刑头标，结算时在同一目标脚下半径 5 米内判定。P5 追击不再标记。</summary>
+        internal static void SolarRay(U6bPreset preset, SimActor caster, ActionDef action, string name)
+        {
+            var target = caster.GetPartyEnmityOrder()[0];
+            caster.Cast(action, target).OnHit(hit => ResolveSolarRay(preset, hit, name));
+            preset.Icon(preset.Scene.Party.IndexOf(target), 0x157);
+        }
+
+        private static void ResolveSolarRay(U6bPreset preset, ActionResult hit, string name)
+        {
+            var slot = preset.Scene.Party.IndexOf(hit.Target);
+            var check = new AreaCheck(name, hit);
+            if (slot < 2)
+                check.RequireSlots(slot).ReportTo(preset, slot);
+            else
+            {
+                // 仅凭当前仇恨无法确定谁失误，不把被点名的非坦克标为责任人。
+                check.Rule = _ => "一仇必须是坦克，由其单独承受太阳射线。";
+                check.Failed = result => preset.Report(MechanicError.Rule($"{name}（一仇 {Roles[slot]}）",
+                    result.Participants.Select(member => member.Slot), result.Reason), result);
+            }
+            preset.Scene.Run(check);
         }
     }
 }

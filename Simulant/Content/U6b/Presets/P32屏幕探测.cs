@@ -85,7 +85,7 @@ namespace Simulant.Content.U6b.Presets
         /// <summary>完整阶段沿用单练的优先级和等概率设置，本体方向和三人点名重新抽取。</summary>
         protected override void LoadSubPresetOptions(PresetConfiguration options)
         {
-            Priority = options.Read(nameof(Priority), DefaultPriority);
+            Priority = options.Read(nameof(Priority), PrioHTDH);
             EqualGroups = options.Read(nameof(EqualGroups), DefaultEqualGroups);
             BossMonitor = Monitor.Either.ResolveRandom(Random);
             SelfMonitor = Monitor.Random;

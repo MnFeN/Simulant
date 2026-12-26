@@ -40,16 +40,16 @@ namespace Simulant.Content.U6b.Presets
         }
 
         /// <summary>双子各在场中东西 3 米处。同侧队员距本体最多 7.84 米，对侧至少 8.29 米，防御程序不会串组。</summary>
-        internal static SimPosition TwinPosition(int slot)
+        internal static SimPosition TwinPosition(int slot, int westTank = 0)
         {
-            // MT、双奶和 D4 在西。双坦在各自本体北侧，与南侧人群至少相距 6 米，避开半径 5 米的太阳射线。
-            var west = slot == 0 || slot == 2 || slot == 3 || slot == 7;
+            // 双奶和 D4 固定在西。双坦在各自本体北侧，与南侧人群至少相距 6 米，避开半径 5 米的太阳射线。
+            var west = slot == westTank || slot == 2 || slot == 3 || slot == 7;
             return SimPosition.Ellipse(Center + new Vector2(west ? -6 : 6, slot < 2 ? -5 : 5), 2);
         }
 
-        /// <summary>在场中偏南 3 米处横排，避开双子。每隔 2 米站一人，优先级高的在西侧。</summary>
+        /// <summary>在场中偏南 3 米处横排，优先级高的在西侧。每人东西宽 1.6 米、南北长 3 米，相邻区域间隔 0.4 米。</summary>
         private SimPosition SynergyQueue(int slot)
-            => SimPosition.Ellipse(new Vector2(93 + 2 * (Priority[slot] - '1'), 103), 0.8f);
+            => SimPosition.Rectangle(new Vector2(93 + 2 * (Priority[slot] - '1'), 103), halfLength: 1.5f, halfWidth: 0.8f);
 
         private void LinkSynergyPairs()
         {

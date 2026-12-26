@@ -36,6 +36,9 @@ namespace Simulant.Content.U6b.Presets
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             Role8Option(),
+            Choice(nameof(Priority), "同点名优先级", PrioTHD,
+                (PrioTHD, "国服：MT ST H1 H2 D1–D4"),
+                (PrioHTDH, "H1 MT ST D1–D4 H2")),
             AutoMarkByPriorityOption(),
             Choice(nameof(FirstArms), "第一组手臂", ArmOrder.Random,
                 (ArmOrder.Random, "随机"), 
@@ -54,6 +57,7 @@ namespace Simulant.Content.U6b.Presets
 
         protected override void LoadSubPresetOptions(PresetConfiguration options)
         {
+            Priority = options.Read(nameof(Priority), PrioTHD);
             AutoMarkByPriority = options.Read(nameof(AutoMarkByPriority), false);
             FirstArms = ArmOrder.Random.ResolveRandom(Random);
         }
@@ -84,9 +88,11 @@ namespace Simulant.Content.U6b.Presets
             BuildTransition(timeline);
             _armOrder = Random.Shuffled(0, 1, 2, 3, 4, 5);
             _slots = Random.Shuffled(AllSlots);
-            Array.Sort(_slots, 0, 4);
-            Array.Sort(_slots, 4, 2);
-            Array.Sort(_slots, 6, 2);
+            // 分散、分摊、无点名分别排序。分摊与无点名按组内名次配对。
+            var priority = Comparer<int>.Create((a, b) => Priority[a].CompareTo(Priority[b]));
+            Array.Sort(_slots, 0, 4, priority);
+            Array.Sort(_slots, 4, 2, priority);
+            Array.Sort(_slots, 6, 2, priority);
             _shotOrder = Random.Shuffled(0, 1, 2, 3, 4, 5);
             timeline.At(6.4, SpawnArms, "生成六手");
             timeline.At(9.3, AssignSnipers, "四人分散和两组分摊");

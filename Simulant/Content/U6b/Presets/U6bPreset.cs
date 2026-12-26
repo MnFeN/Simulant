@@ -78,7 +78,10 @@ namespace Simulant.Content.U6b.Presets
             => Choice(nameof(WeaponF), "欧米茄 F", WeaponTypeF.Random,
                 (WeaponTypeF.Random, "随机"), (WeaponTypeF.Cross, "无（十字）"), (WeaponTypeF.Sword, "剑（辣翅）"));
 
-        protected const string DefaultPriority = "23184567";
+        protected const string PrioTHD = "12345678";
+        protected const string PrioHTDH = "23184567";
+        protected const string PrioTMRH = "45183627";
+        protected const string PrioHTD = "34125678";
         protected const bool DefaultEqualGroups = true;
 
         internal string Priority { get; set; }
@@ -88,11 +91,11 @@ namespace Simulant.Content.U6b.Presets
 
         // 按 MT、ST、H1、H2、D1～D4 顺序记录名次，数值越小越优先。
         protected static ComboBoxOption<string> PriorityOption()
-            => Choice(nameof(Priority), "同点名优先级", DefaultPriority,
-                (DefaultPriority, "国服：H1 MT ST D1–D4 H2"),
-                ("12345678", "MT ST H1 H2 D1–D4"),
-                ("45183627", "美服：H1 D3 D1 MT ST D2 D4 H2"),
-                ("34125678", "H1 H2 MT ST D1–D4"));
+            => Choice(nameof(Priority), "同点名优先级", PrioHTDH,
+                (PrioHTDH, "国服：H1 MT ST D1–D4 H2"),
+                (PrioTHD, "MT ST H1 H2 D1–D4"),
+                (PrioTMRH, "美服：H1 D3 D1 MT ST D2 D4 H2"),
+                (PrioHTD, "H1 H2 MT ST D1–D4"));
 
         protected static ComboBoxOption<TargetNumber> NumberOption()
             => Choice(nameof(SelfNumber), "自身序号", TargetNumber.Random,
@@ -104,7 +107,7 @@ namespace Simulant.Content.U6b.Presets
 
         protected static CheckBoxOption AutoMarkByPriorityOption()
             => new CheckBoxOption(nameof(AutoMarkByPriority), "自动标点", false,
-                "分工完全遵循优先级，处理机制不需要标点。");
+                "分工完全遵循优先级，此阶段处理机制不需要标点。");
 
         protected static CheckBoxOption EqualGroupsOption()
             => new CheckBoxOption(nameof(EqualGroups), "等概率练习高低优先级", DefaultEqualGroups,
@@ -161,6 +164,9 @@ namespace Simulant.Content.U6b.Presets
 
         protected void AutoAttack() => Scene.OmegaP1.Execute(Actions.AutoAttack_P1, Scene.OmegaP1.GetPartyEnmityOrder()[0]);
 
+        protected static void AutoAttackTwin(SimActor boss, ActionDef action)
+            => boss.Execute(action, boss.GetPartyEnmityOrder()[0]);
+
         /// <summary>三阶段普攻在出手时读取当前一仇。</summary>
         protected void AutoAttackP3() => Scene.OmegaP34.Execute(Actions.AutoAttack_P3, Scene.OmegaP34.GetPartyEnmityOrder()[0]);
 
@@ -203,7 +209,7 @@ namespace Simulant.Content.U6b.Presets
 
         protected override void LoadSubPresetOptions(PresetConfiguration options)
         {
-            Priority = options.Read(nameof(Priority), DefaultPriority);
+            Priority = options.Read(nameof(Priority), PrioHTDH);
             EqualGroups = options.Read(nameof(EqualGroups), DefaultEqualGroups);
             SelfNumber = TargetNumber.Random.ResolveRandom(Random);
         }

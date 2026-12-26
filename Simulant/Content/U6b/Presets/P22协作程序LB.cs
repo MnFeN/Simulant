@@ -24,24 +24,19 @@ namespace Simulant.Content.U6b.Presets
         public override string Author => "阿洛";
         public override DateTime LastUpdated => new DateTime(2026, 12, 26);
         public override PhaseData Phase => Scene.P2;
-        public override string Description =>
-            "场心正北 7 米集合，本机引导射手天箭，MT 接北线，ST 接南线。\n" +
-            "两坦引导盾击，单吃者远离，其余七人分摊能量投射。宇宙记忆后结束。";
+        public override string Description => "协作程序 LB 至宇宙记忆 AoE。北侧集合引导直条，MT 接北线，ST 接南线。";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase> { Role8Option() };
         protected override int HelperCount => 10;
         private const double EndAt = 44.5;
 
-        private bool _warnedProtectedTarget;
-
-        /// <summary>保护期间只提醒第一次以 F 为主目标的主动攻击，平 A 和攻击 M 时的溅射不计。</summary>
+        /// <summary>保护期间每次以 F 为主目标的主动攻击都提醒，平 A 和攻击 M 时的溅射不计。</summary>
         internal override void OnPlayerAbility(PlayerActionResult result)
         {
-            var female = Scene.OmegaM2F;
-            if (_warnedProtectedTarget || result.IsAutoAttack || result.PrimaryAttackTarget?.Identity != female.Entity.Identity ||
-                !female.HasStatus(Statuses.无敌_P2))
+            // 武装戍卫使 F 受到零伤害。防护程序使攻击无效，由完整阶段单独提醒。
+            if (result.IsAutoAttack || result.PrimaryAttackResolution != PlayerAbilityResolution.ZeroDamage ||
+                result.PrimaryAttackTarget?.Identity != Scene.OmegaM2F.Entity.Identity)
                 return;
 
-            _warnedProtectedTarget = true;
             var self = new[] { Self };
             Report(MechanicError.Rule("欧米茄武装戍卫", self, "欧米茄 F 受到保护，请攻击欧米茄 M。")
                 .WithAttribution(self, "自身攻击了受保护的 F"));
@@ -94,7 +89,7 @@ namespace Simulant.Content.U6b.Presets
 
             timeline.At(23.55, () => DismissClones(2.2, _bladeF, _bladeM), "刀光剑舞分身退场");
             timeline.At(24.15, () => OmegaMF.Meteors(this, _meteorF), "三人猎物与陨石头标");
-            timeline.At(24.45, () => OmegaMF.ShieldCombo(this, _shieldM, AllSlots, ResolveShield, dash: true), "盾连击 S 读条");
+            timeline.At(24.45, () => OmegaMF.ShieldCombo(this, _shieldM, AllSlots, ResolveShield), "盾连击 S 读条");
             timeline.At(28.55, () => DismissClones(2.35, _archerM), "射手天箭分身退场");
             timeline.At(31.1, RevealMemory, "宇宙记忆分身登场");
             timeline.At(33.05, () => MoveAll(SimPosition.Ellipse(Center, 4), (34.5, 36.5), 43), "分摊后回中");

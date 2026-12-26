@@ -124,17 +124,23 @@ namespace Simulant.Content.U6b
             OmegaM2F.SetStatus(Statuses.欧米茄F, 491, OmegaM2F);
         }
 
-        /// <summary>按当前形态建立仇恨。交换形态落地后，M 开始追随一仇移动。</summary>
-        internal void StartP2Combat(bool landed)
+        /// <summary>开场指定拉 M 的坦克，另一坦拉 F。完整阶段落地时传 null，沿用上天前的两张仇恨表。</summary>
+        internal void StartP2Combat(bool landed, int? maleTank = 0)
         {
             var male = landed ? OmegaF2M : OmegaM2F;
             var female = landed ? OmegaM2F : OmegaF2M;
             male.SetTargetable(true);
             female.SetTargetable(true);
-            male.SetPartyEnmity(100, 90, 30, 30, 50, 50, 50, 50);
-            female.SetPartyEnmity(false, 90, 100, 30, 30, 50, 50, 50, 50);
-            male.FollowTopEnmity = landed ? EnmityFollowMode.MoveAndFace : EnmityFollowMode.FacingOnly;
-            female.FollowTopEnmity = EnmityFollowMode.FacingOnly;
+            if (maleTank.HasValue)
+            {
+                var mtTarget = maleTank == 0 ? male : female;
+                var stTarget = maleTank == 0 ? female : male;
+                mtTarget.SetPartyEnmity(false, 100, 90, 30, 30, 50, 50, 50, 50);
+                stTarget.SetPartyEnmity(false, 90, 100, 30, 30, 50, 50, 50, 50);
+            }
+            EntityManager.SetCombatTarget(male);
+            male.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
+            female.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
         }
 
         /// <summary>双子归位或盾击突进结束时，先结束动作位移，再同步落点。</summary>

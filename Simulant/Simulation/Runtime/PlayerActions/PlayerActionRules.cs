@@ -26,8 +26,10 @@ namespace Simulant.Simulation.Runtime.PlayerActions
         internal ActionRequest Request { get; }
         internal IReadOnlyList<Character> Targets { get; }
         internal IReadOnlyList<Character> DamagedTargets { get; }
-        /// <summary>本次直接命中或施加持续伤害的主目标。地面技能和无目标技能为空。</summary>
+        /// <summary>本次直伤或持续伤害的攻击主目标。被防护挡下时仍保留，地面技能和仅溅射命中时为空。</summary>
         internal Character PrimaryAttackTarget { get; }
+        /// <summary>结算时主目标的判定结果。没有攻击主目标时为 Normal，其他目标的免疫不影响此值。</summary>
+        internal PlayerAbilityResolution PrimaryAttackResolution { get; }
         internal double ResolvedAt { get; }
         internal bool IsAutoAttack => Request == null;
         internal bool IsSpell => !IsAutoAttack && Category == 2;
@@ -37,7 +39,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
         internal PlayerActionResult(Character source, uint actionId, ActionRequest request,
             IReadOnlyList<Character> targets, IReadOnlyList<Character> damagedTargets, double resolvedAt,
-            IReadOnlyList<ActionStatus> statuses = null)
+            PlayerAbilityResolution primaryAttackResolution, IReadOnlyList<ActionStatus> statuses)
         {
             Source = source;
             ActionId = actionId;
@@ -49,11 +51,12 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             PrimaryAttackTarget = request == null ? damagedTargets[0] : null;
             if (request?.Kind == ActionRequestKind.Normal && request.TargetId is ulong id)
             {
-                // 蛊毒法等技能只有持续伤害，不计入职业状态使用的直伤名单。
+                // 蛊毒法等技能只有持续伤害。用免疫过滤前的状态识别攻击意图，不把它计入职业触发用的直伤名单。
                 PrimaryAttackTarget = damagedTargets.FirstOrDefault(target => target.Id == id)
                     ?? statuses?.FirstOrDefault(status => status.PeriodicAmount > 0 && !status.PeriodicHealing &&
                         status.Target.Id == id)?.Target.Entity;
             }
+            PrimaryAttackResolution = PrimaryAttackTarget == null ? PlayerAbilityResolution.Normal : primaryAttackResolution;
         }
     }
 

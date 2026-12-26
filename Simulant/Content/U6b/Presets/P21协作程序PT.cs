@@ -42,7 +42,7 @@ namespace Simulant.Content.U6b.Presets
 
         protected override void LoadSubPresetOptions(PresetConfiguration options)
         {
-            Priority = options.Read(nameof(Priority), DefaultPriority);
+            Priority = options.Read(nameof(Priority), PrioHTDH);
             AutoMarkByPriority = options.Read(nameof(AutoMarkByPriority), false);
             EqualGroups = options.Read(nameof(EqualGroups), DefaultEqualGroups);
             WeaponM = WeaponTypeM.Random.ResolveRandom(Random);
@@ -55,6 +55,7 @@ namespace Simulant.Content.U6b.Presets
             return new SimTimeline()
                 .At(0, () => Scene.StartP2Combat(false), "双子可选中")
                 .At(0, BuildMechanic())
+                .At(EndAt, () => Scene.StartP2Combat(true), "双子交换形态后落地")
                 .At(EndAt, Complete, "一运结束");
         }
 
@@ -96,7 +97,6 @@ namespace Simulant.Content.U6b.Presets
             timeline.At(31.75, () => MoveAll(SimPosition.Ellipse(Center, 5), (33.05, 34.6), 34.75), "聚光灯后回中");
             timeline.At(34.6, HideMen, "剑击分身退场");
             BuildTwinTransformation(timeline);
-            timeline.At(EndAt, () => Scene.StartP2Combat(true), "双子交换形态后落地");
             return timeline;
         }
     }
