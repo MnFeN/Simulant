@@ -1,4 +1,6 @@
+using Simulant.Core;
 using Simulant.Core.Entity;
+using Simulant.Game;
 using Simulant.Game.FFCS.Client.Game;
 using Simulant.Simulation.Timeline;
 using System;
@@ -71,11 +73,27 @@ namespace Simulant.Simulation.Runtime
 
         private void RestorePlayerMovement()
         {
-            // 换图或退回标题后，客户端已重置 Conditions；不把旧玩家的限制恢复到新身份。
-            if (_movementLockPlayer.IsAlive)
-                Conditions.Instance().SetMovementLocked(_originalMovementLock);
+            var player = _movementLockPlayer;
+            if (player == null)
+                return;
 
-            _movementLockPlayer = null;
+            // 换图或退回标题后，客户端已重置 Conditions；不把旧玩家的限制恢复到新身份。
+            if (ResolveSameLocalPlayer(player) != null)
+            {
+                Conditions.Instance().SetMovementLocked(_originalMovementLock);
+                _movementLockPlayer = null;
+                return;
+            }
+
+            if (!GameInterop.IsReady)
+            {
+                _movementLockPlayer = null;
+                return;
+            }
+
+            var current = PluginHost.Instance?.EntityProvider?.GetMyself();
+            if (current != null && current.Id != player.Id)
+                _movementLockPlayer = null;
         }
 
         private void ClearMovementLocks()

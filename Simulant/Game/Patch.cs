@@ -168,9 +168,10 @@ namespace Simulant.Game
         /// <summary>先还原目标覆盖范围，再释放代码洞。任一步失败时保留待完成的清理记录。</summary>
         internal void Disable()
         {
-            Enabled = false;
             if (_replacement != null)
                 RestoreEntry();
+
+            Enabled = false;
 
             if (CavePtr.IsZero())
                 return;

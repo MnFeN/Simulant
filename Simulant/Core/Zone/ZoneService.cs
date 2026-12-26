@@ -206,27 +206,34 @@ namespace Simulant.Core.Zone
                 int worldVersion;
                 (uint TerritoryId, Vector3 Position, (Job Job, ulong Mainhand, ulong Offhand) JobState)? initialState;
                 TerritoryReturnState returnState;
+                uint loadedDirectorId;
 
                 lock (_stateGate)
                 {
                     worldVersion = _worldVersion;
                     initialState = _initialState;
                     returnState = _returnState;
+                    loadedDirectorId = _loadedContentDirectorId;
                 }
 
                 if (!initialState.HasValue)
                 {
+                    if (returnState != TerritoryReturnState.InPlace || loadedDirectorId != 0)
+                    {
+                        _host.LogError("初始区域与角色快照丢失，但仍处于模拟区域或副本控制器状态，不能安全退出。");
+                        return false;
+                    }
+
                     _host.PlayerActions?.RestoreSimPlayer();
                     return true;
                 }
 
-                // 已回到大厅时解除旧区域和角色的恢复责任。
                 var player = _host.EntityProvider.GetMyself();
 
                 if (player == null || !player.IsAlive)
                 {
-                    InvalidateWorld();
-                    return true;
+                    _host.LogError("当前无法获取存活的本机玩家实体，未能恢复开启防火墙前的区域和职业状态；已保留恢复记录，请稍候重试关闭防火墙。");
+                    return false;
                 }
 
                 var (territoryId, position, jobState) = initialState.Value;
@@ -256,10 +263,38 @@ namespace Simulant.Core.Zone
                     WaitForInitialTerritory(territoryId, worldVersion);
                 }
                 else
+                {
                     _host.PlayerActions?.Reset();
+                    if (loadedDirectorId != 0)
+                    {
+                        GameInterop.Connection.RunInFrame(() =>
+                        {
+                            EnsureWorld(worldVersion);
+                            var events = EventFramework.Instance;
+                            if (!events.IsNull())
+                                events.FinalizeInstanceContent(loadedDirectorId);
+
+                            lock (_stateGate)
+                            {
+                                EnsureWorld(worldVersion);
+                                if (_loadedContentDirectorId == loadedDirectorId)
+                                    _loadedContentDirectorId = 0;
+                            }
+                        });
+                    }
+                }
+
+                GameInterop.Connection.RunInFrame(() =>
+                {
+                    EnsureWorld(worldVersion);
+                    var myself = _host.EntityProvider.GetMyself();
+                    if (myself != null && PluginHost.ClearSimulatedCombatStateInFrame(myself))
+                        _host.LogRuntime("退出隔离前已清理残留的模拟战斗状态，解除职业切换锁定。");
+                });
 
                 RestorePlayerClass(jobState, worldVersion);
                 RestoreInitialPosition(position, worldVersion);
+                _host.PlayerActions?.RestoreSimPlayer();
 
                 if (reloadTerritory)
                 {
@@ -278,11 +313,7 @@ namespace Simulant.Core.Zone
                         _greenScreen = null;
                     }
                     ReleaseGreenScreen(greenScreen);
-                }
-                _host.PlayerActions?.RestoreSimPlayer();
 
-                if (reloadTerritory)
-                {
                     var placeName = territory?.PlaceName.ValueNullable?.Name.ExtractText() ?? "未知区域";
                     _host.LogSim($"已返回真实区域：{placeName} ({territoryId})");
                 }

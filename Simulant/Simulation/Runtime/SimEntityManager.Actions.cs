@@ -856,8 +856,30 @@ namespace Simulant.Simulation.Runtime
 
         private void RemoveOwnedStatus(OwnedStatus owned)
         {
+            if (owned == null)
+                return;
+
             if (owned.Actor.IsAlive)
+            {
                 owned.Actor.RemoveStatus(owned.StatusId, owned.SourceId);
+                ForgetStatus(owned);
+                return;
+            }
+
+            if (owned.Actor.Identity.Slot == 0 && GameInterop.IsReady)
+            {
+                var current = PluginHost.Instance?.EntityProvider?.GetMyself();
+                if (current != null && current.IsAlive && current.Id == owned.Actor.Id)
+                {
+                    current.RemoveStatus(owned.StatusId, owned.SourceId);
+                    ForgetStatus(owned);
+                    return;
+                }
+
+                if (current == null)
+                    return;
+            }
+
             ForgetStatus(owned);
         }
 

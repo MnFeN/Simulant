@@ -1,4 +1,5 @@
 using Advanced_Combat_Tracker;
+using Simulant.Core;
 using Simulant.Core.Entity;
 using Simulant.Game;
 using Simulant.Game.FFCS.Client.Network;
@@ -295,15 +296,52 @@ namespace Simulant.Simulation.Runtime
             ActGlobals.oFormActMain.SetEncounter(DateTime.Now, ActGlobals.charName, ActGlobals.charName);
         }
 
+        private static Character ResolveSameLocalPlayer(Character original)
+        {
+            if (original == null)
+                return null;
+
+            if (original.IsAlive)
+                return original;
+
+            if (!GameInterop.IsReady)
+                return null;
+
+            var current = PluginHost.Instance?.EntityProvider?.GetMyself();
+            return current != null && current.IsAlive && current.Id == original.Id ? current : null;
+        }
+
         private void RestoreCombat()
         {
-            if (_combatPlayerToRestore == null)
+            var player = _combatPlayerToRestore;
+            if (player == null)
                 return;
 
-            if (_combatPlayerToRestore.IsAlive)
-                _combatPlayerToRestore.ActorControl(ActorControlCategory.SetBattle, 0);
-            ActGlobals.oFormActMain.EndCombat(false);
-            _combatPlayerToRestore = null;
+            var target = ResolveSameLocalPlayer(player);
+            if (target != null)
+            {
+                GameInterop.Connection?.RunInFrame(() => PluginHost.ClearSimulatedCombatStateInFrame(target));
+                ActGlobals.oFormActMain.EndCombat(false);
+                _combatPlayerToRestore = null;
+                return;
+            }
+
+            if (!GameInterop.IsReady)
+            {
+                ActGlobals.oFormActMain.EndCombat(false);
+                _combatPlayerToRestore = null;
+                return;
+            }
+
+            var current = PluginHost.Instance?.EntityProvider?.GetMyself();
+            if (current != null && current.Id != player.Id)
+            {
+                ActGlobals.oFormActMain.EndCombat(false);
+                _combatPlayerToRestore = null;
+                return;
+            }
+
+            PluginHost.Instance?.LogWarning("退战清理时本机玩家暂时不可用，已保留退战清理责任以待重试。");
         }
 
         private void SchedulePartyEnmity()
@@ -577,6 +615,38 @@ namespace Simulant.Simulation.Runtime
         }
 
         public void Clear()
+        {
+            try
+            {
+                ClearCore();
+            }
+            finally
+            {
+                EnsureCriticalPlayerCleanup();
+            }
+        }
+
+        private void EnsureCriticalPlayerCleanup()
+        {
+            TryCleanup(ClearMovementLocks);
+            TryCleanup(() =>
+            {
+                lock (_gate)
+                {
+                    if (_statuses.Count == 0)
+                        return;
+
+                    var localStatuses = _statuses.FindAll(s => s.Actor?.Identity.Slot == 0).ToArray();
+                    foreach (var owned in localStatuses)
+                        RemoveOwnedStatus(owned);
+
+                    RefreshMovementLocks();
+                }
+            });
+            TryCleanup(RestoreCombat);
+        }
+
+        private void ClearCore()
         {
             SimActor[] actors;
             EntityBase[] owned;
