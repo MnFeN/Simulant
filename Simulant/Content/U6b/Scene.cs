@@ -1,6 +1,7 @@
 ﻿using Simulant.Content.U6b.EntityDefs;
-using Simulant.Core.Environment;
+using Simulant.Content.U6b.StatusDefs;
 using Simulant.Core;
+using Simulant.Core.Environment;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation;
 using System.Linq;
@@ -64,6 +65,11 @@ namespace Simulant.Content.U6b
         internal SimActor OmegaP1 { get; private set; }
         /// <summary>P3 和 P4 共用的欧米茄本体，强制重启时不重新生成。</summary>
         internal SimActor OmegaP34 { get; private set; }
+        /// <summary>P2 西侧本体（15712），协作程序 PT 期间由 M 变为 F。</summary>
+        internal SimActor OmegaM2F { get; private set; }
+        /// <summary>P2 东侧本体（15713），协作程序 PT 期间由 F 变为 M。</summary>
+        internal SimActor OmegaF2M { get; private set; }
+        internal SimActor OpticalUnit { get; private set; }
         internal SimActor OmegaP6 { get; private set; }
 
         internal void PrepareP1Omega(bool manualStart = false)
@@ -71,6 +77,40 @@ namespace Simulant.Content.U6b
 
         internal void StartP1Combat()
             => OmegaP1.SetPartyEnmity(100, 90, 30, 30, 50, 50, 50, 50);
+
+        /// <summary>二运起读时 M 已持盾面北。步进环形开始时 M 已液化，F 已回到北侧。</summary>
+        internal void PrepareLandedTwins(Vector2 malePosition, bool transition)
+        {
+            var male = Npcs.欧米茄F2M;
+            var female = Npcs.欧米茄M2F;
+            male.ModelCharaId = 3772;
+            female.ModelCharaId = 3773;
+            male.ModelState = 11;
+            female.ModelState = 11;
+            if (transition)
+            {
+                OmegaF2M = SpawnEnemy(male, malePosition, 0);
+                OmegaM2F = SpawnEnemy(female, Center - new Vector2(0, 10), 0);
+                OmegaF2M.SetStatus(Statuses.液化, 493, OmegaF2M);
+            }
+            else
+            {
+                male.ModelAttributeFlags = 49;
+                male.ModelState = 4;
+                OmegaF2M = SpawnEnemy(male, malePosition, πf);
+                OmegaM2F = SpawnEnemy(female, Center, 0);
+                OpticalUnit = SpawnEnemy(Npcs.光学单元, Center - new Vector2(0, 45), 0);
+                OmegaF2M.SetStatus(Statuses.欧米茄M_P2, 490, OmegaF2M);
+            }
+            OmegaM2F.SetStatus(Statuses.欧米茄F, 491, OmegaM2F);
+        }
+
+        internal void SpawnP3Omega()
+        {
+            var boss = Npcs.欧米茄_P3.At(Center, 0, targetable: false);
+            boss.DisplayFlags = 0x6000B;
+            EntityManager.SpawnNetworkBNpc(boss, actor => OmegaP34 = actor);
+        }
 
         internal void PrepareP3Omega()
             => OmegaP34 = SpawnEnemy(Npcs.欧米茄_P3, Center, πf);

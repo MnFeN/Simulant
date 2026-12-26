@@ -2,12 +2,15 @@ using Simulant.Content.U6b.ActionDefs;
 using Simulant.Content.U6b.StatusDefs;
 using Simulant.Core;
 using Simulant.Core.Environment;
+using Simulant.Game.FFCS.Client.Game.UI;
 using Simulant.Simulation;
 using Simulant.Simulation.Checks;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Options;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using static Simulant.Content.U6b.Scene;
 using static Simulant.Utils.Maths;
@@ -37,6 +40,7 @@ namespace Simulant.Content.U6b.Presets
         internal string Priority { get; set; }
         internal TargetNumber SelfNumber { get; set; }
         internal bool EqualGroups { get; set; }
+        internal bool AutoMarkByPriority { get; set; }
 
         // 按 MT、ST、H1、H2、D1～D4 顺序记录名次，数值越小越优先。
         protected static ComboBoxOption<string> PriorityOption()
@@ -54,9 +58,28 @@ namespace Simulant.Content.U6b.Presets
                 (TargetNumber.Third, "3 号"),
                 (TargetNumber.Fourth, "4 号"));
 
+        protected static CheckBoxOption AutoMarkByPriorityOption()
+            => new CheckBoxOption(nameof(AutoMarkByPriority), "自动标点", false,
+                "分工完全遵循优先级，处理机制不需要标点。");
+
         protected static CheckBoxOption EqualGroupsOption()
             => new CheckBoxOption(nameof(EqualGroups), "等概率练习高低优先级", DefaultEqualGroups,
                 "使本人被分到高、低优先级的概率相等。优先级最高和最低的职能不受影响。");
+
+        /// <summary>仅显示已经排好的分工，不从头标反推站位。</summary>
+        protected void MarkByPriority(IEnumerable<int> slots, MarkerType[] markers)
+        {
+            if (AutoMarkByPriority)
+                Scene.MarkParty(slots.Select((slot, i) => (Scene.Party[slot], markers[i])).ToArray());
+        }
+
+        protected void ClearPriorityMarks(MarkerType[] markers)
+        {
+            if (!AutoMarkByPriority)
+                return;
+            foreach (var marker in markers)
+                Scene.ClearMark(marker);
+        }
 
         protected override string FormatFailure(MechanicError error) => TimedFailure(_preset.Name, error);
 
@@ -109,11 +132,28 @@ namespace Simulant.Content.U6b.Presets
                 actor.SetStatus(Statuses.破灭之印_贰.Duration(seconds), 1, source);
         }
 
+        /// <summary>只附加伤害降低的技能按实际受击者报告个人失误，判定后继续模拟。</summary>
+        internal void CheckDamageDown(string name, ActionResult hit)
+        {
+            if (hit.Hits.Count == 0)
+                return;
+            Scene.Run(new AreaCheck(name, hit)
+            {
+                MaxPlayers = 0,
+                FailureSeverity = MechanicFailureSeverity.Warning,
+                Failed = result => Report(result.DescribeFailure(name, Array.Empty<int>())
+                    .WithAttribution(result.Participants.Select(member => member.Slot)), result)
+            });
+        }
+
         protected virtual void SetOpeningEnmity()
         {
-            Scene.StartP1Combat();
-            Scene.OmegaP1.FollowTopEnmity = ManualStart ? EnmityFollowMode.MoveAndFace : EnmityFollowMode.FacingOnly;
-            // 保持开场站位，避免近战在读条前自行靠近欧米茄。
+            // P2 由完整阶段的登场节点或单练的起读节点建立仇恨。
+            if (Phase == Scene.P1)
+            {
+                Scene.StartP1Combat();
+                Scene.OmegaP1.FollowTopEnmity = ManualStart ? EnmityFollowMode.MoveAndFace : EnmityFollowMode.FacingOnly;
+            }
             MoveAll(slot => Scene.Party[slot].Pos, Now, Now + (ManualStart ? Opening : StartDelay));
         }
 
