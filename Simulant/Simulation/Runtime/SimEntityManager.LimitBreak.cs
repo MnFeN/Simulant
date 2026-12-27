@@ -116,7 +116,6 @@ namespace Simulant.Simulation.Runtime
             };
 
         private const uint LimitBreakBarUnits = 10000;
-        private const uint LimitBreakHudTenths = 37;
         private const double LimitBreakChargeInterval = 3;
         private const uint LimitBreakChargeUnits = 220;
         private SimActor _limitBreakPlayer;
@@ -378,14 +377,16 @@ namespace Simulant.Simulation.Runtime
                 _limitBreakUnits = 0;
                 _lastLimitBreakAction = action.RowId;
                 // 同帧扣槽并通知 HUD 开始闪烁，倒计时结束后由客户端显示最新量表。
+                // 已核对不同 LB 技能时长均符合下述公式。
+                var hudTenths = (uint)Math.Floor(animationLock * 10 - 1);
                 var player = _limitBreakPlayer;
                 GameInterop.Connection.RunInFrame(() =>
                 {
                     PublishLimitBreakGauge();
-                    player.ActorControl(ActorControlCategory.LimitBreakPartyStart, action.RowId, player == source ? 0u : 1u, LimitBreakHudTenths);
+                    player.ActorControl(ActorControlCategory.LimitBreakPartyStart, action.RowId, player == source ? 0u : 1u, hudTenths);
                 });
                 foreach (var member in Party.Where(member => member != player && member.IsActive))
-                    member.ActorControl(ActorControlCategory.LimitBreakPartyStart, action.RowId, member == source ? 0u : 1u, LimitBreakHudTenths);
+                    member.ActorControl(ActorControlCategory.LimitBreakPartyStart, action.RowId, member == source ? 0u : 1u, hudTenths);
 
                 LimitBreakResolved?.Invoke(source, level, action.RowId, hits.Select(hit => _actors[hit.Target.Identity]).ToArray());
             }
