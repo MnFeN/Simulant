@@ -123,7 +123,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             [ActionId.分身月影雷兽爪] = 0.074,
             [ActionId.分身月影雷兽牙] = 0.0875
         };
-        private Vector2? _tenChiJinOrigin;
 
         protected override IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays { get; } =
             new Dictionary<(ActionId, StatusId), StatusDelayInfo>
@@ -182,7 +181,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             gauge.Ninki.Set(0);
             gauge.Kazematoi.Set(0);
             _clone = null;
-            _tenChiJinOrigin = null;
         }
 
         internal override void OnSimEnd(bool canWritePlayerState)
@@ -190,18 +188,8 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             _cloneFade?.Cancel();
             _cloneFade = null;
             _clone = null;
-            _tenChiJinOrigin = null;
             if (canWritePlayerState)
                 OnSimStart();
-        }
-
-        internal override void OnUpdate(Character player)
-        {
-            if (_tenChiJinOrigin.HasValue && (!HasStatus(player, StatusId.天地人) || _tenChiJinOrigin.Value != player.Pos))
-            {
-                RemoveStatus(player, StatusId.天地人);
-                _tenChiJinOrigin = null;
-            }
         }
 
         protected override bool? BuildAction(ActionEffects main, ActionEffectPackets packets)
@@ -424,13 +412,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             return true;
         }
 
-        protected override void OnStatusApplied(Character player, Character holder, StatusId status)
-        {
-            // 天地人以生效时的位置为原点，移动后中断。
-            if (status == StatusId.天地人)
-                _tenChiJinOrigin = player.Pos;
-        }
-
         protected override void OnSourceAction(Character player, Character holder, StatusId status, PlayerActionResult result)
         {
             switch (status)
@@ -554,10 +535,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
             if (tenChiJin)
             {
                 if (action >= ActionId.天地人风遁)
-                {
                     RemoveStatus(player, StatusId.天地人);
-                    _tenChiJinOrigin = null;
-                }
                 else
                 {
                     var mudra = action <= ActionId.天地人风魔人 ? (int)(action - ActionId.天地人风魔天) + 1
