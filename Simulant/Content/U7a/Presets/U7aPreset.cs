@@ -27,7 +27,7 @@ namespace Simulant.Content.U7a.Presets
         // 钻石星尘开场、光之失控灰九开场和后段强放逐共用的正八方，按 MT、ST、H1、H2、D1、D2、D3、D4 排列。
         protected static readonly IReadOnlyList<int> P2SpreadDir8 = new[] { 0, 6, 2, 4, 3, 5, 1, 7 };
         protected override Scene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
-        internal SimActor Boss { get; private set; }
+        internal SimActor Boss => Scene.Boss;
         protected virtual double OpeningLeadIn => 0;
         protected override bool Passed => !WasMarkedWrong(Scene.Party[Self]);
         private readonly HashSet<MarkerType> _partyMarks = new HashSet<MarkerType>();
@@ -35,7 +35,7 @@ namespace Simulant.Content.U7a.Presets
         protected sealed override void OnStart()
         {
             PrepareExercise();
-            Boss = PrepareBosses();
+            Scene.Boss = PrepareBosses();
             PrepareAdditionalActors();
             PositionParty(InitialPartyPosition);
 

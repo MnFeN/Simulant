@@ -40,17 +40,10 @@ namespace Simulant.Content.U7a.Mechanics
             void Lock()
             {
                 position = target.JudgementPosition;
-                heading = (float)caster.Pos.HeadingTo(position);
-                caster.CancelTether();
-                caster.ActorMove(caster.Pos3D, heading, 0);
-                caster.Execute(Actions.浮游拘束, target, heading);
+                heading = Restrain(scene, caster, target);
                 // 首次拘束追加单体吸引，落点取拘束时锁定的位置。
                 if (caster == preset.Boss)
                     scene.NextDummy(position).Execute(Actions.浮游拘束_追加, target, 0);
-
-                // 原生效果中另有拘束分支，状态 2304 本身没有 LockMovement 位。
-                scene.EntityManager.SetMovementLockStatus(target, Statuses.浮游拘束.Id, Statuses.浮游拘束.Seconds, 0xC8, caster);
-                target.SuspendBehavior(Statuses.浮游拘束.Seconds);
             }
 
             void ResolveHit()
@@ -79,6 +72,19 @@ namespace Simulant.Content.U7a.Mechanics
                     scene.Run(cone);
                 }
             }
+        }
+
+        /// <summary>解除连线并拘束目标，返回施法者冲锋沿用的朝向。</summary>
+        internal static float Restrain(Scene scene, SimActor caster, SimActor target)
+        {
+            var heading = (float)caster.Pos.HeadingTo(target.JudgementPosition);
+            caster.CancelTether();
+            caster.ActorMove(caster.Pos3D, heading, 0);
+            caster.Execute(Actions.浮游拘束, target, heading);
+            // 原生效果中另有拘束分支，状态 2304 本身没有 LockMovement 位。
+            scene.EntityManager.SetMovementLockStatus(target, Statuses.浮游拘束.Id, Statuses.浮游拘束.Seconds, 0xC8, caster);
+            target.SuspendBehavior(Statuses.浮游拘束.Seconds);
+            return heading;
         }
     }
 }

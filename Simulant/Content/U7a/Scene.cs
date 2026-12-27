@@ -79,6 +79,9 @@ namespace Simulant.Content.U7a
 
         internal static readonly Vector2 Center = new Vector2(100, 100);
 
+        /// <summary>单练和完整阶段的子预设共用的首领。</summary>
+        internal SimActor Boss { get; set; }
+        internal SimActor[] Clones { get; private set; }
         internal SimActor ShivaP2 { get; private set; }
         internal SimActor OracleP3 { get; private set; }
         internal SimActor ShivaP4 { get; private set; }
@@ -94,8 +97,21 @@ namespace Simulant.Content.U7a
         {
         }
 
-        internal SimActor PrepareFatebreaker()
-            => SpawnEnemy(Npcs.绝命战士, Center, πf);
+        /// <summary>完整阶段从场地北侧朝南开始，单练沿用默认血量。</summary>
+        internal SimActor PrepareFatebreaker(bool full = false)
+        {
+            var definition = Npcs.绝命战士;
+            if (!full)
+                definition.MaxHp = NetworkNpcSpawnSpec.DefaultMaxHp;
+            return SpawnEnemy(definition, full ? Center - new Vector2(0, 10) : Center, full ? 0 : πf);
+        }
+
+        /// <summary>在场外备好绝命战士的分身，由各机制移到登场位置。</summary>
+        internal void PrepareClones(int count)
+        {
+            var position = Center - new Vector2(0, 30);
+            Clones = EntityManager.PrepareNpcs(Enumerable.Range(0, count).Select(_ => Npcs.绝命战士分身.At(position)).ToArray());
+        }
 
         internal SimActor PrepareOracle()
             => OracleP3 = SpawnEnemy(Npcs.暗之巫女_P3, Center, πf);
