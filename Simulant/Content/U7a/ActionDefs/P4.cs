@@ -4,6 +4,14 @@ namespace Simulant.Content.U7a.ActionDefs
 {
     internal static partial class Actions
     {
+        internal static readonly ActionDef AutoAttack_P4希瓦 = new ActionDef(40177);
+        internal static readonly ActionDef AutoAttack_P4圣龙 = new ActionDef(40178);
+        internal static readonly ActionDef 赋形 = new ActionDef(40246).Lock(3.1);
+        internal static readonly ActionDef 圣龙护甲 = new ActionDef(40186).Lock(2.1);
+        internal static readonly ActionDef 天光轮回_读条 = new ActionDef(40237).Lock(3.1);
+        internal static readonly ActionDef 天光轮回_结算 = new ActionDef(40238);
+        internal static readonly ActionDef 绝对零度_P4 = new ActionDef(40245);
+
         // P4-1 光与暗的龙诗
         internal static readonly ActionDef 光与暗的龙诗_暗 = new ActionDef(40301).Lock(3.1);
         internal static readonly ActionDef 光与暗的龙诗_光 = new ActionDef(40239).Lock(3.1);

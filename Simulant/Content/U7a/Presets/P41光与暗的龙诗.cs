@@ -1,6 +1,7 @@
 using Simulant.Content.U7a.ActionDefs;
 using Simulant.Content.U7a.Mechanics;
 using Simulant.Content.U7a.StatusDefs;
+using Simulant.Core;
 using Simulant.Core.Environment;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Checks;
@@ -61,7 +62,7 @@ namespace Simulant.Content.U7a.Presets
     {
         public override string Name => "P4-1 光与暗的龙诗";
         public override string Author => "阿洛";
-        public override DateTime LastUpdated => new DateTime(2026, 11, 16);
+        public override DateTime LastUpdated => new DateTime(2026, 12, 27);
         public override PhaseData Phase => Scene.P4;
         public override string Description => "处理光之锁、双塔、近点扇形、碎灵一击、半场刀与分摊，再引导先远后近的真夜舞蹈。坦克可通过快捷栏使用本职业的无敌技能。";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
@@ -111,6 +112,15 @@ namespace Simulant.Content.U7a.Presets
         protected override void PrepareExercise() => AssignPositions(Self, Initial, Solution, HourglassSwap,
             SquareSwap, TankBait, Wing, Random);
 
+        protected override void LoadSubPresetOptions(PresetConfiguration options)
+        {
+            Solution = options.Read(nameof(Solution), DarklitSolution.RopeTHMR);
+            HourglassSwap = options.Read(nameof(HourglassSwap), DiagonalSwap.Anti);
+            SquareSwap = options.Read(nameof(SquareSwap), SideSwap.Left);
+            TankBait = options.Read(nameof(TankBait), SomberDanceBait.MTInvulnerable);
+            PrepareExercise();
+        }
+
         protected override void SetOpeningEnmity()
         {
             Scene.SetCombatTarget(Scene.ShivaP4);
@@ -135,7 +145,9 @@ namespace Simulant.Content.U7a.Presets
             MoveAll(InitialPosition, (2.5, 5.4), 5.8);
         }
 
-        protected override SimTimeline BuildExercise()
+        protected override SimTimeline BuildExercise() => BuildMechanic().At(33, Complete, "完成光与暗的龙诗练习");
+
+        internal SimTimeline BuildMechanic()
         {
             var timeline = new SimTimeline();
             timeline.At(0, () => ShowDialogue(6, Scene.ShivaP4), "ShowDialogue 希瓦·米特隆：编织出新的龙诗！");
@@ -200,7 +212,6 @@ namespace Simulant.Content.U7a.Presets
             }, "光之锁解除");
             timeline.At(27.78, () => ResolveDance(false), "真夜舞蹈最远死刑");
             timeline.At(31.02, () => ResolveDance(true), "真夜舞蹈最近死刑");
-            timeline.At(33, Complete, "完成光与暗的龙诗练习");
             return timeline;
         }
 
