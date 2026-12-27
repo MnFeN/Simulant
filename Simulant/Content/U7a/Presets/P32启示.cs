@@ -114,7 +114,24 @@ namespace Simulant.Content.U7a.Presets
         protected override SimPosition InitialPartyPosition(int slot)
             => IsSingleGroup ? Preposition(slot) : base.InitialPartyPosition(slot);
 
-        protected override SimTimeline BuildExercise()
+        protected override void LoadSubPresetOptions(PresetConfiguration options)
+        {
+            Solution = options.Read(nameof(Solution), ApocalypseSolution.SingleReverseD);
+            SwapMeleeSpread = options.Read(nameof(SwapMeleeSpread), false);
+            SwapRangedSpread = options.Read(nameof(SwapRangedSpread), false);
+            HalfReference = options.Read(nameof(HalfReference), ApocalypseReference.GroupSafe);
+            Half = options.Read(nameof(Half), ApocalypseHalf.NorthToSouthwest);
+            BaitTank = options.Read(nameof(BaitTank), Role8.MT);
+            Initial = ApocalypseDebuff.Random;
+            EqualGroups = false;
+            StartDirection = ExerciseDirection.Random;
+            Rotation = ExerciseTurn.Random;
+            PrepareExercise();
+        }
+
+        protected override SimTimeline BuildExercise() => BuildMechanic().At(49.1, Complete, "完成启示练习");
+
+        internal SimTimeline BuildMechanic()
         {
             var timeline = new SimTimeline();
             timeline.At(0, CastWater, "黑暗狂水读条并显示分摊标记");
@@ -166,7 +183,6 @@ namespace Simulant.Content.U7a.Presets
                 Scene.OracleP3.PlayVoice(8205574);
                 Scene.OracleP3.Cast(Actions.脉冲星震波);
             }, "脉冲星震波读条及语音");
-            timeline.At(49.1, Complete, "完成启示练习");
             return timeline;
         }
 
@@ -312,7 +328,7 @@ namespace Simulant.Content.U7a.Presets
             Scene.OracleP3.ActorMove(new Vector3(_dance, 0), _danceHeading, 0);
             var hit = Scene.OracleP3.ExecuteAt(Actions.暗夜舞蹈_跳跃, new Vector3(_dance, 0), _danceHeading);
             SimKnockback.Resolve(Scheduler, hit.HitActors, KnockbackEffect.RadialFromRow(_dance, 201),
-                movementAt: Origin + 40.35, name: "至黑之舞击退位移开始");
+                movementAt: TimelineOrigin + 40.35, name: "至黑之舞击退位移开始");
         }
 
         private static readonly int[] BalancedPriority = { 0, 1, 4, 5, 2, 3, 6, 7 };

@@ -115,8 +115,14 @@ namespace Simulant.Content.U7a
             Clones = EntityManager.PrepareNpcs(Enumerable.Range(0, count).Select(_ => Npcs.绝命战士分身.At(position)).ToArray());
         }
 
-        internal SimActor PrepareOracle()
-            => OracleP3 = SpawnEnemy(Npcs.暗之巫女_P3, Center, πf);
+        /// <summary>完整阶段从场地南侧朝北开始，单练沿用默认血量。</summary>
+        internal SimActor PrepareOracle(bool full = false)
+        {
+            var definition = Npcs.暗之巫女_P3;
+            if (!full)
+                definition.MaxHp = NetworkNpcSpawnSpec.DefaultMaxHp;
+            return OracleP3 = SpawnEnemy(definition, full ? Center + new Vector2(0, 10) : Center, πf);
+        }
 
         /// <summary>生成冰巫女并设置开场形态，交给预设安排第一次普攻和建立仇恨的时刻。</summary>
         internal SimActor PrepareIceMaiden(Vector2 position, float heading, bool lightForm)

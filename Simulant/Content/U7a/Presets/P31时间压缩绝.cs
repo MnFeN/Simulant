@@ -69,11 +69,33 @@ namespace Simulant.Content.U7a.Presets
 
         protected override void PrepareExercise() => AssignPositions(Self, Initial, Solution, NorthDirection, Random);
 
+        protected override void LoadSubPresetOptions(PresetConfiguration options)
+        {
+            Solution = options.Read(nameof(Solution), RelativitySolution.CN);
+            Initial = RelativityDebuff.Random;
+            NorthDirection = ExerciseDirection.Random;
+            PrepareExercise();
+        }
+
         protected override SimTimeline BuildExercise()
+        {
+            var timeline = BuildOpening();
+            timeline.At(0, BuildMechanic());
+            timeline.At(59, Complete, "完成时间压缩练习");
+            return timeline;
+        }
+
+        internal SimTimeline BuildOpening()
         {
             var timeline = new SimTimeline();
             timeline.At(0, () => ShowDialogue(12, Scene.OracleP3), "ShowDialogue 暗之巫女：过去……现在……未来……");
             timeline.At(0, () => Scene.PlayMapEffect(0x28, 0x20), "切换时间压缩地板");
+            return timeline;
+        }
+
+        internal SimTimeline BuildMechanic()
+        {
+            var timeline = new SimTimeline();
             var opening = Actions.时间压缩ꞏ绝;
             if (FastOpening)
                 opening = opening.Duration(1);
@@ -160,24 +182,31 @@ namespace Simulant.Content.U7a.Presets
                 Scene.OracleP3.CastUntargeted(Actions.破盾一击_读条);
             }, "眩晕结束，破盾一击读条");
             timeline.At(58.15, ResolveShockwave, "破盾一击判定");
-            timeline.At(59, Complete, "完成时间压缩练习");
             timeline.At(61.23, () =>
             {
                 HourglassMaps(8);
                 foreach (var hourglass in _hourglasses)
                     hourglass.SetEnemyListVisibility(false);
             }, "沙漏退场");
+            timeline.At(61.452, () =>
+            {
+                foreach (var hourglass in _hourglasses)
+                    hourglass.Despawn();
+            }, "回收沙漏");
             return timeline;
         }
 
         private void ResolveShockwave()
         {
             var target = Random.Next(8);
+            var oracle = Scene.OracleP3;
+            var heading = (float)oracle.Pos.HeadingTo(Scene.Party[target].Pos);
+            oracle.ActorMove(oracle.Pos3D, heading, 90);
             var check = new AreaCheck("破盾一击八人分摊", Actions.破盾一击_结算, centerSlot: target)
             {
                 MinPlayers = 8,
                 FailureSeverity = MechanicFailureSeverity.Warning
-            }.FromDummy(Scene, Scene.Party[target]);
+            }.From(oracle, Scene.Party[target], heading);
             Scene.Run(CheckTarget(check, target, Enumerable.Range(0, 8)));
         }
 
@@ -205,6 +234,7 @@ namespace Simulant.Content.U7a.Presets
         private void SpawnHourglasses()
         {
             var remaining = _hourglasses.Length;
+            var tetherAt = TimelineOrigin + 13.98;
             for (var i = 0; i < _hourglasses.Length; i++)
             {
                 var slot = i;
@@ -215,7 +245,7 @@ namespace Simulant.Content.U7a.Presets
                 {
                     _hourglasses[slot] = actor;
                     if (--remaining == 0)
-                        ScheduleAtOrNow(13.98, TetherHourglasses, "沙漏加减速连线");
+                        Scheduler.Schedule(Math.Max(Scheduler.ElapsedSeconds, tetherAt), TetherHourglasses, "沙漏加减速连线");
                 }
             }
         }

@@ -5,6 +5,17 @@ namespace Simulant.Content.U7a.ActionDefs
 {
     internal static partial class Actions
     {
+        internal static readonly ActionDef AutoAttack_P3 = new ActionDef(40264);
+        internal static readonly ActionDef 地狱审判 = new ActionDef(40265).Lock(3.1);
+        internal static readonly ActionDef 黑色光环 = new ActionDef(40290)
+        {
+            ConeAngle = 90
+        }.Lock(3.1);
+
+        internal static readonly ActionDef 延迟咏唱_递进 = new ActionDef(40269).Lock(3.1);
+        internal static readonly ActionDef 记忆终结 = new ActionDef(40300).Lock(3.6);
+        internal static readonly ActionDef 记忆终结_结算 = new ActionDef(40335);
+
         // P3-1 时间压缩·绝
         internal static readonly ActionDef 时间压缩ꞏ绝 = new ActionDef(40266).Lock(4.1);
         internal static readonly ActionDef 限速 = new ActionDef(40293).Lock(3.1);
@@ -31,7 +42,7 @@ namespace Simulant.Content.U7a.ActionDefs
         internal static readonly ActionDef 暗炎喷发_结算 = new ActionDef(40274, packetByHitCount: true);
         internal static readonly ActionDef 破盾一击_读条 = new ActionDef(40286).Lock(0.2);
 
-        internal static readonly ActionDef 破盾一击_结算 = new ActionDef(40287, packetByHitCount: true);
+        internal static readonly ActionDef 破盾一击_结算 = new ActionDef(40287, packetByHitCount: true).Lock(3.1);
 
         // P3-2 启示
         internal static readonly ActionDef 黑暗狂水_读条 = new ActionDef(40270).Lock(3.1);
