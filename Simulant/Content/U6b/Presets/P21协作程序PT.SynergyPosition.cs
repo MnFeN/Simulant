@@ -156,7 +156,7 @@ namespace Simulant.Content.U6b.Presets
             {
                 var dir8 = _maleDir8 + (index % 2 == 0 ? 2 : Far ? -2 : 4);
                 var spot = SimPosition.Ellipse(Center + PolarDir(4, dir8, 8), 1.5f);
-                Move(_synergyOrder[index], spot, (23.45, 26.7), 27.8);
+                Move(_synergyOrder[index], spot, (23.45, 26.7), 31.75);
             }
         }
 

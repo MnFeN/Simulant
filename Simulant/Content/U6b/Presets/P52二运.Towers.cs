@@ -71,13 +71,13 @@ namespace Simulant.Content.U6b.Presets
             {
                 var angle = _towerDir16[index].DirToRad(16);
                 var origin = SimPosition.AnnularSector(Center, Far ? 5.8f : 4, angle, 0.6f, (Far ? 4 : 6).Deg());
-                Move(_spread[index], origin, (32.6, 35.3), 36.65);
+                Move(_spread[index], origin, (32.6, 35.3), 40.1);
             }
         }
 
         private void Knockback()
         {
-            OmegaMF.EnergyDischarge(this, Scene.OmegaM, ApproachTowers);
+            Scene.OmegaM.Execute(Actions.能量放出.OnKnockback(ApproachTowers));
 
             void ApproachTowers()
             {

@@ -96,14 +96,6 @@ namespace Simulant.Content.U6b.Mechanics
                 => preset.CheckDamageDown(name, hit);
         }
 
-        /// <summary>能量放出后约 0.72 秒向外击退 13 米（击退表 72），无法免疫。</summary>
-        internal static void EnergyDischarge(U6bPreset preset, SimActor caster, Action afterMovement)
-        {
-            var hit = caster.Execute(Actions.能量放出);
-            SimKnockback.Resolve(preset.Scheduler, hit.HitActors, KnockbackEffect.RadialFromRow(caster.JudgementPosition, 72),
-                movementAt: preset.Scheduler.ElapsedSeconds + 0.72, ignoreImmunity: true, afterMovement: afterMovement, name: "能量放出击退");
-        }
-
         /// <summary>刀光剑舞断线时锁定实际持线人的方向，0.12 秒后判定 90 度扇形。</summary>
         internal static SimTether BladeDance(U6bPreset preset, SimActor caster, int target, int tank, bool female)
         {

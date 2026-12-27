@@ -31,7 +31,8 @@ namespace Simulant.Content.U7a.ActionDefs
         internal static readonly ActionDef 圣龙气息 = new ActionDef(40241, targetCapacity: 8);
         internal static readonly ActionDef 龙头_退场 = new ActionDef(40244);
 
-        internal static readonly ActionDef 黑暗暴风 = new ActionDef(40280, packetByHitCount: true);
+        internal static readonly ActionDef 黑暗暴风 = new ActionDef(40280, packetByHitCount: true)
+            .Knockback(139, 0.72, fromTarget: true);
         internal static readonly ActionDef 光之巨浪_读条 = new ActionDef(40251).Lock(2.1);
         internal static readonly ActionDef 光之巨浪_首段 = new ActionDef(40252);
         internal static readonly ActionDef 光之巨浪_后续 = new ActionDef(40253);

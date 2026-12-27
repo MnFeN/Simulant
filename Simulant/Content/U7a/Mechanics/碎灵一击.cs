@@ -3,7 +3,6 @@ using Simulant.Content.U7a.Presets;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Timeline;
 using Simulant.Simulation.Checks;
-using Simulant.Simulation.Runtime;
 using System;
 using System.Linq;
 using System.Numerics;
@@ -41,12 +40,7 @@ namespace Simulant.Content.U7a.Mechanics
                 }
 
                 var hit = source.Execute(Actions.碎灵一击_结算, target.Actor, heading, snapshot: snapshot);
-                var check = new AreaCheck("碎灵一击分散", hit)
-                {
-                    ResolveAfter = 0.934,
-                    Visual = result => SimKnockback.Resolve(preset.Scheduler, result.HitActors,
-                        KnockbackEffect.Radial(center, 40, 0.8f), exclude: target.Actor)
-                };
+                var check = new AreaCheck("碎灵一击分散", hit) { ResolveAfter = 0.934 };
                 if (jump)
                 {
                     var landing = U7aPreset.JumpLanding(source, center);

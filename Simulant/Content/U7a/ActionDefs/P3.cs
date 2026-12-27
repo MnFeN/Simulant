@@ -38,7 +38,7 @@ namespace Simulant.Content.U7a.ActionDefs
         internal static readonly ActionDef 黑暗狂水_点名 = new ActionDef(40272);
         internal static readonly ActionDef 启示_读条 = new ActionDef(40296).Lock(2.1);
         internal static readonly ActionDef 碎灵一击_读条 = new ActionDef(40288).Lock(0.2);
-        internal static readonly ActionDef 碎灵一击_结算 = new ActionDef(40289).Lock(2.8);
+        internal static readonly ActionDef 碎灵一击_结算 = new ActionDef(40289).Lock(2.8).Knockback(173, 0.98, fromTarget: true);
         internal static readonly ActionDef 跳跃_暗 = new ActionDef(40117).Lock(1.1);
         internal static readonly ActionDef 暗炎喷发_读条 = new ActionDef(40273).Lock(3.1);
 
@@ -46,7 +46,7 @@ namespace Simulant.Content.U7a.ActionDefs
         internal static readonly ActionDef 暗夜舞蹈_读条 = new ActionDef(40181).Lock(0.2);
 
         internal static readonly ActionDef 暗夜舞蹈_死刑 = new ActionDef(40182, packetByHitCount: true).Lock(2.8);
-        internal static readonly ActionDef 暗夜舞蹈_跳跃 = new ActionDef(40183).Lock(3.3);
+        internal static readonly ActionDef 暗夜舞蹈_跳跃 = new ActionDef(40183).Lock(3.3).Knockback(201);
         internal static readonly ActionDef 脉冲星震波 = new ActionDef(40282).Lock(3.1);
     }
 }

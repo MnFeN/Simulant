@@ -44,14 +44,79 @@ namespace Simulant.Simulation.Runtime
             if (!_rowId.HasValue)
                 return (_distance, _duration);
 
-            if (!GameDataService.Instance.GetSheet<Lumina.Excel.Sheets.Knockback>().TryGetRow(_rowId.Value, out var row))
-                throw new InvalidOperationException(FormattableString.Invariant($"击退效果引用的 Knockback 行 {_rowId.Value} 不存在。"));
+            var movement = ReadMovement(_rowId.Value, _additionalDistance);
+            return (movement.Distance, movement.Duration);
+        }
 
-            var distance = row.Distance + _additionalDistance;
+        internal static (float Distance, float Duration, byte Direction) ReadMovement(ushort rowId, byte additionalDistance = 0)
+        {
+            if (!GameDataService.Instance.GetSheet<Lumina.Excel.Sheets.Knockback>().TryGetRow(rowId, out var row))
+                throw new InvalidOperationException(FormattableString.Invariant($"击退效果引用的 Knockback 行 {rowId} 不存在。"));
+
+            var distance = row.Distance + additionalDistance;
             if (row.Speed == 0 || distance == 0)
-                throw new InvalidOperationException(FormattableString.Invariant($"Knockback 行 {_rowId.Value} 的击退距离或速度为零。"));
+                throw new InvalidOperationException(FormattableString.Invariant($"Knockback 行 {rowId} 的击退距离或速度为零。"));
 
-            return (distance, distance / (float)row.Speed);
+            return (distance, distance / (float)row.Speed, row.Direction);
+        }
+    }
+
+    /// <summary>技能附带的径向击退。命中时锁定名单和免疫，ACT 记录和延迟位移共用这份名单。</summary>
+    internal sealed class KnockbackRule
+    {
+        internal ushort RowId { get; }
+        private readonly double? _delay;
+        private readonly bool _fromTarget;
+        private readonly bool _ignoreImmunity;
+
+        internal KnockbackRule(ushort rowId, double? delay, bool fromTarget, bool ignoreImmunity)
+        {
+            RowId = rowId;
+            _delay = delay;
+            _fromTarget = fromTarget;
+            _ignoreImmunity = ignoreImmunity;
+        }
+
+        internal SimActor[] SelectTargets(ActionResult hit)
+            => hit.HitActors.Where(actor => actor.IsActive && (!_fromTarget || actor != hit.Target)
+                && (_ignoreImmunity || !actor.IsKnockbackImmune)).Distinct().ToArray();
+
+        internal void Apply(ActionResult hit, SimActor[] targets)
+        {
+            var afterMovement = hit.Action.KnockbackCallback;
+            if (targets.Length == 0 && afterMovement == null)
+                return;
+
+            var movement = KnockbackEffect.ReadMovement(RowId);
+            // Direction 6 的起点和方向由独立的 ActorControl 指令给出，技能演出无法决定它们。
+            if (movement.Direction == 6 && (!_delay.HasValue || !_fromTarget || hit.Target == null))
+                throw new InvalidOperationException($"技能 {hit.Action.Id} 的 Knockback 行 {RowId} 需要指定延迟并以主目标为击退中心。");
+
+            var scheduler = hit.Caster.Manager.Scheduler;
+            var delay = _delay ?? GetDelay(hit);
+            if (delay > 0)
+                scheduler.ScheduleRelativeToNode(delay, Move, $"技能 {hit.Action.Id} 击退", finishOnMechanicFailure: true);
+            else
+                Move();
+
+            void Move()
+            {
+                var center = _fromTarget ? hit.Target.Pos : hit.Center;
+                SimKnockback.Resolve(scheduler, targets, KnockbackEffect.Radial(center, movement.Distance, movement.Duration),
+                    ignoreImmunity: true, afterMovement: afterMovement);
+            }
+        }
+
+        private static double GetDelay(ActionResult hit)
+        {
+            var data = GameDataService.Instance;
+            var caster = hit.Caster.Entity.Native;
+            var actionId = hit.Action.Id;
+            var delay = data.GetActionEffectTiming(actionId, caster.ModelContainer.ModelCharaId)?.FirstTargetDelay;
+            // 欧米茄 M 切换为 F 后仍以原本的 BNpcBase 登记能量放出，两种形态的演出起点一致。
+            if (!delay.HasValue && data.GetSheet<Lumina.Excel.Sheets.BNpcBase>().TryGetRow(caster.BaseId, out var npc))
+                delay = data.GetActionEffectTiming(actionId, (int)npc.ModelChara.RowId)?.FirstTargetDelay;
+            return delay ?? throw new InvalidOperationException($"无法从技能 {actionId} 的演出读取击退延迟，请在 Knockback 中指定 delay。");
         }
     }
 

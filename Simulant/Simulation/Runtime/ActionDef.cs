@@ -127,6 +127,31 @@ namespace Simulant.Simulation.Runtime
         /// <summary>已有同编号状态时保留其来源和剩余时间。</summary>
         public bool KeepExistingHitStatus { get; set; }
 
+        internal KnockbackRule HitKnockback { get; private set; }
+        internal Action KnockbackCallback { get; private set; }
+
+        /// <summary>从技能判定中心向外击退实际命中者。距离和速度取自 Knockback 表。</summary>
+        /// <param name="rowId">击退效果的行号。</param>
+        /// <param name="delay">从结算到开始位移的秒数。省略时读取施法者的技能演出，显式传 0 立即击退。</param>
+        /// <param name="fromTarget">只击退被波及者，位移开始时以主目标的当前位置为中心。Direction 为 6 时须开启并指定延迟。</param>
+        /// <param name="ignoreImmunity">无视命中时的防击退状态。</param>
+        public ActionDef Knockback(ushort rowId, double? delay = null, bool fromTarget = false, bool ignoreImmunity = false)
+        {
+            if (delay.HasValue)
+                SimTimeline.ValidateSeconds(delay.Value, nameof(delay));
+            var copy = this;
+            copy.HitKnockback = new KnockbackRule(rowId, delay, fromTarget, ignoreImmunity);
+            return copy;
+        }
+
+        /// <summary>本次击退开始后回调一次，可在此安排队员落地后的走位。</summary>
+        public ActionDef OnKnockback(Action callback)
+        {
+            var copy = this;
+            copy.KnockbackCallback = callback;
+            return copy;
+        }
+
         internal ActionTargeting ResolveTargeting(SimActor caster, SimActor target)
         {
             if (Targeting != ActionTargeting.Auto || _area.HasValue)

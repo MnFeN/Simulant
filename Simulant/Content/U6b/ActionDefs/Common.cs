@@ -7,7 +7,9 @@ namespace Simulant.Content.U6b.ActionDefs
     {
         internal static readonly ActionDef 光学射线F = new ActionDef(31521, packetByHitCount: true).Lock(1.1);
         internal static readonly ActionDef 盾连击S = new ActionDef(31527, targeting: ActionTargeting.Single).Lock(0.2);
-        internal static readonly ActionDef 盾连击S_单体 = new ActionDef(31528, packetByHitCount: true).Lock(3.1);
+        // 只有被波及者从主目标身边向外击退 50 米，约在命中后 0.5 秒开始位移。
+        internal static readonly ActionDef 盾连击S_单体 = new ActionDef(31528, packetByHitCount: true)
+            .Lock(3.1).Knockback(187, 0.5, fromTarget: true);
         internal static readonly ActionDef 能量投射 = new ActionDef(31529, packetByHitCount: true).Lock(3.1);
 
         internal static readonly ActionDef 盾连击G = new ActionDef(31525, packetByHitCount: true)
@@ -38,7 +40,7 @@ namespace Simulant.Content.U6b.ActionDefs
             OmenDelay = 0.5f,
             HitStatus = Statuses.伤害降低.Delay(0.8)
         }.Lock(3.1);
-        internal static readonly ActionDef 能量放出 = new ActionDef(31534).Lock(3.1);
+        internal static readonly ActionDef 能量放出 = new ActionDef(31534).Lock(3.1).Knockback(72, ignoreImmunity: true);
 
         internal static readonly ActionDef 变形演出1 = new ActionDef(31508, targeting: ActionTargeting.Single).Lock(2.1);
         internal static readonly ActionDef 变形演出2 = new ActionDef(31510, targeting: ActionTargeting.Single).Lock(4.1);
