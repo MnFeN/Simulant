@@ -130,10 +130,22 @@ namespace Simulant.Simulation.Runtime
         internal KnockbackRule HitKnockback { get; private set; }
         internal Action KnockbackCallback { get; private set; }
 
-        /// <summary>从技能判定中心向外击退实际命中者。距离和速度取自 Knockback 表。</summary>
-        /// <param name="rowId">击退效果的行号。</param>
+        /// <summary>对实际命中者施加径向击退，默认以技能判定中心为圆心。</summary>
+        /// <remarks>
+        /// 客户端应用 ActionEffect 的 0x1F 效果时，按 Knockback 表的 Direction 确定方向。<br />
+        /// 0 从效果来源指向受击者。<br />
+        /// 1 使用 DirectionArg 指定的绝对角度，单位为度。<br />
+        /// 2 随机方向。<br />
+        /// 3 沿效果来源的面向。<br />
+        /// 4 向来源右侧，面向减 90°。<br />
+        /// 5 向来源左侧，面向加 90°。<br />
+        /// 6 跳过 0x1F 的位移处理。黑暗暴风和碎灵一击由 ActorControlSelf 的 0xE1 指定每名受击者的绝对方向。<br />
+        /// 本方法用于类型 0，以及从主目标向外击退的类型 6。类型 6 本身不指定中心，也不决定主目标是否被击退。
+        /// 类型 1 至 5 需另行确定方向，用 <see cref="KnockbackEffect.DirectionalFromRow"/> 创建效果后交给 <see cref="SimKnockback.Resolve"/>。
+        /// </remarks>
+        /// <param name="rowId">0x1F 效果的 Value，指向 Knockback 表的行号。</param>
         /// <param name="delay">从结算到开始位移的秒数。省略时读取施法者的技能演出，显式传 0 立即击退。</param>
-        /// <param name="fromTarget">只击退被波及者，位移开始时以主目标的当前位置为中心。Direction 为 6 时须开启并指定延迟。</param>
+        /// <param name="fromTarget">开启后仅击退被波及者，以位移开始时主目标的位置为中心。类型 6 须开启并指定延迟。</param>
         /// <param name="ignoreImmunity">无视命中时的防击退状态。</param>
         public ActionDef Knockback(ushort rowId, double? delay = null, bool fromTarget = false, bool ignoreImmunity = false)
         {

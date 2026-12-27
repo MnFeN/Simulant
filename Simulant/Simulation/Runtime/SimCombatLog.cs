@@ -209,8 +209,19 @@ namespace Simulant.Simulation.Runtime
         {
             // 解析插件的 ActorControlSelf 分支只记录同时带事件编号和命令高位的 DirectorUpdate。
             if ((command & 0xFFFF) != 0 && (command & 0xFF000000) != 0)
-                Record(time => Write(33, time, $"{instance:X8}|{command:X8}|{a:X2}|{b:X2}|{c:X2}|{d:X2}"));
+                Record(time => WriteDirector(time, instance, command, a, b, c, d));
         }
+
+        /// <summary>用同一时间戳连续写入整组副本控制命令。</summary>
+        internal void DirectorSequence(uint instance, IReadOnlyList<DirectorCommand> commands)
+            => Record(time =>
+            {
+                foreach (var command in commands)
+                    WriteDirector(time, instance, (uint)command, 0, 0, 0, 0);
+            });
+
+        private void WriteDirector(DateTimeOffset time, uint instance, uint command, uint a, uint b, uint c, uint d)
+            => Write(33, time, $"{instance:X8}|{command:X8}|{a:X2}|{b:X2}|{c:X2}|{d:X2}");
 
         internal void LimitBreak(uint bars, uint units)
             => Record(time => Write(36, time, $"{(ushort)units:X4}|{(byte)bars}"));

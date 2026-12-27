@@ -453,6 +453,7 @@ namespace Simulant.Simulation
 
             _state.IsComplete = true;
             Scene.EntityManager.EndCombat();
+            Scheduler.ScheduleRoundEnd();
             if (Passed)
                 MarkCorrect(Scene.Party[Self]);
             _host.LogSim($"本轮机制已结束，记录 {Mistakes} 项失误，已标记 {MarkedCount} 名队员。可停止或重新开始模拟。");

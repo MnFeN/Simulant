@@ -16,6 +16,22 @@ namespace Simulant.Simulation.Runtime
 {
     public sealed class SimSession : IDisposable
     {
+        private enum RoundState
+        {
+            Inactive,
+            Started,
+            Finished
+        }
+
+        private static readonly DirectorCommand[] WipeCommands =
+        {
+            DirectorCommand.FadeOut,
+            DirectorCommand.ClearBattleTalk,
+            DirectorCommand.Reset,
+            DirectorCommand.Ready,
+            DirectorCommand.Recommence
+        };
+
         private readonly PluginHost _host;
         private SimPresetBase _run;
         private readonly SimEntityManager _entityManager;
@@ -29,7 +45,7 @@ namespace Simulant.Simulation.Runtime
         private int _nextMapEffectToRestore;
         private int _environmentWorld;
         private volatile bool _disposed;
-        private bool _roundStarted;
+        private RoundState _roundState;
         private int _stopping;
 
         public int RandomSeed { get; }
@@ -82,7 +98,7 @@ namespace Simulant.Simulation.Runtime
                 WaitUntil(RestartNotBefore);
                 RestartNotBefore = 0;
 
-                _scheduler = new SimScheduler(HandleFailure, InterruptAfterFailure);
+                _scheduler = new SimScheduler(HandleFailure, InterruptAfterFailure, FinishRound);
 
                 try
                 {
@@ -128,7 +144,7 @@ namespace Simulant.Simulation.Runtime
                 }
                 catch
                 {
-                    _roundStarted = false;
+                    _roundState = RoundState.Inactive;
                     StopCore();
                     throw;
                 }
@@ -156,7 +172,7 @@ namespace Simulant.Simulation.Runtime
             // 学者和召唤师的职业初始化也会生成实体。
             _host.PlayerActions.BeginSimulation(_entityManager, checked((byte)_preset.Level));
             _host.PlayerActions.ResetCooldowns();
-            _roundStarted = true;
+            _roundState = RoundState.Started;
         }
 
         private void HandleFailure(Exception error, string node)
@@ -193,7 +209,7 @@ namespace Simulant.Simulation.Runtime
         private void InterruptAfterFailure()
         {
             // 进战确认或职业初始化失败时还没有可保留的现场，立即还原战斗状态和场地。
-            if (!_roundStarted)
+            if (_roundState == RoundState.Inactive)
                 StopCore();
             else
                 Interrupt(cancelCasts: false);
@@ -248,11 +264,8 @@ namespace Simulant.Simulation.Runtime
                 try
                 {
                     ClearPartyMarks();
-                    if (_roundStarted)
-                    {
-                        _roundStarted = false;
+                    if (_roundState != RoundState.Inactive)
                         StopRound();
-                    }
                     else
                     {
                         // 重开还要满足停止后至少半秒的间隔。
@@ -289,34 +302,58 @@ namespace Simulant.Simulation.Runtime
             }
         }
 
+        /// <summary>只结束本轮战斗，保留现场和后续演出。停止或重开会取消尚未执行的收尾节点。</summary>
+        private void FinishRound()
+        {
+            if (_roundState != RoundState.Started || _environmentWorld != _host.WorldGeneration)
+                return;
+
+            _entityManager.TryRestoreCombat();
+            _roundState = RoundState.Finished;
+            _entityManager.CombatLog.DirectorSequence(_entityManager.DirectorId, WipeCommands);
+        }
+
         private void StopRound()
         {
+            var finished = _roundState == RoundState.Finished;
+            _roundState = RoundState.Inactive;
             Interrupt(cancelCasts: true);
-            var wipeStartedAt = Stopwatch.GetTimestamp();
-            RestartNotBefore = wipeStartedAt + Stopwatch.Frequency / 2;
-            _entityManager.LogDirector(DirectorCommand.FadeOut);
+            var stoppedAt = Stopwatch.GetTimestamp();
+            RestartNotBefore = stoppedAt + Stopwatch.Frequency / 2;
 
-            WaitUntil(wipeStartedAt, 100);
-            _entityManager.LogDirector(DirectorCommand.ClearBattleTalk);
-            ExceptionDispatchInfo cleanupError = null;
             try
             {
-                Cleanup();
+                if (finished)
+                    Cleanup();
+                else
+                    CleanupWithWipe(stoppedAt);
             }
-            catch (Exception error)
+            finally
             {
-                // 先写完触发器重置日志，再将清理异常交还调用者。
-                cleanupError = ExceptionDispatchInfo.Capture(error);
+                _host.PlayerActions.ResetCooldowns();
             }
+        }
 
-            WaitUntil(wipeStartedAt, 200);
-            _entityManager.LogDirector(DirectorCommand.Reset);
-            WaitUntil(wipeStartedAt, 300);
-            _entityManager.LogDirector(DirectorCommand.Ready);
-            WaitUntil(wipeStartedAt, 400);
-            _entityManager.LogDirector(DirectorCommand.Recommence);
-            _host.PlayerActions.ResetCooldowns();
+        private void CleanupWithWipe(long stoppedAt)
+        {
+            // 提前停止仍按原有间隔发送团灭日志，在清除台词后、重置副本前清场。
+            ExceptionDispatchInfo cleanupError = null;
+            for (var i = 0; i < WipeCommands.Length; i++)
+            {
+                WaitUntil(stoppedAt, i * 100);
+                _entityManager.LogDirector(WipeCommands[i]);
+                if (WipeCommands[i] != DirectorCommand.ClearBattleTalk)
+                    continue;
 
+                try
+                {
+                    Cleanup();
+                }
+                catch (Exception error)
+                {
+                    cleanupError = ExceptionDispatchInfo.Capture(error);
+                }
+            }
             cleanupError?.Throw();
         }
 

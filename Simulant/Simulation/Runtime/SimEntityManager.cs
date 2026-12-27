@@ -299,15 +299,19 @@ namespace Simulant.Simulation.Runtime
             ActGlobals.oFormActMain.SetEncounter(DateTime.Now, ActGlobals.charName, ActGlobals.charName);
         }
 
-        private void RestoreCombat()
+        /// <summary>脱战失败时保留恢复责任，允许收尾演出继续，清场时再重试。</summary>
+        internal bool TryRestoreCombat()
         {
             if (_combatPlayerToRestore == null)
-                return;
+                return true;
 
-            if (_combatPlayerToRestore.IsAlive)
-                _combatPlayerToRestore.ActorControl(ActorControlCategory.SetBattle, 0);
-            ActGlobals.oFormActMain.EndCombat(false);
-            _combatPlayerToRestore = null;
+            return TryCleanup(() =>
+            {
+                if (_combatPlayerToRestore.IsAlive)
+                    _combatPlayerToRestore.ActorControl(ActorControlCategory.SetBattle, 0);
+                ActGlobals.oFormActMain.EndCombat(false);
+                _combatPlayerToRestore = null;
+            });
         }
 
         private void SchedulePartyEnmity()
@@ -502,6 +506,9 @@ namespace Simulant.Simulation.Runtime
             }
         }
 
+        // 整场停止后，待执行或重试的清理回调仍可能用到实体。失败缓冲期间按原时间轴退场。
+        private bool CheckBlocksEntityRelease => !_acceptingEntities && !_isClearing && _checks.Any(check => check.Cleanup != null);
+
         public void Detach(SimActor actor)
         {
             if (actor == null)
@@ -512,7 +519,7 @@ namespace Simulant.Simulation.Runtime
                 if (!_actors.TryGetValue(actor.Entity.Identity, out var current) || !ReferenceEquals(current, actor))
                     return;
 
-                if (!_isClearing && _checks.Any(check => check.HasFailedCleanup))
+                if (CheckBlocksEntityRelease)
                     throw new InvalidOperationException("仍有判定尚未清理，不能提前解除角色关联，请重试停止模拟。");
 
                 foreach (var line in Tethers.Where(line => line.Source == actor || line.Target == actor).ToArray())
@@ -558,7 +565,7 @@ namespace Simulant.Simulation.Runtime
                 if (!_owned.Contains(entity))
                     return;
 
-                if (!_isClearing && _checks.Any(check => check.HasFailedCleanup))
+                if (CheckBlocksEntityRelease)
                     throw new InvalidOperationException("仍有判定尚未清理，不能提前回收实体，请重试停止模拟。");
 
                 ClearPlayerPet(entity.Identity);
@@ -671,7 +678,7 @@ namespace Simulant.Simulation.Runtime
                 TryCleanup(() => ClearStatuses());
                 TryCleanup(() => RestoreNames());
                 var partyRestored = _partyService == null || TryCleanup(() => _partyService.Restore(this));
-                var combatRestored = TryCleanup(RestoreCombat);
+                var combatRestored = TryRestoreCombat();
                 var enemyListRestored = EnemyList == null || TryCleanup(EnemyList.Restore);
 
                 if (partyRestored && combatRestored && enemyListRestored)

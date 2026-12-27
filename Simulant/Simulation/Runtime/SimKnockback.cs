@@ -7,7 +7,7 @@ using System.Numerics;
 
 namespace Simulant.Simulation.Runtime
 {
-    /// <summary>Defines the direction and movement parameters of a knockback.</summary>
+    /// <summary>径向或定向击退。调用方指定中心或方向，查表时用总距离除以速度得到位移时长。</summary>
     public readonly struct KnockbackEffect
     {
         internal Vector2? Center { get; }
@@ -27,15 +27,19 @@ namespace Simulant.Simulation.Runtime
             _additionalDistance = additionalDistance;
         }
 
+        /// <summary>从指定中心向外击退。距离单位为米，位移时长单位为秒。</summary>
         public static KnockbackEffect Radial(Vector2 center, float distance, float duration)
             => new KnockbackEffect(center, 0, distance, duration);
 
+        /// <summary>沿绝对方向击退，方向用弧度表示。距离单位为米，位移时长单位为秒。</summary>
         public static KnockbackEffect Directional(float heading, float distance, float duration)
             => new KnockbackEffect(null, heading, distance, duration);
 
+        /// <summary>从指定中心向外击退。additionalDistance 对应 0x1F 的 Param0，单位为米。</summary>
         public static KnockbackEffect RadialFromRow(Vector2 center, ushort rowId, byte additionalDistance = 0)
             => new KnockbackEffect(center, 0, 0, 0, rowId, additionalDistance);
 
+        /// <summary>沿指定的绝对方向（弧度）击退。additionalDistance 对应 0x1F 的 Param0，单位为米。</summary>
         public static KnockbackEffect DirectionalFromRow(float heading, ushort rowId, byte additionalDistance = 0)
             => new KnockbackEffect(null, heading, 0, 0, rowId, additionalDistance);
 
@@ -88,7 +92,7 @@ namespace Simulant.Simulation.Runtime
                 return;
 
             var movement = KnockbackEffect.ReadMovement(RowId);
-            // Direction 6 的起点和方向由独立的 ActorControl 指令给出，技能演出无法决定它们。
+            // 这里用手填延迟模拟 0xE1 的到达时刻，按主目标和受击者当时的位置还原各自的方向。
             if (movement.Direction == 6 && (!_delay.HasValue || !_fromTarget || hit.Target == null))
                 throw new InvalidOperationException($"技能 {hit.Action.Id} 的 Knockback 行 {RowId} 需要指定延迟并以主目标为击退中心。");
 
@@ -122,14 +126,17 @@ namespace Simulant.Simulation.Runtime
 
     public static class SimKnockback
     {
-        /// <summary>
-        /// Resolves immunity at skill hit time and applies knockback from live positions.<br />
-        /// · hitActors: actors hit by the skill, or the whole party for a raid-wide knockback.<br />
-        /// · movementAt: absolute session time for movement. Omit to apply immediately.<br />
-        /// · ignoreImmunity: enable for effects that bypass knockback immunity.<br />
-        /// · suspendFor: optional behavior pause in seconds for all included hit actors.<br />
-        /// · beforeMovement / afterMovement: callbacks around the movement step.
-        /// </summary>
+        /// <summary>调用时确定受击者和防击退状态，开始位移时读取实际站位。</summary>
+        /// <param name="scheduler">当前模拟的调度器。</param>
+        /// <param name="hitActors">本次技能实际命中的角色。</param>
+        /// <param name="effect">已指定中心或绝对方向的击退效果。</param>
+        /// <param name="movementAt">开始位移的会话绝对时间（秒）。省略时立即执行。</param>
+        /// <param name="exclude">从受击名单中排除的角色。</param>
+        /// <param name="ignoreImmunity">无视防击退状态。</param>
+        /// <param name="suspendFor">开始位移时暂停角色行为的秒数，也作用于免疫击退的受击者。</param>
+        /// <param name="beforeMovement">开始处理本批位移前调用一次。</param>
+        /// <param name="afterMovement">本批位移指令发出后调用一次，无需等到落地。机制失败收尾时跳过。</param>
+        /// <param name="name">延迟位移的时间轴节点名称。</param>
         public static void Resolve(SimScheduler scheduler, IEnumerable<SimActor> hitActors, KnockbackEffect effect,
             double? movementAt = null, SimActor exclude = null, bool ignoreImmunity = false, double suspendFor = 0,
             Action beforeMovement = null, Action afterMovement = null, string name = null)
