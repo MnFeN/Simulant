@@ -17,6 +17,9 @@ using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U6b.Presets
 {
+    /// <summary>
+    /// 用于表示 随机 + 1-4 的枚举，不同阶段语义不同。
+    /// </summary>
     internal enum TargetNumber
     {
         [RandomEnum(First, Second, Third, Fourth)]

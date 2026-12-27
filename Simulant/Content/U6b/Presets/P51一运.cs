@@ -17,7 +17,6 @@ using static Simulant.Utils.Maths;
 namespace Simulant.Content.U6b.Presets
 {
     /// <summary>从德尔塔潜能量起读开始，至第一次远近世界后最后一组近线断开。</summary>
-    [Ignore]
     [PhaseSelectionOrder(5.1)]
     internal sealed partial class P51一运 : P5DynamisPresetBase
     {
@@ -31,10 +30,9 @@ namespace Simulant.Content.U6b.Presets
 
         public override string Name => "P5-1 一运（德尔塔）";
         public override string Author => "阿洛";
-        public override DateTime LastUpdated => new DateTime(2026, 12, 25);
+        public override DateTime LastUpdated => new DateTime(2026, 12, 28);
         public override string Description =>
-            "以眼睛为北，右侧蓝线拉断，左侧绿线靠近断。绿线按 MT、ST、H1、H2、D1～D4 优先级分组。\n" +
-            "同色拳由外组换边。引导六手后，盾连击 S 的目标单独站，其他三名蓝线队员分摊能量投射。";
+            "国服野队解法，机制完全依照头标。标点在组内等概率分配，以便练习全部情况。";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             Role8Option(),
@@ -108,22 +106,13 @@ namespace Simulant.Content.U6b.Presets
             var eyeDir4 = Random.Next(4);
             _eyeSlot = (uint)(1 + 2 * eyeDir4);
             _east = π / 2 - eyeDir4 * π / 2;
+            // 八人只洗牌一次。绿线按发线顺序分内外和南北，每个职能抽到任一头标的概率都是 1/8。
             _lineSlots = Random.Shuffled(AllSlots);
             _order = new[]
             {
                 _lineSlots[2], _lineSlots[3], _lineSlots[0], _lineSlots[1],
                 _lineSlots[4], _lineSlots[5], _lineSlots[6], _lineSlots[7]
             };
-            // 绿线各对高优先级者去北，含最高优先级者的一对站内侧。
-            if (_order[4] > _order[5])
-                Array.Reverse(_order, 4, 2);
-            if (_order[6] > _order[7])
-                Array.Reverse(_order, 6, 2);
-            if (_order[4] > _order[6])
-            {
-                (_order[4], _order[6]) = (_order[6], _order[4]);
-                (_order[5], _order[7]) = (_order[7], _order[5]);
-            }
             _screen = _order[Random.Next(4)];
             _screenRight = Random.Next(2) == 0;
             DrawFistColors();
@@ -145,7 +134,7 @@ namespace Simulant.Content.U6b.Presets
         private void StartDelta()
         {
             for (var i = 0; i < 8; i += 2)
-                AssignLine(i);
+                AssignTether(i);
             Scene.OmegaM.SetTargetable(false);
             Scene.OmegaM.PlayTimeline(7737);
             _head.PlayTimeline(7747);
@@ -154,7 +143,7 @@ namespace Simulant.Content.U6b.Presets
             MarkEnergyGroup(SwapLineAndMarkerOrder(_order));
         }
 
-        // 远线按每对相邻排站，头标按束缚 1、2 和禁止 1、2 排列。两个顺序互换只需交换中间两人。
+        // 走位按两根蓝线分组（锁 1、禁 1、锁 2、禁 2），打标按同类头标分组。读回时做同一次交换。
         private static int[] SwapLineAndMarkerOrder(int[] slots)
             => new[] { slots[0], slots[2], slots[1], slots[3], slots[4], slots[5], slots[6], slots[7] };
 
@@ -199,6 +188,7 @@ namespace Simulant.Content.U6b.Presets
             Scene.OmegaM.PlayTimeline(7747);
         }
 
+        // 改标只改变接传的人。首发仍点两根蓝线各自的发起端。
         private void FirstWorld()
             => 远近世界.Resolve(this, _lineSlots[0], _lineSlots[2], _order[6], _order[7], _order[4], _order[5]);
 
@@ -212,6 +202,22 @@ namespace Simulant.Content.U6b.Presets
         {
             Scene.OmegaM.SetTargetable(true);
             Scene.OmegaM.FollowTopEnmity = EnmityFollowMode.FacingOnly;
+        }
+
+        /// <summary>四对线同时预告 18 秒。实线激活后，远线有 12 秒拉开，近线有 36 秒靠近。</summary>
+        private void AssignTether(int index)
+        {
+            var near = index >= 4;
+            var smell = near ? Statuses.代码异味_近P5 : Statuses.代码异味_远P5;
+            var regression = near ? Statuses.回归方程_近P5 : Statuses.回归方程_远P5;
+            var first = Scene.Party[_lineSlots[index]];
+            var second = Scene.Party[_lineSlots[index + 1]];
+            first.SetStatus(smell);
+            second.SetStatus(smell.OnExpire(_ =>
+                回归方程.Activate(this, first.GetTether(), regression, near ? "德尔塔／近线" : "德尔塔／远线", "探测式波动炮或远近世界")));
+            first.TetherTo(second, near ? 200u : 201u);
+            if (!near)
+                first.SetStatus((index == 0 ? Statuses.你好近处世界 : Statuses.你好远处世界).Duration(44));
         }
     }
 }

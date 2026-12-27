@@ -26,7 +26,6 @@ namespace Simulant.Content.U6b
         public static readonly PhaseData P3;
         [PhaseSelectionOrder(4)]
         public static readonly PhaseData P4;
-        [Ignore]
         [PhaseSelectionOrder(5)]
         public static readonly PhaseData P5;
         [PhaseSelectionOrder(6)]

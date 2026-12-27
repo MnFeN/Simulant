@@ -7,8 +7,10 @@ namespace Simulant.Content.U6b.Presets
 {
     internal sealed partial class P51一运
     {
-        // 内组从场边回中约需两秒才能断线。补丁要晚于最后一跳易伤消失（59.15 秒），早于近方程到期（62.05 秒）。
+        // 远近世界末跳在 54.15 秒判定。绿线内组先贴目标圈，等 59.15 秒易伤消失后再进圈断线。
+        private const double ApproachAt = 54.25;
         private const double ReturnAt = 58.7;
+        private const double BreakAt = 59.4;
 
         private int SafeSide => Monitor == Side.Right ? 1 : -1;
 
@@ -23,21 +25,25 @@ namespace Simulant.Content.U6b.Presets
             timeline.At(37.85, FaceScreen, "小电视转向");
             timeline.At(41.65, SpreadForWorld, "回旋式波动炮安全侧就位");
             timeline.At(46.25, JoinGreen, "绿线外组断线并引导近世界");
-            timeline.At(ReturnAt, ReturnToCenter, "绿线内组回中断线");
+            timeline.At(ApproachAt, ApproachRing, "绿线内组沿回旋刀边缘方向贴目标圈");
+            timeline.At(ReturnAt, ReturnToCenter, "其余六人错开回中");
+            timeline.At(BreakAt, BreakGreen, "绿线内组进圈断线");
         }
 
-        private SimPosition Spot(double x, double y, float radius = 0.8f)
-            => SimPosition.Ellipse(Point(x, y), radius);
+        private SimPosition Spot(double x, double y, float radius, float? vertical = null)
+            => SimPosition.Ellipse(Point(x, y), radius, vertical, _east);
 
-        /// <summary>眼睛为北，蟑螂在西、光头在东。蓝线远世界站南，绿线高优先级站北（宝宝椅）。</summary>
+        /// <summary>眼睛为北，蟑螂在西、光头在东。蓝线锁链站南，绿线攻击 1、3 站北。</summary>
         private void SpreadForFists()
         {
             ReadLineOrder();
             for (var i = 0; i < 8; i++)
             {
-                var x = i < 2 ? 9.2 : i < 4 ? 13 : i < 6 ? -7.3 : -11.1;
-                var y = i < 2 ? 7 : i < 4 ? 2.2 : 9.2;
-                Move(_order[i], Spot(x, InitialSide(i) * y, 1), (11.8, 14.8), i < 2 ? 26.55 : 16.4);
+                var side = InitialSide(i);
+                var spot = i < 2 ? SimPosition.Ellipse(Point(10.3, 8.9 * side), 2.9f, 2.05f, _east - π / 2)
+                    : i < 4 ? Spot(14.8, 2.55 * side, 3, 1.85f)
+                    : Spot(i < 6 ? -6.7 : -12.2, 9.5 * side, 2.3f);
+                Move(_order[i], spot, (11.8, 14.8), i < 2 ? 26.55 : 16.4);
             }
         }
 
@@ -51,6 +57,7 @@ namespace Simulant.Content.U6b.Presets
         private static int InitialSide(int index)
             => (index < 4) == (index % 2 == 0) ? 1 : -1;
 
+        /// <summary>同侧内外两拳同色时只交换外组。换边后的南北分工沿用到六手引导和屏幕分散。</summary>
         private int FistSide(int index)
         {
             var side = InitialSide(index);
@@ -66,28 +73,31 @@ namespace Simulant.Content.U6b.Presets
             {
                 var x = i < 4 ? 9.2 : -9.2;
                 var y = i < 4 ? 2.2 : 9.2;
-                Move(_order[i], Spot(x, FistSide(i) * y, 0.9f), (20.5, 22.5), 28.4);
+                // 两人独立取点，最远相距 1.88 米，必须小于异色拳的 2 米配对距离。
+                Move(_order[i], Spot(x, FistSide(i) * y, 0.94f), (18.5, 19.5), 28.4);
             }
         }
 
         private void JoinBlue()
         {
             for (var i = 0; i < 2; i++)
-                Move(_order[i], Spot(9.2, FistSide(i) * 2.2, 0.9f), 27.85, 28.4, urgent: true);
+                Move(_order[i], Spot(9.2, FistSide(i) * 2.2, 0.94f), 27.85, 28.4, urgent: true);
         }
 
-        /// <summary>从手臂所在方向逆着旋转偏十度，引导第一发沿场边打出。盾击两人分居场中南北。</summary>
+        /// <summary>从每只手出发，逆着旋转沿切线向场内偏 9～25 度。东侧两只手收至 9～19 度，避开盾击持屏者。</summary>
         private void BaitArms()
         {
             for (var i = 0; i < 2; i++)
-                Move(_order[i], Spot(0, InitialSide(i) * 3.8), 32.5, 33.85, urgent: true);
+                Move(_order[i], Spot(0, InitialSide(i) * 4.4, 1.6f), 32.5, 33.85, urgent: true);
 
             for (var i = 2; i < 8; i++)
             {
                 var north = FistSide(i) < 0;
                 var arm = i < 4 ? (north ? 1 : 2) : i < 6 ? (north ? 0 : 3) : (north ? 5 : 4);
-                var angle = ArmAngle(arm) - _turns[arm] * 10.Deg();
-                var spot = SimPosition.Ellipse(Center + Polar(19.4, angle), 0.5f);
+                // 相邻手臂相距 20 米。两人各离手最多 5 米，最短间距仍超过 9 米。
+                var halfAngle = arm == 1 || arm == 2 ? 5 : 8;
+                var angle = ArmAngle(arm) - _turns[arm] * (90 + 9 + halfAngle).Deg();
+                var spot = SimPosition.AnnularSector(_arms[arm].Pos, 3, angle, 2, halfAngle.Deg());
                 Move(_order[i], spot, 32.5, 33.85, urgent: true);
             }
         }
@@ -102,9 +112,12 @@ namespace Simulant.Content.U6b.Presets
 
         private void SpreadForMonitors()
         {
+            // 以蟑螂为相对西，内组站南北标点，外组站西北、西南标点。四个标点距场中均为 13 米。
+            var westDir8 = (_east + π).RadToDir(8);
             for (var i = 4; i < 8; i++)
             {
-                var spot = i < 6 ? Spot(0, 13 * FistSide(i)) : Spot(-9.2, 9.2 * FistSide(i));
+                var dir8 = westDir8 + FistSide(i) * (i < 6 ? 2 : 1);
+                var spot = SimPosition.Ellipse(Center + PolarDir8(13, dir8), 1);
                 Move(_order[i], spot, 37.5, i < 6 ? 41.65 : 46.25, urgent: true);
             }
 
@@ -113,19 +126,24 @@ namespace Simulant.Content.U6b.Presets
                 var slot = _order[i];
                 var shield = slot == _shield;
                 var screen = slot == _screen;
-                var y = screen ? (shield ? 6 : 3.8) : 1.25;
-                var spot = Spot(shield ? 13 : 0, SafeSide * y, screen && shield ? 0.6f : 0.8f);
+                // 分摊点沿屏幕分界线展开，给小电视的面向偏差和首发超能脉冲留出净距。
+                SimPosition spot;
+                if (shield)
+                    spot = screen ? Spot(12.6, SafeSide * 6, 1.25f, 0.75f) : Spot(12.6, SafeSide * 1.25, 1.3f, 0.85f);
+                else
+                    spot = screen ? Spot(0, SafeSide * 4, 1.6f, 0.85f) : Spot(0, SafeSide * 1.25, 1.9f, 0.8f);
                 Move(slot, spot, 37.55, 41.65, urgent: true);
             }
         }
 
-        // 盾击目标若不持屏，先在离场中十三米处等首发超能脉冲扫过，再去光头脚下。
+        // 盾击目标若不持屏，先等首发超能脉冲扫过，再去光头脚下。
         private void FinishShieldMove()
         {
             if (_shield != _screen)
-                Move(_shield, Spot(16, SafeSide * 1.25), 37.6, 41.65, urgent: true);
+                Move(_shield, Spot(15.75, SafeSide * 1.25, 1.45f, 0.85f), 37.6, 41.65, urgent: true);
         }
 
+        /// <summary>小电视扫描本体未覆盖的一侧。暂停自动转向，避免攻击时转回首领。</summary>
         private void FaceScreen()
         {
             if (_screen == Self)
@@ -138,36 +156,63 @@ namespace Simulant.Content.U6b.Presets
             holder.ActorMove(holder.Pos3D, (float)NormalizeRad(heading + offset), 0);
         }
 
+        /// <summary>从相对东向安全侧量角，场边最远取到 19.85 米。</summary>
+        private SimPosition WorldEdge(double degrees, double halfAngle, float halfWidth)
+        {
+            var heading = _east + (Sweep == Side.Right ? 1 : -1) * degrees.Deg();
+            return SimPosition.AnnularSector(Center, 19.85f - halfWidth, heading, halfWidth, halfAngle.Deg());
+        }
+
         /// <summary>以蟑螂为西，在回旋式波动炮安全侧分散。绿线内组分居东西场边，依次接远世界。</summary>
         private void SpreadForWorld()
         {
             // 大电视后按当前头标分配一传。已清标时沿用初站分工，实际世界持有者始终由发线决定。
             ReadLineOrder();
             var side = Sweep == Side.Right ? -1 : 1;
-            Move(_order[0], Spot(0, 19 * side, 0.65f), (45.5, 50.5), ReturnAt);
-            Move(_order[1], Spot(11, 15 * side, 0.7f), (45.5, 50.5), ReturnAt);
+            // 远世界和闲人都要比攻击 3 离近世界更远，远世界尤其不能往场中收。
+            var idle = WorldEdge(54, 4.5, 1);
+            Move(_order[0], WorldEdge(90, 5.5, 0.475f), (45.5, 50.5), ReturnAt);
+            Move(_order[1], idle, (45.5, 50.5), ReturnAt);
             Move(_order[2], Spot(0, 6.4 * side, 0.65f), (45.5, 50.5), ReturnAt);
-            Move(_order[3], Spot(11, 15 * side, 0.7f), (45.5, 50.5), ReturnAt);
+            Move(_order[3], idle, (45.5, 50.5), ReturnAt);
 
             // 绿线内组直奔东西两侧，避免绕路时靠近到 9 米内提前断线。
-            Move(_order[4], Spot(-18.95, 1.31 * side, 0.7f), 50.5, ReturnAt, urgent: true);
-            Move(_order[5], Spot(15.75, 10.62 * side, 0.7f), 50.5, ReturnAt, urgent: true);
+            Move(_order[4], Spot(-18.95, 1.31 * side, 0.7f), 50.5, ApproachAt, urgent: true);
+            Move(_order[5], Spot(15.75, 10.62 * side, 0.7f), 50.5, ApproachAt, urgent: true);
         }
 
         /// <summary>绿线外组靠近断线后依次接近世界。第二跳比原点名者离第一跳更近。</summary>
         private void JoinGreen()
         {
             var side = Sweep == Side.Right ? -1 : 1;
-            Move(_order[6], Spot(-10, 8 * side, 0.65f), (49.3, 50.8), ReturnAt);
-            Move(_order[7], Spot(-13.87, 12.61 * side, 0.7f), (49.3, 50.8), ReturnAt);
+            // 攻击 3 以宝宝椅近传 1 的标点为圆心。攻击 4 沿斜点切线展开，两人须相距 4～9 米。
+            var second = SimPosition.Ellipse(Point(-14, 12.7 * side), 1.7f, 0.75f, _east - side * π / 4);
+            Move(_order[6], Spot(-10, 8 * side, 1.25f), (49.3, 50.8), ReturnAt);
+            Move(_order[7], second, (49.3, 50.8), ReturnAt);
         }
 
-        /// <summary>绿线内组立即向场中跑动，在近方程到期前断线。其余六人错开回中。</summary>
+        /// <summary>回旋刀的 210 度扇形朝向侧面，靠场中的边缘与东西轴相差 15 度。沿平行的直径分站两端。</summary>
+        private void ApproachRing()
+        {
+            var east = _east + (Sweep == Side.Right ? 15 : -15).Deg();
+            // 两侧各偏 10 度时，最短间距为 10 × cos(10°) ≈ 9.85 米，仍在断线距离外。
+            Move(_order[4], SimPosition.AnnularSector(Center, 5.5f, east + π, 0.5f, 10.Deg()), 57.5, BreakAt, urgent: true);
+            Move(_order[5], SimPosition.AnnularSector(Center, 5.5f, east, 0.5f, 10.Deg()), 57.5, BreakAt, urgent: true);
+        }
+
         private void ReturnToCenter()
         {
-            var area = SimPosition.Ellipse(Center, 3);
-            for (var i = 0; i < 8; i++)
-                Move(_order[i], area, (60.7, 63.1), 64, urgent: i == 4 || i == 5);
+            var area = SimPosition.Ellipse(Center, 4.1f);
+            foreach (var i in new[] { 0, 1, 2, 3, 6, 7 })
+                Move(_order[i], area, (60.7, 63.1), 64);
+        }
+
+        /// <summary>两人进圈后最远相距 8.2 米，在 62.05 秒近方程到期前断线。</summary>
+        private void BreakGreen()
+        {
+            var area = SimPosition.Ellipse(Center, 4.1f);
+            Move(_order[4], area, 61.5, 64, urgent: true);
+            Move(_order[5], area, 61.5, 64, urgent: true);
         }
     }
 }

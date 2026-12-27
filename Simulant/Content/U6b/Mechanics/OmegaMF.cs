@@ -248,32 +248,66 @@ namespace Simulant.Content.U6b.Mechanics
             preset.Scheduler.ScheduleRelativeToNode(5.15, () => scene.OpticalUnit.Cast(Actions.宇宙记忆), "宇宙记忆全屏伤害");
         }
 
-        /// <summary>P5 追击重新选择当时的一仇。允许坦克开无敌连吃两发，只检查每发是否由一名坦克单吃。</summary>
-        internal static SimTimeline BuildSolarRay(U6bPreset preset, bool isFemale)
+        // 从首发起读到追击命中，单位为秒。
+        internal const double SolarRayFollowUp = 8.2;
+
+        /// <summary>P5 首发起读时锁定一仇，追击重新选取一仇。分工只用于核对两发的实际目标。</summary>
+        internal static SimTimeline BuildSolarRay(U6bPreset preset, bool isFemale, int round, int firstTank, int secondTank)
         {
             var boss = preset.Scene.OmegaM;
             var first = isFemale ? Actions.太阳射线_P5F咏唱 : Actions.太阳射线_P5M咏唱;
             var second = isFemale ? Actions.太阳射线_P5F二段 : Actions.太阳射线_P5M二段;
+            var name = $"第 {round} 轮太阳射线";
             return new SimTimeline()
-                .At(0, () => SolarRay(preset, boss, first, "太阳射线首发"), "太阳射线读条")
-                .At(8.2, FollowUp, "太阳射线追击");
+                .At(0, () => SolarRay(preset, boss, first, name + "首发", firstTank), "太阳射线读条")
+                .At(SolarRayFollowUp, FollowUp, "太阳射线追击");
 
             void FollowUp()
             {
-                var hit = boss.Execute(second, boss.GetPartyEnmityOrder()[0]);
-                ResolveSolarRay(preset, hit, "太阳射线追击");
+                var target = boss.GetPartyEnmityOrder()[0];
+                CheckSolarRay(preset, boss, second, name + "追击", target, secondTank, 0);
             }
         }
 
         /// <summary>P2、P5 太阳射线起读时给一仇显示死刑头标，结算时在同一目标脚下半径 5 米内判定。P5 追击不再标记。</summary>
-        internal static void SolarRay(U6bPreset preset, SimActor caster, ActionDef action, string name)
+        internal static void SolarRay(U6bPreset preset, SimActor caster, ActionDef action, string name, int? expectedTank = null)
         {
             var target = caster.GetPartyEnmityOrder()[0];
-            caster.Cast(action, target).OnHit(hit => ResolveSolarRay(preset, hit, name));
+            if (expectedTank.HasValue)
+            {
+                caster.BeginCast(action, target);
+                CheckSolarRay(preset, caster, action, name, target, expectedTank.Value, 5);
+            }
+            else
+                caster.Cast(action, target).OnHit(hit => ResolveTwinRay(preset, hit, name));
             preset.Icon(preset.Scene.Party.IndexOf(target), 0x157);
         }
 
-        private static void ResolveSolarRay(U6bPreset preset, ActionResult hit, string name)
+        /// <summary>P5 先检查本击前的易伤和无敌，再由首发给实际命中者施加 4 秒易伤。</summary>
+        private static void CheckSolarRay(U6bPreset preset, SimActor boss, ActionDef action, string name,
+            SimActor target, int expected, double delay)
+        {
+            var slot = preset.Scene.Party.IndexOf(target);
+            var check = new AreaCheck(name, action, centerSlot: slot)
+            {
+                ResolveAfter = delay,
+                Rule = CheckHits,
+                Failed = result => preset.Report(result.DescribeBaitFailure(name, expected, slot), result)
+            };
+            preset.Scene.Run(check.RequireSlots(expected).From(boss, target));
+
+            string CheckHits(IReadOnlyList<PartyMemberSnapshot> hits)
+            {
+                if (slot != expected)
+                    return $"应由 {Roles[expected]} 接死刑，实际一仇为 {Roles[slot]}，请检查挑衅时机。";
+                foreach (var hit in hits)
+                    if (hit.Actor.HasStatus(Statuses.魔法受伤加重) && !hit.Actor.JudgementInvulnerable)
+                        return $"{Roles[hit.Slot]} 带有魔法受伤加重，无敌未覆盖本次太阳射线。";
+                return null;
+            }
+        }
+
+        private static void ResolveTwinRay(U6bPreset preset, ActionResult hit, string name)
         {
             var slot = preset.Scene.Party.IndexOf(hit.Target);
             var check = new AreaCheck(name, hit);

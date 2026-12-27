@@ -7,6 +7,7 @@ using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
 using System.Linq;
+using System.Numerics;
 using static Simulant.Content.U6b.Scene;
 using static Simulant.Utils.Maths;
 
@@ -37,7 +38,19 @@ namespace Simulant.Content.U6b.Presets
                 Scene.OmegaM.SetStatus(Statuses.欧米茄M);
         }
 
-        internal override SimPosition InitialPartyPosition(int slot) => SimPosition.Ellipse(Center, 6);
+        internal override SimPosition InitialPartyPosition(int slot) => SimPosition.Ellipse(Center, 8);
+
+        /// <summary>两端都可能贴场边时，途经两点中点向场中收 10% 的位置，避免随机绕路走进电网。</summary>
+        protected void MoveViaInside(int slot, SimPosition destination, ArrivalWindow arrive, double hold)
+        {
+            if (slot == Self)
+                return;
+
+            var actor = Scene.Party[slot];
+            var turn = Vector2.Lerp((actor.Pos + destination.Midpoint()) * 0.5f, Center, 0.1f);
+            actor.MoveForMechanic(destination, new[] { turn }, arrive.FromOrigin(TimelineOrigin), TimelineOrigin + hold,
+                urgent: false);
+        }
 
         protected override void SetOpeningEnmity()
         {
@@ -54,6 +67,20 @@ namespace Simulant.Content.U6b.Presets
 
         protected void SetEnergy(int slot, int stacks)
             => Scene.Party[slot].SetStatus(Statuses.潜能量高涨, (ushort)stacks, Scene.OmegaM);
+
+        /// <summary>二至四传的近世界均由锁链 2 传给攻击 3、4，三人依照各轮的相对北站位。</summary>
+        protected static SimPosition NearWorldSpot(int index, double north)
+        {
+            // 攻击 3 必须在锁链 2 的 8 米首发外，又要比攻击 4 更靠近锁链 2。
+            // 第二跳仍可传回锁链 2，因此攻击 3 到攻击 4 要比到锁链 2 更近，且相距超过 4 米。
+            if (index == 6)
+                return SimPosition.AnnularSector(Center, 12.9f, 8.5.Deg().ToWorldHeading(north), 0.75f, 2.25.Deg());
+
+            // 两个贴边点沿用宝宝椅给出的方向。沿切向散开，径向限制在 17.75～19.95 米。
+            var offset = index == 1 ? new Vector2(-7.13f, 17.61f) : new Vector2(6, 18);
+            var heading = offset.Heading().ToWorldHeading(north);
+            return SimPosition.Ellipse(Center + Polar(18.85, heading), 1.3f, 1.1f, heading + π / 2);
+        }
 
         internal sealed override SimTimeline BuildExercise()
         {

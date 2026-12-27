@@ -7,7 +7,7 @@ using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U6b.Mechanics
 {
-    /// <summary>单只手朝最近的队员读条，随后沿头标方向每次旋转 20°，连续追击五次。</summary>
+    /// <summary>起读时朝最近的队员锁定首发方向。后五发沿头标方向每次旋转 20°。</summary>
     internal static class 超能脉冲_转转手
     {
         internal static void Fire(SimPresetBase<Scene> preset, SimActor arm, int spin)
