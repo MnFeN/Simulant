@@ -37,7 +37,7 @@ namespace Simulant.Content.U7a.Presets
 
         public override string Name => "P2-2 镜中奇遇";
         public override string Author => "阿洛";
-        public override DateTime LastUpdated => new DateTime(2026, 11, 26);
+        public override DateTime LastUpdated => new DateTime(2026, 12, 27);
         public override string Description => "MT 把首领拉到白镜对侧，T 和近战在首领处引导，治疗和远程在白镜处引导。两组随后分别转到红镜。最后双人分摊或全体分散。";
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
@@ -289,6 +289,7 @@ namespace Simulant.Content.U7a.Presets
             (-82, 2), (82, 2), (-82, 2), (82, 2), (-40, 5), (5, 5), (-5, 5), (40, 5)
         };
         private readonly (int Angle, int Tolerance)[] _redOffsets;
+        private readonly int _outerHealer;
 
         internal int White { get; }
         internal int NearRed { get; }
@@ -324,6 +325,7 @@ namespace Simulant.Content.U7a.Presets
             FarRed = farGoesLeft ? left : right;
             NearRed = farGoesLeft ? right : left;
             _redOffsets = farGoesLeft ? RedOffsetsNearClockwise : RedOffsetsNearCounterclockwise;
+            _outerHealer = farGoesLeft ? 2 : 3;
         }
 
         internal static Vector2 MirrorPosition(int dir8) => Center + PolarDir8(20, dir8);
@@ -384,8 +386,8 @@ namespace Simulant.Content.U7a.Presets
 
         private Vector2 FarBanishSpreadCenter(int slot)
         {
-            // H2 沿远红镜方向留在场内，H1 偏离近红镜。D3、D4 站远红镜两侧。
-            var spreadOffset = FarSpreadOffsets[slot < 4 ? slot - 2 : slot - 4];
+            // 离近红镜较远的治疗往外让，另一名治疗沿远红镜方向留在场内。D3、D4 站远红镜两侧。
+            var spreadOffset = FarSpreadOffsets[slot >= 4 ? slot - 4 : slot == _outerHealer ? 0 : 1];
             var sideDir8 = slot < 4 ? NearRed : FarRed + 2;
             return Center + PolarDir8(spreadOffset.Y, FarRed) + PolarDir8(spreadOffset.X, sideDir8);
         }
