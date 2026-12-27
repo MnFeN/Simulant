@@ -36,7 +36,7 @@ namespace Simulant.Content.U7a.Entities
                 if (puddle != null)
                     scene.RemoveEObj(puddle);
             }, "回收冰圈残留");
-            preset.PlayFromOrigin(timeline);
+            preset.Scheduler.PlayAt(timeline, preset.TimelineOrigin, preset.Scheduler.ElapsedSeconds);
 
             void Spawn()
             {

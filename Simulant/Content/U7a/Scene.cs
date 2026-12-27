@@ -83,6 +83,8 @@ namespace Simulant.Content.U7a
         internal SimActor Boss { get; set; }
         internal SimActor[] Clones { get; private set; }
         internal SimActor ShivaP2 { get; private set; }
+        internal SimActor ReflectionP2 { get; private set; }
+        internal SimActor[] Mirrors { get; private set; }
         internal SimActor OracleP3 { get; private set; }
         internal SimActor ShivaP4 { get; private set; }
         internal SimActor OracleP4 { get; private set; }
@@ -124,6 +126,16 @@ namespace Simulant.Content.U7a
                 ShivaP2.SetFormStatus(Npcs.光巫女);
             return ShivaP2;
         }
+
+        /// <summary>完整阶段的冰巫女在场中隐形待命，登场时才可选中。</summary>
+        internal SimActor PrepareIceMaidenEntrance() => ShivaP2 = SpawnEnemy(Npcs.冰巫女_登场, Center, 0);
+
+        /// <summary>巫女的镜像提前在场中生成，显现时留在原位。</summary>
+        internal void PrepareReflection() => ReflectionP2 = SpawnEnemy(Npcs.希瓦镜像, Center, 0);
+
+        /// <summary>白镜、近红镜、远红镜提前在场中生成，出现时再移到各自方位。</summary>
+        internal void PrepareMirrors()
+            => Mirrors = EntityManager.PrepareNpcs(Enumerable.Range(0, 3).Select(_ => Npcs.镜子.At(Center)).ToArray());
 
         /// <summary>按龙诗开场布置暗之巫女、希瓦、圣龙和满血水晶。</summary>
         internal SimActor PrepareDarklit()

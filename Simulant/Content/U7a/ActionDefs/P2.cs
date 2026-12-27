@@ -5,8 +5,16 @@ namespace Simulant.Content.U7a.ActionDefs
 {
     internal static partial class Actions
     {
-        // P2-1 钻石星尘
         internal static readonly ActionDef AutoAttack_P2 = new ActionDef(40176);
+        internal static readonly ActionDef 四剑斩_第一击 = new ActionDef(40191, packetByHitCount: true)
+        {
+            HitStatus = Statuses.物理受伤加重.Duration(25)
+        }.Lock(1.6);
+
+        internal static readonly ActionDef 四剑斩_第二击 = new ActionDef(40192, packetByHitCount: true).Lock(3.1);
+        internal static readonly ActionDef 绝对零度 = new ActionDef(40224);
+
+        // P2-1 钻石星尘
         internal static readonly ActionDef 镜中显影 = new ActionDef(40180).Lock(2.1);
         internal static readonly ActionDef 钻石星尘 = new ActionDef(40197).Lock(2.6);
         internal static readonly ActionDef 冰柱冲击 = new ActionDef(40198);

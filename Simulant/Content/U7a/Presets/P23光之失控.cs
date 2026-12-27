@@ -44,7 +44,7 @@ namespace Simulant.Content.U7a.Presets
 
         public override string Name => "P2-3 光之失控";
         public override string Author => "阿洛";
-        public override DateTime LastUpdated => new DateTime(2026, 11, 26);
+        public override DateTime LastUpdated => new DateTime(2026, 12, 27);
         public override string Description =>
             "从镜中奇遇的分散分摊开始，Boss 跳回场中，八方预站位时需站在目标圈上。\n" +
             "光分摊不应主动迎接其他人，所有点名应该均有能力在无冲刺的情况下就位。\n" +
@@ -72,7 +72,9 @@ namespace Simulant.Content.U7a.Presets
 
         public LightRampantStrategy Strategy { get; set; }
         public LightRampantAssignment Assignment { get; set; }
-        protected override double OpeningLeadIn => 1.19;
+        // 以冰巫女起跳回场前为零点，光之失控起读的时刻。
+        internal const double FirstCastAt = 1.19;
+        protected override double OpeningLeadIn => FirstCastAt;
 
         private float InitialBossHeading => (float)_initialBossPosition.HeadingTo(Center);
 
@@ -88,26 +90,37 @@ namespace Simulant.Content.U7a.Presets
             _initialPartyPositions = mirrors.BanishPositions(_initialBossPosition, 0);
         }
 
+        protected override void LoadSubPresetOptions(PresetConfiguration options)
+        {
+            Strategy = options.Read(nameof(Strategy), LightRampantStrategy.GreyNine);
+            PrepareExercise();
+        }
+
         // 单独练习时没有上一轮的首领状态，取近红镜方向的代表位置，并使用分散的最小间距。
         protected override SimPosition InitialPartyPosition(int slot)
             => ArenaArea(Center, _initialPartyPositions(slot).Midpoint());
 
         protected override void BeforeMainTimeline()
         {
-            ScheduleAtOrNow(-1.19, HoldOpening, "放逐站位");
-            // 先播放冰巫女的回场动作，再于读条前 0.542 秒同步落点。
-            ScheduleAtOrNow(-1.182, () => Scene.ShivaP2.ExecuteAt(Actions.跳跃_光, Scene.Ground(Center), InitialBossHeading),
-                "冰巫女跳回场中");
-            ScheduleAtOrNow(-0.542, () => Scene.FinishJump(Scene.ShivaP2, Center, InitialBossHeading), "冰巫女回场落地");
-            ScheduleAtOrNow(-0.238, () => AttackTopEnmity(Actions.AutoAttack_P2), "冰巫女普攻");
+            for (var slot = 0; slot < Scene.Party.Count; slot++)
+                if (slot != Self)
+                    Scene.Party[slot].SuspendBehavior(FirstCastAt);
+            Play(BuildReturnJump());
+        }
 
-            void HoldOpening()
+        private SimTimeline BuildReturnJump()
+        {
+            var heading = 0f;
+            var timeline = new SimTimeline();
+            // 先播放冰巫女的回场动作，再于读条前 0.542 秒同步落点。
+            timeline.At(0.008, () =>
             {
-                var hold = Math.Max(0, -Now);
-                for (var slot = 0; slot < Scene.Party.Count; slot++)
-                    if (slot != Self)
-                        Scene.Party[slot].SuspendBehavior(hold);
-            }
+                heading = (float)Scene.ShivaP2.Pos.HeadingTo(Center);
+                Scene.ShivaP2.ExecuteAt(Actions.跳跃_光, Scene.Ground(Center), heading);
+            }, "冰巫女跳回场中");
+            timeline.At(0.648, () => Scene.FinishJump(Scene.ShivaP2, Center, heading), "冰巫女回场落地");
+            timeline.At(0.952, () => AttackTopEnmity(Actions.AutoAttack_P2), "冰巫女普攻");
+            return timeline;
         }
 
         protected override void OnStop() => CancelChains();
@@ -413,6 +426,17 @@ namespace Simulant.Content.U7a.Presets
         private float _openingRadius;
 
         protected override SimTimeline BuildExercise()
+            => BuildLightRampant().At(44.5, ClearLight, "清除光层").At(44.5, Complete, "光之失控结束");
+
+        internal SimTimeline BuildMechanic() => BuildReturnJump().At(FirstCastAt, BuildLightRampant());
+
+        private void ClearLight()
+        {
+            foreach (var slot in AllSlots)
+                ClearStatus(slot, Statuses.过量光);
+        }
+
+        private SimTimeline BuildLightRampant()
         {
             var timeline = new SimTimeline();
             AddOpening(timeline);
@@ -420,7 +444,6 @@ namespace Simulant.Content.U7a.Presets
             AddStacksAndOrbs(timeline);
             AddCenterTowerAndBanish(timeline);
             AddFinalWaves(timeline);
-            timeline.At(44.5, Complete, "光之失控结束");
             return timeline;
         }
 
@@ -500,11 +523,6 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(37.13, () => Scene.ShivaP2.SetTargetable(true), "冰巫女恢复可选中");
             timeline.At(37.223, () => Scene.ShivaP2.Cast(Actions.光之海啸_读条), "光之波动读条");
             timeline.At(43.119, () => 光之海啸.Resolve(this, Center, AllSlots, Actions.光之海啸_失控扇形, GrantStacks), "最后八道光之波动及光层");
-            timeline.At(44.5, () =>
-            {
-                for (var slot = 0; slot < 8; slot++)
-                    ClearStatus(slot, Statuses.过量光);
-            }, "光之失控结束");
         }
 
         private void AssignLight()
@@ -662,7 +680,7 @@ namespace Simulant.Content.U7a.Presets
 
         private void ResolveOuterTowers()
         {
-            var hitAt = Origin + PowerfulLightAt;
+            var hitAt = TimelineOrigin + PowerfulLightAt;
             for (var tower = 0; tower < 6; tower++)
             {
                 var slot = TowerPlayers[tower];
@@ -785,12 +803,11 @@ namespace Simulant.Content.U7a.Presets
 
             var actor = Scene.Party[slot];
             var destination = area.Sample(MovementRandom) - Center;
-            actor.FollowForMechanic(NextWaypoint, Origin + until);
+            actor.FollowForMechanic(NextWaypoint, TimelineOrigin + until);
 
             SimPosition NextWaypoint()
             {
-                var now = Now;
-                var circles = _icePuddles.Active(now)
+                var circles = _icePuddles.Active(Elapsed)
                     .Select(position => (position - Center, IcePuddles.Radius + 0.15f)).ToArray();
 
                 return Center + PuddleWaypoint(actor.Pos - Center, destination, circles);
