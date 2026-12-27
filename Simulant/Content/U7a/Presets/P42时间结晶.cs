@@ -177,7 +177,10 @@ namespace Simulant.Content.U7a.Presets
 
             MarkParty(BlueOrder.Select((slot, i) => (Scene.Party[slot], (MarkerType)i)).ToArray());
 
-            MoveAll(Initial, (SandHits[0] - 4.2, SandHits[0] - 1.2), DefaultHoldUntil);
+            // 蓝暗要去北侧角落，得赶在龙头开始检查接触之前到位，以免路过时撞上。
+            for (var slot = 0; slot < 8; slot++)
+                Move(slot, Initial(slot), Debuffs[slot] == CrystalDebuff.BlueDark ? (HeadsStartAt - 3.2, HeadsStartAt - 0.2)
+                    : (SandHits[0] - 4.2, SandHits[0] - 1.2), DefaultHoldUntil);
         }
 
         protected override string FormatFailure(MechanicError error) => TimedFailure("时间结晶", error);
@@ -515,7 +518,7 @@ namespace Simulant.Content.U7a.Presets
                 Scene.OracleP4.CastUntargeted(Actions.限速);
             }, "龙头生成与时间加减速");
             timeline.At(15.903, () => HourglassFloor(0x20), "时间结晶地板连线");
-            timeline.At(18.9, () => Poll(0.1, WatchHeads, "龙头与白圈接触检查"), "检查龙头与白圈接触");
+            timeline.At(HeadsStartAt, () => Poll(0.1, WatchHeads, "龙头与白圈接触检查"), "检查龙头与白圈接触");
             timeline.At(19.739, ResolveTethers, "沙漏速度变化");
 
             for (var i = 0; i < _sand.Length; i++)
@@ -791,6 +794,8 @@ namespace Simulant.Content.U7a.Presets
         internal int NorthSlowSide, FirstSide, SecondSide;
         internal int[] BlueOrder;
         internal bool IsY => Solution == CrystalSolution.YAntiKnockback;
+        internal const double HeadsStartAt = 18.9;
+        internal const double BlizzardAt = 24.8;
         internal const double RewindTime = 43.759;
         internal const double ReturnDebuffEnd = 50.759;
         internal const double SpiritTakerAt = 44.16;
@@ -947,8 +952,9 @@ namespace Simulant.Content.U7a.Presets
 
         internal IEnumerable<RouteStep> RedIceRoute(int side, double contactTime)
         {
-            // 第一撞成功就撤离；北侧先炸等沙漏结束，南侧先炸则先完成五人分摊。
-            yield return new RouteStep(contactTime, 27.25, RedAfterIce(side));
+            // 撞头后先留在原地，等自己的黑暗冰封结算再撤离，以免扫到北侧的蓝暗。
+            // 北侧先炸等沙漏结束，南侧先炸则先完成五人分摊。
+            yield return new RouteStep(Math.Max(contactTime, BlizzardAt + 0.05), 27.25, RedAfterIce(side));
             yield return new RouteStep(side == NorthSlowSide ? 27.98 : SandHits[1] + 0.08, 31.1, RedIceNorth);
         }
         internal IEnumerable<RouteStep> RedWindRoute(Vector2 position, double contactTime)
@@ -983,7 +989,7 @@ namespace Simulant.Content.U7a.Presets
         internal float WaveHeading(int wave) => (float)WaveDir4(wave).Dir4ToRad();
         internal Vector2 WaveStart(int wave) => 光之巨浪.Position(WaveDir4(wave), 0);
         internal Vector2 HeadPosition(int side, double time)
-            => Center + Polar(13, (side * (171 - Math.Max(0, time - 18.9) * 13)).Deg());
+            => Center + Polar(13, (side * (171 - Math.Max(0, time - HeadsStartAt) * 13)).Deg());
         internal Vector2 PuddleDefault(int number) => Center + Polar(13, (number == 1 ? 90 : number == 2 ? 33 : number == 3 ? -33 : -90).Deg());
         internal int PuddleNumber(int red) => Debuffs[red] == CrystalDebuff.RedIce ? (RedSide[red] > 0 ? 1 : 4) : (RedSide[red] > 0 ? 2 : 3);
         internal Vector2 Canonical(float x, float y) => Center + new Vector2(-FirstSide * x, y);
