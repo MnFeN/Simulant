@@ -375,10 +375,11 @@ namespace Simulant.Simulation.Runtime
             _movement.Stop(this);
         }
 
-        internal void ApplyKnockback(float heading, Vector2? center, float distance, float duration)
+        internal void ApplyKnockback(float heading, Vector2? center, float distance, float duration,
+            Vector2? networkDestination = null)
         {
             EnsureActive();
-            _movement.Knockback(this, heading, distance, duration, center);
+            _movement.Knockback(this, heading, distance, duration, center, networkDestination);
         }
 
         /// <summary>

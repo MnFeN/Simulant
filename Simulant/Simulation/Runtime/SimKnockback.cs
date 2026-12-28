@@ -65,20 +65,22 @@ namespace Simulant.Simulation.Runtime
         }
     }
 
-    /// <summary>技能附带的径向击退。命中时锁定名单和免疫，ACT 记录和延迟位移共用这份名单。</summary>
+    /// <summary>技能附带的击退。命中时锁定名单和免疫，ACT 记录和延迟位移共用这份名单。</summary>
     internal sealed class KnockbackRule
     {
         internal ushort RowId { get; }
         private readonly double? _delay;
         private readonly bool _fromTarget;
         private readonly bool _ignoreImmunity;
+        private readonly Vector2? _networkDestination;
 
-        internal KnockbackRule(ushort rowId, double? delay, bool fromTarget, bool ignoreImmunity)
+        internal KnockbackRule(ushort rowId, double? delay, bool fromTarget, bool ignoreImmunity, Vector2? networkDestination)
         {
             RowId = rowId;
             _delay = delay;
             _fromTarget = fromTarget;
             _ignoreImmunity = ignoreImmunity;
+            _networkDestination = networkDestination;
         }
 
         internal SimActor[] SelectTargets(ActionResult hit)
@@ -105,9 +107,12 @@ namespace Simulant.Simulation.Runtime
 
             void Move()
             {
-                var center = _fromTarget ? hit.Target.Pos : hit.Center;
-                SimKnockback.Resolve(scheduler, targets, KnockbackEffect.Radial(center, movement.Distance, movement.Duration),
-                    ignoreImmunity: true, afterMovement: afterMovement);
+                // 延迟期间施法者可能已转向，演出木人也可能已被下一招复用。
+                var effect = movement.Direction == 3
+                    ? KnockbackEffect.Directional(hit.Heading, movement.Distance, movement.Duration)
+                    : KnockbackEffect.Radial(_fromTarget ? hit.Target.Pos : hit.Center, movement.Distance, movement.Duration);
+                SimKnockback.Resolve(scheduler, targets, effect, ignoreImmunity: true,
+                    afterMovement: afterMovement, networkDestination: _networkDestination);
             }
         }
 
@@ -137,9 +142,10 @@ namespace Simulant.Simulation.Runtime
         /// <param name="beforeMovement">开始处理本批位移前调用一次。</param>
         /// <param name="afterMovement">本批位移指令发出后调用一次，无需等到落地。机制失败收尾时跳过。</param>
         /// <param name="name">延迟位移的时间轴节点名称。</param>
+        /// <param name="networkDestination">仅替换网络角色的击退终点，保留原速度和行为暂停时长。</param>
         public static void Resolve(SimScheduler scheduler, IEnumerable<SimActor> hitActors, KnockbackEffect effect,
             double? movementAt = null, SimActor exclude = null, bool ignoreImmunity = false, double suspendFor = 0,
-            Action beforeMovement = null, Action afterMovement = null, string name = null)
+            Action beforeMovement = null, Action afterMovement = null, string name = null, Vector2? networkDestination = null)
         {
             if (scheduler == null)
                 throw new ArgumentNullException(nameof(scheduler));
@@ -161,7 +167,7 @@ namespace Simulant.Simulation.Runtime
                     if (suspendFor > 0)
                         hit.Actor.SuspendBehavior(suspendFor);
                     if (hit.KnockedBack)
-                        hit.Actor.ApplyKnockback(effect.Heading, effect.Center, distance, duration);
+                        hit.Actor.ApplyKnockback(effect.Heading, effect.Center, distance, duration, networkDestination);
                 }
                 if (!scheduler.IsDrainingFailure)
                     afterMovement?.Invoke();
