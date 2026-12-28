@@ -34,7 +34,7 @@ namespace Simulant.Content.U6b.Presets
         public override DateTime LastUpdated => new DateTime(2026, 12, 28);
         public override PhaseData Phase => Scene.P6;
         public override string Description =>
-            "从场中集合引导黄圈、八方分散至结尾的机制，D4、D3、MT、ST、H1、H2 依次释放 LB。";
+            "从场中集合引导黄圈、八方分散至结尾的机制，D4、D3、MT、H1、ST、H2 依次释放 LB。";
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
