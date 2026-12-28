@@ -29,6 +29,13 @@ namespace Simulant
         public double SimLatency { get; set; } = 0.35;
         public double SlidecastWindow { get; set; } = 0.50;
         public bool GenerateActLogs { get; set; }
+        public bool GenerateParserLogs { get; set; }
+        public bool LogUnlistedActorControl { get; set; } = true;
+
+        [XmlArrayItem("Id")]
+        public HashSet<ushort> DisabledActorControlCategories { get; set; } = new HashSet<ushort>();
+        public bool ShouldSerializeDisabledActorControlCategories() => DisabledActorControlCategories.Count != 0;
+
         public bool DeveloperMode { get; set; }
         public string FfxivPath { get; set; } = string.Empty;
         public GameDataLanguage GameDataLanguage { get; set; } = GameDataLanguage.Auto;
@@ -69,6 +76,9 @@ namespace Simulant
                 SimLatency = SimLatency,
                 SlidecastWindow = SlidecastWindow,
                 GenerateActLogs = GenerateActLogs,
+                GenerateParserLogs = GenerateParserLogs,
+                LogUnlistedActorControl = LogUnlistedActorControl,
+                DisabledActorControlCategories = new HashSet<ushort>(DisabledActorControlCategories),
                 DeveloperMode = DeveloperMode,
                 FfxivPath = FfxivPath?.Trim() ?? string.Empty,
                 GameDataLanguage = GameDataLanguage,

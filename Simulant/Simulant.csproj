@@ -190,6 +190,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<EmbeddedResource Include="Resources\ActorControlCategories.tsv" LogicalName="Simulant.Data.ActorControlCategories.tsv" />
 		<EmbeddedResource Include="Resources\Simulant.ico" LogicalName="Simulant.UI.Simulant.ico" />
 		<EmbeddedResource Include="Resources\NpcIndexes\*.csv" LogicalName="Simulant.Data.%(Filename)%(Extension)" />
 		<EmbeddedResource Include="Resources\ReservedData\*.tsv" LogicalName="Simulant.ReservedData.%(Filename)%(Extension)" />

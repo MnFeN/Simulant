@@ -1,6 +1,4 @@
-﻿using Simulant.Game.FFCS.Client.Network;
-using System;
-using System.Security.Policy;
+﻿using System;
 
 namespace Simulant.Game
 {
@@ -65,6 +63,17 @@ namespace Simulant.Game
 
         // 从 ZoneClient.SendPacket 的交叉引用还能找到两个同形的普通入口。
         // 对应的 NetworkModuleProxy 转发函数均未发现调用者或地址引用，未安装 Hook。
+
+        // 国服 7.58、7.59。沿 HandleActorControl 的三个收包分支进入各自的回放记录函数。
+        // mov r8d, imm32 的立即数从指令 +2 开始，低 16 位为 opcode。栈上的包体长度区分三个调用点。
+        [SigPattern("41 B8 ? ? 00 00 48 C7 44 24 ? 18 00 00 00 4C 8B CB 8B D6 48 8B CF E8 ? ? ? ?")]
+        internal static IntPtr ActorControlOpcodeLocatePtr { get; set; }
+
+        [SigPattern("41 B8 ? ? 00 00 48 C7 44 24 ? 28 00 00 00 4C 8B CD 41 8B D7 48 8B CB E8 ? ? ? ?")]
+        internal static IntPtr ActorControlSelfOpcodeLocatePtr { get; set; }
+
+        [SigPattern("41 B8 ? ? 00 00 48 C7 44 24 ? 20 00 00 00 4C 8B CB 8B D6 48 8B CF E8 ? ? ? ?")]
+        internal static IntPtr ActorControlTargetOpcodeLocatePtr { get; set; }
 
         // Hyperborea
         //                      ↓ ↓ ↓ ↓

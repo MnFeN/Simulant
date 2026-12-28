@@ -62,6 +62,8 @@ namespace Simulant.UI
             var miscTable = new TableLayoutPanel();
             var developerMode = new CheckBoxOption(nameof(Configuration.DeveloperMode), "开发者模式", _draft.DeveloperMode,
                 "允许在任意地图启用防火墙，并在未启用防火墙时使用调试功能。");
+            var parserLog = new CheckBoxOption(nameof(Configuration.GenerateParserLogs), "解析额外日志", _draft.GenerateParserLogs,
+                "与模拟功能无关，正常使用无需开启。\n解析实际收到的网络包并按筛选结果生成 ACT 日志。\n当前支持 ActorControl、ActorControlSelf、ActorControlTarget，对应 FF00-FF02。");
             _miscOptions = new List<SimOptionBase>
             {
                 new FilePathOption(nameof(Configuration.FfxivPath), "FFXIV 安装路径", _draft.FfxivPath,
@@ -91,10 +93,30 @@ namespace Simulant.UI
                     max: 1, decimalPlaces: 2, hint: "防火墙开启时，读条剩余时间在此范围内的走动可以保留读条。设为 0 时，读条期间的走动都会打断。"),
                 new CheckBoxOption(nameof(Configuration.GenerateActLogs), "生成 ACT 日志（实验性）", _draft.GenerateActLogs,
                     "开启后生成 ACT 及网络日志，供触发器等插件使用。需要确保已开启 OverlayPlugin 插件。"),
+                parserLog,
                 developerMode
             };
             miscTab.Controls.Add(miscTable);
             new OptionEditor(miscTable, toolTip).Build(_miscOptions);
+            var filter = new ButtonEx { Text = "筛选", AutoSize = true };
+            filter.Click += (_, __) =>
+            {
+                using (var dialog = new ParserLogFilterForm(_draft))
+                    dialog.ShowDialog(this);
+            };
+            var parserLogRow = miscTable.GetRow(parserLog.Control);
+            var parserLogPanel = new FlowLayoutPanel
+            {
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Anchor = AnchorStyles.Left,
+                Margin = Padding.Empty,
+                WrapContents = false
+            };
+            parserLogPanel.Controls.Add(parserLog.Control);
+            parserLogPanel.Controls.Add(filter);
+            miscTable.Controls.Add(parserLogPanel, 1, parserLogRow);
+
             var developerCheckBox = (CheckBox)developerMode.Control;
             developerCheckBox.CheckedChanged += (_, __) =>
             {
