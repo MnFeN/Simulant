@@ -45,7 +45,8 @@ namespace Simulant.Content.U6b.Presets
         public override string Author => "阿洛";
         public override DateTime LastUpdated => new DateTime(2026, 12, 25);
         public override string Description =>
-            "交规：大圈走目标圈外，分摊走目标圈上，其他人走内部。";
+            "交规：大圈走目标圈外，分摊走目标圈上，其他人走内部。\n" +
+            "暂未确认红蓝毒互撞的团灭技能。";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             Role8Option(),

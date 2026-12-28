@@ -12,8 +12,8 @@ namespace Simulant.Content.U6b.Presets
 {
     internal sealed partial class P31你好世界 : U6bPreset
     {
-        // MT、ST、H1、H2、D1、D2、D3、D4 分别对齐 A、C、D、B、3、2、4、1。
-        private static readonly int[] OpeningDir8 = { 0, 4, 2, 6, 3, 5, 1, 7 };
+        // MT、ST、H1、H2、D1、D2、D3、D4 分别对齐 A、B、D、C、3、2、4、1。
+        private static readonly int[] OpeningDir8 = { 0, 6, 2, 4, 3, 5, 1, 7 };
 
         protected override bool KeepPlayerPosition => true;
 
@@ -123,18 +123,29 @@ namespace Simulant.Content.U6b.Presets
                 ? SimPosition.Ellipse(SidePoint(round, side, 11.36f, -10.05f), 1)
                 : SimPosition.Ellipse(SidePoint(round, side, 5.16f, 11.49f), 0.9f);
 
-        /// <summary>按两人的实际站位比较两种分边方案，总转角或总距离相等时保留小队顺序。</summary>
+        /// <summary>
+        /// 前三轮分塔按绕场中的最短转角计算，连线预站和末轮分边按直线距离计算。
+        /// 选择两人转角或距离的立方和较小的方案，同分时保留小队顺序。
+        /// </summary>
         private void AssignSides(int[] pair, SimPosition[] spots, Func<Vector2, Vector2, double> cost)
         {
             var first = Scene.Party[pair[0]].Pos;
             var second = Scene.Party[pair[1]].Pos;
-            var direct = cost(first, spots[0].Pos) + cost(second, spots[1].Pos);
-            var swapped = cost(first, spots[1].Pos) + cost(second, spots[0].Pos);
-            if (swapped < direct)
+            if (Score(second, first) < Score(first, second))
                 Array.Reverse(pair);
+
+            // 只看总和容易让一人原地、另一人绕半圈。只看最长一段又可能为省几厘米让搭档横穿场地。
+            // 取立方让较长的一段对分边影响更大，同时计入搭档的路程。
+            // 同一圆上，一人走直径、另一人不动，与两人各走一条 90° 弦的距离平方和相等，立方和会选后者。
+            double Score(Vector2 left, Vector2 right)
+            {
+                var a = cost(left, spots[0].Pos);
+                var b = cost(right, spots[1].Pos);
+                return a * a * a + b * b * b;
+            }
         }
 
-        /// <summary>按到两个落点的直线距离总和就近分边，保留本次分配供后续交接或断线使用。</summary>
+        /// <summary>按到两个落点的直线距离分边，保留本次分配供后续交接或断线使用。</summary>
         private void MoveToNearestSides(int[] pair, SimPosition[] spots, ArrivalWindow arrive, double hold)
         {
             AssignSides(pair, spots, (from, to) => Vector2.Distance(from, to));
@@ -142,7 +153,7 @@ namespace Simulant.Content.U6b.Presets
                 Move(pair[side], spots[side], arrive, hold);
         }
 
-        /// <summary>出塔时按两人总转角最小分配左右，沿用到进塔、回标点和同侧接毒结束。</summary>
+        /// <summary>出塔时按绕圈转角分配左右，沿用到进塔、回标点和同侧接毒结束。</summary>
         private void BuildTowerMovement(SimTimeline timeline, int round, Group group, int[] receivers)
         {
             var hit = TowerAt(round);
@@ -195,7 +206,7 @@ namespace Simulant.Content.U6b.Presets
             return SimPosition.Ellipse(SidePoint(round, side, 2.40f, 10.33f), 1);
         }
 
-        /// <summary>近远线各自按到两个预站点的总距离最短分边，随后沿原方向向外就位。</summary>
+        /// <summary>近远线各自按到预站点的直线距离分边，随后沿原方向向外就位。</summary>
         private void BuildLinkMovement(SimTimeline timeline, int round, Group group, int[] pair)
         {
             var hit = TowerAt(round);

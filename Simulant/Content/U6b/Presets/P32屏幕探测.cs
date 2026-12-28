@@ -77,11 +77,12 @@ namespace Simulant.Content.U6b.Presets
 
         protected override void PrepareBosses() => Scene.PrepareP3Omega();
 
-        /// <summary>按职能顺序在西侧排队，从 MT (91, 91) 到 D4 (91, 109)，相邻取点圆相切。</summary>
+        /// <summary>按同点名优先级从北到南在西侧排队，首尾圆心为 (91, 91) 和 (91, 109)，相邻取点圆相切。</summary>
         internal override SimPosition InitialPartyPosition(int slot)
         {
             const float spacing = 18f / 7;
-            return SimPosition.Ellipse(new Vector2(91, 91 + slot * spacing), spacing / 2);
+            var index = Priority[slot] - '1';
+            return SimPosition.Ellipse(new Vector2(91, 91 + index * spacing), spacing / 2);
         }
 
         /// <summary>点名前保持开场队列，避免近战提前靠近本体。</summary>

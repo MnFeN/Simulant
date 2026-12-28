@@ -22,6 +22,8 @@ namespace Simulant.Content.U6b.ActionDefs
         internal static readonly ActionDef 潜在错误_单体 = new ActionDef(31577, targeting: ActionTargeting.Single);
         internal static readonly ActionDef 严重错误_下溢 = new ActionDef(31578, packetByHitCount: true);
         internal static readonly ActionDef 严重错误_性能 = new ActionDef(31579, packetByHitCount: true);
+        // 暂用同名的 100 米圆形技能模拟红蓝毒互撞，实际触发条件尚未确认。
+        internal static readonly ActionDef 严重错误_性能_双毒 = new ActionDef(31580);
         internal static readonly ActionDef 潜在错误_下溢 = new ActionDef(31581);
         internal static readonly ActionDef 潜在错误_性能 = new ActionDef(31582);
         internal static readonly ActionDef 潜在错误_下溢塔 = new ActionDef(31583, packetByHitCount: true);
