@@ -12,7 +12,7 @@ using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U6b.Mechanics
 {
-    /// <summary>波动炮向每人发射一次分散直线，随后随机瞄准一人释放八人分摊。</summary>
+    /// <summary>波动炮随机分两组向每人发射一次分散直线，随后固定瞄准本机释放八人分摊。</summary>
     internal static class 波动炮P6
     {
         internal static double BeamHit(int wave) => 3 + 2 * wave;
@@ -20,7 +20,7 @@ namespace Simulant.Content.U6b.Mechanics
         internal static SimTimeline Build(U6bPreset preset, double hitAt)
         {
             var order = preset.Random.Shuffled(AllSlots);
-            var target = preset.Random.Next(8);
+            var target = preset.Self;
             return new SimTimeline()
                 .At(0, () => preset.Scene.OmegaP6.Cast(Actions.波动炮_读条), "波动炮读条")
                 .AtEach(Enumerable.Range(0, 2), BeamHit, wave => ResolveBeams(preset, order, wave),

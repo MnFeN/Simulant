@@ -62,6 +62,7 @@ namespace Simulant.Content.U6b
         }
 
         internal static readonly Vector2 Center = new Vector2(100, 100);
+        internal static readonly Vector2 BlindFaithLanding = new Vector2(100, 122.48f);
 
         internal SimActor OmegaP1 { get; private set; }
         /// <summary>P3 和 P4 共用的欧米茄本体，强制重启时不重新生成。</summary>
@@ -198,8 +199,8 @@ namespace Simulant.Content.U6b
             OmegaM = SpawnEnemy(definition, Center, πf);
         }
 
-        internal void PrepareP6Omega()
-            => OmegaP6 = SpawnEnemy(Npcs.欧米茄_P6, Center, πf);
+        internal void PrepareP6Omega(bool entrance = false)
+            => OmegaP6 = SpawnEnemy(Npcs.欧米茄_P6, Center, entrance ? 0 : πf, targetable: !entrance);
 
         internal void StartP6Combat()
             => OmegaP6.SetPartyEnmity(100, 90, 30, 30, 50, 50, 50, 50);

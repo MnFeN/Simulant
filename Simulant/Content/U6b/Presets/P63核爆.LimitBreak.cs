@@ -1,6 +1,7 @@
 using Simulant.Content.U6b.StatusDefs;
 using Simulant.Simulation;
 using Simulant.Simulation.Runtime;
+using Simulant.Simulation.Timeline;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -10,6 +11,8 @@ namespace Simulant.Content.U6b.Presets
 {
     internal sealed partial class P63核爆
     {
+        private SimScheduledAction _refill;
+
         /// <summary>从进战起监听三级极限技。完整阶段沿用前两名近战的补槽结果，核爆和魔数按实际命中名单处理。</summary>
         internal void OnLimitBreak(SimActor source, int level, uint actionId, IReadOnlyList<SimActor> hits)
         {
@@ -20,7 +23,7 @@ namespace Simulant.Content.U6b.Presets
             if (source.HasStatus(Statuses.潜能量的光芒))
             {
                 var delay = role == JobRole.Tank ? 3.8 : role == JobRole.Healer ? 6 : 5.05;
-                Scheduler.ScheduleRelativeToNode(delay, () => Refill(source), "极限技消耗潜能量的光芒");
+                _refill = Scheduler.ScheduleRelativeToNode(delay, () => Refill(source), "极限技消耗潜能量的光芒");
             }
 
             switch (role)
@@ -59,6 +62,15 @@ namespace Simulant.Content.U6b.Presets
         {
             ConsumeLight(source);
             Scene.EntityManager.GainLimitBreak(30000, 5);
+        }
+
+        /// <summary>本机 H1 较晚解除第一次魔数时，ST 等光芒回满量表后再开，仍按实际减伤判定。</summary>
+        private void SecondTankLimitBreak()
+        {
+            if (_refill?.IsCompleted == false)
+                Scheduler.Schedule(_refill.Seconds, () => UseLimitBreak(1), "回槽后 ST 极限技");
+            else
+                UseLimitBreak(1);
         }
 
         /// <summary>本机自行使用极限技。假队员也需要有足够量表，命中名单以实际结算为准。</summary>

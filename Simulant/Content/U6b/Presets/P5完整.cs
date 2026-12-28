@@ -216,22 +216,10 @@ namespace Simulant.Content.U6b.Presets
             timeline.At(301.36, () => Scene.NextDummy(Center, 0).Cast(Actions.盲信).OnHit(KnockDown), "盲信击退");
         }
 
-        /// <summary>盲信沿施法者面向向南推。本机由场地碰撞截停，网络队员按同一速度到南侧场边。</summary>
-        private void KnockDown(ActionResult result)
+        private static void KnockDown(ActionResult result)
         {
-            var effect = KnockbackEffect.DirectionalFromRow(0, 79);
-            var (distance, duration) = effect.GetMovement();
             foreach (var actor in result.HitActors)
-            {
                 actor.SetStatus(Statuses.击倒, 3783, result.Caster);
-                var movement = effect;
-                if (Scene.Party.IndexOf(actor) != Self)
-                {
-                    var travel = Center.Y + 22.48f - actor.Pos.Y;
-                    movement = KnockbackEffect.Directional(0, travel, travel / distance * duration);
-                }
-                SimKnockback.Resolve(Scheduler, new[] { actor }, movement, ignoreImmunity: true, suspendFor: duration);
-            }
         }
     }
 }
