@@ -339,7 +339,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                     main.AddStatus(player, StatusId.魔法剑术, 30, param: 3, atSource: true);
                     if (player.Level >= 100)
                         main.AddStatus(player, StatusId.光芒四射预备, 30, atSource: true);
-                    GetGauge().ManaStacks.Set(0);
                     main.AddCombo(target);
                     break;
                 case ActionId.抗死:
