@@ -12,7 +12,6 @@ using Simulant.Simulation.Timeline;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Numerics;
 using static Simulant.Content.U6b.Scene;
 using static Simulant.Utils.Maths;
 
@@ -42,6 +41,7 @@ namespace Simulant.Content.U6b.Presets
         // 八束追击读条期间另有八束分散，第三轮还会同时开始速射式波动炮。
         protected override int HelperCount => 20;
 
+        internal const double EndAt = 63.5;
         private const double RestartAt = 7.1;
         private static readonly SimHpTrack HpTrack = new SimHpTrack(
             (0, Npcs.欧米茄_P4.MaxHp), (4.671, 4490598), (9.129, 4177938), (14.842, 3720682),
@@ -62,13 +62,7 @@ namespace Simulant.Content.U6b.Presets
 
         protected override void SetOpeningEnmity() => Scene.StartP34Combat();
 
-        internal override SimTimeline BuildExercise()
-        {
-            var timeline = BuildMechanic();
-            timeline.At(RestartAt, () => HpTrack.Play(Scene.OmegaP34, Origin + RestartAt), "重启后开始回放血量");
-            timeline.At(63.5, Complete, "蓝屏结束");
-            return timeline;
-        }
+        internal override SimTimeline BuildExercise() => BuildMechanic().At(EndAt, Complete, "蓝屏结束");
 
         /// <summary>以 7B47 为零点。停机、重启和蓝屏使用同一具欧米茄本体。</summary>
         internal SimTimeline BuildMechanic()
@@ -81,8 +75,7 @@ namespace Simulant.Content.U6b.Presets
             timeline.At(1.9, ChangeArena, "切换 P4 场地");
             timeline.At(RestartAt, Restart, "强制重启");
             timeline.At(7.9, () => boss.SetModelState(11), "解除限制");
-            timeline.At(15.25, () => boss.ExecuteAt(Actions.调整面向, new Vector3(Center, 0), boss.Heading,
-                hits: new[] { boss }), "欧米茄调整面向");
+            timeline.At(15.25, P34调整面向.Build(boss));
             timeline.At(16.4, StartCannon, "波动炮读条");
             timeline.At(26.55, () => boss.Execute(Actions.波动炮_连续发射), "第一轮波动炮分摊演出");
             timeline.At(31.7, () => boss.Execute(Actions.波动炮_连续发射), "第二轮波动炮分散演出");
@@ -122,8 +115,11 @@ namespace Simulant.Content.U6b.Presets
                 boss.BattleTalk(35811, 6000);
                 boss.Execute(Actions.强制重启);
                 boss.SetStatus(Statuses.超越界限);
+                // 连练沿用 P3 本体。停机期间保持 1 点血，重启时切换血量上限并按 P4 子轴回放。
+                boss.Entity.MaxHp = Npcs.欧米茄_P4.MaxHp;
                 boss.SetTargetable(true);
                 boss.SetHp(Npcs.欧米茄_P4.MaxHp);
+                HpTrack.Play(boss, TimelineOrigin + RestartAt);
             }
 
             void StartCannon()
