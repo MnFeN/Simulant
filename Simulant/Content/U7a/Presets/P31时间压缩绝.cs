@@ -34,13 +34,13 @@ namespace Simulant.Content.U7a.Presets
     [PhaseSelectionOrder(3.1)]
     internal sealed class P31时间压缩绝 : U7aPreset
     {
-        protected override SimActor PrepareBosses() => Scene.PrepareOracle();
+        protected override void PrepareBosses() => Scene.PrepareOracle();
 
         public override string Name => "P3-1 时间压缩·绝";
         public override string Author => "阿洛";
         public override DateTime LastUpdated => new DateTime(2026, 11, 16);
         public override PhaseData Phase => Scene.P3;
-        public override string Description => "";
+        public override string Description => null;
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             Role8Option(),
@@ -69,11 +69,33 @@ namespace Simulant.Content.U7a.Presets
 
         protected override void PrepareExercise() => AssignPositions(Self, Initial, Solution, NorthDirection, Random);
 
+        protected override void LoadSubPresetOptions(PresetConfiguration options)
+        {
+            Solution = options.Read(nameof(Solution), RelativitySolution.CN);
+            Initial = RelativityDebuff.Random;
+            NorthDirection = ExerciseDirection.Random;
+            PrepareExercise();
+        }
+
         protected override SimTimeline BuildExercise()
+        {
+            var timeline = BuildOpening();
+            timeline.At(0, BuildMechanic());
+            timeline.At(59, Complete, "完成时间压缩练习");
+            return timeline;
+        }
+
+        internal SimTimeline BuildOpening()
         {
             var timeline = new SimTimeline();
             timeline.At(0, () => ShowDialogue(12, Scene.OracleP3), "ShowDialogue 暗之巫女：过去……现在……未来……");
             timeline.At(0, () => Scene.PlayMapEffect(0x28, 0x20), "切换时间压缩地板");
+            return timeline;
+        }
+
+        internal SimTimeline BuildMechanic()
+        {
+            var timeline = new SimTimeline();
             var opening = Actions.时间压缩ꞏ绝;
             if (FastOpening)
                 opening = opening.Duration(1);
@@ -85,7 +107,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 // 无名状态 2459 单独控制头顶计时图标，不随回返状态的切换而移除。
                 for (var i = 0; i < 8; i++)
-                    Status(i, Statuses.延迟咏唱_计时.Duration(42));
+                    Scene.Party[i].SetStatus(Statuses.延迟咏唱_计时.Duration(42), source: Scene.OracleP3);
             }, "显示回返头顶计时图标");
             timeline.At(10.81, () => HourglassMaps(2), "八方沙漏场地预兆");
             timeline.At(18.78, () => HourglassMaps(0x20), "沙漏场地效果进入等待阶段");
@@ -136,7 +158,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 for (var i = 0; i < 8; i++)
                 {
-                    Status(i, Statuses.眩晕.Duration(4));
+                    Scene.Party[i].SetStatus(Statuses.眩晕.Duration(4), source: Scene.OracleP3);
                     if (i != Self)
                         Scene.Party[i].FaceNetwork((float)Center.HeadingTo(_returnPoints[i].GroundPosition));
                 }
@@ -145,66 +167,76 @@ namespace Simulant.Content.U7a.Presets
             {
                 for (var i = 0; i < 8; i++)
                 {
-                    ClearStatus(i, Statuses.回返);
+                    Scene.Party[i].RemoveStatus(Statuses.回返);
                     _returnPoints[i].Return(Scene.Party[i]);
                 }
             }, "带动画返回记录点");
             timeline.At(52.708, () =>
             {
                 for (var i = 0; i < 8; i++)
-                    ClearStatus(i, Statuses.延迟咏唱_计时);
+                    Scene.Party[i].RemoveStatus(Statuses.延迟咏唱_计时);
             }, "移除回返头顶计时图标");
             timeline.At(54.74, () =>
             {
                 MoveAll(Spot(Center, 1), (55.8, 57), 58.2);
-                Scene.OracleP3.CastUntargeted(Actions.破盾一击_读条);
+                Scene.OracleP3.Cast(Actions.破盾一击_读条);
             }, "眩晕结束，破盾一击读条");
             timeline.At(58.15, ResolveShockwave, "破盾一击判定");
-            timeline.At(59, Complete, "完成时间压缩练习");
             timeline.At(61.23, () =>
             {
                 HourglassMaps(8);
                 foreach (var hourglass in _hourglasses)
                     hourglass.SetEnemyListVisibility(false);
             }, "沙漏退场");
+            timeline.At(61.452, () =>
+            {
+                foreach (var hourglass in _hourglasses)
+                    hourglass.Despawn();
+            }, "回收沙漏");
             return timeline;
         }
 
         private void ResolveShockwave()
         {
             var target = Random.Next(8);
+            var oracle = Scene.OracleP3;
+            var snapshot = Scene.Snapshot();
+            var heading = (float)oracle.Pos.HeadingTo(snapshot.Get(target).Position);
+            oracle.ActorMove(oracle.Pos3D, heading, 90);
             var check = new AreaCheck("破盾一击八人分摊", Actions.破盾一击_结算, centerSlot: target)
             {
                 MinPlayers = 8,
                 FailureSeverity = MechanicFailureSeverity.Warning
-            }.FromDummy(Scene, Scene.Party[target]);
-            Scene.Run(CheckTarget(check, target, Enumerable.Range(0, 8)));
+            }.From(oracle, Scene.Party[target], heading);
+            Scene.Run(snapshot, CheckTarget(check, target, AllSlots));
         }
 
         private void Assign()
         {
             for (var i = 0; i < 8; i++)
             {
+                var actor = Scene.Party[i];
                 var kind = Kind(Codes[i]);
-                Status(i, kind == 0
+                actor.SetStatus(kind == 0
                     ? Statuses.延迟咏唱黑暗冰封.Duration(21.1f).OnExpire(ResolveBlizzard)
-                    : Statuses.延迟咏唱黑暗爆炎.Duration(kind * 10 + 1.1f).OnExpire(ResolveFire));
-                Status(i, Statuses.延迟咏唱回返_时间压缩.Duration(EarlyReturn(i) ? 16 : 26));
+                    : Statuses.延迟咏唱黑暗爆炎.Duration(kind * 10 + 1.1f).OnExpire(ResolveFire), source: Scene.OracleP3);
+                actor.SetStatus(Statuses.延迟咏唱回返_时间压缩.Duration(EarlyReturn(i) ? 16 : 26), source: Scene.OracleP3);
                 if (Gaze(i))
-                    Status(i, Statuses.延迟咏唱暗影之眼.OnExpire(ResolveGaze));
+                    actor.SetStatus(Statuses.延迟咏唱暗影之眼.OnExpire(ResolveGaze), source: Scene.OracleP3);
                 else if (Water(i))
-                    Status(i, Statuses.延迟咏唱黑暗狂水.Duration(43.1f).OnExpire(ResolveWater));
+                    actor.SetStatus(Statuses.延迟咏唱黑暗狂水.Duration(43.1f).OnExpire(ResolveWater), source: Scene.OracleP3);
                 else
-                    Status(i, Statuses.延迟咏唱暗炎喷发.Duration(43.1f).OnExpire(ResolveEruption));
+                    actor.SetStatus(Statuses.延迟咏唱暗炎喷发.Duration(43.1f).OnExpire(ResolveEruption), source: Scene.OracleP3);
             }
             for (var wave = 0; wave < 3; wave++)
-                Status(StackTargets[wave], Statuses.延迟咏唱黑暗神圣.Duration(11.1f + wave * 10).OnExpire(ResolveHoly));
+                Scene.Party[StackTargets[wave]].SetStatus(Statuses.延迟咏唱黑暗神圣.Duration(11.1f + wave * 10).OnExpire(ResolveHoly), source: Scene.OracleP3);
             MoveAll(i => FirePosition(i, 0), (15.7, 20.7), 22.05);
         }
 
         private void SpawnHourglasses()
         {
             var remaining = _hourglasses.Length;
+            var tetherAt = TimelineOrigin + 13.98;
             for (var i = 0; i < _hourglasses.Length; i++)
             {
                 var slot = i;
@@ -215,7 +247,7 @@ namespace Simulant.Content.U7a.Presets
                 {
                     _hourglasses[slot] = actor;
                     if (--remaining == 0)
-                        ScheduleAtOrNow(13.98, TetherHourglasses, "沙漏加减速连线");
+                        Scheduler.Schedule(Math.Max(Scheduler.ElapsedSeconds, tetherAt), TetherHourglasses, "沙漏加减速连线");
                 }
             }
         }
@@ -250,7 +282,7 @@ namespace Simulant.Content.U7a.Presets
             var stack = Scene.Party.IndexOf(holder);
             var wave = Array.IndexOf(StackTargets, stack);
             var expected = Enumerable.Range(0, 8).Where(i => !HasFire(i, wave)).ToArray();
-            Scene.Run(延迟咏唱.DarkHoly(this, $"第{wave + 1}轮黑暗神圣", stack, expected, minimum: 5));
+            Scene.Run(延迟咏唱.DarkHoly(this, Scene.OracleP3, $"第{wave + 1}轮黑暗神圣", stack, expected, minimum: 5));
         }
 
         private void MarkHourglass(int relativeDir8)
@@ -281,8 +313,8 @@ namespace Simulant.Content.U7a.Presets
                 if (EarlyReturn(i) == early)
                 {
                     _returnPoints[i] = new ReturnPoint(Scene.Party[i]);
-                    ClearStatus(i, Statuses.延迟咏唱回返_时间压缩);
-                    Status(i, Statuses.回返.Duration(early ? 24 : 14));
+                    Scene.Party[i].RemoveStatus(Statuses.延迟咏唱回返_时间压缩);
+                    Scene.Party[i].SetStatus(Statuses.回返.Duration(early ? 24 : 14), source: Scene.OracleP3);
                     _returnPoints[i].ShowTo(Scene.Party[Self]);
                 }
         }
@@ -308,7 +340,7 @@ namespace Simulant.Content.U7a.Presets
         private void ResolveWater(SimActor holder)
         {
             var group = Enumerable.Range(0, 8).Where(s => Gaze(s) || Water(s)).ToArray();
-            Scene.Run(延迟咏唱.DarkWater(this, "回返黑暗狂水", Scene.Party.IndexOf(holder), group));
+            Scene.Run(延迟咏唱.DarkWater(this, Scene.OracleP3, "回返黑暗狂水", Scene.Party.IndexOf(holder), group));
         }
 
         private void ResolveEruption(SimActor holder)

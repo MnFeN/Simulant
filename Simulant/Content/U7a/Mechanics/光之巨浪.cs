@@ -34,11 +34,11 @@ namespace Simulant.Content.U7a.Mechanics
                     if (first)
                     {
                         scene.ShivaP4.FaceNetwork(heading);
-                        scene.ShivaP4.CastUntargeted(Actions.光之巨浪_读条, position, heading);
+                        scene.ShivaP4.Cast(Actions.光之巨浪_读条, heading: heading, omenPosition: position);
                         scene.Party[preset.Self].Entity.PlayPositionVfx(2269, position);
                     }
 
-                    scene.NextDummy(point, heading).BeginCastUntargeted(action, position, heading);
+                    scene.NextDummy(point, heading).BeginCast(action, heading: heading, omenPosition: position);
                 }
             }
             return timeline;

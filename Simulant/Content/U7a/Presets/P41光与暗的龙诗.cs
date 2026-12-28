@@ -1,6 +1,7 @@
 using Simulant.Content.U7a.ActionDefs;
 using Simulant.Content.U7a.Mechanics;
 using Simulant.Content.U7a.StatusDefs;
+using Simulant.Core;
 using Simulant.Core.Environment;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Checks;
@@ -61,9 +62,9 @@ namespace Simulant.Content.U7a.Presets
     {
         public override string Name => "P4-1 光与暗的龙诗";
         public override string Author => "阿洛";
-        public override DateTime LastUpdated => new DateTime(2026, 11, 16);
+        public override DateTime LastUpdated => new DateTime(2026, 12, 27);
         public override PhaseData Phase => Scene.P4;
-        public override string Description => "处理光之锁、双塔、近点扇形、碎灵一击、半场刀与分摊，再引导先远后近的真夜舞蹈。坦克可通过快捷栏使用本职业的无敌技能。";
+        public override string Description => null;
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             Role8Option(),
@@ -102,7 +103,7 @@ namespace Simulant.Content.U7a.Presets
         public DarklitDebuff Initial { get; set; }
         public WingSide Wing { get; set; }
         public bool FastOpening { get; set; }
-        protected override SimActor PrepareBosses() => Scene.PrepareDarklit();
+        protected override void PrepareBosses() => Scene.PrepareDarklit();
         protected override int HelperCount => 11;
         protected override double OpeningLeadIn => FastOpening ? -3.7 : 0;
         private const int TowerPlayers = 2;
@@ -110,6 +111,15 @@ namespace Simulant.Content.U7a.Presets
 
         protected override void PrepareExercise() => AssignPositions(Self, Initial, Solution, HourglassSwap,
             SquareSwap, TankBait, Wing, Random);
+
+        protected override void LoadSubPresetOptions(PresetConfiguration options)
+        {
+            Solution = options.Read(nameof(Solution), DarklitSolution.RopeTHMR);
+            HourglassSwap = options.Read(nameof(HourglassSwap), DiagonalSwap.Anti);
+            SquareSwap = options.Read(nameof(SquareSwap), SideSwap.Left);
+            TankBait = options.Read(nameof(TankBait), SomberDanceBait.MTInvulnerable);
+            PrepareExercise();
+        }
 
         protected override void SetOpeningEnmity()
         {
@@ -135,7 +145,9 @@ namespace Simulant.Content.U7a.Presets
             MoveAll(InitialPosition, (2.5, 5.4), 5.8);
         }
 
-        protected override SimTimeline BuildExercise()
+        protected override SimTimeline BuildExercise() => BuildMechanic().At(33, Complete, "完成光与暗的龙诗练习");
+
+        internal SimTimeline BuildMechanic()
         {
             var timeline = new SimTimeline();
             timeline.At(0, () => ShowDialogue(6, Scene.ShivaP4), "ShowDialogue 希瓦·米特隆：编织出新的龙诗！");
@@ -143,12 +155,12 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(5, () =>
             {
                 foreach (var slot in Waters)
-                    延迟咏唱.ApplyDarkWater(this, slot, 19.1f, 14.015f, ResolveWater);
+                    延迟咏唱.ApplyDarkWater(this, Scene.OracleP4, slot, 19.1f, 14.015f, ResolveWater);
             }, "给予两组延迟水分摊");
             timeline.At(5.79, () =>
             {
                 for (var i = 0; i < 8; i++)
-                    Status(i, Statuses.过量光.Duration(600), 3);
+                    Scene.Party[i].SetStatus(Statuses.过量光.Duration(600), 3, Scene.OracleP4);
                 Tethers(110);
                 MoveAll(TowerOrBait, (9.9, 14.9), 17.15);
             }, "光之锁连线、换位与双塔");
@@ -170,7 +182,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(12.76, () => Tethers(111), "转为无尽光之束缚");
             timeline.At(12.962, () => ShowDialogue(8, Scene.RynePhantom), "ShowDialogue 琳的幻影：好漂亮！这个配你真的很合适！");
             timeline.At(16.2, ResolveTowers, "南北双人塔判定");
-            timeline.At(16.2, 碎灵一击.Build(this));
+            timeline.At(16.2, 碎灵一击.Build(this, Scene.OracleP4));
             timeline.At(17.04, ResolveProteans, "四近点光之波动判定");
             timeline.At(17.15, () => MoveAll(Spread, 19.15, 20.55, true), "后退分散，避开北侧水晶");
             timeline.At(18.951, () => ShowDialogue(9, Scene.GaiaPhantom), "ShowDialogue 盖娅的幻影：诶？给我戴着吗？这不是你的……");
@@ -180,7 +192,7 @@ namespace Simulant.Content.U7a.Presets
                 var safeDistance = Scene.Crystal.HitboxRadius + Actions.黑暗狂水_分摊.Row.EffectRange;
                 MoveAll(slot => Stack(slot, Scene.Crystal.Pos, safeDistance), (22.3, 23.55), 24.3);
             }, "穿到安全半场，南北四人分摊");
-            timeline.At(22.35, () => Scene.OracleP4.CastUntargeted(Actions.真夜舞蹈_读条), "真夜舞蹈读条");
+            timeline.At(22.35, () => Scene.OracleP4.Cast(Actions.真夜舞蹈_读条), "真夜舞蹈读条");
             timeline.At(24.2, () => Scene.Run(AvoidGround("神圣之翼", WingAction, WingOrigin, πf, Scene.ShivaP4)), "半场刀判定");
             timeline.At(24.35, () => MoveAll(FirstBait, (26, 27.25), 27.9), "指定坦克引导最远死刑");
             timeline.At(26.3, () =>
@@ -193,21 +205,20 @@ namespace Simulant.Content.U7a.Presets
                 foreach (var slot in Cycle)
                 {
                     Scene.Party[slot].CancelTether();
-                    ClearStatus(slot, Statuses.光之束缚);
+                    Scene.Party[slot].RemoveStatus(Statuses.光之束缚);
                 }
                 for (var slot = 0; slot < 8; slot++)
-                    ClearStatus(slot, Statuses.过量光);
+                    Scene.Party[slot].RemoveStatus(Statuses.过量光);
             }, "光之锁解除");
             timeline.At(27.78, () => ResolveDance(false), "真夜舞蹈最远死刑");
             timeline.At(31.02, () => ResolveDance(true), "真夜舞蹈最近死刑");
-            timeline.At(33, Complete, "完成光与暗的龙诗练习");
             return timeline;
         }
 
         private void ResolveWater(SimActor holder)
         {
             var target = Scene.Party.IndexOf(holder);
-            Scene.Run(延迟咏唱.DarkWater(this, Roles[target] + "的黑暗狂水", target, Group(Quadrants[target])));
+            Scene.Run(延迟咏唱.DarkWater(this, Scene.OracleP4, Roles[target] + "的黑暗狂水", target, Group(Quadrants[target])));
         }
 
         private bool RefreshTowerPreview()
@@ -232,12 +243,12 @@ namespace Simulant.Content.U7a.Presets
         {
             for (var index = 0; index < 4; index++)
             {
-                var slot = Cycle[index];
-                Scene.Party[slot].CancelTether();
+                var actor = Scene.Party[Cycle[index]];
+                actor.CancelTether();
                 if (id == 111)
-                    ClearStatus(slot, Statuses.光之锁);
-                Status(slot, id == 110 ? Statuses.光之锁 : Statuses.光之束缚);
-                Scene.Party[slot].TetherTo(Scene.Party[Cycle[(index + 1) % 4]], id);
+                    actor.RemoveStatus(Statuses.光之锁);
+                actor.SetStatus(id == 110 ? Statuses.光之锁 : Statuses.光之束缚, source: Scene.OracleP4);
+                actor.TetherTo(Scene.Party[Cycle[(index + 1) % 4]], id);
             }
         }
 
@@ -299,7 +310,7 @@ namespace Simulant.Content.U7a.Presets
                 SimKnockback.Resolve(Scheduler, result.HitActors, KnockbackEffect.RadialFromRow(targetPosition, SpiritTakerKnockbackRow),
                     movementAt: Scheduler.ElapsedSeconds + 1.05, exclude: actor,
                     beforeMovement: () => Scene.OracleP4.ActorMove(new Vector3(landing, 0), heading, 0), name: "真夜舞蹈落点与击退");
-                Status(target, Statuses.暗属性耐性大幅降低.Duration(10).Delay(0));
+                Scene.Party[target].SetStatus(Statuses.暗属性耐性大幅降低.Duration(10).Delay(0), source: Scene.OracleP4);
             }
         }
 

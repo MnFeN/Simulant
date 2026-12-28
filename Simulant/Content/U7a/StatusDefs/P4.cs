@@ -14,6 +14,18 @@ namespace Simulant.Content.U7a.StatusDefs
             Seconds = 14.6f
         };
 
+        internal static readonly StatusDef 光之巫女的惩戒 = new StatusDef(4160)
+        {
+            Seconds = 4,
+            DelaySeconds = 0.55
+        };
+
+        internal static readonly StatusDef 暗之巫女的惩戒 = new StatusDef(4161)
+        {
+            Seconds = 4,
+            DelaySeconds = 0.55
+        };
+
         internal static readonly StatusDef 延迟咏唱黑暗暴风 = new StatusDef(2463)
         {
             Seconds = 14

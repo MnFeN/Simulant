@@ -15,7 +15,30 @@ namespace Simulant.Content.U7a.EntityDefs
             Form = (45, Statuses.武器状态)
         };
 
-        internal static readonly EntityDef 圣龙 = new EntityDef(17834, 9324, 100);
+        // 完整阶段从赋形前的形态开始。两名巫女生成时不显示，播放登场动作后才出现。
+        internal static readonly EntityDef 希瓦_P4开场 = new EntityDef(17833, 希瓦名称, 100)
+        {
+            Form = (44, Statuses.武器状态),
+            MaxHp = 11943869,
+            ModelAttributeFlags = 0xFC,
+            DisplayFlags = 0x6000B
+        };
+
+        internal static readonly EntityDef 暗之巫女_P4开场 = new EntityDef(17835, 暗之巫女名称, 100)
+        {
+            MaxHp = 11943869,
+            MainhandWeaponModel = 0x100041F53,
+            DisplayFlags = 0x6000B,
+            Targetable = false
+        };
+
+        /// <summary>死亡轮回对白框中的双巫女合称。</summary>
+        internal static readonly EntityDef 双巫女对白 = new EntityDef(17833, 13700, 100);
+
+        internal static readonly EntityDef 圣龙 = new EntityDef(17834, 9324, 100)
+        {
+            Targetable = false
+        };
 
         internal static readonly EntityDef 暗之巫女_P4 = new EntityDef(17835, 暗之巫女名称, 100)
         {

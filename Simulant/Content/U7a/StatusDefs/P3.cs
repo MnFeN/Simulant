@@ -29,5 +29,10 @@ namespace Simulant.Content.U7a.StatusDefs
         internal static readonly StatusDef 回返 = new StatusDef(2452);
 
         internal static readonly StatusDef 黑暗狂水_头标 = new StatusDef(2458);
+
+        internal static readonly StatusDef 延迟咏唱_递进 = new StatusDef(4373)
+        {
+            DelaySeconds = 0.8
+        };
     }
 }

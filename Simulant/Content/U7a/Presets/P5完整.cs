@@ -17,7 +17,7 @@ using System;
 
 namespace Simulant.Content.U7a.Presets
 {
-    [PhaseSelectionOrder(5.0)]
+    [PhaseSelectionOrder(5.9)]
     internal class P5完整 : U7aPreset
     {
         public override PhaseData Phase => Scene.P5;
@@ -65,11 +65,10 @@ namespace Simulant.Content.U7a.Presets
 
         protected override SimPosition InitialPartyPosition(int slot) => Spot(Center + new Vector2(0, 14), 0.5f);
 
-        protected override SimActor PrepareBosses()
+        protected override void PrepareBosses()
         {
-            var pandora = Scene.PreparePandora(full: true);
+            Scene.PreparePandora(full: true);
             Scene.LockPandoraFacing();
-            return pandora;
         }
 
         protected override void BeforeMainTimeline() => Scene.PreparePandoraParty(Self, openingStun: true);

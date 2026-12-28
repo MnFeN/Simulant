@@ -1,5 +1,6 @@
 using Simulant.Content.U7a.ActionDefs;
 using Simulant.Content.U7a.Mechanics;
+using Simulant.Content.U7a.StatusDefs;
 using Simulant.Core.Entity;
 using Simulant.Core.Environment;
 using Simulant.Game.FFCS.Client.Game.UI;
@@ -43,13 +44,13 @@ namespace Simulant.Content.U7a.Presets
     [PhaseSelectionOrder(3.2)]
     internal sealed class P32启示 : U7aPreset
     {
-        protected override SimActor PrepareBosses() => Scene.PrepareOracle();
+        protected override void PrepareBosses() => Scene.PrepareOracle();
 
         public override string Name => "P3-2 启示";
         public override string Author => "阿洛";
         public override DateTime LastUpdated => new DateTime(2026, 11, 16);
         public override PhaseData Phase => Scene.P3;
-        public override string Description => "从黑暗狂水点名开始，处理三轮四人分摊、碎灵一击、启示地火、八人分散及死刑击退。";
+        public override string Description => "从黑暗狂水点名开始，至最后的击退分摊。";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             Role8Option(),
@@ -114,7 +115,22 @@ namespace Simulant.Content.U7a.Presets
         protected override SimPosition InitialPartyPosition(int slot)
             => IsSingleGroup ? Preposition(slot) : base.InitialPartyPosition(slot);
 
-        protected override SimTimeline BuildExercise()
+        protected override void LoadSubPresetOptions(PresetConfiguration options)
+        {
+            Solution = options.Read(nameof(Solution), ApocalypseSolution.SingleReverseD);
+            SwapMeleeSpread = options.Read(nameof(SwapMeleeSpread), false);
+            SwapRangedSpread = options.Read(nameof(SwapRangedSpread), false);
+            HalfReference = options.Read(nameof(HalfReference), ApocalypseReference.GroupSafe);
+            Half = options.Read(nameof(Half), ApocalypseHalf.NorthToSouthwest);
+            BaitTank = options.Read(nameof(BaitTank), Role8.MT);
+            Initial = ApocalypseDebuff.Random;
+            StartDirection = ExerciseDirection.Random;
+            PrepareExercise();
+        }
+
+        protected override SimTimeline BuildExercise() => BuildMechanic().At(49.1, Complete, "完成启示练习");
+
+        internal SimTimeline BuildMechanic()
         {
             var timeline = new SimTimeline();
             timeline.At(0, CastWater, "黑暗狂水读条并显示分摊标记");
@@ -129,7 +145,7 @@ namespace Simulant.Content.U7a.Presets
             }, "延迟水点名演出");
             timeline.At(5.54, AssignWater, "赋予三组延迟水分摊");
             timeline.At(ApocalypseAt, BuildApocalypse());
-            timeline.At(SpiritTakerAt, 碎灵一击.Build(this));
+            timeline.At(SpiritTakerAt, 碎灵一击.Build(this, Scene.OracleP3));
             timeline.At(15.61, () =>
             {
                 var positions = SampleFirstJump(MovementRandom);
@@ -143,7 +159,7 @@ namespace Simulant.Content.U7a.Presets
             }, "回场并进入启示分散安全区");
             timeline.At(23.7, () =>
             {
-                Scene.OracleP3.CastUntargeted(Actions.暗炎喷发_读条);
+                Scene.OracleP3.Cast(Actions.暗炎喷发_读条);
                 for (var i = 0; i < 8; i++)
                     Icon(i, 139);
             }, "暗炎喷发八人分散读条");
@@ -166,7 +182,6 @@ namespace Simulant.Content.U7a.Presets
                 Scene.OracleP3.PlayVoice(8205574);
                 Scene.OracleP3.Cast(Actions.脉冲星震波);
             }, "脉冲星震波读条及语音");
-            timeline.At(49.1, Complete, "完成启示练习");
             return timeline;
         }
 
@@ -226,7 +241,14 @@ namespace Simulant.Content.U7a.Presets
             for (var i = 0; i < 8; i++)
                 if (Orders[i] != 0)
                     Icon(i, 62);
-            Scene.OracleP3.CastUntargeted(Actions.黑暗狂水_读条);
+            var oracle = Scene.OracleP3;
+            oracle.Cast(Actions.黑暗狂水_读条).OnHit(_ =>
+            {
+                // 完整阶段由上一段读条赋予递进，单练直接从黑暗狂水开始。
+                var status = Statuses.延迟咏唱_递进;
+                if (oracle.HasStatus(status))
+                    status.Apply(Scheduler, () => oracle.RemoveStatus(status, oracle));
+            });
             if (IsSingleGroup)
                 MoveAll(slot => Scene.Party[slot].Pos, 13.9, 15.65);
             else
@@ -242,7 +264,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 var (waterSeconds, markerSeconds) = round == 0 ? (10, 5) : round == 1 ? (29, 23) : (38, 33);
                 for (var group = 0; group < 2; group++)
-                    延迟咏唱.ApplyDarkWater(this, Target(round, group), waterSeconds, markerSeconds, ResolveWater);
+                    延迟咏唱.ApplyDarkWater(this, Scene.OracleP3, Target(round, group), waterSeconds, markerSeconds, ResolveWater);
             }
             if (IsSingleGroup)
                 for (var slot = 0; slot < 8; slot++)
@@ -255,7 +277,7 @@ namespace Simulant.Content.U7a.Presets
             var target = Scene.Party.IndexOf(holder);
             var round = Orders[target];
             var group = StackGroups[target];
-            var water = 延迟咏唱.DarkWater(this, $"第{round}轮{Roles[target]}的黑暗狂水", target, Group(group));
+            var water = 延迟咏唱.DarkWater(this, Scene.OracleP3, $"第{round}轮{Roles[target]}的黑暗狂水", target, Group(group));
             if (round == 3 && group == 1)
                 water.Resolved += _ => ClearPartyMarks();
             Scene.Run(water);

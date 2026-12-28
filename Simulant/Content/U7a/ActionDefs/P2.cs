@@ -5,8 +5,16 @@ namespace Simulant.Content.U7a.ActionDefs
 {
     internal static partial class Actions
     {
-        // P2-1 钻石星尘
         internal static readonly ActionDef AutoAttack_P2 = new ActionDef(40176);
+        internal static readonly ActionDef 四剑斩_第一击 = new ActionDef(40191, packetByHitCount: true)
+        {
+            HitStatus = Statuses.物理受伤加重_四剑斩
+        }.Lock(1.6);
+
+        internal static readonly ActionDef 四剑斩_第二击 = new ActionDef(40192, packetByHitCount: true).Lock(3.1);
+        internal static readonly ActionDef 绝对零度 = new ActionDef(40224);
+
+        // P2-1 钻石星尘
         internal static readonly ActionDef 镜中显影 = new ActionDef(40180).Lock(2.1);
         internal static readonly ActionDef 钻石星尘 = new ActionDef(40197).Lock(2.6);
         internal static readonly ActionDef 冰柱冲击 = new ActionDef(40198);
@@ -41,22 +49,22 @@ namespace Simulant.Content.U7a.ActionDefs
         internal static readonly ActionDef 闪光护甲 = new ActionDef(40185, targeting: ActionTargeting.Gaze);
 
         // 静寂先向前扫 270°，再向后扫 90°。闲寂的顺序相反。
-        internal static readonly ActionDef 静寂的双剑技_读条 = new ActionDef(40193)
+        internal static readonly ActionDef 静寂的双剑技_读条270 = new ActionDef(40193)
         {
             ConeAngle = 270
         };
 
-        internal static readonly ActionDef 闲寂的双剑技_读条 = new ActionDef(40194)
+        internal static readonly ActionDef 闲寂的双剑技_读条90 = new ActionDef(40194)
         {
             ConeAngle = 90
         };
 
-        internal static readonly ActionDef 静寂的双剑技_结算 = new ActionDef(40196)
+        internal static readonly ActionDef 静寂的双剑技_二段90 = new ActionDef(40196)
         {
             ConeAngle = 90
         };
 
-        internal static readonly ActionDef 闲寂的双剑技_结算 = new ActionDef(40195)
+        internal static readonly ActionDef 闲寂的双剑技_二段270 = new ActionDef(40195)
         {
             ConeAngle = 270
         };

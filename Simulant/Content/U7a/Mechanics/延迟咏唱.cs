@@ -12,28 +12,28 @@ namespace Simulant.Content.U7a.Mechanics
     /// <summary>P3、P4 共用的延迟点名及结算。</summary>
     internal static class 延迟咏唱
     {
-        internal static void ApplyDarkWater(U7aPreset preset, int slot, float duration, float markerDuration,
+        internal static void ApplyDarkWater(U7aPreset preset, SimActor source, int slot, float duration, float markerDuration,
             Action<SimActor> onExpire)
         {
             var target = preset.Scene.Party[slot];
-            target.SetStatus(Statuses.延迟咏唱黑暗狂水.Duration(duration).OnExpire(onExpire), source: preset.Boss);
+            target.SetStatus(Statuses.延迟咏唱黑暗狂水.Duration(duration).OnExpire(onExpire), source: source);
             // 无名状态的循环特效在最终分摊头标出现前显示延迟水。
             target.SetStatus(Statuses.黑暗狂水_头标.Duration(markerDuration).OnExpire(_ => preset.Icon(slot, 184)),
-                source: preset.Boss);
+                source: source);
         }
 
-        internal static AreaCheck DarkWater(U7aPreset preset, string name, int target, int[] expected,
+        internal static AreaCheck DarkWater(U7aPreset preset, SimActor source, string name, int target, int[] expected,
             MechanicFailureSeverity severity = MechanicFailureSeverity.Warning)
         {
             var check = new AreaCheck(name, Actions.黑暗狂水_分摊, centerSlot: target)
             {
                 FailureSeverity = severity
             }.RequireSlots(expected);
-            return Stack(preset, check, target, expected);
+            return Stack(preset, source, check, target, expected);
         }
 
         /// <summary>时间压缩只要求达到最低人数，时间结晶按约定名单分摊。</summary>
-        internal static AreaCheck DarkHoly(U7aPreset preset, string name, int target, int[] expected, int? minimum = null)
+        internal static AreaCheck DarkHoly(U7aPreset preset, SimActor source, string name, int target, int[] expected, int? minimum = null)
         {
             var check = new AreaCheck(name, Actions.黑暗神圣, centerSlot: target);
             if (minimum.HasValue)
@@ -43,14 +43,14 @@ namespace Simulant.Content.U7a.Mechanics
             }
             else
                 check.RequireSlots(expected);
-            return Stack(preset, check, target, expected);
+            return Stack(preset, source, check, target, expected);
         }
 
-        private static AreaCheck Stack(U7aPreset preset, AreaCheck check, int target, int[] expected)
+        private static AreaCheck Stack(U7aPreset preset, SimActor source, AreaCheck check, int target, int[] expected)
         {
             check.FromDummy(preset.Scene, preset.Scene.Party[target]);
             var required = check.RequiredPlayers ?? check.MinPlayers.Value;
-            check.Visual += result => 死亡刻印.ApplyIfUnderfilled(result, required, preset.Boss);
+            check.Visual += result => 死亡刻印.ApplyIfUnderfilled(result, required, source);
             return preset.CheckTarget(check, target, expected);
         }
 

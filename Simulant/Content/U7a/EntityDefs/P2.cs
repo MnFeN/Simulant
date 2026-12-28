@@ -17,6 +17,15 @@ namespace Simulant.Content.U7a.EntityDefs
             Form = (17, Statuses.武器状态)
         };
 
+        internal static readonly EntityDef 冰巫女_登场 = new EntityDef(17823, 希瓦名称, 100)
+        {
+            Form = 冰巫女.Form,
+            MaxHp = 25151231,
+            DisplayFlags = 0x6000B,
+            ModelAttributeFlags = 希瓦冰面部件,
+            Targetable = false
+        };
+
         internal static readonly EntityDef 光巫女 = new EntityDef(17823, 希瓦名称, 100)
         {
             Form = (44, Statuses.武器状态),

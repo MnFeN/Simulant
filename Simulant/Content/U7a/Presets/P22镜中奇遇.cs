@@ -32,13 +32,16 @@ namespace Simulant.Content.U7a.Presets
         private static readonly int[] FarGroup = { 2, 3, 6, 7 };
 
         public override PhaseData Phase => Scene.P2;
-        protected override SimActor PrepareBosses()
-            => Scene.PrepareIceMaiden(Center, (float)_layout.OpeningDir8.Dir8ToRad(), lightForm: true);
+        protected override void PrepareBosses()
+        {
+            Scene.PrepareIceMaiden(Center, (float)_layout.OpeningDir8.Dir8ToRad(), lightForm: true);
+            Scene.PrepareMirrors();
+        }
 
         public override string Name => "P2-2 镜中奇遇";
         public override string Author => "阿洛";
-        public override DateTime LastUpdated => new DateTime(2026, 11, 26);
-        public override string Description => "MT 把首领拉到白镜对侧，T 和近战在首领处引导，治疗和远程在白镜处引导。两组随后分别转到红镜。最后双人分摊或全体分散。";
+        public override DateTime LastUpdated => new DateTime(2026, 12, 27);
+        public override string Description => null;
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
@@ -61,13 +64,17 @@ namespace Simulant.Content.U7a.Presets
         protected override void PrepareExercise()
             => _layout = new MirrorLayout(Random, BlueDirection, RedAssignment);
 
+        protected override void LoadSubPresetOptions(PresetConfiguration options)
+        {
+            BlueDirection = ExerciseDirection.Random;
+            RedAssignment = options.Read(nameof(RedAssignment), RedMirrorAssignment.RangedLeft);
+            PrepareExercise();
+        }
+
         protected override SimPosition InitialPartyPosition(int slot) => _layout.OpeningParty(slot);
 
         protected override void BeforeMainTimeline()
-        {
-            HoldOpeningTank();
-            ScheduleAtOrNow(-0.789, () => AttackTopEnmity(Actions.AutoAttack_P2), "冰巫女普攻");
-        }
+            => ScheduleAtOrNow(-0.789, () => AttackTopEnmity(Scene.ShivaP2, Actions.AutoAttack_P2), "冰巫女普攻");
 
         private const double MirrorsAppear = 5.082;
         private const double FirstPullStart = MirrorsAppear + 2.5;
@@ -75,32 +82,27 @@ namespace Simulant.Content.U7a.Presets
         private const double RedArrive = 26.7;
         private const double RedHold = 27.9;
         private const double RedBaitMoveBy = 25.1;
-        private SimActor[] _mirrors;
         private bool _redMeleeBaitsStarted;
 
         private MirrorLayout _layout;
 
         private static uint MapEffectSlot(int dir8) => (uint)(Mod(-dir8, 8) + 1);
 
-        protected override void PrepareAdditionalActors()
-        {
-            var directions = new[] { _layout.White, _layout.NearRed, _layout.FarRed };
-            _mirrors = Scene.EntityManager.PrepareNpcs(directions.Select(dir8 => Npcs.镜子.At(
-                MirrorLayout.MirrorPosition(dir8), (float)(dir8 + 4).Dir8ToRad())).ToArray());
-        }
-
-        internal void HoldOpeningTank()
+        private void HoldOpeningTank()
         {
             var area = _layout.OpeningParty(0).WithPosition(Scene.ShivaP2.Pos);
             var position = Scene.Party[0].Pos;
             Move(0, area.Contains(position) ? (SimPosition)position : area, 0, MirrorsAppear, urgent: true);
         }
 
-        protected override SimTimeline BuildExercise()
+        protected override SimTimeline BuildExercise() => BuildMechanic().At(35.2, Complete, "镜中奇遇结束");
+
+        internal SimTimeline BuildMechanic()
         {
             var timeline = new SimTimeline();
+            timeline.At(0, HoldOpeningTank, "主坦到首领脚下准备拉怪");
             foreach (var time in new[] { 5.234, 8.264, 17.306, 20.303, 23.311, 26.348, 34.386 })
-                timeline.At(time, () => AttackTopEnmity(Actions.AutoAttack_P2), "冰巫女普攻");
+                timeline.At(time, () => AttackTopEnmity(Scene.ShivaP2, Actions.AutoAttack_P2), "冰巫女普攻");
             timeline.At(0, () => Scene.ShivaP2.Cast(Actions.镜中奇遇), "镜中奇遇读条");
             timeline.At(MirrorsAppear, ShowMirrors, "一白两红镜面出现");
             timeline.At(FirstPullStart, StartFirstPull, "镜面出现 2.5 秒后 MT 开始拉怪");
@@ -124,43 +126,42 @@ namespace Simulant.Content.U7a.Presets
             }, "首领月环及红镜蓄力");
             timeline.At(17.237, () =>
             {
-                Scene.Run(AvoidFrom("镰踢月环", Actions.连锁反射镰形回旋踢_白镜, _mirrors[0]));
-                _mirrors[1].BeginCast(Actions.连锁反射镰形回旋踢_红镜);
-                _mirrors[2].BeginCast(Actions.连锁反射镰形回旋踢_红镜);
+                Scene.Run(AvoidFrom("镰踢月环", Actions.连锁反射镰形回旋踢_白镜, Scene.Mirrors[0]));
+                Scene.Mirrors[1].BeginCast(Actions.连锁反射镰形回旋踢_红镜);
+                Scene.Mirrors[2].BeginCast(Actions.连锁反射镰形回旋踢_红镜);
             }, "白镜月环与红镜读条");
-            timeline.At(17.807, () => 光之海啸.Resolve(this, _mirrors[0].Pos, FarGroup), "白镜四道扇形");
+            timeline.At(17.807, () => 光之海啸.Resolve(this, Scene.Mirrors[0].Pos, FarGroup), "白镜四道扇形");
             timeline.At(17.944, () => 光之海啸.Resolve(this, Scene.ShivaP2.Pos, NearGroup), "首领四道扇形");
             timeline.At(18.476, () => Scene.ShivaP2.SetModelAttributes(Npcs.光巫女.ModelAttributeFlags), "恢复首领模型属性");
             timeline.At(19.180, () =>
             {
                 Scene.PlayMapEffect(MapEffectSlot(_layout.White), 8, 4);
-                _mirrors[0].SetEnemyListVisibility(false);
+                Scene.Mirrors[0].SetEnemyListVisibility(false);
             }, "白镜退场");
             timeline.At(19.21, MoveToRedMirrors, "远程转镜，MT 第二次拉怪");
             timeline.At(RedBaitMoveBy, MoveOtherMeleeToRedBaits, "近战组最迟开始红镜分散");
             timeline.At(27.148, () =>
             {
-                foreach (var mirror in _mirrors.Skip(1))
+                foreach (var mirror in Scene.Mirrors.Skip(1))
                     Scene.Run(AvoidFrom("红镜月环", Actions.连锁反射镰形回旋踢_红镜, mirror));
             }, "两面红镜月环结算");
             timeline.At(27.825, () =>
             {
-                光之海啸.Resolve(this, _mirrors[1].Pos, NearGroup);
-                光之海啸.Resolve(this, _mirrors[2].Pos, FarGroup);
+                光之海啸.Resolve(this, Scene.Mirrors[1].Pos, NearGroup);
+                光之海啸.Resolve(this, Scene.Mirrors[2].Pos, FarGroup);
             }, "两面红镜的八道扇形");
             timeline.At(RedHold, () => Scene.ShivaP2.FollowTopEnmity = EnmityFollowMode.Disabled, "红镜站位结束，首领停止追仇");
             timeline.At(29.224, () =>
             {
                 Scene.PlayMapEffect(MapEffectSlot(_layout.NearRed), 8, 4);
                 Scene.PlayMapEffect(MapEffectSlot(_layout.FarRed), 8, 4);
-                _mirrors[1].SetEnemyListVisibility(false);
-                _mirrors[2].SetEnemyListVisibility(false);
+                Scene.Mirrors[1].SetEnemyListVisibility(false);
+                Scene.Mirrors[2].SetEnemyListVisibility(false);
             }, "红镜退场");
             const double banishCast = 28.259;
             const double banishHit = banishCast + 强放逐.HitAt;
             timeline.At(banishCast, 强放逐.Build(this, _layout.Spread, MirrorLayout.BanishPartners));
             timeline.At(banishCast, () => MoveForBanish(banishHit), "移动到放逐站位");
-            timeline.At(35.2, Complete, "镜中奇遇结束");
             return timeline;
         }
 
@@ -169,8 +170,13 @@ namespace Simulant.Content.U7a.Presets
             Scene.PlayMapEffect(MapEffectSlot(_layout.NearRed), 0x200, 0x100);
             Scene.PlayMapEffect(MapEffectSlot(_layout.FarRed), 0x200, 0x100);
             Scene.PlayMapEffect(MapEffectSlot(_layout.White), 2, 1);
-            foreach (var mirror in _mirrors)
-                mirror.SetEnemyListVisibility(true);
+            var directions = new[] { _layout.White, _layout.NearRed, _layout.FarRed };
+            for (var i = 0; i < directions.Length; i++)
+            {
+                var position = MirrorLayout.MirrorPosition(directions[i]);
+                Scene.Mirrors[i].ActorSetPos(new Vector3(position, 0), (float)(directions[i] + 4).Dir8ToRad());
+                Scene.Mirrors[i].SetEnemyListVisibility(true);
+            }
 
             Scene.ShivaP2.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
             FollowOtherMelee(FirstCast);
@@ -202,7 +208,7 @@ namespace Simulant.Content.U7a.Presets
         {
             foreach (var slot in NearGroup.Skip(1))
                 if (slot != Self)
-                    Scene.Party[slot].FollowForMechanic(() => Spot(Scene.ShivaP2.Pos, 2.5f), Origin + until);
+                    Scene.Party[slot].FollowForMechanic(() => Spot(Scene.ShivaP2.Pos, 2.5f), TimelineOrigin + until);
         }
 
         private void MoveOtherMeleeToRedBaits()
@@ -224,11 +230,14 @@ namespace Simulant.Content.U7a.Presets
                 return;
             }
 
+            var origin = TimelineOrigin;
             var sampledTurnPoint = turnPoint.Sample(MovementRandom);
             tank.MoveNetworkTo(sampledTurnPoint, speedParam: 60, onArrived: Turn);
 
             void Turn()
             {
+                // 全队共用一个移动节点，到达回调里读到的不一定是本段的起点。
+                Scheduler.CurrentTimelineOrigin = origin;
                 if (Now >= hold)
                     return;
 
@@ -289,6 +298,7 @@ namespace Simulant.Content.U7a.Presets
             (-82, 2), (82, 2), (-82, 2), (82, 2), (-40, 5), (5, 5), (-5, 5), (40, 5)
         };
         private readonly (int Angle, int Tolerance)[] _redOffsets;
+        private readonly int _outerHealer;
 
         internal int White { get; }
         internal int NearRed { get; }
@@ -324,6 +334,7 @@ namespace Simulant.Content.U7a.Presets
             FarRed = farGoesLeft ? left : right;
             NearRed = farGoesLeft ? right : left;
             _redOffsets = farGoesLeft ? RedOffsetsNearClockwise : RedOffsetsNearCounterclockwise;
+            _outerHealer = farGoesLeft ? 2 : 3;
         }
 
         internal static Vector2 MirrorPosition(int dir8) => Center + PolarDir8(20, dir8);
@@ -384,8 +395,8 @@ namespace Simulant.Content.U7a.Presets
 
         private Vector2 FarBanishSpreadCenter(int slot)
         {
-            // H2 沿远红镜方向留在场内，H1 偏离近红镜。D3、D4 站远红镜两侧。
-            var spreadOffset = FarSpreadOffsets[slot < 4 ? slot - 2 : slot - 4];
+            // 离近红镜较远的治疗往外让，另一名治疗沿远红镜方向留在场内。D3、D4 站远红镜两侧。
+            var spreadOffset = FarSpreadOffsets[slot >= 4 ? slot - 4 : slot == _outerHealer ? 0 : 1];
             var sideDir8 = slot < 4 ? NearRed : FarRed + 2;
             return Center + PolarDir8(spreadOffset.Y, FarRed) + PolarDir8(spreadOffset.X, sideDir8);
         }
