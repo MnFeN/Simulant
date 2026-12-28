@@ -90,7 +90,7 @@ namespace Simulant.Content.U6b.Presets
                 foreach (var slot in Members(round, group))
                 {
                     var heading = Center.HeadingTo(Scene.Party[slot].Pos);
-                    Move(slot, Center + Polar(radius, heading), arrive, TowerAt(round) - 10, urgent: round != 0);
+                    Move(slot, Center + Polar(radius, heading), arrive, TowerAt(round) - 10, straight: round != 0);
                 }
             }
         }

@@ -310,20 +310,21 @@ namespace Simulant.Simulation.Runtime
         /// holdUntil 指定保持站位的结束时刻，省略时保持至最晚到达时刻。
         /// northHeading 是本机制相对北的场地朝向；接收指令时固定下来，不随其他机制改变。
         /// 紧急移动立即直达，不绕路、贪刀或等待读条；Vector2 可直接作为零容差点位传入。
+        /// straight 禁止绕路和提前回近战位，仍按可达时间安排出发。
         /// 目标时间仅用于规划和冲刺，赶不上时继续移动；机制是否成功由实际参与情况判定。
         /// gapClose 允许 T 和近战先突进当前 Boss，再前往安全范围；会等待击退等强制移动结束。
         /// </summary>
         public void MoveForMechanic(SimPosition destination, ArrivalWindow arriveBy, double? holdUntil = null,
-            bool urgent = false, double northHeading = π, bool gapClose = false)
-            => MoveForMechanic(destination, arriveBy, holdUntil, urgent, northHeading, gapClose, null);
+            bool urgent = false, double northHeading = π, bool gapClose = false, bool straight = false)
+            => MoveForMechanic(destination, arriveBy, holdUntil, urgent, northHeading, gapClose, null, straight);
 
         /// <summary>依次经过指定的绝对坐标。默认立即出发，非紧急时按整条路线安排出发时间，赶路仍保留途经点。</summary>
         public void MoveForMechanic(SimPosition destination, IReadOnlyList<Vector2> waypoints, ArrivalWindow arriveBy,
             double? holdUntil = null, double northHeading = π, bool urgent = true)
-            => MoveForMechanic(destination, arriveBy, holdUntil, urgent, northHeading, false, waypoints);
+            => MoveForMechanic(destination, arriveBy, holdUntil, urgent, northHeading, false, waypoints, false);
 
         private void MoveForMechanic(SimPosition destination, ArrivalWindow arriveBy, double? holdUntil, bool urgent,
-            double northHeading, bool gapClose, IReadOnlyList<Vector2> waypoints)
+            double northHeading, bool gapClose, IReadOnlyList<Vector2> waypoints, bool straight)
         {
             EnsureActive();
 
@@ -331,7 +332,7 @@ namespace Simulant.Simulation.Runtime
                 throw new InvalidOperationException("机制走位只支持本会话生成的网络假玩家。");
 
             BehaviorController.MoveForMechanic(this, destination, arriveBy, holdUntil ?? arriveBy.Latest, urgent, northHeading, gapClose,
-                waypoints: waypoints);
+                waypoints: waypoints, straight: straight);
         }
 
         /// <summary>等当前首领可选中后执行职业突进，并保持在实际落点直到指定会话时刻。</summary>

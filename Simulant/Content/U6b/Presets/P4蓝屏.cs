@@ -175,7 +175,7 @@ namespace Simulant.Content.U6b.Presets
             if (round == 1)
                 timeline.At(markAt + 8.1, ReturnOutside, "沿外侧回分散位");
             else if (round == 2)
-                timeline.At(markAt + 8.1, () => MoveAll(SpreadPosition, 41.5, 42.5, urgent: true), "直线回分散位");
+                timeline.At(markAt + 8.1, () => MoveAll(SpreadPosition, 41.5, 42.5, straight: true), "直线回分散位");
             else
             {
                 // 末轮只抽一次。分摊结算后再看本机是否仍在南侧，北上单吃时队友不抢跑。

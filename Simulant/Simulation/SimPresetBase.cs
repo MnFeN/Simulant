@@ -378,30 +378,33 @@ namespace Simulant.Simulation
             }
         }
 
-        /// <summary>按本轮相对时间指定到达时限或（最早，最晚）区间，每名假队员独立安排到位并保持至 hold。</summary>
+        /// <summary>
+        /// 按本轮相对时间指定到达时限或（最早，最晚）区间，每名假队员独立安排到位并保持至 hold。
+        /// straight 只限制路线，不要求立即出发。
+        /// </summary>
         internal void Move(int slot, SimPosition position, ArrivalWindow arrive, double hold, bool urgent = false,
-            bool gapClose = false, double northHeading = π)
+            bool gapClose = false, double northHeading = π, bool straight = false)
         {
             if (IsSolo || slot == Self)
                 return;
 
             var origin = TimelineOrigin;
-            Scene.Party[slot].MoveForMechanic(position, arrive.FromOrigin(origin), origin + hold, urgent, northHeading, gapClose);
+            Scene.Party[slot].MoveForMechanic(position, arrive.FromOrigin(origin), origin + hold, urgent, northHeading, gapClose, straight);
         }
 
         internal void MoveAll(SimPosition destination, ArrivalWindow arrive, double hold, bool urgent = false,
-            bool gapClose = false, double northHeading = π)
-            => MoveAll(_ => destination, arrive, hold, urgent, gapClose, northHeading);
+            bool gapClose = false, double northHeading = π, bool straight = false)
+            => MoveAll(_ => destination, arrive, hold, urgent, gapClose, northHeading, straight);
 
         internal void MoveAll(IReadOnlyList<SimPosition> destinations, ArrivalWindow arrive, double hold, bool urgent = false,
-            bool gapClose = false, double northHeading = π)
-            => MoveAll(slot => destinations[slot], arrive, hold, urgent, gapClose, northHeading);
+            bool gapClose = false, double northHeading = π, bool straight = false)
+            => MoveAll(slot => destinations[slot], arrive, hold, urgent, gapClose, northHeading, straight);
 
         internal void MoveAll(Func<int, SimPosition> destination, ArrivalWindow arrive, double hold, bool urgent = false,
-            bool gapClose = false, double northHeading = π)
+            bool gapClose = false, double northHeading = π, bool straight = false)
         {
             for (var slot = 0; slot < Scene.Party.Count; slot++)
-                Move(slot, destination(slot), arrive, hold, urgent, gapClose, northHeading);
+                Move(slot, destination(slot), arrive, hold, urgent, gapClose, northHeading, straight);
         }
 
         /// <summary>判定全员躲避。指定施法者时将它移到范围起点，否则轮换假人。</summary>

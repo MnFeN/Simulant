@@ -190,7 +190,7 @@ namespace Simulant.Content.U7a.Presets
             Scene.ShivaP2.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
             // 白镜和红镜的引导点都贴近场边，向外绕路会越过 20 米边界。
             foreach (var slot in FarGroup)
-                Move(slot, _layout.RedBait(slot), RedArrive, RedHold, urgent: true);
+                Move(slot, _layout.RedBait(slot), RedArrive, RedHold, straight: true);
 
             FollowOtherMelee(RedBaitMoveBy);
             var tankBait = _layout.RedBait(0);

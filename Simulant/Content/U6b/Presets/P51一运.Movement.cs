@@ -177,8 +177,8 @@ namespace Simulant.Content.U6b.Presets
             Move(_order[3], idle, (45.5, 50.5), ReturnAt);
 
             // 绿线内组直奔东西两侧，避免绕路时靠近到 9 米内提前断线。
-            Move(_order[4], Spot(-18.95, 1.31 * side, 0.7f), 50.5, ApproachAt, urgent: true);
-            Move(_order[5], Spot(15.75, 10.62 * side, 0.7f), 50.5, ApproachAt, urgent: true);
+            Move(_order[4], Spot(-18.95, 1.31 * side, 0.7f), 50.5, ApproachAt, straight: true);
+            Move(_order[5], Spot(15.75, 10.62 * side, 0.7f), 50.5, ApproachAt, straight: true);
         }
 
         /// <summary>绿线外组靠近断线后依次接近世界。第二跳比原点名者离第一跳更近。</summary>

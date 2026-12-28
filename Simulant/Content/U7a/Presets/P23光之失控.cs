@@ -468,7 +468,7 @@ namespace Simulant.Content.U7a.Presets
             }, "第一批光球咏唱，第二批出现");
             timeline.At(22.398, () => CastOrbs(1 - FirstOrbParity), "第二批光球咏唱");
             timeline.At(24.327, () => ResolveOrbs(FirstOrbParity), "第一批光球爆炸");
-            timeline.At(24.51, () => MoveAll(slot => OrbArea(slot, true), 26.8, 27.35, urgent: true), "移动至第二批光球的贴边安全区");
+            timeline.At(24.51, () => MoveAll(slot => OrbArea(slot, true), 26.8, 27.35, straight: true), "移动至第二批光球的贴边安全区");
             timeline.At(LinksEnd, CancelChains, "诅咒连线消失");
             timeline.At(PuddleRemovalAt(0), () => DeleteOrbs(FirstOrbParity), "回收第一批光球");
             timeline.At(26.898, () => Scene.ShivaP2.PlayTimeline(7747), "冰巫女重新出现");

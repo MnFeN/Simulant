@@ -106,7 +106,8 @@ namespace Simulant.Simulation.Runtime
 
         /// <summary>绝对时间均以会话调度器为基准；保持时间覆盖最后一次相关机制判定。</summary>
         internal void MoveForMechanic(SimActor actor, SimPosition area, ArrivalWindow arriveBy, double holdUntil,
-            bool urgent, double northHeading, bool gapClose, bool gapCloseOnly = false, IReadOnlyList<Vector2> waypoints = null)
+            bool urgent, double northHeading, bool gapClose, bool gapCloseOnly = false, IReadOnlyList<Vector2> waypoints = null,
+            bool straight = false)
         {
             if (!Finite(arriveBy.Latest) || !Finite(holdUntil) || holdUntil < arriveBy.Latest ||
                 arriveBy.Earliest is double first && (!Finite(first) || first > arriveBy.Latest))
@@ -129,6 +130,7 @@ namespace Simulant.Simulation.Runtime
                 var hasWaypoints = waypoints?.Count > 0;
                 // 关闭延迟与紧急意图都直接就位，不让自动读条、滑步、贪刀或绕路推迟移动。
                 var immediate = urgent || !state.Actor.BehaviorOptions.DelayArrival;
+                straight |= immediate;
                 // 每人只抽一次。先用这个时间判断能否回近战，路线确定后再按同一比例取可达区间。
                 var fraction = immediate ? 0 : _movementRandom.NextDouble();
                 var plan = new MovePlan
@@ -145,7 +147,7 @@ namespace Simulant.Simulation.Runtime
                 };
                 var origin = position;
 
-                if (!immediate && !hasWaypoints && state.Actor.BehaviorOptions.AttackTarget && state.Actions?.Melee == true &&
+                if (!straight && !hasWaypoints && state.Actor.BehaviorOptions.AttackTarget && state.Actions?.Melee == true &&
                     _target != null && _target.IsActive && _target.Entity.IsTargetable && _target.Entity.Hp != 0)
                 {
                     var center = _target.Pos;
@@ -184,7 +186,7 @@ namespace Simulant.Simulation.Runtime
                         plan.RequiredRoute = new Queue<Vector2>(plan.Points);
                     }
                     else
-                        plan.Points.AddRange(CreateRoute(origin, destination, immediate ? 0 : state.Actor.BehaviorOptions.RouteAngleDegrees, _movementRandom));
+                        plan.Points.AddRange(CreateRoute(origin, destination, straight ? 0 : state.Actor.BehaviorOptions.RouteAngleDegrees, _movementRandom));
 
                     if (plan.StageFirst && now + TravelTime(position, plan) + 1 > plan.Arrival)
                     {
@@ -363,16 +365,15 @@ namespace Simulant.Simulation.Runtime
             }
             else if (plan.Windowed || _movement.HasSentDestination(actor, plan.Destination))
             {
-                // 指定区间时按每段起点决定是否冲刺。行进中读到的是滞后坐标，停下换速会让角色回跳。
-                // 只给截止时刻时仍允许途中加速，发出终点包后等客户端同步。
+                // 按区间安排到位时只在每段起点决定是否冲刺。发出终点包后等客户端同步。
                 return;
             }
 
             // 到位时间只用于规划和冲刺，迟到也继续赶路；机制是否成功按判定时的实际位置决定。
             // 延迟或原生插值较慢时，先删去可选绕路，再按需要开启冲刺。
-            if (plan.Points.Count - plan.Point > 1 && now + TravelTime(position, plan) > plan.Latest - 0.1)
+            var shortcut = plan.Points.Count - plan.Point > 1 && now + TravelTime(position, plan) > plan.Latest - 0.1;
+            if (shortcut)
             {
-                _movement.Stop(actor);
                 plan.Points.Clear();
                 plan.Points.Add(plan.Destination);
                 plan.Point = 0;
@@ -380,12 +381,10 @@ namespace Simulant.Simulation.Runtime
             }
 
             if (TrySprint(plan, position, now))
-            {
-                _movement.Stop(actor);
                 CancelOwnCast(state);
-            }
-
-            if (actor.IsMoving)
+            else if (shortcut)
+                _movement.Stop(actor);
+            else if (actor.IsMoving)
                 return;
 
             var casting = actor.RemainingCastTime;
@@ -421,7 +420,8 @@ namespace Simulant.Simulation.Runtime
             if (run && !(plan.StageFirst && plan.Point == 0))
                 plan.Running = true;
 
-            _movement.MoveNetworkTo(actor, next, plan.Speed);
+            // 途中换速沿最后发出的位置继续，避免从尚未同步的客户端坐标重新起跑。
+            _movement.FollowNetworkTo(actor, next, plan.Speed);
             SetSprintEffect(state, plan.Speed > RunSpeed);
         }
 
