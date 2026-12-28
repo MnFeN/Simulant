@@ -5,13 +5,15 @@ using System.Runtime.InteropServices;
 
 namespace Simulant.Game.FFCS.Client.Game.Object
 {
+    // Client::Game::Object::GameObject，无基类。
+    // https://github.com/aers/FFXIVClientStructs/blob/80cb4a7b7e11a6702e2eb8839afd301a918c638e/FFXIVClientStructs/FFXIV/Client/Game/Object/GameObject.cs
     public struct GameObject : IMemoryObject
     {
         public IntPtr Ptr { get; set; }
 
         public MemoryField<Vector3> DefaultPosition => Ptr.Field<Vector3>(0x10);
         public MemoryField<float> DefaultRotation => Ptr.Field<float>(0x20);
-        // Name
+        internal MemoryArray<byte> Name => Ptr.ArrayField<byte>(0x30, 64);
         public MemoryField<byte> EventState => Ptr.Field<byte>(0x70);
         public MemoryField<uint> EntityId => Ptr.Field<uint>(0x78);
         public MemoryField<uint> LayoutId => Ptr.Field<uint>(0x7C);

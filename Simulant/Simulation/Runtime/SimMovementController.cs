@@ -175,7 +175,8 @@ namespace Simulant.Simulation.Runtime
             StartNetworkMovement(actor, target, speed, (byte)Math.Max(1, Math.Min(255, speed * 10)), false, null);
         }
 
-        internal void Knockback(SimActor actor, float heading, float distance, float duration, Vector2? center = null)
+        internal void Knockback(SimActor actor, float heading, float distance, float duration,
+            Vector2? center, Vector2? networkDestination)
         {
             if (actor == null)
                 throw new ArgumentNullException(nameof(actor));
@@ -197,7 +198,7 @@ namespace Simulant.Simulation.Runtime
                 var direction = position - center.Value;
                 heading = (float)direction.Heading();
             }
-            var target = position + Polar(distance, heading);
+            var target = network && networkDestination.HasValue ? networkDestination.Value : position + Polar(distance, heading);
             ValidatePosition(target, nameof(target));
 
             if (network && (Math.Abs(target.X) > 1000 || Math.Abs(target.Y) > 1000))

@@ -17,7 +17,6 @@ using static Simulant.Utils.Maths;
 namespace Simulant.Content.U6b.Presets
 {
     /// <summary>从西格玛潜能量起读到欧米茄 F 回场，依次处理故障、波动炮、击退踩塔与第二次远近世界。</summary>
-    [Ignore]
     [PhaseSelectionOrder(5.2)]
     internal sealed partial class P52二运 : P5DynamisPresetBase
     {
@@ -33,12 +32,15 @@ namespace Simulant.Content.U6b.Presets
         public override string Author => "阿洛";
         public override DateTime LastUpdated => new DateTime(2026, 12, 25);
         public override string Description =>
-            "从西格玛潜能量起读开始。按 MT、ST、H1、H2、D1～D4 优先级分配。\n" +
-            "以男人为北分散，击退后踩塔。二传以女人为北，跟随背环激光旋转后就位。";
+            "国服野队解法，可改用正米。斜米 1 号注意偏下半场并靠外引导激光。远线分散时，斜米 3、4 号和正米全员的连线搭档会故意靠内，请贴边站。";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             Role8Option(),
             new CheckBoxOption(nameof(Diagonal), "斜米分散", true, "关闭后使用正米分散和对应头标。"),
+            Choice(nameof(SelfNumber), "自身点名", TargetNumber.Random,
+                "1～3 号随机获得同号攻击或锁链。第四组斜米为攻击 4 或方块，正米为禁止 1 或禁止 2。",
+                (TargetNumber.Random, "随机"), (TargetNumber.First, "1 号"), (TargetNumber.Second, "2 号"), (TargetNumber.Third, "3 号"),
+                (TargetNumber.Fourth, "4 号（斜米）/ 禁止（正米）")),
             GlitchLinkDistanceOption(),
             WeaponTypeOptionF(),
             Choice(nameof(Turn), "背环激光", TailDirection.Random,
@@ -70,10 +72,11 @@ namespace Simulant.Content.U6b.Presets
                 SetEnergy(slot, 1);
         }
 
-        /// <summary>完整阶段沿用分散解法，重新抽取故障、女刀和激光方向。</summary>
+        /// <summary>完整阶段沿用分散解法，开场头标、故障、女刀和激光方向均随机。</summary>
         protected override void LoadSubPresetOptions(PresetConfiguration options)
         {
             Diagonal = options.Read(nameof(Diagonal), true);
+            SelfNumber = TargetNumber.Random;
             LinkDistance = Glitch.Random.ResolveRandom(Random);
             WeaponF = WeaponTypeF.Random.ResolveRandom(Random);
             Turn = TailDirection.Random.ResolveRandom(Random);

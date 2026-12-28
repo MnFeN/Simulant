@@ -199,8 +199,6 @@ namespace Simulant.Content.U7a.Presets
             return SimPosition.AnnularSector(center, radius, (Cardinal[slot] + parity).Dir8ToRad(), radialTolerance, angleTolerance.Deg());
         }
 
-        private const ushort HeavenlyStrikeKnockback = 156;
-        private const double KnockbackStartsAt = 26.372;
         private const double GazeAt = 38.040;
         private const double IceFloorAt = 38.162;
         private const double FirstSlideAt = 41.49;
@@ -320,7 +318,7 @@ namespace Simulant.Content.U7a.Presets
 
         private void AddKnockbackAndFlowers(SimTimeline timeline)
         {
-            timeline.At(21.74, () => MoveAll(slot => KnockbackArea(Center, slot % 2), (23.8, 25), KnockbackStartsAt),
+            timeline.At(21.74, () => MoveAll(slot => KnockbackArea(Center, slot % 2), (23.8, 25), 28.42),
                 "两队就位等待天降一击");
             timeline.At(22.432, () => Scene.ReflectionP2.ExecuteAt(Actions.跳跃_光, Scene.Ground(ReflectionPoint),
                 (float)Reflection.Dir8ToRad()), "镜像跳向场边");
@@ -395,13 +393,11 @@ namespace Simulant.Content.U7a.Presets
 
         private void HeavenlyStrike()
         {
-            var hit = Scene.ShivaP2.Execute(Actions.天降一击, heading: 0);
-            // 效果项 0x1F 指向 Knockback 156；本机在结算包后约 0.79 秒开始位移。
-            SimKnockback.Resolve(Scheduler, hit.HitActors, KnockbackEffect.RadialFromRow(Center, HeavenlyStrikeKnockback),
-                movementAt: TimelineOrigin + KnockbackStartsAt,
-                // 强制移动开始后排队，队友实际落地就能向场边躲冰花。
-                afterMovement: () => MoveAll(slot => FlowerDodgeArea(Center, slot % 2), 28.24, 28.42, urgent: true),
-                name: "天降一击径向击退");
+            Scene.ShivaP2.Execute(Actions.天降一击.OnKnockback(DodgeFlowers), heading: 0);
+
+            // 强制移动开始后排队，队友实际落地就能向场边躲冰花。
+            void DodgeFlowers()
+                => MoveAll(slot => FlowerDodgeArea(Center, slot % 2), 28.24, 28.42, urgent: true);
         }
 
         private void MoveToStack(int wave)

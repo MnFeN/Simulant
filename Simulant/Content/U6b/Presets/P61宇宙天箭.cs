@@ -20,11 +20,11 @@ namespace Simulant.Content.U6b.Presets
     {
         public override string Name => "P6-1 宇宙天箭";
         public override string Author => "阿洛";
-        public override DateTime LastUpdated => new DateTime(2026, 12, 26);
+        public override DateTime LastUpdated => new DateTime(2026, 12, 28);
         public override PhaseData Phase => Scene.P6;
         public override string Description =>
             "第一次：T 按第二次路径，其余人左下起步；治疗按第二次路径走位到正点，最后回左下分摊。\n\n" +
-            "第二次：TH 正点、DPS 斜点分散，两组波动炮后左下集合，双 T 站在人群前挡枪。";
+            "第二次：TH 正点、DPS 斜点分散，两组波动炮后正南集合，双 T 站在人群前挡枪。";
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
@@ -48,13 +48,13 @@ namespace Simulant.Content.U6b.Presets
 
         protected override void PrepareBosses() => Scene.PrepareP6Omega();
 
-        internal static readonly SimPosition SpawnArea = SimPosition.Ellipse(Center, 8);
-        internal override SimPosition InitialPartyPosition(int slot) => SpawnArea;
+        internal override SimPosition InitialPartyPosition(int slot) => P6完整.AutoAttackPosition(slot, Self == 7 ? 6 : 7, Occurrence);
 
         protected override void SetOpeningEnmity()
         {
             Scene.StartP6Combat();
             Scene.ApplyBrilliantLight();
+            MoveAll(slot => Scene.Party[slot].Pos, Now, Now + StartDelay);
         }
 
         protected override void LoadSubPresetOptions(PresetConfiguration options)
@@ -209,22 +209,26 @@ namespace Simulant.Content.U6b.Presets
                 Add(5, support ? 0 : -7.5f, -7.5f);
             }
 
-            var gather = occurrence == P6Occurrence.First ? 天箭直线.Hit(6) + 0.05 : Math.Max(BeamHit(1), 天箭直线.Hit(6)) + 0.05;
-            steps.Add(new RouteStep(gather, FollowupHit(occurrence) - 0.15, FinalArea(occurrence, slot)));
+            // 先内时第七波扫过南侧 10～15 米。H2、D1、D2 等它扫完，其他人第二组分散后就收向正南。
+            var waitForArrow = occurrence == P6Occurrence.First || mode == ArrowMode.InsideFirst && slot >= 3 && slot <= 5;
+            var gather = waitForArrow ? 天箭直线.Hit(6) + 0.05 : BeamHit(1) + 0.02;
+            var arrive = occurrence == P6Occurrence.First ? FollowupHit(occurrence) - 0.15 : BeamHit(1) + 3;
+            steps.Add(new RouteStep(gather, arrive, FinalArea(occurrence, slot)));
             return steps.ToArray();
         }
 
         internal static SimPosition FinalArea(P6Occurrence occurrence, int slot)
         {
+            if (occurrence == P6Occurrence.Second)
+                return CannonStack(slot);
             if (slot < 2)
-                return SimPosition.Ellipse(Center + (occurrence == P6Occurrence.First
-                    ? (slot == 0 ? new Vector2(0, -7.5f) : new Vector2(7.5f, 0))
-                    : new Vector2(-4 - slot, 4 + slot)), 1);
-
-            // 人群在左下分散站进同一个扇环；第二次收窄角度，保证任意队员被点名时全员仍在线内。
-            return SimPosition.AnnularSector(Center, 12, (-45).Deg(), 1,
-                (occurrence == P6Occurrence.First ? 8 : 5).Deg());
+                return SimPosition.Ellipse(Center + (slot == 0 ? new Vector2(0, -7.5f) : new Vector2(7.5f, 0)), 1);
+            return SimPosition.AnnularSector(Center, 12, (-45).Deg(), 1, 8.Deg());
         }
+
+        /// <summary>两次波动炮都在正南挡枪。瞄准扇区边缘时，另一侧距中线最多 12 × sin(16°) ≈ 3.31 米。</summary>
+        internal static SimPosition CannonStack(int slot)
+            => SimPosition.AnnularSector(Center, slot < 2 ? 6 : 11, 0, 1, 8.Deg());
 
         private static int Quadrant(P6Occurrence occurrence, int slot)
             => occurrence == P6Occurrence.First && slot >= 2 ? 3 : Quadrants[slot];

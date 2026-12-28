@@ -14,18 +14,14 @@ using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U6b.Presets
 {
-    [Ignore]
     [PhaseSelectionOrder(6.2)]
     internal sealed class P62地火 : U6bPreset
     {
         public override string Name => "P6-2 地火";
         public override string Author => "阿洛";
-        public override DateTime LastUpdated => new DateTime(2026, 12, 26);
+        public override DateTime LastUpdated => new DateTime(2026, 12, 28);
         public override PhaseData Phase => Scene.P6;
-        public override string Description =>
-            "场中引导第一轮黄圈，从两标点之间穿出，沿地火出现的方向绕场。\n\n" +
-            "第一次按天箭八方分散，两组波动炮后正南分摊，双 T 靠前挡枪。\n\n" +
-            "第二次人群留在绕场终点分摊，双 T 靠近场中分开引导龙炎。面向场中，MT 去左侧，ST 去右侧。";
+        public override string Description => null;
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
@@ -46,6 +42,8 @@ namespace Simulant.Content.U6b.Presets
         protected override int HelperCount => 32;
 
         private const double FirstCircle = 10.03;
+        private const double LeaveCircle = 22;
+        private const double CrossLastCircle = 22.85;
         private const double CannonCast = 23.1;
         private const double CannonDelay = 11.2;
         private const double DiveCast = 18.15;
@@ -53,13 +51,14 @@ namespace Simulant.Content.U6b.Presets
 
         protected override void PrepareBosses() => Scene.PrepareP6Omega();
 
-        internal override SimPosition InitialPartyPosition(int slot) => SimPosition.Ellipse(Center, 8);
+        internal override SimPosition InitialPartyPosition(int slot) => P6完整.AutoAttackPosition(slot, Self == 7 ? 6 : 7, Occurrence);
 
         protected override void SetOpeningEnmity()
         {
             Scene.StartP6Combat();
             Scene.ApplyBrilliantLight();
             Scene.OmegaP6.FollowTopEnmity = EnmityFollowMode.FacingOnly;
+            MoveAll(slot => Scene.Party[slot].Pos, Now, Now + StartDelay);
         }
 
         protected override void LoadSubPresetOptions(PresetConfiguration options)
@@ -89,7 +88,7 @@ namespace Simulant.Content.U6b.Presets
             var exit = (firstDir8 - 1.5 * turn).DirToRad(8);
             AddBaits(timeline, exit, turn);
             if (occurrence == P6Occurrence.First)
-                AddCannon(timeline);
+                AddCannon(timeline, firstDir8);
             else
                 AddDive(timeline, exit + turn * Baits[Baits.Length - 1].Degrees.Deg());
             return timeline;
@@ -106,11 +105,11 @@ namespace Simulant.Content.U6b.Presets
             }
         }
 
-        // 每次黄圈锁定后前往下一点。角度从出场方向沿地火刷新方向累计，最后一次回到内侧。
-        // 相邻点间距至少 8.5 米，两端各浮动 1 米后仍能离开上一轮黄圈。
+        // 每次黄圈锁定后前往下一点。末圈后沿同一半径再走 36°，两点相距 9.76 米。
+        // 末圈在 23.03 秒炸。折返者从 22.85 秒起跑，扣去两端各 1 米容差和冲刺路程，仍在 6 米圈外。
         private static readonly (double Radius, int Degrees)[] Baits =
         {
-            (8.5, 0), (17, 0), (17, 30), (16.2, 62), (15.8, 94), (10.5, 130)
+            (8.5, 0), (17, 0), (17, 30), (16.2, 62), (15.8, 94), (15.8, 130)
         };
 
         private void AddBaits(SimTimeline timeline, double exit, int turn)
@@ -129,27 +128,40 @@ namespace Simulant.Content.U6b.Presets
 
         private static readonly int[] SpreadDir8BySlot = { 0, 6, 2, 4, 3, 5, 1, 7 };
 
-        /// <summary>末轮黄圈炸完后八方分散，两组分散判定完再向正南集合。</summary>
-        private void AddCannon(SimTimeline timeline)
+        /// <summary>绕过末圈后直接去八方，分散判定完再向正南集合。</summary>
+        private void AddCannon(SimTimeline timeline, int firstDir8)
         {
-            var gather = CannonCast + 波动炮P6.BeamHit(1) + 0.1;
+            var secondBeam = CannonCast + 波动炮P6.BeamHit(1);
+            var gather = secondBeam + 0.02;
             var hit = CannonCast + CannonDelay;
             timeline.At(CannonCast, 波动炮P6.Build(this, CannonDelay));
-            timeline.At(CannonCast, () => MoveAll(Spread, CannonCast + 波动炮P6.BeamHit(0) - 0.4, gather, urgent: true), "波动炮八方分散");
-            timeline.At(gather, () => MoveAll(Stack, (hit - 3.6, hit - 0.6), hit + 1), "波动炮正南集合");
-
-            SimPosition Spread(int slot) => SimPosition.Ellipse(Center + PolarDir(10.25, SpreadDir8BySlot[slot], 8), 1);
-
-            // 即使瞄准扇区的一边，另一边最远也只偏离分摊中线 12 × sin(16°) ≈ 3.31 米。
-            SimPosition Stack(int slot) => SimPosition.AnnularSector(Center, slot < 2 ? 6 : 11, 0, 1, 8.Deg());
+            // 前往第一条地火起点及其相邻两方的路线会折返经过末圈，其他人先走，给穿场者留足时间。
+            foreach (var slot in AllSlots)
+            {
+                var dir8 = SpreadDir8BySlot[slot];
+                var crosses = Math.Abs(Mod(dir8 - firstDir8, 8, -4)) <= 1;
+                var spread = SimPosition.Ellipse(Center + PolarDir(10.25, dir8, 8), 1);
+                timeline.At(crosses ? CrossLastCircle : LeaveCircle,
+                    () => Move(slot, spread, CannonCast + 波动炮P6.BeamHit(0) - 0.4, gather, urgent: true), "波动炮八方分散");
+            }
+            timeline.At(gather, () => MoveAll(P61宇宙天箭.CannonStack, secondBeam + 3, hit + 1), "波动炮正南集合");
         }
 
-        /// <summary>人群原地分摊。双 T 等最后一轮黄圈爆炸再去近点，三组各隔 120°。</summary>
+        /// <summary>六人沿当前方向向内分摊，双 T 分开引导近点，三组各隔 120°。</summary>
         private void AddDive(SimTimeline timeline, double groupHeading)
         {
             const double hit = DiveCast + DiveDelay;
             timeline.At(DiveCast, 宇宙龙炎.Build(this, DiveDelay));
-            timeline.At(CannonCast, SplitTanks, "双 T 引导宇宙龙炎");
+            timeline.At(LeaveCircle, Stack, "人群向内分摊宇宙龙炎");
+            timeline.At(CrossLastCircle, SplitTanks, "双 T 引导宇宙龙炎");
+
+            void Stack()
+            {
+                // D1 在地火起读后 23.25 秒开近战 LB3，需要提前站定。
+                var stack = SimPosition.Ellipse(Center + Polar(10.5, groupHeading), 1);
+                for (var slot = 2; slot < 8; slot++)
+                    Move(slot, stack, 22.95, hit + 1, urgent: true);
+            }
 
             void SplitTanks()
             {

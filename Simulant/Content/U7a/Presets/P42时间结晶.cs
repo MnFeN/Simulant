@@ -262,11 +262,16 @@ namespace Simulant.Content.U7a.Presets
         private void ResolveWind(SimActor holder)
         {
             var slot = Scene.Party.IndexOf(holder);
-            var expected = RedSide[slot] == -NorthSlowSide ? WaterGroup : new[] { slot };
-            var check = Targeted("黑暗暴风击退", Actions.黑暗暴风, slot, expected);
-            check.Visual += result => SimKnockback.Resolve(Scheduler, result.HitActors,
-                KnockbackEffect.Radial(result.Center, 30, 0.8f), exclude: holder, suspendFor: 0.9);
-            Scene.Run(check);
+            var shared = RedSide[slot] == -NorthSlowSide;
+            var action = shared ? Actions.黑暗暴风.OnKnockback(ApproachStack) : Actions.黑暗暴风;
+            Scene.Run(Targeted("黑暗暴风击退", action, slot, shared ? WaterGroup : new[] { slot }));
+
+            // 借风的三人须先完成击退方向判定，再从落点规划去土分摊的路线。
+            void ApproachStack()
+            {
+                foreach (var rider in WaterGroup.Where(i => !IsRed(i)))
+                    Move(rider, StackFor(rider), 27.6, DefaultHoldUntil, urgent: true);
+            }
         }
 
         private void ResolveIce(SimActor holder)
@@ -603,10 +608,9 @@ namespace Simulant.Content.U7a.Presets
 
             timeline.At(24.94, () =>
             {
-                // 在击退期间提交目标，实体从完整落点规划，结束后自行开始跑步。
-                foreach (var slot in BlueOrder)
-                    Move(slot, StackFor(slot), 27.6, DefaultHoldUntil, urgent: true);
-            }, "击退后五人分摊");
+                var dark = Slot(CrystalDebuff.BlueDark);
+                Move(dark, StackFor(dark), 27.6, DefaultHoldUntil, urgent: true);
+            }, "蓝暗分散后直接去土分摊");
 
             timeline.At(25.8, () =>
             {

@@ -7,7 +7,7 @@ using System.Numerics;
 
 namespace Simulant.Simulation.Runtime
 {
-    /// <summary>Defines the direction and movement parameters of a knockback.</summary>
+    /// <summary>径向或定向击退。调用方指定中心或方向，查表时用总距离除以速度得到位移时长。</summary>
     public readonly struct KnockbackEffect
     {
         internal Vector2? Center { get; }
@@ -27,15 +27,19 @@ namespace Simulant.Simulation.Runtime
             _additionalDistance = additionalDistance;
         }
 
+        /// <summary>从指定中心向外击退。距离单位为米，位移时长单位为秒。</summary>
         public static KnockbackEffect Radial(Vector2 center, float distance, float duration)
             => new KnockbackEffect(center, 0, distance, duration);
 
+        /// <summary>沿绝对方向击退，方向用弧度表示。距离单位为米，位移时长单位为秒。</summary>
         public static KnockbackEffect Directional(float heading, float distance, float duration)
             => new KnockbackEffect(null, heading, distance, duration);
 
+        /// <summary>从指定中心向外击退。additionalDistance 对应 0x1F 的 Param0，单位为米。</summary>
         public static KnockbackEffect RadialFromRow(Vector2 center, ushort rowId, byte additionalDistance = 0)
             => new KnockbackEffect(center, 0, 0, 0, rowId, additionalDistance);
 
+        /// <summary>沿指定的绝对方向（弧度）击退。additionalDistance 对应 0x1F 的 Param0，单位为米。</summary>
         public static KnockbackEffect DirectionalFromRow(float heading, ushort rowId, byte additionalDistance = 0)
             => new KnockbackEffect(null, heading, 0, 0, rowId, additionalDistance);
 
@@ -44,30 +48,104 @@ namespace Simulant.Simulation.Runtime
             if (!_rowId.HasValue)
                 return (_distance, _duration);
 
-            if (!GameDataService.Instance.GetSheet<Lumina.Excel.Sheets.Knockback>().TryGetRow(_rowId.Value, out var row))
-                throw new InvalidOperationException(FormattableString.Invariant($"击退效果引用的 Knockback 行 {_rowId.Value} 不存在。"));
+            var movement = ReadMovement(_rowId.Value, _additionalDistance);
+            return (movement.Distance, movement.Duration);
+        }
 
-            var distance = row.Distance + _additionalDistance;
+        internal static (float Distance, float Duration, byte Direction) ReadMovement(ushort rowId, byte additionalDistance = 0)
+        {
+            if (!GameDataService.Instance.GetSheet<Lumina.Excel.Sheets.Knockback>().TryGetRow(rowId, out var row))
+                throw new InvalidOperationException(FormattableString.Invariant($"击退效果引用的 Knockback 行 {rowId} 不存在。"));
+
+            var distance = row.Distance + additionalDistance;
             if (row.Speed == 0 || distance == 0)
-                throw new InvalidOperationException(FormattableString.Invariant($"Knockback 行 {_rowId.Value} 的击退距离或速度为零。"));
+                throw new InvalidOperationException(FormattableString.Invariant($"Knockback 行 {rowId} 的击退距离或速度为零。"));
 
-            return (distance, distance / (float)row.Speed);
+            return (distance, distance / (float)row.Speed, row.Direction);
+        }
+    }
+
+    /// <summary>技能附带的击退。命中时锁定名单和免疫，ACT 记录和延迟位移共用这份名单。</summary>
+    internal sealed class KnockbackRule
+    {
+        internal ushort RowId { get; }
+        private readonly double? _delay;
+        private readonly bool _fromTarget;
+        private readonly bool _ignoreImmunity;
+        private readonly Vector2? _networkDestination;
+
+        internal KnockbackRule(ushort rowId, double? delay, bool fromTarget, bool ignoreImmunity, Vector2? networkDestination)
+        {
+            RowId = rowId;
+            _delay = delay;
+            _fromTarget = fromTarget;
+            _ignoreImmunity = ignoreImmunity;
+            _networkDestination = networkDestination;
+        }
+
+        internal SimActor[] SelectTargets(ActionResult hit)
+            => hit.HitActors.Where(actor => actor.IsActive && (!_fromTarget || actor != hit.Target)
+                && (_ignoreImmunity || !actor.IsKnockbackImmune)).Distinct().ToArray();
+
+        internal void Apply(ActionResult hit, SimActor[] targets)
+        {
+            var afterMovement = hit.Action.KnockbackCallback;
+            if (targets.Length == 0 && afterMovement == null)
+                return;
+
+            var movement = KnockbackEffect.ReadMovement(RowId);
+            // 这里用手填延迟模拟 0xE1 的到达时刻，按主目标和受击者当时的位置还原各自的方向。
+            if (movement.Direction == 6 && (!_delay.HasValue || !_fromTarget || hit.Target == null))
+                throw new InvalidOperationException($"技能 {hit.Action.Id} 的 Knockback 行 {RowId} 需要指定延迟并以主目标为击退中心。");
+
+            var scheduler = hit.Caster.Manager.Scheduler;
+            var delay = _delay ?? GetDelay(hit);
+            if (delay > 0)
+                scheduler.ScheduleRelativeToNode(delay, Move, $"技能 {hit.Action.Id} 击退", finishOnMechanicFailure: true);
+            else
+                Move();
+
+            void Move()
+            {
+                // 延迟期间施法者可能已转向，演出木人也可能已被下一招复用。
+                var effect = movement.Direction == 3
+                    ? KnockbackEffect.Directional(hit.Heading, movement.Distance, movement.Duration)
+                    : KnockbackEffect.Radial(_fromTarget ? hit.Target.Pos : hit.Center, movement.Distance, movement.Duration);
+                SimKnockback.Resolve(scheduler, targets, effect, ignoreImmunity: true,
+                    afterMovement: afterMovement, networkDestination: _networkDestination);
+            }
+        }
+
+        private static double GetDelay(ActionResult hit)
+        {
+            var data = GameDataService.Instance;
+            var caster = hit.Caster.Entity.Native;
+            var actionId = hit.Action.Id;
+            var delay = data.GetActionEffectTiming(actionId, caster.ModelContainer.ModelCharaId)?.FirstTargetDelay;
+            // 欧米茄 M 切换为 F 后仍以原本的 BNpcBase 登记能量放出，两种形态的演出起点一致。
+            if (!delay.HasValue && data.GetSheet<Lumina.Excel.Sheets.BNpcBase>().TryGetRow(caster.BaseId, out var npc))
+                delay = data.GetActionEffectTiming(actionId, (int)npc.ModelChara.RowId)?.FirstTargetDelay;
+            return delay ?? throw new InvalidOperationException($"无法从技能 {actionId} 的演出读取击退延迟，请在 Knockback 中指定 delay。");
         }
     }
 
     public static class SimKnockback
     {
-        /// <summary>
-        /// Resolves immunity at skill hit time and applies knockback from live positions.<br />
-        /// · hitActors: actors hit by the skill, or the whole party for a raid-wide knockback.<br />
-        /// · movementAt: absolute session time for movement. Omit to apply immediately.<br />
-        /// · ignoreImmunity: enable for effects that bypass knockback immunity.<br />
-        /// · suspendFor: optional behavior pause in seconds for all included hit actors.<br />
-        /// · beforeMovement / afterMovement: callbacks around the movement step.
-        /// </summary>
+        /// <summary>调用时确定受击者和防击退状态，开始位移时读取实际站位。</summary>
+        /// <param name="scheduler">当前模拟的调度器。</param>
+        /// <param name="hitActors">本次技能实际命中的角色。</param>
+        /// <param name="effect">已指定中心或绝对方向的击退效果。</param>
+        /// <param name="movementAt">开始位移的会话绝对时间（秒）。省略时立即执行。</param>
+        /// <param name="exclude">从受击名单中排除的角色。</param>
+        /// <param name="ignoreImmunity">无视防击退状态。</param>
+        /// <param name="suspendFor">开始位移时暂停角色行为的秒数，也作用于免疫击退的受击者。</param>
+        /// <param name="beforeMovement">开始处理本批位移前调用一次。</param>
+        /// <param name="afterMovement">本批位移指令发出后调用一次，无需等到落地。机制失败收尾时跳过。</param>
+        /// <param name="name">延迟位移的时间轴节点名称。</param>
+        /// <param name="networkDestination">仅替换网络角色的击退终点，保留原速度和行为暂停时长。</param>
         public static void Resolve(SimScheduler scheduler, IEnumerable<SimActor> hitActors, KnockbackEffect effect,
             double? movementAt = null, SimActor exclude = null, bool ignoreImmunity = false, double suspendFor = 0,
-            Action beforeMovement = null, Action afterMovement = null, string name = null)
+            Action beforeMovement = null, Action afterMovement = null, string name = null, Vector2? networkDestination = null)
         {
             if (scheduler == null)
                 throw new ArgumentNullException(nameof(scheduler));
@@ -89,7 +167,7 @@ namespace Simulant.Simulation.Runtime
                     if (suspendFor > 0)
                         hit.Actor.SuspendBehavior(suspendFor);
                     if (hit.KnockedBack)
-                        hit.Actor.ApplyKnockback(effect.Heading, effect.Center, distance, duration);
+                        hit.Actor.ApplyKnockback(effect.Heading, effect.Center, distance, duration, networkDestination);
                 }
                 if (!scheduler.IsDrainingFailure)
                     afterMovement?.Invoke();

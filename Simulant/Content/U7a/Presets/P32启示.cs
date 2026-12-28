@@ -319,16 +319,14 @@ namespace Simulant.Content.U7a.Presets
             var angle = (float)_dance.HeadingTo(Center) + (StackGroups[slot] == 0 ? -15 : 15).Deg();
             // 此公式大致可以使 30 度击退时，位于 r_max 的玩家被击退到贴场边。
             var maxRadius = 0.8f * (Distance(_dance, Center) - 2);
-            Move(slot, SimPosition.AnnularSector(_dance, maxRadius * 0.75f, angle, maxRadius * 0.25f, 5.Deg()), 39.15, 40.4, true);
+            Move(slot, SimPosition.AnnularSector(_dance, maxRadius * 0.75f, angle, maxRadius * 0.25f, 5.Deg()), 39.15, 40.5, true);
         }
 
         private void Knockback()
         {
-            // 演出时锁定击退目标，实际位移从时间轴 40.35 秒开始。
+            // 演出时锁定受击者和落点，位移开始时按各自的实际站位计算方向。
             Scene.OracleP3.ActorMove(new Vector3(_dance, 0), _danceHeading, 0);
-            var hit = Scene.OracleP3.ExecuteAt(Actions.暗夜舞蹈_跳跃, new Vector3(_dance, 0), _danceHeading);
-            SimKnockback.Resolve(Scheduler, hit.HitActors, KnockbackEffect.RadialFromRow(_dance, 201),
-                movementAt: TimelineOrigin + 40.35, name: "至黑之舞击退位移开始");
+            Scene.OracleP3.ExecuteAt(Actions.暗夜舞蹈_跳跃, new Vector3(_dance, 0), _danceHeading);
         }
 
         private static readonly int[] BalancedPriority = { 0, 1, 4, 5, 2, 3, 6, 7 };

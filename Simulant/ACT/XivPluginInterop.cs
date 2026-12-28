@@ -1,18 +1,32 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
+﻿using FFXIV_ACT_Plugin.Logfile;
+using System;
 using System.Reflection;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace Simulant.ACT
 {
     internal static class XivPluginInterop
     {
-        /// <summary>
-        /// 解析插件实例
-        /// </summary>
-        internal static FFXIV_ACT_Plugin.FFXIV_ACT_Plugin plugin;
+        private static FFXIV_ACT_Plugin.FFXIV_ACT_Plugin _plugin;
+        private static volatile ILogOutput _logOutput;
+
+        // 模拟日志和解析日志共用当前解析插件的写入服务，只在切换插件时查找。
+        internal static ILogOutput LogOutput => _logOutput;
+
+        internal static FFXIV_ACT_Plugin.FFXIV_ACT_Plugin plugin
+        {
+            get => _plugin;
+            set
+            {
+                _logOutput = null;
+                _plugin = value;
+                if (value == null)
+                    return;
+
+                var services = typeof(FFXIV_ACT_Plugin.FFXIV_ACT_Plugin)
+                    .GetField("_iocContainer", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(value) as IServiceProvider;
+                _logOutput = services?.GetService(typeof(ILogOutput)) as ILogOutput;
+            }
+        }
 
         private static bool TrySetNetworkTimeOut(int seconds)
         {

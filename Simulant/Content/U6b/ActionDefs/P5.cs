@@ -38,7 +38,9 @@ namespace Simulant.Content.U6b.ActionDefs
         internal static readonly ActionDef 探测式波动炮_P5左 = new ActionDef(31639, targeting: ActionTargeting.Single).Lock(3.1);
 
         internal static readonly ActionDef 盲信_读条 = new ActionDef(31623, targeting: ActionTargeting.Single).Lock(2.1);
-        internal static readonly ActionDef 盲信 = new ActionDef(32626, packetByHitCount: true).Lock(1.1);
+        // 命中后立即向南推。假队友没有场地碰撞，直接以南墙汇聚点为终点。
+        internal static readonly ActionDef 盲信 = new ActionDef(32626, packetByHitCount: true).Lock(1.1)
+            .Knockback(79, delay: 0, ignoreImmunity: true, networkDestination: Scene.BlindFaithLanding);
 
         #region 一运
         internal static readonly ActionDef 生成外设 = new ActionDef(31628, targeting: ActionTargeting.Single).Lock(3.1);

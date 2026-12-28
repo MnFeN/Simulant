@@ -5,7 +5,7 @@ using Simulant.Simulation.Timeline;
 
 namespace Simulant.Content.U6b.Mechanics
 {
-    /// <summary>本体出手后 0.8 秒，在当时的一、二仇脚下分别结算半径 5 米的普攻。</summary>
+    /// <summary>本体出手后约 0.8 秒，一仇和距本体最远的队员各引导一次半径 5 米的普攻。</summary>
     internal static class AutoAttackP6
     {
         internal static SimTimeline Build(SimPresetBase<Scene> preset)
@@ -18,13 +18,21 @@ namespace Simulant.Content.U6b.Mechanics
 
             void Resolve()
             {
-                var order = boss.GetPartyEnmityOrder();
-                for (var i = 0; i < 2; i++)
+                // 两个目标可以是同一人，最远引导不排除一仇。
+                var first = scene.Party.IndexOf(boss.GetPartyEnmityOrder()[0]);
+                var farthest = scene.Snapshot().Nearest(boss.Pos, 8)[7].Slot;
+                var tank = first == 1 ? 1 : 0;
+                Hit("一仇普攻", first, tank);
+                Hit("最远普攻", farthest, 1 - tank);
+            }
+
+            void Hit(string name, int slot, int expected)
+            {
+                var check = new AreaCheck(name, Actions.AutoAttack_P6命中, slot)
                 {
-                    var slot = scene.Party.IndexOf(order[i]);
-                    var check = new AreaCheck($"普攻第 {i + 1} 仇恨", Actions.AutoAttack_P6命中, slot);
-                    scene.Run(check.RequireSlots(slot).ReportTo(preset, slot).FromDummy(scene, order[i], boss.Pos, boss.Heading));
-                }
+                    Failed = result => preset.Report(result.DescribeBaitFailure(name, expected, slot), result)
+                };
+                scene.Run(check.RequireSlots(expected).FromDummy(scene, scene.Party[slot], boss.Pos, boss.Heading));
             }
         }
     }

@@ -39,7 +39,7 @@ namespace Simulant.Content.U7a.ActionDefs
         internal static readonly ActionDef 冰针_圆形 = new ActionDef(40200);
         internal static readonly ActionDef 冰针_十字 = new ActionDef(40201);
         internal static readonly ActionDef 罪神圣_读条 = new ActionDef(40208);
-        internal static readonly ActionDef 天降一击 = new ActionDef(40207).Lock(3.1);
+        internal static readonly ActionDef 天降一击 = new ActionDef(40207).Lock(3.1).Knockback(156);
         internal static readonly ActionDef 罪神圣_分摊 = new ActionDef(40209)
         {
             HitStatus = Statuses.魔法受伤加重.Duration(0.956f)

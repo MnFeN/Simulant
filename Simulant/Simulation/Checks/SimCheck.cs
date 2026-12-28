@@ -30,7 +30,6 @@ namespace Simulant.Simulation.Checks
         public CheckResult Result { get; private set; }
         protected CheckContext Context { get; private set; }
         internal bool IsCleaning => _cleaning;
-        internal bool HasFailedCleanup => _stopping && !_cleaning && !_completed;
 
         internal void Claim(CheckContext context, Action<SimCheck> released = null)
         {

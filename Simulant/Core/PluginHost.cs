@@ -47,6 +47,7 @@ namespace Simulant.Core
         private bool _retryConnection;
         private bool _disconnectPending;
         private FFXIV_ACT_Plugin.FFXIV_ACT_Plugin _subscribedXivPlugin;
+        private ParserLog _parserLog;
         private bool _subscriptionsStopped;
         private bool _disposing;
         private volatile bool _disposeCompleted;
@@ -566,6 +567,7 @@ namespace Simulant.Core
             EntitySpawner?.ResetWorld();
             VfxManager.InvalidateWorld();
             Interlocked.Increment(ref _worldGeneration);
+            _parserLog?.ClearEntities();
             // 本地切图已经在这里清理；稍后到达的相同区域通知不应停止新会话。
             Volatile.Write(ref _entityZoneId, nextZoneId ?? XivPluginInterop.plugin?.DataRepository.GetCurrentTerritoryID() ?? 0);
         }
@@ -754,7 +756,16 @@ namespace Simulant.Core
                 snapshot.Studio = Configuration.Studio;
                 snapshot.Save(ConfigurationPath);
 
-                Configuration = snapshot;
+                lock (_subscriptionGate)
+                {
+                    Configuration = snapshot;
+                    if (!snapshot.GenerateParserLogs)
+                        StopParserLog();
+                    else if (_parserLog == null)
+                        StartParserLog();
+                    else
+                        _parserLog.Filter = snapshot;
+                }
             }
 
             if (stopDebug)
@@ -877,7 +888,10 @@ namespace Simulant.Core
 
                     PluginReady = false;
                     lock (_subscriptionGate)
+                    {
+                        StopParserLog();
                         Commands.Stop();
+                    }
 
                     ZoneService.CancelPendingPhase();
                     if (GameInterop.IsConnectedTo(process))
@@ -911,8 +925,11 @@ namespace Simulant.Core
 
                         EntitySpawner.ResumeWorld();
                         lock (_subscriptionGate)
+                        {
                             Commands.Start(ActGlobals.oFormActMain);
-                        PluginReady = true;
+                            PluginReady = true;
+                            StartParserLog();
+                        }
                     }
                     catch
                     {
@@ -1019,6 +1036,12 @@ namespace Simulant.Core
                         if (failures != null)
                             throw new AggregateException("插件卸载未完成，清理记录已保留；请再次卸载或重新启用插件以重试。", failures);
                     }
+
+                    TryCleanup("卸载时取消解析日志订阅失败", () =>
+                    {
+                        lock (_subscriptionGate)
+                            StopParserLog();
+                    });
 
                     TryCleanup("卸载时取消命令日志订阅失败", () =>
                     {
@@ -1188,19 +1211,62 @@ namespace Simulant.Core
 
                 if (previous != null)
                 {
+                    StopParserLog();
                     previous.DataSubscription.ProcessChanged -= OnFFXIVProcessChanged;
                     previous.DataSubscription.ZoneChanged -= OnFFXIVZoneChanged;
                 }
 
                 _subscribedXivPlugin = parser;
-                XivPluginInterop.plugin = parser;
+                try
+                {
+                    XivPluginInterop.plugin = parser;
+                }
+                catch (Exception error)
+                {
+                    LogWarning("获取解析插件日志写入服务失败：" + error.Message);
+                }
 
                 if (parser != null)
                 {
                     parser.DataSubscription.ProcessChanged += OnFFXIVProcessChanged;
                     parser.DataSubscription.ZoneChanged += OnFFXIVZoneChanged;
+                    StartParserLog();
                 }
             }
+        }
+
+        // 启停随解析插件和游戏连接切换，由 _subscriptionGate 串行处理。
+        private void StartParserLog()
+        {
+            if (!Configuration.GenerateParserLogs || !PluginReady)
+                return;
+
+            try
+            {
+                if (!GameInterop.IsConnectedTo(ReadGameProcess()))
+                    return;
+
+                if (XivPluginInterop.LogOutput == null)
+                    throw new InvalidOperationException("无法获取 FF14 解析插件的日志写入服务。");
+
+                var log = new ParserLog(Configuration, ParserLogEntity.Read, LogWarning);
+                _subscribedXivPlugin.DataSubscription.NetworkReceived += log.OnNetworkReceived;
+                _parserLog = log;
+            }
+            catch (Exception error)
+            {
+                LogWarning("启用解析日志失败：" + error.Message);
+            }
+        }
+
+        private void StopParserLog()
+        {
+            if (_parserLog == null)
+                return;
+
+            _parserLog.Stop();
+            _subscribedXivPlugin.DataSubscription.NetworkReceived -= _parserLog.OnNetworkReceived;
+            _parserLog = null;
         }
 
         private Process ReadGameProcess() => _subscribedXivPlugin?.DataRepository?.GetCurrentFFXIVProcess();
@@ -1242,7 +1308,10 @@ namespace Simulant.Core
                 _entityProcess = identity;
                 PluginReady = false;
                 lock (_subscriptionGate)
+                {
+                    StopParserLog();
                     Commands?.Stop();
+                }
 
                 Interlocked.Increment(ref _worldGeneration);
                 Studio?.StopTracking();
@@ -1309,6 +1378,7 @@ namespace Simulant.Core
                 if (_disposeCompleted || CurrentTerritoryId == zoneId)
                     return;
 
+                _parserLog?.ClearEntities();
                 Volatile.Write(ref _entityZoneId, zoneId);
                 Interlocked.Increment(ref _worldGeneration);
                 Studio?.StopTracking();

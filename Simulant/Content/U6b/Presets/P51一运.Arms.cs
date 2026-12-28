@@ -72,6 +72,7 @@ namespace Simulant.Content.U6b.Presets
             }
         }
 
+        /// <summary>盾击从离 M 最近的两人中抽一人。按实际受击者安排单吃，其余三名蓝线队员分摊。</summary>
         private void ShieldBash(int slot)
         {
             _shield = slot;

@@ -18,7 +18,6 @@ using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U6b.Presets
 {
-    [Ignore]
     [PhaseSelectionOrder(6.3)]
     internal sealed partial class P63核爆 : U6bPreset
     {
@@ -32,10 +31,10 @@ namespace Simulant.Content.U6b.Presets
 
         public override string Name => "P6-3 后半";
         public override string Author => "阿洛";
-        public override DateTime LastUpdated => new DateTime(2026, 12, 26);
+        public override DateTime LastUpdated => new DateTime(2026, 12, 28);
         public override PhaseData Phase => Scene.P6;
         public override string Description =>
-            "从场中集合引导黄圈、八方分散至结尾的机制，D4、D3、MT、ST、H1、H2 依次释放 LB。";
+            "从场中集合引导黄圈、八方分散至结尾的机制，D4、D3、MT、H1、ST、H2 依次释放 LB。";
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
@@ -53,7 +52,7 @@ namespace Simulant.Content.U6b.Presets
 
         protected override void PrepareBosses() => Scene.PrepareP6Omega();
 
-        internal override SimPosition InitialPartyPosition(int slot) => SimPosition.Ellipse(Center, 8);
+        internal override SimPosition InitialPartyPosition(int slot) => SimPosition.Ellipse(Center, 1);
 
         protected override void SetOpeningEnmity()
         {
@@ -83,20 +82,23 @@ namespace Simulant.Content.U6b.Presets
             timeline.At(7.5, () => Scene.OmegaP6.SetModelState(28), "宇宙流星抬手");
             AddMeteors(timeline);
             timeline.At(10.2, 宇宙流星.BuildSpreads(this, 1));
+            // 第一轮后四人也已结算，H2 从 C 点回中抬血，独自在中间处理第二轮分散。
+            timeline.At(11.25, () => Move(3, SimPosition.Ellipse(Center, 1), 13.8, 20.75, urgent: true), "H2 回中");
             timeline.At(16.22, 宇宙流星.BuildSpreads(this, 2));
             AddFlares(timeline);
             timeline.At(29.1, () => MoveAll(SimPosition.Ellipse(Center, 5), (30, 35), 65.75), "核爆后回中");
             timeline.At(29.28, EndMeteor, "宇宙流星结束");
             timeline.At(30.09, () => Scene.OmegaP6.SetModelState(0), "宇宙流星收招");
 
+            timeline.At(33.7, () => UseLimitBreak(0), "MT 极限技");
             timeline.At(35.35, () => Scene.OmegaP6.BattleTalk(35834, 6000), "第一次魔数台词");
             timeline.At(35.45, () => _magicNumber.Cast(this, 1), "第一次魔数");
-            timeline.At(37.7, () => UseLimitBreak(0), "MT 极限技");
             timeline.At(43.1, () => UseLimitBreak(2), "H1 极限技");
             timeline.At(51.48, () => Scene.OmegaP6.BattleTalk(35835, 6000), "第二次魔数台词");
             timeline.At(51.55, () => _magicNumber.Cast(this, 2), "第二次魔数");
-            timeline.At(54.5, () => UseLimitBreak(1), "ST 极限技");
-            timeline.At(60, () => UseLimitBreak(3), "H2 极限技");
+            // 坦克 LB3 逐人施加减伤，覆盖第八人最长约需 2.27 秒。
+            timeline.At(52.55, SecondTankLimitBreak, "ST 极限技");
+            timeline.At(59.85, () => UseLimitBreak(3), "H2 极限技");
             timeline.At(65.67, () => Scene.OmegaP6.BattleTalk(35836, 6000), "狂暴台词");
             timeline.At(65.75, () => Scene.OmegaP6.Cast(Actions.代码_潜能量), "代码：＊能＊");
             timeline.At(75.73, () => Scene.OmegaP6.BattleTalk(35837, 6000), "最终台词");
@@ -130,7 +132,7 @@ namespace Simulant.Content.U6b.Presets
             }
         }
 
-        // MT 西北、ST 东、H1 西、H2 南、D1 西南、D2 东南、D3 北、D4 东北（数据源：宝宝椅触发器）。
+        // MT 西北、ST 东、H1 西、H2 南、D1 西南、D2 东南、D3 北、D4 东北
         private static readonly int[] SpreadDir8BySlot = { 1, 6, 2, 4, 3, 5, 0, 7 };
 
         /// <summary>集合与分散各有 1 米容差，半径 14 米时离最近黄圈中心仍有 12 米。</summary>

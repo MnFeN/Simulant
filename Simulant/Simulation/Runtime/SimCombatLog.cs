@@ -67,13 +67,16 @@ namespace Simulant.Simulation.Runtime
         /// <summary>一次结算共用一个技能序号。15/16 依网络包的目标容量决定，实际命中人数单独记录。</summary>
         internal void Ability(Character source, uint actionId, Character animationTarget, Vector3? effectOrigin,
             float? effectHeading, float animationLock, IReadOnlyList<Character> hitTargets, int? packetTargetCapacity,
-            ActionEffect[] effects = null)
+            ActionEffect[] effects = null, IReadOnlyList<SimActor> effectTargets = null)
         {
             Record(time =>
             {
                 var actualHits = hitTargets ?? (animationTarget == null ? Array.Empty<Character>() : new[] { animationTarget });
                 WriteAbility(time, source, actionId, animationTarget, effectOrigin, effectHeading, animationLock,
-                    actualHits, packetTargetCapacity, hitTargets != null, _ => effects);
+                    actualHits, packetTargetCapacity, hitTargets != null, EffectsFor);
+
+                IReadOnlyList<ActionEffect> EffectsFor(int index)
+                    => effectTargets == null || effectTargets.Any(actor => actor.Entity == actualHits[index]) ? effects : null;
             });
         }
 
@@ -206,8 +209,19 @@ namespace Simulant.Simulation.Runtime
         {
             // 解析插件的 ActorControlSelf 分支只记录同时带事件编号和命令高位的 DirectorUpdate。
             if ((command & 0xFFFF) != 0 && (command & 0xFF000000) != 0)
-                Record(time => Write(33, time, $"{instance:X8}|{command:X8}|{a:X2}|{b:X2}|{c:X2}|{d:X2}"));
+                Record(time => WriteDirector(time, instance, command, a, b, c, d));
         }
+
+        /// <summary>用同一时间戳连续写入整组副本控制命令。</summary>
+        internal void DirectorSequence(uint instance, IReadOnlyList<DirectorCommand> commands)
+            => Record(time =>
+            {
+                foreach (var command in commands)
+                    WriteDirector(time, instance, (uint)command, 0, 0, 0, 0);
+            });
+
+        private void WriteDirector(DateTimeOffset time, uint instance, uint command, uint a, uint b, uint c, uint d)
+            => Write(33, time, $"{instance:X8}|{command:X8}|{a:X2}|{b:X2}|{c:X2}|{d:X2}");
 
         internal void LimitBreak(uint bars, uint units)
             => Record(time => Write(36, time, $"{(ushort)units:X4}|{(byte)bars}"));

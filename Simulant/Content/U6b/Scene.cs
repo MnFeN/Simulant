@@ -26,7 +26,6 @@ namespace Simulant.Content.U6b
         public static readonly PhaseData P3;
         [PhaseSelectionOrder(4)]
         public static readonly PhaseData P4;
-        [Ignore]
         [PhaseSelectionOrder(5)]
         public static readonly PhaseData P5;
         [PhaseSelectionOrder(6)]
@@ -63,6 +62,7 @@ namespace Simulant.Content.U6b
         }
 
         internal static readonly Vector2 Center = new Vector2(100, 100);
+        internal static readonly Vector2 BlindFaithLanding = new Vector2(100, 122.48f);
 
         internal SimActor OmegaP1 { get; private set; }
         /// <summary>P3 和 P4 共用的欧米茄本体，强制重启时不重新生成。</summary>
@@ -147,7 +147,7 @@ namespace Simulant.Content.U6b
             female.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
         }
 
-        /// <summary>双子归位或盾击突进结束时，先结束动作位移，再同步落点。</summary>
+        /// <summary>结束技能的动作位移，再同步本次落点和面向。</summary>
         internal static void FinishJump(SimActor actor, Vector2 destination, float heading)
         {
             actor.ActorControl(ActorControlCategory.FinishTimelineMoveAtServerPosition);
@@ -167,8 +167,8 @@ namespace Simulant.Content.U6b
             EntityManager.SpawnNetworkBNpc(boss, actor => OmegaP34 = actor);
         }
 
-        internal void PrepareP3Omega()
-            => OmegaP34 = SpawnEnemy(Npcs.欧米茄_P3, Center, πf);
+        internal void PrepareP3Omega(bool entrance = false)
+            => OmegaP34 = SpawnEnemy(Npcs.欧米茄_P3, Center, entrance ? 0 : πf, targetable: !entrance);
 
         internal void PrepareP4Omega()
             => OmegaP34 = SpawnEnemy(Npcs.欧米茄_P4, Center, πf);
@@ -199,8 +199,8 @@ namespace Simulant.Content.U6b
             OmegaM = SpawnEnemy(definition, Center, πf);
         }
 
-        internal void PrepareP6Omega()
-            => OmegaP6 = SpawnEnemy(Npcs.欧米茄_P6, Center, πf);
+        internal void PrepareP6Omega(bool entrance = false)
+            => OmegaP6 = SpawnEnemy(Npcs.欧米茄_P6, Center, entrance ? 0 : πf, targetable: !entrance);
 
         internal void StartP6Combat()
             => OmegaP6.SetPartyEnmity(100, 90, 30, 30, 50, 50, 50, 50);

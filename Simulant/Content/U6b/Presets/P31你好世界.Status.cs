@@ -148,7 +148,33 @@ namespace Simulant.Content.U6b.Presets
         private StatusDef ColorStatus(bool red)
         {
             var status = red ? Statuses.严重错误_下溢 : Statuses.严重错误_性能;
-            return status.OnExpire(holder => ResolveColor(holder, red));
+            return status.OnTransfer(CheckColorTransfer).OnExpire(holder => ResolveColor(holder, red));
+        }
+
+        private readonly HashSet<SimActor> _doublePoisonExploded = new HashSet<SimActor>();
+
+        /// <summary>同一轮接触的传毒已全部生效。先让每个双毒持有者独立引爆，再报告团灭。</summary>
+        private void CheckColorTransfer(SimActor _, SimActor to)
+        {
+            if (!TryExplodeDoublePoison(to))
+                return;
+
+            var affected = new List<int> { Scene.Party.IndexOf(to) };
+            foreach (var slot in AllSlots)
+                if (Scene.Party[slot] != to && TryExplodeDoublePoison(Scene.Party[slot]))
+                    affected.Add(slot);
+            Fail(MechanicError.Rule("红蓝毒互撞", affected, "接触传染后同时持有红毒和蓝毒。"));
+        }
+
+        /// <summary>接触和毒爆波及都能集齐两色。团灭缓冲期内仍有后续判定，每人只引爆一次。</summary>
+        private bool TryExplodeDoublePoison(SimActor actor)
+        {
+            if (!actor.HasStatus(Statuses.严重错误_下溢) || !actor.HasStatus(Statuses.严重错误_性能) ||
+                !_doublePoisonExploded.Add(actor))
+                return false;
+
+            Scene.NextDummy(actor.JudgementPosition).Execute(Actions.严重错误_性能_双毒, actor);
+            return true;
         }
 
         /// <summary>红蓝毒应由持有者单吃并获得同色疫苗。误炸队友时仍按命中名单解除塔毒并传毒。</summary>
@@ -174,8 +200,12 @@ namespace Simulant.Content.U6b.Presets
                 foreach (var actor in hit.HitActors)
                 {
                     actor.RemoveStatus(latent);
-                    if (!actor.HasStatus(immunity) && !actor.HasStatus(poison))
-                        actor.SetStatus(poison);
+                    if (actor.HasStatus(immunity) || actor.HasStatus(poison))
+                        continue;
+
+                    actor.SetStatus(poison);
+                    // 波及其他人已由单吃判定报错，此处只补双毒爆炸。
+                    TryExplodeDoublePoison(actor);
                 }
             }
         }

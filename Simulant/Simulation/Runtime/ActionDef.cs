@@ -127,6 +127,46 @@ namespace Simulant.Simulation.Runtime
         /// <summary>已有同编号状态时保留其来源和剩余时间。</summary>
         public bool KeepExistingHitStatus { get; set; }
 
+        internal KnockbackRule HitKnockback { get; private set; }
+        internal Action KnockbackCallback { get; private set; }
+
+        /// <summary>对实际命中者施加击退，按 Knockback 表选择径向或施法者面向。</summary>
+        /// <remarks>
+        /// 客户端应用 ActionEffect 的 0x1F 效果时，按 Knockback 表的 Direction 确定方向。<br />
+        /// 0 从效果来源指向受击者。<br />
+        /// 1 使用 DirectionArg 指定的绝对角度，单位为度。<br />
+        /// 2 随机方向。<br />
+        /// 3 沿效果来源的面向。<br />
+        /// 4 向来源右侧，面向减 90°。<br />
+        /// 5 向来源左侧，面向加 90°。<br />
+        /// 6 跳过 0x1F 的位移处理。黑暗暴风和碎灵一击由 ActorControlSelf 的 0xE1 指定每名受击者的绝对方向。<br />
+        /// 本方法支持类型 0、3 和从主目标向外击退的类型 6。类型 3 使用本次技能结算时的面向。<br />
+        /// 类型 6 本身不指定中心，也不决定主目标是否被击退。<br />
+        /// 类型 1、2、4、5 需另行确定方向，用 <see cref="KnockbackEffect.DirectionalFromRow"/> 创建效果后交给 <see cref="SimKnockback.Resolve"/>。
+        /// </remarks>
+        /// <param name="rowId">0x1F 效果的 Value，指向 Knockback 表的行号。</param>
+        /// <param name="delay">从结算到开始位移的秒数。省略时读取施法者的技能演出，显式传 0 立即击退。</param>
+        /// <param name="fromTarget">开启后仅击退被波及者，以位移开始时主目标的位置为中心。类型 6 须开启并指定延迟。</param>
+        /// <param name="ignoreImmunity">无视命中时的防击退状态。</param>
+        /// <param name="networkDestination">指定后，假队友直接击退至此点。本机始终由客户端处理碰撞。</param>
+        public ActionDef Knockback(ushort rowId, double? delay = null, bool fromTarget = false,
+            bool ignoreImmunity = false, Vector2? networkDestination = null)
+        {
+            if (delay.HasValue)
+                SimTimeline.ValidateSeconds(delay.Value, nameof(delay));
+            var copy = this;
+            copy.HitKnockback = new KnockbackRule(rowId, delay, fromTarget, ignoreImmunity, networkDestination);
+            return copy;
+        }
+
+        /// <summary>本次击退开始后回调一次，可在此安排队员落地后的走位。</summary>
+        public ActionDef OnKnockback(Action callback)
+        {
+            var copy = this;
+            copy.KnockbackCallback = callback;
+            return copy;
+        }
+
         internal ActionTargeting ResolveTargeting(SimActor caster, SimActor target)
         {
             if (Targeting != ActionTargeting.Auto || _area.HasValue)
