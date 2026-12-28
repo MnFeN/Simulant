@@ -60,14 +60,13 @@ namespace Simulant.Content.U7a.Presets
 
         public override PhaseData Phase => Scene.P5;
 
-        protected override SimActor PrepareBosses() => Scene.PreparePandora();
+        protected override void PrepareBosses() => Scene.PreparePandora();
 
         public override string Name => "P5-2 复乐园";
         public override string Author => "阿洛";
         public override DateTime LastUpdated => new DateTime(2026, 11, 23);
         public override WaymarkLayout Waymarks => WaymarkLayout.Center(100, 100).Circle("A14C32", true, 8);
-        public override string Description =>
-            "复乐园 / 光与暗的孤翼。双 T 换仇，依次引导扇形和远近连线。其余人按所选方式分配三座双人塔。";
+        public override string Description => null;
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {

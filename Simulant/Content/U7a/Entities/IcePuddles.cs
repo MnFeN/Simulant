@@ -66,7 +66,7 @@ namespace Simulant.Content.U7a.Entities
                 var hit = snapshot.InArea(ActionArea.Circle(Radius), puddle.Center)
                     .Where(p => puddle.Hit.Add(p.Slot)).Select(p => p.Slot).ToArray();
                 if (hit.Length != 0)
-                    preset.Report(MechanicError.Rule("冰圈残留", hit, "进入了仍然生效的残留范围。"));
+                    preset.Report(MechanicError.Rule("冰圈残留", hit, "进入了仍然生效的残留范围。").WithAttribution(hit));
             }
             return true;
         }

@@ -13,10 +13,18 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U7a.Presets
 {
-    [PhaseSelectionOrder(4.0)]
+    internal enum AkhMornSolution
+    {
+        Split,
+        LightSolo,
+        DarkSolo
+    }
+
+    [PhaseSelectionOrder(4.9)]
     internal sealed class P4完整 : U7aPreset
     {
         // 时间结晶之前是 P3 的天气，正北水晶在赋形后才出现。
@@ -25,20 +33,32 @@ namespace Simulant.Content.U7a.Presets
         public override string Name => "P4 完整";
         public override string Author => "Akitokunnn";
         public override DateTime LastUpdated => new DateTime(2026, 12, 27);
-        public override string Description =>
-            "连续练习 P4 的完整机制，包含天光轮回、光与暗的龙诗、死亡轮回、无尽顿悟和时间结晶。";
+        public override string Description => "连续练习 P4 的完整机制，包含一二运、天光轮回、死亡轮回、无尽顿悟等。";
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             new LabelOption("沿用各阶段模拟中的可用选项。"),
-            Role8Option()
+            Role8Option(),
+            StackOption(nameof(FirstStacks), "第一次死亡轮回"),
+            StackOption(nameof(SecondStacks), "第二次死亡轮回")
         };
 
+        internal AkhMornSolution FirstStacks { get; set; }
+        internal AkhMornSolution SecondStacks { get; set; }
+
+        private static ComboBoxOption<AkhMornSolution> StackOption(string property, string label)
+            => Choice(property, label, AkhMornSolution.Split,
+                (AkhMornSolution.Split, "4 + 4（MT 组左，ST 组右）"),
+                (AkhMornSolution.LightSolo, "1 + 7（MT 左侧单吃光）"),
+                (AkhMornSolution.DarkSolo, "7 + 1（ST 右侧单吃暗）"));
+
         private const double AkhRhaiCastAt = 14.197;
-        private const double AkhRhaiHitAt = 16.653;
+        private const double AkhRhaiFirstHitDelay = 2.456;
+        private const double AkhRhaiHitAt = AkhRhaiCastAt + AkhRhaiFirstHitDelay;
         private const double OracleEntranceAt = 20.190;
         private const double DarklitAt = 23.853;
         private const double AkhMornAt = 60.575;
+        private static readonly double[] AkhMornHits = { 4.869, 5.940, 7.019, 8.089 };
         private const double CrystallizeAt = 80.336;
         private const double DefeatAt = CrystallizeAt + 81.281;
 
@@ -52,8 +72,6 @@ namespace Simulant.Content.U7a.Presets
             (52.40, 6632257), (58.42, 5697564), (64.60, 5041499), (70.68, 4212263), (76.77, 3611566), (85.58, 2576907),
             (93.89, 1568989), (144.14, 1557811), (150.44, 621333), (155.36, 1));
 
-        private Vector2[] _akhRhai;
-
         private SimActor Shiva => Scene.ShivaP4;
         private SimActor Oracle => Scene.OracleP4;
 
@@ -62,9 +80,11 @@ namespace Simulant.Content.U7a.Presets
         // 希瓦和暗之巫女的敌对列表编号为 V、W，沙漏和龙头顺延。
         protected override void PrepareExercise() => Scene.StartEnemyListLettersAt('V');
 
-        protected override SimActor PrepareBosses() => Scene.PrepareP4();
-
-        protected override void PrepareAdditionalActors() => Scene.PrepareHourglasses();
+        protected override void PrepareBosses()
+        {
+            Scene.PrepareP4();
+            Scene.PrepareHourglasses();
+        }
 
         protected override void SetOpeningEnmity() => Scene.SetCombatTarget(Shiva);
 
@@ -72,19 +92,18 @@ namespace Simulant.Content.U7a.Presets
         {
             var timeline = BuildOpening();
             timeline.At(DarklitAt - 1.427, () => Shiva.FollowTopEnmity = EnmityFollowMode.Disabled, "希瓦停止跟随一仇");
-            timeline.At(DarklitAt - 1.427, 双巫女跳跃.Build(Scene, Center, Center + new Vector2(0, 5)));
+            timeline.At(DarklitAt - 1.427, 跳跃.ShivaAndOracle(Scene, Center, Center + new Vector2(0, 5)));
             timeline.At(DarklitAt, CreateSubPreset<P41光与暗的龙诗>().BuildMechanic());
             timeline.At(25.872, Scene.FreezePhantoms());
-            timeline.At(26.450, () => ProvokeShiva(0), "MT 挑衅希瓦");
+            timeline.At(26.450, () => Provoke(Shiva, 0), "MT 挑衅希瓦");
             timeline.At(53.201, CastEdgeOfOblivion, "忘却的此岸读条");
-            timeline.At(57.657, () => MoveAll(死亡轮回.GroupPosition, AkhMornAt + 3.782, AkhMornAt + 死亡轮回.MornAfahAt), "死亡轮回前左右分组");
             timeline.At(58.205, AutoAttack, "希瓦和圣龙普攻");
-            timeline.At(AkhMornAt - 1.253, 死亡轮回.Jump(Scene));
             timeline.At(60.486, () => ShowDialogue(53, Npcs.双巫女对白), "ShowDialogue 双巫女：光与暗的力量汇聚于此！");
-            timeline.At(AkhMornAt, 死亡轮回.Build(this));
-            timeline.At(CrystallizeAt - 1.245, 双巫女跳跃.Build(Scene, Center + new Vector2(0, 5), Center));
+            AddStacks(timeline, FirstStacks, jumpAt: AkhMornAt - 1.253, castAt: AkhMornAt,
+                moveAt: 57.657, arrive: AkhMornAt + 3.782);
+            timeline.At(CrystallizeAt - 1.245, 跳跃.ShivaAndOracle(Scene, Center + new Vector2(0, 5), Center));
             timeline.At(CrystallizeAt - 0.082, () => SetWeather(Scene.P4.Weather, 0), "时间结晶天气");
-            timeline.At(CrystallizeAt, CreateSubPreset<P42时间结晶>().BuildMechanic());
+            timeline.At(CrystallizeAt, BuildCrystallizeTime());
             timeline.At(CrystallizeAt + 61.344, () => SetWeather(Phase.Weather, 0), "恢复天气");
             timeline.At(CrystallizeAt + 69.883, CastEdgeOfOblivion, "忘却的此岸读条");
             timeline.At(CrystallizeAt + 80.165, () => Oracle.SetTargetable(false), "暗之巫女不可选中");
@@ -113,7 +132,7 @@ namespace Simulant.Content.U7a.Presets
                 OracleHp.Play(Oracle, Origin);
             }, "开始回放两名巫女血量");
             timeline.At(0, () => Shiva.Cast(Actions.赋形), "赋形读条");
-            timeline.At(0, () => ProvokeShiva(1), "ST 挑衅希瓦");
+            timeline.At(0, () => Provoke(Shiva, 1), "ST 挑衅希瓦");
             timeline.At(0, () => MoveAll(slot => AkhRhaiPosition(slot, 7, 93), AkhRhaiCastAt - 1, AkhRhaiCastAt + 0.45), "在希瓦两侧引导天光轮回");
             timeline.At(6.074, () => Scene.PlayMapEffect(0x2E, 2), "正北水晶场地效果");
             timeline.At(6.380, () =>
@@ -134,13 +153,11 @@ namespace Simulant.Content.U7a.Presets
                 Scene.Wyrm.EnableDraw();
                 Shiva.ActorControl(ActorControlCategory.SetNpcPartState, 0, 1, Scene.Wyrm.Id);
             }, "圣龙出现");
-            timeline.At(AkhRhaiCastAt, CastAkhRhai, "天光轮回八处读条");
+            timeline.At(AkhRhaiCastAt, BuildAkhRhai());
             timeline.At(AkhRhaiCastAt, CastEdgeOfOblivion, "忘却的此岸读条");
             timeline.At(14.208, () => Scene.NextDummy(Scene.Wyrm.Pos).Execute(Actions.圣龙护甲), "圣龙护甲");
             timeline.At(AkhRhaiCastAt + 0.45, () => MoveAll(slot => AkhRhaiPosition(slot, 1.8f, 102), AkhRhaiHitAt - 0.15, DarklitAt, urgent: true),
                 "离开天光轮回");
-            timeline.At(AkhRhaiHitAt, () => ResolveAkhRhai(Actions.天光轮回_读条), "天光轮回首段");
-            timeline.Repeat(16.747, 0.582, 10, _ => ResolveAkhRhai(Actions.天光轮回_结算), "天光轮回后续");
             foreach (var time in new[] { 17.144, 20.190, 23.227 })
                 timeline.At(time, AutoAttack, "希瓦和圣龙普攻");
             timeline.At(OracleEntranceAt, () =>
@@ -161,12 +178,6 @@ namespace Simulant.Content.U7a.Presets
             Shiva.FollowTopEnmity = EnmityFollowMode.FacingOnly;
         }
 
-        private void ProvokeShiva(int slot)
-        {
-            if (slot != Self && Shiva.GetPartyEnmityOrder()[0] != Scene.Party[slot])
-                Scene.Party[slot].Provoke(Shiva);
-        }
-
         /// <summary>圣龙与希瓦同时普攻，打希瓦的二仇。</summary>
         private void AutoAttack()
         {
@@ -175,25 +186,151 @@ namespace Simulant.Content.U7a.Presets
             Scene.Wyrm.Execute(Actions.AutoAttack_P4圣龙, order[1]);
         }
 
-        private void CastEdgeOfOblivion() => Scene.Crystal.Actor.CastUntargeted(Actions.忘却的此岸);
+        private void CastEdgeOfOblivion() => Scene.Crystal.Actor.Cast(Actions.忘却的此岸);
+
+        private SimTimeline BuildCrystallizeTime()
+        {
+            var timeline = CreateSubPreset<P42时间结晶>().BuildMechanic();
+
+            timeline.At(61.344, () =>
+            {
+                Scene.HourglassFloor(8);
+
+                foreach (var actor in Scene.Hourglasses)
+                    actor.SetEnemyListVisibility(false);
+
+                Scene.PlayMapEffect(0x28, 0x40);
+            }, "回场前场地效果");
+            timeline.At(61.653, () =>
+            {
+                foreach (var actor in Scene.Hourglasses)
+                    actor.Despawn();
+            }, "回收沙漏");
+
+            timeline.At(62.785, () =>
+            {
+                Shiva.SetTargetable(true);
+                Oracle.SetTargetable(true);
+            }, "双 Boss 可选中");
+
+            AddStacks(timeline, SecondStacks, jumpAt: 61.515, castAt: 62.865, moveAt: 60.2, arrive: (62.4, 66.9));
+            return timeline;
+        }
+
+        private void AddStacks(SimTimeline timeline, AkhMornSolution solution, double jumpAt, double castAt,
+            double moveAt, ArrivalWindow arrive)
+        {
+            var light = AllSlots.Where(InLightGroup).ToArray();
+            var dark = AllSlots.Except(light).ToArray();
+            var gatherAt = castAt + 8.180;
+            timeline.At(moveAt, () => MoveAll(GroupPosition, arrive, gatherAt), "死亡轮回前左右分组");
+            timeline.At(jumpAt, 跳跃.ShivaAndOracle(Scene, Center - new Vector2(3.54f, 0), Center + new Vector2(3.54f, 0)));
+            timeline.At(castAt, BuildAkhMorn(light, dark));
+            timeline.At(gatherAt, BuildMornAfah());
+            timeline.At(gatherAt, () => MoveAll(Spot(Center + new Vector2(0, 4), 1),
+                (gatherAt + 1.4, gatherAt + 4.382), gatherAt + 7.582), "无尽顿悟八人集合");
+
+            bool InLightGroup(int slot)
+            {
+                if (solution == AkhMornSolution.LightSolo)
+                    return slot == 0;
+                if (solution == AkhMornSolution.DarkSolo)
+                    return slot != 1;
+                return slot % 2 == 0;
+            }
+
+            SimPosition GroupPosition(int slot) => Spot(Center + new Vector2(InLightGroup(slot) ? -5 : 5, 3), 1);
+        }
+
+        private SimTimeline BuildAkhMorn(int[] light, int[] dark)
+        {
+            SimActor lightTarget = null;
+            SimActor darkTarget = null;
+            var timeline = new SimTimeline();
+            timeline.At(0, () =>
+            {
+                Shiva.FaceNetwork(-πf / 4);
+                Oracle.FaceNetwork(πf / 4);
+                Shiva.Cast(Actions.死亡轮回_光读条);
+                Oracle.Cast(Actions.死亡轮回_暗读条);
+                Shiva.PlayVoice(0x7D34D9);
+            }, "死亡轮回双读条");
+            for (var i = 0; i < AkhMornHits.Length; i++)
+            {
+                var wave = i;
+                timeline.At(AkhMornHits[wave], () => ResolveWave(wave), $"死亡轮回第 {wave + 1} 次分摊");
+            }
+            return timeline;
+
+            void ResolveWave(int wave)
+            {
+                // 首段分别锁定两名巫女的一仇。后续沿用点名，每次分摊按结算时的站位判定。
+                if (wave == 0)
+                {
+                    lightTarget = Shiva.GetPartyEnmityOrder()[0];
+                    darkTarget = Oracle.GetPartyEnmityOrder()[0];
+                }
+                Resolve($"死亡轮回第 {wave + 1} 次光分摊", Actions.死亡轮回_光结算, lightTarget, light);
+                Resolve($"死亡轮回第 {wave + 1} 次暗分摊", Actions.死亡轮回_暗结算, darkTarget, dark);
+            }
+
+            void Resolve(string name, ActionDef action, SimActor target, int[] expected)
+            {
+                var slot = Scene.Party.IndexOf(target);
+                Scene.Run(Targeted(name, action, slot, expected, MechanicFailureSeverity.Warning));
+            }
+        }
+
+        /// <summary>无尽顿悟由双巫女同时读条，结算时以希瓦的一仇为中心分摊。</summary>
+        private SimTimeline BuildMornAfah()
+            => new SimTimeline()
+                .At(0, () =>
+                {
+                    Shiva.Cast(Actions.无尽顿悟_光读条);
+                    Oracle.Cast(Actions.无尽顿悟_暗读条);
+                }, "无尽顿悟双读条")
+                .At(6.886, () =>
+                {
+                    var target = Shiva.GetPartyEnmityOrder()[0];
+                    Scene.Run(Targeted("无尽顿悟八人分摊", Actions.无尽顿悟_光结算,
+                        Scene.Party.IndexOf(target), AllSlots, MechanicFailureSeverity.Warning));
+                }, "无尽顿悟分摊");
 
         private static SimPosition AkhRhaiPosition(int slot, float distance, float y)
             => Spot(new Vector2(Center.X + (slot % 2 == 0 ? -distance : distance), y), 0.35f);
 
-        private void CastAkhRhai()
+        /// <summary>每名队员引导一处天光轮回。同段的圆圈大多重叠，合并命中名单后只提示一次。</summary>
+        private SimTimeline BuildAkhRhai()
         {
-            _akhRhai = Scene.Snapshot().Members.Select(member => member.Position).ToArray();
-            foreach (var position in _akhRhai)
-                Scene.NextDummy(position).BeginCastUntargeted(Actions.天光轮回_读条);
-        }
+            var timeline = new SimTimeline();
+            var hits = new HashSet<int>();
+            var resolved = 0;
+            foreach (var slot in AllSlots)
+            {
+                // 每处圆圈在起读时锁定落点，后续各段沿用同一位置。
+                var position = Vector2.Zero;
+                timeline.At(0, () =>
+                {
+                    position = Scene.Party[slot].JudgementPosition;
+                    Scene.NextDummy(position).BeginCastUntargeted(Actions.天光轮回_读条);
+                }, "天光轮回读条");
+                timeline.At(AkhRhaiFirstHitDelay, () => Resolve(position, Actions.天光轮回_读条), "天光轮回首段");
+                timeline.Repeat(2.550, 0.582, 10, _ => Resolve(position, Actions.天光轮回_结算), "天光轮回后续");
+            }
+            return timeline;
 
-        /// <summary>八处圆圈大多重叠，每段合并成一条提示。</summary>
-        private void ResolveAkhRhai(ActionDef action)
-        {
-            var hits = _akhRhai.SelectMany(position => Scene.NextDummy(position).ExecuteAt(action, Scene.Ground(position)).Hits)
-                .Select(hit => hit.Slot).Distinct().ToArray();
-            if (hits.Length != 0)
-                Report(MechanicError.Fixed("天光轮回", Array.Empty<int>(), hits).WithAttribution(hits));
+            void Resolve(Vector2 center, ActionDef action)
+            {
+                var result = Scene.NextDummy(center).ExecuteAt(action, Scene.Ground(center));
+                hits.UnionWith(result.Hits.Select(hit => hit.Slot));
+                if (++resolved < AllSlots.Length)
+                    return;
+
+                if (hits.Count != 0)
+                    Report(MechanicError.Fixed("天光轮回", Array.Empty<int>(), hits).WithAttribution(hits));
+                hits.Clear();
+                resolved = 0;
+            }
         }
     }
 }

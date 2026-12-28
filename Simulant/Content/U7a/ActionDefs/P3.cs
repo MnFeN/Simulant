@@ -1,3 +1,4 @@
+using Simulant.Content.U7a.StatusDefs;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Runtime;
 
@@ -7,13 +8,17 @@ namespace Simulant.Content.U7a.ActionDefs
     {
         internal static readonly ActionDef AutoAttack_P3 = new ActionDef(40264);
         internal static readonly ActionDef 地狱审判 = new ActionDef(40265).Lock(3.1);
-        internal static readonly ActionDef 黑色光环 = new ActionDef(40290)
+        internal static readonly ActionDef 黑色光环 = new ActionDef(40290, packetByHitCount: true)
         {
             ConeAngle = 90
         }.Lock(3.1);
 
-        internal static readonly ActionDef 延迟咏唱_递进 = new ActionDef(40269).Lock(3.1);
-        internal static readonly ActionDef 记忆终结 = new ActionDef(40300).Lock(3.6);
+        internal static readonly ActionDef 延迟咏唱_递进 = new ActionDef(40269, targeting: ActionTargeting.Single)
+        {
+            HitStatus = Statuses.延迟咏唱_递进
+        }.Lock(3.1);
+
+        internal static readonly ActionDef 记忆终结 = new ActionDef(40300, targeting: ActionTargeting.Single).Lock(3.6);
         internal static readonly ActionDef 记忆终结_结算 = new ActionDef(40335);
 
         // P3-1 时间压缩·绝
@@ -45,7 +50,7 @@ namespace Simulant.Content.U7a.ActionDefs
         internal static readonly ActionDef 破盾一击_结算 = new ActionDef(40287, packetByHitCount: true).Lock(3.1);
 
         // P3-2 启示
-        internal static readonly ActionDef 黑暗狂水_读条 = new ActionDef(40270).Lock(3.1);
+        internal static readonly ActionDef 黑暗狂水_读条 = new ActionDef(40270, targeting: ActionTargeting.Single).Lock(3.1);
         internal static readonly ActionDef 黑暗狂水_点名 = new ActionDef(40272);
         internal static readonly ActionDef 启示_读条 = new ActionDef(40296).Lock(2.1);
         internal static readonly ActionDef 碎灵一击_读条 = new ActionDef(40288).Lock(0.2);

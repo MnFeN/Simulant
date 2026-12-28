@@ -1,3 +1,4 @@
+using Simulant.Content.U7a.ActionDefs;
 using Simulant.Content.U7a.StatusDefs;
 using Simulant.Core.Environment;
 using Simulant.Game.FFCS.Client.Game.UI;
@@ -27,7 +28,6 @@ namespace Simulant.Content.U7a.Presets
         // 钻石星尘开场、光之失控灰九开场和后段强放逐共用的正八方，按 MT、ST、H1、H2、D1、D2、D3、D4 排列。
         protected static readonly IReadOnlyList<int> P2SpreadDir8 = new[] { 0, 6, 2, 4, 3, 5, 1, 7 };
         protected override Scene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
-        internal SimActor Boss => Scene.Boss;
         protected virtual double OpeningLeadIn => 0;
         protected override bool Passed => !WasMarkedWrong(Scene.Party[Self]);
         private readonly HashSet<MarkerType> _partyMarks = new HashSet<MarkerType>();
@@ -35,8 +35,7 @@ namespace Simulant.Content.U7a.Presets
         protected sealed override void OnStart()
         {
             PrepareExercise();
-            Scene.Boss = PrepareBosses();
-            PrepareAdditionalActors();
+            PrepareBosses();
             PositionParty(InitialPartyPosition);
 
             StartCombat(() =>
@@ -48,12 +47,14 @@ namespace Simulant.Content.U7a.Presets
 
         protected virtual void SetOpeningEnmity()
         {
-            if (Phase == Scene.P1 || Phase == Scene.P2)
-                Scene.SetTankTarget(Boss);
+            if (Phase == Scene.P1)
+                Scene.SetTankTarget(Scene.Fatebreaker);
+            else if (Phase == Scene.P2)
+                Scene.SetTankTarget(Scene.ShivaP2);
+            else if (Phase == Scene.P3)
+                Scene.SetCombatTarget(Scene.OracleP3);
             else if (Phase == Scene.P5)
-                Boss.SetPartyEnmity(IsSolo ? new[] { 100 } : new[] { 100, 32, 2, 2, 4, 4, 3, 3 });
-            else
-                Scene.SetCombatTarget(Boss);
+                Scene.Pandora.SetPartyEnmity(IsSolo ? new[] { 100 } : new[] { 100, 32, 2, 2, 4, 4, 3, 3 });
         }
 
         protected virtual void PrepareExercise()
@@ -61,10 +62,7 @@ namespace Simulant.Content.U7a.Presets
         }
 
         protected virtual SimPosition InitialPartyPosition(int slot) => Spot(Center, 5);
-        protected abstract SimActor PrepareBosses();
-        protected virtual void PrepareAdditionalActors()
-        {
-        }
+        protected abstract void PrepareBosses();
 
         protected virtual void BeforeMainTimeline()
         {
@@ -84,11 +82,6 @@ namespace Simulant.Content.U7a.Presets
         }
 
         internal static SimPosition Spot(Vector2 position, float radius = 0.8f) => SimPosition.Ellipse(position, radius);
-
-        protected void Status(int slot, StatusDef status, ushort param = 0)
-            => Scene.Party[slot].SetStatus(status, param, Boss);
-
-        protected void ClearStatus(int slot, StatusDef status) => Scene.Party[slot].RemoveStatus(status);
 
         protected void MarkParty((SimActor Target, MarkerType Marker)[] marks)
         {
@@ -121,9 +114,10 @@ namespace Simulant.Content.U7a.Presets
         }
 
         /// <summary>按点名者的结算位置核对分工，保留水晶和个人失误判定。</summary>
-        protected AreaCheck Targeted(string name, ActionDef action, int target, int[] expected)
-            => CheckTarget(new AreaCheck(name, action, centerSlot: target).RequireSlots(expected)
-                .FromDummy(Scene, Scene.Party[target]), target, expected);
+        internal AreaCheck Targeted(string name, ActionDef action, int target, int[] expected,
+            MechanicFailureSeverity severity = MechanicFailureSeverity.Fatal)
+            => CheckTarget(new AreaCheck(name, action, centerSlot: target) { FailureSeverity = severity }
+                .RequireSlots(expected).FromDummy(Scene, Scene.Party[target]), target, expected);
 
         /// <summary>按点名分工分析失误并检查水晶，保留判定自身的人数和名单规则。</summary>
         internal AreaCheck CheckTarget(AreaCheck check, int target, IEnumerable<int> expected, string hint = null)
@@ -133,8 +127,10 @@ namespace Simulant.Content.U7a.Presets
         }
 
         /// <summary>以点名者为中心检查分散，结算时播放技能并检查水晶。</summary>
-        protected AreaCheck Spread(string name, int target, ActionDef action)
-            => CheckSpread(new AreaCheck(name, action, centerSlot: target).FromDummy(Scene, Scene.Party[target]), target);
+        internal AreaCheck Spread(string name, int target, ActionDef action,
+            MechanicFailureSeverity severity = MechanicFailureSeverity.Fatal)
+            => CheckSpread(new AreaCheck(name, action, centerSlot: target) { FailureSeverity = severity }
+                .FromDummy(Scene, Scene.Party[target]), target);
 
         internal AreaCheck CheckSpread(AreaCheck hit, int target)
         {
@@ -187,28 +183,93 @@ namespace Simulant.Content.U7a.Presets
                 hit.Actor.RefreshStatus(Statuses.伤害降低.Delay(delay), 0xA6, source ?? result.Caster);
         }
 
-        protected void AttackTopEnmity(ActionDef action)
+        /// <summary>连锁爆印起读时锁定一仇，另一名坦克按预设时间换仇。到期时点名者和最近的队员各引导一次爆炸。</summary>
+        protected void AddPowderMark(SimTimeline timeline, double provokeAt)
         {
-            var target = Boss.GetPartyEnmityOrder().FirstOrDefault();
-            if (target != null)
-                Boss.Execute(action, target);
+            var target = -1;
+            timeline.At(0, StartCast, "连锁爆印铭刻读条");
+            timeline.At(provokeAt, () =>
+            {
+                if (target == 0 || target == 1)
+                    Provoke(Scene.Fatebreaker, 1 - target);
+            }, "另一名坦克挑衅");
+
+            void StartCast()
+            {
+                var actor = Scene.Fatebreaker.GetPartyEnmityOrder()[0];
+                target = Scene.Party.IndexOf(actor);
+                Icon(target, 0xDA);
+                Scene.Fatebreaker.Cast(Actions.连锁爆印铭刻, actor).OnHit(ApplyMark);
+            }
+
+            void ApplyMark(ActionResult hit)
+            {
+                Scene.Fatebreaker.PlayVoice(8202401);
+                foreach (var member in hit.HitActors)
+                    member.SetStatus(Statuses.连锁爆印.OnExpire(Explode), source: Scene.Fatebreaker);
+                if (target >= 2)
+                    Report(MechanicError.Rule("连锁爆印铭刻", new[] { target }, "应由坦克保持一仇接死刑。"));
+            }
+
+            void Explode(SimActor holder)
+            {
+                var snapshot = Scene.Snapshot();
+                var nearest = snapshot.Nearest(snapshot.PositionOf(holder), 1, holder)[0].Slot;
+                var other = target < 2 ? 1 - target : nearest;
+
+                // 爆印由假人在两处自放，点名者与引导者仅决定落点。
+                var mark = new AreaCheck("爆印（点名）", Actions.爆印, target)
+                {
+                    FailureSeverity = MechanicFailureSeverity.Warning
+                };
+                Scene.Run(CheckSpread(mark.FromDummy(Scene), target));
+
+                var bait = new AreaCheck("爆印（最近引导）", Actions.爆印, nearest)
+                {
+                    FailureSeverity = MechanicFailureSeverity.Warning
+                };
+                bait.Failed = ReportBait;
+                Scene.Run(bait.RequireSlots(other).FromDummy(Scene));
+
+                void ReportBait(CheckResult result)
+                {
+                    var error = result.DescribeBaitFailure(bait.Name, new[] { other }, other, nearest, target);
+                    ReportSelf(result, error, error.IsMismatch(Self) || Self == nearest || (Self == target && nearest != other));
+                }
+            }
+        }
+
+        /// <summary>换坦时仅由尚未接到一仇的模拟队友挑衅，玩家自行操作。</summary>
+        protected void Provoke(SimActor boss, int slot)
+        {
+            if (slot != Self && boss.GetPartyEnmityOrder()[0] != Scene.Party[slot])
+                Scene.Party[slot].Provoke(boss);
+        }
+
+        internal static SimActor AttackTopEnmity(SimActor caster, ActionDef action)
+        {
+            var target = caster.GetPartyEnmityOrder()[0];
+            caster.Execute(action, target);
+            return target;
         }
 
         /// <summary>以角色当前的位置和朝向判定躲避，不移动施法者。</summary>
-        protected AreaCheck AvoidFrom(string name, ActionDef action, SimActor caster)
+        internal AreaCheck AvoidFrom(string name, ActionDef action, SimActor caster,
+            MechanicFailureSeverity severity = MechanicFailureSeverity.Warning)
         {
             var heading = caster.Heading;
-            return AvoidArea(name, action, caster.Pos, heading, MechanicFailureSeverity.Warning)
+            return AvoidArea(name, action, caster.Pos, heading, severity)
                 .From(caster, heading: heading);
         }
 
-        /// <summary>按指定名单判定固定范围，漏接或多接时提示并继续。</summary>
-        internal AreaCheck AssignedArea(string name, ActionDef action, Vector2 center, int[] expected, float heading = 0)
-            => AssignedArea(new AreaCheck(name, action, center) { Heading = heading }, expected);
+        /// <summary>按指定名单判定固定范围，漏接或多接时默认提示并继续。</summary>
+        internal AreaCheck AssignedArea(string name, ActionDef action, Vector2 center, int[] expected, float heading = 0,
+            MechanicFailureSeverity severity = MechanicFailureSeverity.Warning)
+            => AssignedArea(new AreaCheck(name, action, center) { Heading = heading }, expected, severity);
 
-        protected AreaCheck AssignedArea(AreaCheck hit, int[] expected)
+        protected AreaCheck AssignedArea(AreaCheck hit, int[] expected, MechanicFailureSeverity severity = MechanicFailureSeverity.Warning)
         {
-            hit.FailureSeverity = MechanicFailureSeverity.Warning;
+            hit.FailureSeverity = severity;
             hit.Failed = ReportAssignment;
             return hit.RequireSlots(expected);
 

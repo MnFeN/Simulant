@@ -1,5 +1,5 @@
-using Simulant.Content.U7a.EntityDefs;
 using Simulant.Content.U7a.ActionDefs;
+using Simulant.Content.U7a.EntityDefs;
 using Simulant.Content.U7a.Mechanics;
 using Simulant.Core.Environment;
 using Simulant.Game;
@@ -29,24 +29,24 @@ namespace Simulant.Content.U7a.Presets
     internal sealed class P12乐园绝技 : U7aPreset
     {
         public override PhaseData Phase => Scene.P1;
-        protected override SimActor PrepareBosses() => Scene.PrepareFatebreaker();
+        protected override void PrepareBosses()
+        {
+            Scene.PrepareFatebreaker();
+            Scene.PrepareClones(14);
+        }
 
         public override string Name => "P1-2 乐园绝技";
         public override string Author => "Akitokunnn";
         public override DateTime LastUpdated => new DateTime(2026, 12, 27);
-        public override string Description =>
-            "MT 死刑后进入浓雾，八方各看一只分身。MT、H1、D1、D3 去安全轴偏西的一端，ST、H2、D2、D4 去另一端，南北轴安全时前者去北。\n" +
-            "分摊版每组四人分摊。分散版治疗靠内，T 在外侧正中，DPS 在外侧两旁。\n" +
-            "分身暴风破后，MT、ST、D3 从北侧、其余从南侧躲横向雷燃爆，再绕到小光轮一侧。\n" +
-            "T 和治疗走北道、DPS 走南道，贴近中线被火燃爆击退，回到光轮内侧四人分摊。两条连线在同一组时，序号靠前的连线者换道，对面由 MT 或 D1 换回。";
+        public override string Description => "同组连线时由 MT 或 D1 换位。";
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             Role8Option(),
-            Choice(nameof(FogType), "乐园绝技类型", UtopianSkyType.Random,
+            Choice(nameof(FogType), "雾龙雷火类型", UtopianSkyType.Random,
                 (UtopianSkyType.Random, "随机"),
-                (UtopianSkyType.Stack, "四人分摊"),
-                (UtopianSkyType.Spread, "分散")),
+                (UtopianSkyType.Stack, "火分摊"),
+                (UtopianSkyType.Spread, "雷分散")),
             P11暴风破.TypeOption()
         };
 
@@ -61,7 +61,6 @@ namespace Simulant.Content.U7a.Presets
         private const double CloneCastAt = 29.626;
         private const double LightningCastAt = 37.640;
         private const double FireCastAt = 43.652;
-        private const double StackAt = 59.641;
 
         // 以下各表按 MT、ST、H1、H2、D1、D2、D3、D4 排列，角度从正北顺时针计。
         // ST 比 D3 更靠近 MT，使爆印的第二个目标落在 ST。
@@ -97,7 +96,6 @@ namespace Simulant.Content.U7a.Presets
         private bool _fireSummoned;
         private int[] _tethered;
         private int[] _lanes;
-        private readonly SimActor[] _halos = new SimActor[8];
 
         protected override int HelperCount => 40;
 
@@ -137,8 +135,6 @@ namespace Simulant.Content.U7a.Presets
             PrepareExercise();
         }
 
-        protected override void PrepareAdditionalActors() => Scene.PrepareClones(14);
-
         protected override SimPosition InitialPartyPosition(int slot) => Spot(Clockwise(FogSpots[slot].Angle, 6));
 
         protected override SimTimeline BuildExercise()
@@ -147,32 +143,31 @@ namespace Simulant.Content.U7a.Presets
         internal SimTimeline BuildMechanic()
         {
             var timeline = new SimTimeline();
-            timeline.At(0, 连锁爆印.Build(this, 0, 0.270));
+            AddPowderMark(timeline, 0.270);
             timeline.At(0, BuildFog());
             timeline.At(0, BuildCloneStorm());
             timeline.At(0, BuildHalos());
             timeline.At(0, BuildTethers());
-            timeline.At(7.391, () => AttackTopEnmity(Actions.AutoAttack_P1), "绝命战士普攻");
-            timeline.At(9.083, () => Boss.ExecuteAt(Actions.瞬移_P1, Scene.Ground(Center), Boss.Heading), "绝命战士跳回场中");
-            timeline.At(9.983, () => Scene.FinishJump(Boss, Center, Boss.Heading), "绝命战士落地");
-            timeline.At(10.418, () => AttackTopEnmity(Actions.AutoAttack_P1), "绝命战士普攻");
+            timeline.At(7.391, () => 绝命战士普攻.Resolve(this), "连锁爆印后首次普攻");
+            timeline.At(9.083, 跳跃.ReturnToCenter(Scene.Fatebreaker, Actions.瞬移_P1, 0.900));
+            timeline.At(10.418, () => 绝命战士普攻.Resolve(this), "连锁爆印后第二次普攻");
             timeline.At(60.977, () =>
             {
-                Boss.ActorSetPos(new Vector3(Center, 0), πf);
-                Boss.SetTargetable(true);
+                Scene.Fatebreaker.ActorSetPos(new Vector3(Center, 0), πf);
+                Scene.Fatebreaker.SetTargetable(true);
             }, "绝命战士回到场中");
-            timeline.At(61.064, () => Boss.PlayTimeline(7747), "绝命战士现身");
+            timeline.At(61.064, () => Scene.Fatebreaker.PlayTimeline(7747), "绝命战士现身");
             return timeline;
         }
 
         private SimTimeline BuildFog()
         {
             var timeline = new SimTimeline();
-            timeline.At(11.76, () => ShowDialogue(1, Boss), "ShowDialogue 绝命战士：让我看看你的力量究竟有多强！");
-            timeline.At(11.848, () => Boss.Cast(FogSpread ? Actions.乐园绝技_分散读条 : Actions.乐园绝技_分摊读条, heading: πf), "乐园绝技读条");
+            timeline.At(11.76, () => ShowDialogue(1, Scene.Fatebreaker), "ShowDialogue 绝命战士：让我看看你的力量究竟有多强！");
+            timeline.At(11.848, () => Scene.Fatebreaker.Cast(FogSpread ? Actions.乐园绝技_分散读条 : Actions.乐园绝技_分摊读条, heading: πf), "乐园绝技读条");
             timeline.At(FogAt, () =>
             {
-                Boss.SetTargetable(false);
+                Scene.Fatebreaker.SetTargetable(false);
                 SetWeather(Scene.P1_Fog.Weather, 3);
             }, "绝命战士消失并起雾");
             timeline.At(FogAt, () => MoveAll(slot => Spot(Clockwise(FogSpots[slot].Angle, FogSpots[slot].Radius), 0.3f), 19.280, 22.080), "雾中八方站位");
@@ -193,8 +188,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(30.110, () =>
             {
                 foreach (var clone in FiringClones)
-                    Scene.Run(AvoidArea("爆破领域", Actions.爆破领域, clone.Pos, clone.Heading, MechanicFailureSeverity.Fatal)
-                        .From(clone, heading: clone.Heading));
+                    Scene.Run(AvoidFrom("爆破领域", Actions.爆破领域, clone, MechanicFailureSeverity.Fatal));
             }, "爆破领域直线");
             timeline.At(30.873, () => SetFiringState(0), "三只分身恢复姿态");
             timeline.At(SinboundAt, FogSpread ? (Action)ResolveSpread : ResolveStacks, FogSpread ? "罪暴雷分散" : "罪爆炎四人分摊");
@@ -216,15 +210,18 @@ namespace Simulant.Content.U7a.Presets
 
             void ResolveStacks()
             {
-                for (var healer = 2; healer < 4; healer++)
-                    Scene.Run(GroundHit("罪爆炎四人分摊", Actions.罪爆炎, healer,
-                        AllSlots.Where(slot => FogGroups[slot] == FogGroups[healer]).ToArray()));
+                var first = Random.Next(2) == 0 ? 0 : 2;
+                for (var group = 0; group < 2; group++)
+                {
+                    var expected = AllSlots.Where(slot => FogGroups[slot] == group).ToArray();
+                    Scene.Run(Targeted("罪爆炎四人分摊", Actions.罪爆炎, first + group, expected, MechanicFailureSeverity.Warning));
+                }
             }
 
             void ResolveSpread()
             {
                 foreach (var slot in AllSlots)
-                    Scene.Run(GroundHit("罪暴雷分散", Actions.罪暴雷, slot, slot));
+                    Scene.Run(Spread("罪暴雷分散", slot, Actions.罪暴雷, MechanicFailureSeverity.Warning));
             }
 
             SimPosition FogPosition(int slot)
@@ -240,7 +237,7 @@ namespace Simulant.Content.U7a.Presets
             var timeline = new SimTimeline();
             timeline.At(28.420, () => Place(StormClone, Center, 4), "暴风破分身就位");
             timeline.At(28.507, () => Appear(StormClone), "暴风破分身现身");
-            timeline.At(CloneCastAt, 暴风破.Build(this, StormClone, CloneCast, Pairs));
+            timeline.At(CloneCastAt, P11暴风破.BuildStorm(this, StormClone, CloneCast, Pairs));
             timeline.At(31.2, () => MoveAll(slot => P11暴风破.WaitingPosition(slot, Pairs), 35.380, HitAt(0) - 1.5), "暴风破前八方站位");
             timeline.At(HitAt(0) - 1.5, () => MoveTo(slot => P11暴风破.StandingPosition(slot, 0, Pairs), 0), "暴风破拉开引导");
             timeline.At(HitAt(0) + 0.15, () => MoveTo(slot => P11暴风破.StandingPosition(slot, 1, Pairs), 1), "暴风破第 2 段站位");
@@ -258,9 +255,9 @@ namespace Simulant.Content.U7a.Presets
 
         private SimTimeline BuildHalos()
         {
-            var lightningBurstAt = LightningCastAt + Actions.雷燃爆_光轮.CastTime + 0.3;
-            var fireLineAt = FireCastAt + Actions.燃烧击_光轮火.CastTime + 0.3;
-            var fireBurstAt = FireCastAt + Actions.火燃爆_光轮.CastTime + 0.3;
+            var lightningBurstAt = LightningCastAt + 燃烧击.HitAt(Actions.雷燃爆_光轮);
+            var fireLineAt = FireCastAt + 燃烧击.HitAt(Actions.燃烧击_光轮火);
+            var fireBurstAt = FireCastAt + 燃烧击.HitAt(Actions.火燃爆_光轮);
             var timeline = new SimTimeline();
             timeline.At(36.436, () =>
             {
@@ -278,72 +275,73 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(43.625, () => MoveAll(slot => Spot(OnSmallHaloSide(LightningDodgeOffsets[slot]), 0.3f), lightningBurstAt - 0.4, lightningBurstAt + 0.1, urgent: true),
                 "去南北两侧躲横向直线");
             timeline.At(FireCastAt, () => 燃烧击.CastFire(this, FireClone, Actions.燃烧击_光轮火, Actions.火燃爆_光轮,
-                Center + new Vector2(0, -60), 0, 135), "纵向火燃爆读条");
-            timeline.At(44.762, SpawnHalos, "八个光轮出现");
+                Center + new Vector2(0, -60), 0), "纵向火燃爆读条");
+            // 正北到西南的四个光轮同属性，其余四个为另一属性。
+            for (var dir8 = 0; dir8 < 8; dir8++)
+                timeline.At(44.762, BuildHalo(dir8, (dir8 < 4) == _fireInWest, _fireSummoned));
             timeline.At(47.080, () => Leave(HaloClone), "光轮分身退场");
             timeline.At(lightningBurstAt + 0.1, () => MoveAll(slot => Lane(slot, 6.5f, 5.6f, 0.3f), fireLineAt - 0.6, fireLineAt), "绕到小光轮一侧躲纵向直线");
-            timeline.At(47.748, () => ForEachHalo((halo, flame) => halo.BeginCast(flame)), "光炎读条");
             timeline.At(49.704, () => Leave(LightningClone), "西侧分身退场");
             timeline.At(fireLineAt + 0.05, () => MoveAll(slot => Lane(slot, 0.65f, 5.6f, 0.1f), fireBurstAt - 0.2, fireBurstAt, urgent: true), "贴近中线准备击退");
-            timeline.At(54.65, () => MoveAll(slot => Lane(slot, 4.8f, 4.6f, 0.2f), 56.5, StackAt, urgent: true), "回到光轮内侧四人分摊");
-            timeline.At(55.716, () => ForEachHalo((halo, flame) => Scene.Run(AvoidArea("光炎", flame, halo.Pos, halo.Heading, MechanicFailureSeverity.Fatal).From(halo, heading: halo.Heading))), "光炎爆炸");
             timeline.At(55.716, () => Leave(FireClone), "北侧分身退场");
-            timeline.At(57.768, () => ForEachHalo((halo, _) => halo.ActorControl(ActorControlCategory.ActorVisualControl, halo.Id, 1, 0, 100)), "光轮淡出");
-            timeline.At(59.195, () => ForEachHalo((halo, _) => halo.Despawn()), "回收光轮");
             return timeline;
+        }
 
-            void SpawnHalos()
-            {
-                for (var i = 0; i < 8; i++)
-                {
-                    var dir8 = i;
-                    var npc = IsFire(dir8) ? Npcs.火之光轮 : Npcs.雷之光轮;
-                    Scene.EntityManager.SpawnNetworkBNpc(npc.At(Center + PolarDir8(15, dir8), (float)(dir8 + 4).Dir8ToRad()),
-                        actor => _halos[dir8] = actor);
-                }
-            }
+        /// <summary>每个光轮独立读条并结算光炎。与召唤读条同属性的光轮放大圈，另一属性放小圈。</summary>
+        private SimTimeline BuildHalo(int dir8, bool isFire, bool isFireRecorded)
+        {
+            var flame = isFire == isFireRecorded ? Actions.光炎_大 : Actions.光炎_小;
+            SimActor halo = null;
+            return new SimTimeline()
+                .At(0, Spawn, "光轮出现")
+                .At(2.986, () => halo.BeginCast(flame), "光炎读条")
+                .At(10.954, () => Scene.Run(AvoidFrom("光炎", flame, halo, MechanicFailureSeverity.Fatal)), "光炎爆炸")
+                .At(13.006, () => halo.ActorControl(ActorControlCategory.ActorVisualControl, halo.Id, 1, 0, 100), "光轮淡出")
+                .At(14.433, () => halo.Despawn(), "回收光轮");
 
-            // 与召唤读条同属性的光轮放大圈，另一属性放小圈。
-            void ForEachHalo(Action<SimActor, ActionDef> action)
+            void Spawn()
             {
-                for (var dir8 = 0; dir8 < 8; dir8++)
-                    action(_halos[dir8], IsFire(dir8) == _fireSummoned ? Actions.光炎_大 : Actions.光炎_小);
+                var npc = isFire ? Npcs.火之光轮 : Npcs.雷之光轮;
+                var position = Center + PolarDir8(15, dir8);
+                Scene.EntityManager.SpawnNetworkBNpc(npc.At(position, (float)(dir8 + 4).Dir8ToRad()), actor => halo = actor);
             }
         }
 
         private SimTimeline BuildTethers()
         {
+            const double tetherAt = 45.604;
+            const double lockAt = 10.658;
+            const double hitAt = 14.037;
             var timeline = new SimTimeline();
-            timeline.At(44.444, () =>
+            for (var i = 0; i < _tethered.Length; i++)
             {
-                Place(Scene.Clones[12], Center + PolarDir8(20, 5), 1);
-                Place(Scene.Clones[13], Center + PolarDir8(20, 3), 7);
-            }, "连线分身就位");
-            timeline.At(44.536, () => ForEachTether((clone, _) => Appear(clone)), "连线分身现身");
-            timeline.At(45.604, () => ForEachTether((clone, target) => clone.TetherTo(target, 249)), "两名队员连线");
-            timeline.At(45.659, () => ForEachTether((clone, _) => clone.Cast(Actions.罪壤刺)), "罪壤刺读条");
-            timeline.At(56.262, () => ForEachTether((clone, target) => 罪壤断.Restrain(Scene, clone, target)), "解除连线并施加浮空拘束");
-            timeline.At(56.740, () => ForEachTether((clone, _) => clone.SetModelState(Npcs.绝命战士罪壤断蓄力)), "连线分身蓄力姿态");
-            timeline.At(58.312, () => ForEachTether((clone, target) => clone.Execute(Actions.急冲刺_光轮, target)), "连线分身冲锋");
-            timeline.At(59.378, () => ForEachTether((clone, target) => Scene.FinishJump(clone, JumpLanding(clone, target.Pos), clone.Heading)), "连线分身落地");
-            timeline.At(StackAt, () =>
-            {
-                foreach (var slot in _tethered)
-                    Scene.Run(GroundHit("罪炎四人分摊", Actions.罪炎_光轮, slot, AllSlots.Where(member => _lanes[member] == _lanes[slot]).ToArray()));
-            }, "罪炎四人分摊");
-            timeline.At(59.767, () => ForEachTether((clone, _) => clone.SetModelState(Npcs.绝命战士分身.ModelState)), "连线分身恢复姿态");
-            timeline.At(61.378, () => ForEachTether((clone, _) => Leave(clone)), "连线分身退场");
+                var clone = Scene.Clones[12 + i];
+                var dir8 = i == 0 ? 5 : 3;
+                timeline.At(44.444, () => Place(clone, Center + PolarDir8(20, dir8), dir8 + 4), "连线分身就位");
+                timeline.At(44.536, () => Appear(clone), "连线分身现身");
+                timeline.At(tetherAt, BuildTether(clone, _tethered[i]));
+                timeline.At(61.378, () => Leave(clone), "连线分身退场");
+            }
+            timeline.At(54.65, () => MoveAll(slot => Lane(slot, 4.8f, 4.6f, 0.2f),
+                tetherAt + lockAt - 0.1, tetherAt + hitAt, urgent: true), "回到光轮内侧四人分摊");
             return timeline;
 
-            void ForEachTether(Action<SimActor, SimActor> action)
+            // 罪壤刺从连线开始计时，分身冲向拘束目标，落地后以目标为中心分摊罪炎。
+            SimTimeline BuildTether(SimActor caster, int slot)
             {
-                for (var i = 0; i < _tethered.Length; i++)
-                    action(Scene.Clones[12 + i], Scene.Party[_tethered[i]]);
+                var target = Scene.Party[slot];
+                var expected = AllSlots.Where(member => _lanes[member] == _lanes[slot]).ToArray();
+                return new SimTimeline()
+                    .At(0, () => caster.TetherTo(target, 249), "罪壤刺连线")
+                    .At(0.055, () => caster.Cast(Actions.罪壤刺), "罪壤刺读条")
+                    .At(lockAt, () => 罪壤断.Restrain(Scene, caster, target), "解除连线并施加浮游拘束")
+                    .After(0.478, () => caster.SetModelState(Npcs.绝命战士罪壤断蓄力), "连线分身蓄力姿态")
+                    .At(12.708, () => caster.Execute(Actions.急冲刺_光轮, target), "连线分身冲锋")
+                    .At(13.774, () => Scene.FinishJump(caster, JumpLanding(caster, target.Pos), caster.Heading), "连线分身落地")
+                    .At(hitAt, () => Scene.Run(Targeted("罪炎四人分摊", Actions.罪炎_光轮, slot, expected, MechanicFailureSeverity.Warning)), "罪炎四人分摊")
+                    .After(0.126, () => caster.SetModelState(Npcs.绝命战士分身.ModelState), "连线分身恢复姿态");
             }
         }
-
-        // 正北到西南的四个光轮同属性，其余四个为另一属性。
-        private bool IsFire(int dir8) => (dir8 < 4) == _fireInWest;
 
         private Vector2 OnSmallHaloSide(Vector2 offset)
             => Center + new Vector2(_fireInWest == _fireSummoned ? offset.X : -offset.X, offset.Y);

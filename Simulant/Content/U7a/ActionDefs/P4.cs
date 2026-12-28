@@ -1,13 +1,14 @@
+using Simulant.Content.U7a.StatusDefs;
 using Simulant.Simulation.Runtime;
 
 namespace Simulant.Content.U7a.ActionDefs
 {
     internal static partial class Actions
     {
-        internal static readonly ActionDef AutoAttack_P4希瓦 = new ActionDef(40177);
+        internal static readonly ActionDef AutoAttack_P4希瓦 = new ActionDef(40177).Lock(0.1);
         internal static readonly ActionDef AutoAttack_P4圣龙 = new ActionDef(40178);
-        internal static readonly ActionDef 赋形 = new ActionDef(40246).Lock(3.1);
-        internal static readonly ActionDef 圣龙护甲 = new ActionDef(40186).Lock(2.1);
+        internal static readonly ActionDef 赋形 = new ActionDef(40246, targeting: ActionTargeting.Single).Lock(3.1);
+        internal static readonly ActionDef 圣龙护甲 = new ActionDef(40186, targeting: ActionTargeting.Single).Lock(2.1);
         internal static readonly ActionDef 天光轮回_读条 = new ActionDef(40237).Lock(3.1);
         internal static readonly ActionDef 天光轮回_结算 = new ActionDef(40238);
         internal static readonly ActionDef 绝对零度_P4 = new ActionDef(40245);
@@ -32,7 +33,7 @@ namespace Simulant.Content.U7a.ActionDefs
         // P4-2 时间结晶
         internal static readonly ActionDef 时间结晶_暗 = new ActionDef(40298).Lock(4.1);
         internal static readonly ActionDef 时间结晶_光 = new ActionDef(40240).Lock(3.1);
-        internal static readonly ActionDef 忘却的此岸 = new ActionDef(40174);
+        internal static readonly ActionDef 忘却的此岸 = new ActionDef(40174, packetByHitCount: true);
         internal static readonly ActionDef 巨漩涡 = new ActionDef(40299);
 
         // 龙头接触爆炸即使只命中一人，也按八目标包记录。
@@ -54,14 +55,22 @@ namespace Simulant.Content.U7a.ActionDefs
             CastTime = 0.2f
         }.Lock(1.4);
 
-        internal static readonly ActionDef 死亡轮回_光读条 = new ActionDef(40247, targeting: ActionTargeting.None).Lock(4.1);
-        internal static readonly ActionDef 死亡轮回_暗读条 = new ActionDef(40302, targeting: ActionTargeting.None).Lock(4.1);
+        // 双巫女各自对自身读条，分摊由独立技能点名队员。
+        internal static readonly ActionDef 死亡轮回_光读条 = new ActionDef(40247, targeting: ActionTargeting.Single).Lock(4.1);
+        internal static readonly ActionDef 死亡轮回_暗读条 = new ActionDef(40302, targeting: ActionTargeting.Single).Lock(4.1);
 
-        internal static readonly ActionDef 死亡轮回_光结算 = new ActionDef(40248, packetByHitCount: true);
-        internal static readonly ActionDef 死亡轮回_暗结算 = new ActionDef(40303, packetByHitCount: true);
-        internal static readonly ActionDef 无尽顿悟_光读条 = new ActionDef(40249, targeting: ActionTargeting.None).Lock(3.1);
-        internal static readonly ActionDef 无尽顿悟_暗读条 = new ActionDef(40304, targeting: ActionTargeting.None).Lock(3.1);
+        internal static readonly ActionDef 死亡轮回_光结算 = new ActionDef(40248, packetByHitCount: true)
+        {
+            HitStatus = Statuses.光之巫女的惩戒
+        };
 
+        internal static readonly ActionDef 死亡轮回_暗结算 = new ActionDef(40303, packetByHitCount: true)
+        {
+            HitStatus = Statuses.暗之巫女的惩戒
+        };
+
+        internal static readonly ActionDef 无尽顿悟_光读条 = new ActionDef(40249, targeting: ActionTargeting.Single).Lock(3.1);
+        internal static readonly ActionDef 无尽顿悟_暗读条 = new ActionDef(40304, targeting: ActionTargeting.Single).Lock(3.1);
         internal static readonly ActionDef 无尽顿悟_光结算 = new ActionDef(40250, packetByHitCount: true);
     }
 }

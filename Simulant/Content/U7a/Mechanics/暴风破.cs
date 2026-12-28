@@ -3,63 +3,31 @@ using Simulant.Content.U7a.Presets;
 using Simulant.Simulation.Checks;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
-using System;
-using System.Linq;
+using System.Numerics;
 using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U7a.Mechanics
 {
-    /// <summary>首段朝每名队员各引导一道扇形，后三段沿用首段方向，从第三段起每次顺时针转 22.5°。第二段同时结算分散或双人分摊。</summary>
+    /// <summary>朝一名队员引导扇形，原地再判定一次，随后每次顺时针旋转 22.5°。</summary>
     internal static class 暴风破
     {
-        // 按 MT、ST、H1、H2、D1、D2、D3、D4 排列。
-        internal static readonly int[] Partners = { 6, 7, 4, 5, 2, 3, 0, 1 };
-
         internal const int WaveCount = 4;
+        internal const double Interval = 2.07;
 
-        internal static double HitAt(ActionDef cast, int wave) => cast.CastTime + 0.92 + 2.07 * wave;
+        internal static double HitAt(ActionDef cast, int wave) => cast.CastTime + 0.92 + Interval * wave;
 
-        internal static SimTimeline Build(U7aPreset preset, SimActor caster, ActionDef cast, bool pairs)
+        internal static void Fire(U7aPreset preset, Vector2 origin, PartyMemberSnapshot target)
         {
-            var scene = preset.Scene;
-            var headings = new float[8];
-            return new SimTimeline()
-                .At(0, () => caster.Cast(cast), "暴风破读条")
-                .At(HitAt(cast, 0), Bait, "暴风破首段引导")
-                .At(HitAt(cast, 1), () => Sweep(0), "暴风破第二段")
-                .At(HitAt(cast, 1), pairs ? (Action)ResolvePairs : ResolveSpread, pairs ? "暴风破双人分摊" : "暴风破分散")
-                .At(HitAt(cast, 2), () => Sweep(1), "暴风破第三段")
-                .At(HitAt(cast, 3), () => Sweep(2), "暴风破第四段");
-
-            void Bait()
-            {
-                var snapshot = scene.Snapshot();
-                foreach (var target in snapshot.Members)
-                {
-                    var cone = preset.Bait("暴风破首段", Actions.暴风破_首段, caster.Pos, target);
-                    cone.FailureSeverity = MechanicFailureSeverity.Warning;
-                    headings[target.Slot] = cone.Heading;
-                    scene.Run(snapshot, cone);
-                }
-            }
+            var first = preset.Bait("暴风破首段", Actions.暴风破_首段, origin, target);
+            first.FailureSeverity = MechanicFailureSeverity.Warning;
+            var heading = first.Heading;
+            preset.Scene.Run(first);
+            preset.Scheduler.Play(new SimTimeline().Repeat(Interval, Interval, WaveCount - 1, Sweep, "暴风破后续扇形"));
 
             void Sweep(int step)
             {
-                foreach (var heading in headings)
-                    scene.Run(preset.Avoid("暴风破扇形", Actions.暴风破_后续, caster.Pos, heading - step * πf / 8,
-                        severity: MechanicFailureSeverity.Warning));
-            }
-
-            void ResolveSpread()
-            {
-                foreach (var slot in Enumerable.Range(0, 8))
-                    scene.Run(preset.GroundHit("暴风破分散", Actions.罪雷_暴风破, slot, slot));
-            }
-
-            void ResolvePairs()
-            {
-                foreach (var slot in Enumerable.Range(4, 4))
-                    scene.Run(preset.GroundHit("暴风破双人分摊", Actions.罪炎_暴风破, slot, slot, Partners[slot]));
+                preset.Scene.Run(preset.Avoid($"暴风破第 {step + 2} 段扇形", Actions.暴风破_后续, origin,
+                    heading - step * πf / 8, severity: MechanicFailureSeverity.Warning));
             }
         }
     }

@@ -84,8 +84,7 @@ namespace Simulant.Content.U7a
 
         internal static readonly Vector2 Center = new Vector2(100, 100);
 
-        /// <summary>单练和完整阶段的子预设共用的首领。</summary>
-        internal SimActor Boss { get; set; }
+        internal SimActor Fatebreaker { get; private set; }
         internal SimActor[] Clones { get; private set; }
         internal SimActor ShivaP2 { get; private set; }
         internal SimActor ReflectionP2 { get; private set; }
@@ -98,7 +97,10 @@ namespace Simulant.Content.U7a
         internal 未来的碎片 Crystal { get; private set; }
         internal SimActor RynePhantom { get; private set; }
         internal SimActor GaiaPhantom { get; private set; }
-        /// <summary>P4 的六个沙漏，从正南起逆时针排列。</summary>
+
+        /// <summary>P4 的六个沙漏按 dir6 排列，编排时间轴时不依赖已生成的实体。</summary>
+        internal static readonly IReadOnlyList<Vector2> HourglassPosByDir6 = Enumerable.Range(0, 6)
+            .Select(dir6 => Center + PolarDir6(11, dir6)).ToArray();
         internal SimActor[] Hourglasses { get; private set; }
         internal SimTimeline Opening { get; } = new SimTimeline();
 
@@ -107,12 +109,12 @@ namespace Simulant.Content.U7a
         }
 
         /// <summary>完整阶段从场地北侧朝南开始，单练沿用默认血量。</summary>
-        internal SimActor PrepareFatebreaker(bool full = false)
+        internal void PrepareFatebreaker(bool full = false)
         {
             var definition = Npcs.绝命战士;
             if (!full)
                 definition.MaxHp = NetworkNpcSpawnSpec.DefaultMaxHp;
-            return SpawnEnemy(definition, full ? Center - new Vector2(0, 10) : Center, full ? 0 : πf);
+            Fatebreaker = SpawnEnemy(definition, full ? Center - new Vector2(0, 10) : Center, full ? 0 : πf);
         }
 
         /// <summary>在场外备好绝命战士的分身，由各机制移到登场位置。</summary>
@@ -123,25 +125,24 @@ namespace Simulant.Content.U7a
         }
 
         /// <summary>完整阶段从场地南侧朝北开始，单练沿用默认血量。</summary>
-        internal SimActor PrepareOracle(bool full = false)
+        internal void PrepareOracle(bool full = false)
         {
             var definition = Npcs.暗之巫女_P3;
             if (!full)
                 definition.MaxHp = NetworkNpcSpawnSpec.DefaultMaxHp;
-            return OracleP3 = SpawnEnemy(definition, full ? Center + new Vector2(0, 10) : Center, πf);
+            OracleP3 = SpawnEnemy(definition, full ? Center + new Vector2(0, 10) : Center, πf);
         }
 
         /// <summary>生成冰巫女并设置开场形态，交给预设安排第一次普攻和建立仇恨的时刻。</summary>
-        internal SimActor PrepareIceMaiden(Vector2 position, float heading, bool lightForm)
+        internal void PrepareIceMaiden(Vector2 position, float heading, bool lightForm)
         {
             ShivaP2 = SpawnEnemy(lightForm ? Npcs.光巫女 : Npcs.冰巫女, position, heading);
             if (lightForm)
                 ShivaP2.SetFormStatus(Npcs.光巫女);
-            return ShivaP2;
         }
 
         /// <summary>完整阶段的冰巫女在场中隐形待命，登场时才可选中。</summary>
-        internal SimActor PrepareIceMaidenEntrance() => ShivaP2 = SpawnEnemy(Npcs.冰巫女_登场, Center, 0);
+        internal void PrepareIceMaidenEntrance() => ShivaP2 = SpawnEnemy(Npcs.冰巫女_登场, Center, 0);
 
         /// <summary>巫女的镜像提前在场中生成，显现时留在原位。</summary>
         internal void PrepareReflection() => ReflectionP2 = SpawnEnemy(Npcs.希瓦镜像, Center, 0);
@@ -151,29 +152,27 @@ namespace Simulant.Content.U7a
             => Mirrors = EntityManager.PrepareNpcs(Enumerable.Range(0, 3).Select(_ => Npcs.镜子.At(Center)).ToArray());
 
         /// <summary>完整阶段开场只有希瓦在场，暗之巫女、圣龙和水晶先隐藏，由预设安排登场。</summary>
-        internal SimActor PrepareP4()
+        internal void PrepareP4()
         {
             var specs = new List<NetworkNpcSpawnSpec>
             {
                 Npcs.希瓦_P4开场.At(Center - new Vector2(0, 10)),
                 Npcs.暗之巫女_P4开场.At(Center + new Vector2(3.54f, 0), πf / 4),
-                Npcs.圣龙.At(Center, targetable: false)
+                Npcs.圣龙.At(Center)
             };
-            specs.AddRange(CrystalSpecs(Npcs.未来的碎片.MaxHp));
+            specs.AddRange(CrystalSpecs(Npcs.未来的碎片.MaxHp, targetable: false));
             var actors = EntityManager.PrepareNpcs(specs);
             ShivaP4 = actors[0];
             OracleP4 = actors[1];
             Wyrm = actors[2];
             Wyrm.Entity.DisableDraw();
             PrepareCrystal(actors[3], actors[4], actors[5]);
-            Crystal.Actor.SetTargetable(false);
             Crystal.Actor.Entity.DisableDraw();
             Opening.At(0.084, () => ShivaP4.PlayTimeline(7747), "希瓦登场");
-            return OracleP4;
         }
 
         /// <summary>按龙诗开场布置暗之巫女、希瓦、圣龙和满血水晶。</summary>
-        internal SimActor PrepareDarklit()
+        internal void PrepareDarklit()
         {
             var specs = new List<NetworkNpcSpawnSpec>
             {
@@ -186,14 +185,12 @@ namespace Simulant.Content.U7a
             OracleP4 = actors[0];
             ShivaP4 = actors[1];
             Wyrm = actors[2];
-            Wyrm.SetTargetable(false);
             PrepareCrystal(actors[3], actors[4], actors[5]);
             Opening.At(0, FreezePhantoms());
-            return OracleP4;
         }
 
         /// <summary>按时间结晶双读条的生成顺序、朝向和血量布置同一组阶段实体。</summary>
-        internal SimActor PrepareCrystallizeTime()
+        internal void PrepareCrystallizeTime()
         {
             var south = Center + new Vector2(0, 5);
             var specs = new List<NetworkNpcSpawnSpec>
@@ -210,24 +207,25 @@ namespace Simulant.Content.U7a
             PrepareCrystal(actors[2], actors[3], actors[4], message => _host.LogVerbose("[时间结晶] " + message));
             Opening.At(0, FreezePhantoms());
             Wyrm = actors[5];
-            Wyrm.SetTargetable(false);
-            return OracleP4;
         }
-
-        internal static Vector2 HourglassPosition(int index) => Center + PolarDir6(11, 3 + index);
 
         /// <summary>备好六个隐藏的沙漏，由时间结晶显示。</summary>
         internal void PrepareHourglasses()
         {
-            // 为保持敌对列表的编号，按方位倒序生成沙漏，再按方位存放。
-            Hourglasses = EntityManager.PrepareNpcs(Enumerable.Range(0, 6).Reverse()
-                .Select(i => Npcs.沙漏_P4.At(HourglassPosition(i), πf)).ToArray()).Reverse().ToArray();
+            var specs = HourglassPosByDir6.Select(position => Npcs.沙漏_P4.At(position, πf)).ToArray();
+            Hourglasses = EntityManager.PrepareNpcs(specs);
             foreach (var actor in Hourglasses)
                 actor.Entity.DisableDraw();
         }
 
+        internal void HourglassFloor(ushort state)
+        {
+            for (uint i = 0x22; i <= 0x27; i++)
+                PlayMapEffect(i, state);
+        }
+
         /// <summary>完整阶段从南向、不可选中开始，单练沿用默认血量。</summary>
-        internal SimActor PreparePandora(bool full = false)
+        internal void PreparePandora(bool full = false)
         {
             var definition = Npcs.潘多拉;
             if (!full)
@@ -236,7 +234,6 @@ namespace Simulant.Content.U7a
             if (full)
                 Pandora.SetTargetable(false);
             Pandora.FollowTopEnmity = EnmityFollowMode.FacingOnly;
-            return Pandora;
         }
 
         /// <summary>以满槽极限技开始 P5 练习，完整阶段先由辅助施法者击倒全队。</summary>
@@ -289,14 +286,14 @@ namespace Simulant.Content.U7a
             EntityManager.SpawnNetworkBNpc(Npcs.琳.At(new Vector2(101, 92.5f)), actor => actor.Entity.Scale = Npcs.琳缩放);
         }
 
-        private static NetworkNpcSpawnSpec[] CrystalSpecs(uint hp)
+        private static NetworkNpcSpawnSpec[] CrystalSpecs(uint hp, bool targetable = true)
         {
             var position = 未来的碎片.Position;
             return new[]
             {
-                Npcs.未来的碎片.At(position, hp: hp),
-                Npcs.琳的幻影.At(position + new Vector2(0.7124f, 0), -0.837806f),
-                Npcs.盖娅的幻影.At(position - new Vector2(0.7124f, 0), 1.221691f)
+                Npcs.未来的碎片.At(position, hp: hp, targetable: targetable),
+                Npcs.琳的幻影.At(position + new Vector2(0.7124f, 0), -0.8378f),
+                Npcs.盖娅的幻影.At(position - new Vector2(0.7124f, 0), 1.2217f)
             };
         }
 

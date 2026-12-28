@@ -9,6 +9,12 @@ namespace Simulant.Content.U7a.StatusDefs
             Seconds = 600
         };
 
+        internal static readonly StatusDef 物理受伤加重 = new StatusDef(2940)
+        {
+            Seconds = 4,
+            DelaySeconds = 0.8
+        };
+
         internal static readonly StatusDef 魔法受伤加重 = new StatusDef(2941);
 
         internal static readonly StatusDef 眩晕 = new StatusDef(4163);

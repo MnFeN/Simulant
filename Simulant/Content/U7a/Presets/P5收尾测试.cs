@@ -8,7 +8,7 @@ using System;
 
 namespace Simulant.Content.U7a.Presets
 {
-    [PhaseSelectionOrder(5.01)]
+    [PhaseSelectionOrder(5.4)]
     internal sealed class P5收尾测试 : P5完整
     {
         public override string Name => "P5 收尾测试";

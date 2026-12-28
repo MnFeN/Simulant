@@ -35,7 +35,10 @@ namespace Simulant.Content.U7a.EntityDefs
         /// <summary>死亡轮回对白框中的双巫女合称。</summary>
         internal static readonly EntityDef 双巫女对白 = new EntityDef(17833, 13700, 100);
 
-        internal static readonly EntityDef 圣龙 = new EntityDef(17834, 9324, 100);
+        internal static readonly EntityDef 圣龙 = new EntityDef(17834, 9324, 100)
+        {
+            Targetable = false
+        };
 
         internal static readonly EntityDef 暗之巫女_P4 = new EntityDef(17835, 暗之巫女名称, 100)
         {

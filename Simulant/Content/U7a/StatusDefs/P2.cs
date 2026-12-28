@@ -6,6 +6,11 @@ namespace Simulant.Content.U7a.StatusDefs
     {
         internal static readonly StatusDef 武器状态 = new StatusDef(2273);
 
+        internal static readonly StatusDef 物理受伤加重_四剑斩 = new StatusDef(4162)
+        {
+            Seconds = 15
+        };
+
         internal static readonly StatusDef 冰面 = new StatusDef(911)
         {
             Seconds = 12

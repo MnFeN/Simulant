@@ -23,12 +23,12 @@ namespace Simulant.Content.U7a.Presets
     {
         public override PhaseData Phase => Scene.P5;
 
-        protected override SimActor PrepareBosses() => Scene.PreparePandora();
+        protected override void PrepareBosses() => Scene.PreparePandora();
 
         public override string Name { get; } = "P5-1 光尘之剑";
         public override string Author { get; } = "阿洛";
         public override DateTime LastUpdated { get; } = new DateTime(2026, 12, 25);
-        public override string Description { get; } = "躲避光尘之剑地火，随后处理死亡轮回。面向 Boss 一组左二组右。开启模拟队友后可练习两组四人分摊。";
+        public override string Description { get; } = null;
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {

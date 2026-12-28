@@ -120,6 +120,7 @@ namespace Simulant.Content.U7a.Presets
         private const double DefaultHoldUntil = 120;
         private const double FirstWingAt = 54.625;
         private const double SecondWingAt = 59.065;
+        private Action _afterWings;
         private readonly SimActor[] _heads = new SimActor[2];
         private readonly EventObject[] _puddles = new EventObject[4];
         private readonly double[] _puddleReadyAt = new double[4];
@@ -127,6 +128,7 @@ namespace Simulant.Content.U7a.Presets
         private readonly ReturnPoint[] _returnPoints = new ReturnPoint[8];
         private readonly bool[] _cleansed = new bool[8], _taken = new bool[4];
         private readonly int[] _headHits = new int[2];
+        private readonly bool[] _iceResolved = new bool[8];
         private int[] _firstFront;
 
         protected override void PrepareExercise()
@@ -136,9 +138,11 @@ namespace Simulant.Content.U7a.Presets
             AssignPositions(Self, InitialDebuff, Wave, Purple, Random, RedPriority);
         }
 
-        protected override SimActor PrepareBosses() => Scene.PrepareCrystallizeTime();
-
-        protected override void PrepareAdditionalActors() => Scene.PrepareHourglasses();
+        protected override void PrepareBosses()
+        {
+            Scene.PrepareCrystallizeTime();
+            Scene.PrepareHourglasses();
+        }
 
         protected override void SetOpeningEnmity()
         {
@@ -171,16 +175,17 @@ namespace Simulant.Content.U7a.Presets
         {
             for (var slot = 0; slot < 8; slot++)
             {
+                var actor = Scene.Party[slot];
                 var debuff = Debuffs[slot];
-                Status(slot, DebuffStatus(debuff));
-                Status(slot, debuff == CrystalDebuff.RedIce ? Statuses.圣龙爪.Duration(17) : DragonCurseStatus(slot));
-                Status(slot, Statuses.延迟咏唱回返_时间结晶);
+                actor.SetStatus(DebuffStatus(debuff), source: Scene.OracleP4);
+                actor.SetStatus(debuff == CrystalDebuff.RedIce ? Statuses.圣龙爪.Duration(17) : DragonCurseStatus(slot), source: Scene.OracleP4);
+                actor.SetStatus(Statuses.延迟咏唱回返_时间结晶, source: Scene.OracleP4);
                 // 头顶计时图标由无名状态独立控制，持续到碎灵一击之后。
-                Status(slot, Statuses.延迟咏唱_计时.Duration(37));
+                actor.SetStatus(Statuses.延迟咏唱_计时.Duration(37), source: Scene.OracleP4);
             }
 
             foreach (var slot in Enumerable.Range(0, 8).OrderBy(_ => Random.Next()).Take(3))
-                Status(slot, Statuses.延迟咏唱寂灭.OnExpire(ResolveQuietus));
+                Scene.Party[slot].SetStatus(Statuses.延迟咏唱寂灭.OnExpire(ResolveQuietus), source: Scene.OracleP4);
 
             MarkParty(BlueOrder.Select((slot, i) => (Scene.Party[slot], (MarkerType)i)).ToArray());
 
@@ -192,12 +197,6 @@ namespace Simulant.Content.U7a.Presets
 
         protected override string FormatFailure(MechanicError error) => TimedFailure("时间结晶", error);
 
-        private void HourglassFloor(ushort state)
-        {
-            for (uint i = 0x22; i <= 0x27; i++)
-                Scene.PlayMapEffect(i, state);
-        }
-
         private void ShowHourglasses()
         {
             foreach (var actor in Scene.Hourglasses)
@@ -205,52 +204,52 @@ namespace Simulant.Content.U7a.Presets
                 actor.EnableDraw();
                 actor.SetEnemyListVisibility(true);
             }
-            HourglassFloor(2);
-            Scene.Crystal.Actor.CastUntargeted(Actions.忘却的此岸);
+            Scene.HourglassFloor(2);
+            Scene.Crystal.Actor.Cast(Actions.忘却的此岸);
         }
 
         private void TetherHourglasses()
         {
             Scene.OracleP4.SetTargetable(false);
-            for (var i = 0; i < Scene.Hourglasses.Length; i++)
+            for (var dir6 = 0; dir6 < Scene.Hourglasses.Length; dir6++)
             {
-                var wave = HourglassWave(i);
+                var wave = HourglassWave(dir6);
                 if (wave != 1)
-                    Scene.Hourglasses[i].TetherTo(Scene.OracleP4, wave == 0 ? 134u : 133u);
+                    Scene.Hourglasses[dir6].TetherTo(Scene.OracleP4, wave == 0 ? 134u : 133u);
             }
         }
 
         private void ResolveTethers()
         {
-            for (var i = 0; i < Scene.Hourglasses.Length; i++)
+            for (var dir6 = 0; dir6 < Scene.Hourglasses.Length; dir6++)
             {
-                var wave = HourglassWave(i);
+                var wave = HourglassWave(dir6);
                 if (wave == 1)
                     continue;
-                Scene.Hourglasses[i].CancelTether();
-                Scene.NextDummy(Center).Execute(wave == 0 ? Actions.神速 : Actions.减速, Scene.Hourglasses[i]);
+                Scene.Hourglasses[dir6].CancelTether();
+                Scene.NextDummy(Center).Execute(wave == 0 ? Actions.神速 : Actions.减速, Scene.Hourglasses[dir6]);
             }
         }
 
         private void ResolveSand(int wave)
         {
             var name = $"第 {wave + 1} 组沙漏";
-            for (var i = 0; i < Scene.Hourglasses.Length; i++)
-                if (HourglassWave(i) == wave)
-                    Scene.Run(AvoidGround(name, Actions.巨漩涡, Scene.HourglassPosition(i),
-                        caster: Scene.Hourglasses[i], severity: MechanicFailureSeverity.Warning));
+            for (var dir6 = 0; dir6 < Scene.Hourglasses.Length; dir6++)
+                if (HourglassWave(dir6) == wave)
+                    Scene.Run(AvoidGround(name, Actions.巨漩涡, Hourglass(dir6),
+                        caster: Scene.Hourglasses[dir6], severity: MechanicFailureSeverity.Warning));
         }
 
         private void ResolveWater(SimActor holder)
         {
             var slot = Scene.Party.IndexOf(holder);
-            Scene.Run(延迟咏唱.DarkWater(this, "黑暗狂水四人分摊", slot, WaterGroup, MechanicFailureSeverity.Fatal));
+            Scene.Run(延迟咏唱.DarkWater(this, Scene.OracleP4, "黑暗狂水四人分摊", slot, WaterGroup, MechanicFailureSeverity.Fatal));
         }
 
         private void ResolveEarth(SimActor holder)
         {
             var slot = Scene.Party.IndexOf(holder);
-            Scene.Run(延迟咏唱.DarkHoly(this, "黑暗神圣五人分摊", slot, EarthGroup));
+            Scene.Run(延迟咏唱.DarkHoly(this, Scene.OracleP4, "黑暗神圣五人分摊", slot, EarthGroup));
         }
 
         private void ResolveDark(SimActor holder)
@@ -277,7 +276,21 @@ namespace Simulant.Content.U7a.Presets
         private void ResolveIce(SimActor holder)
         {
             var slot = Scene.Party.IndexOf(holder);
-            Scene.Run(延迟咏唱.DarkBlizzard(this, Roles[slot] + " 的黑暗冰封", slot, MechanicFailureSeverity.Warning));
+            var check = 延迟咏唱.DarkBlizzard(this, Roles[slot] + " 的黑暗冰封", slot, MechanicFailureSeverity.Warning);
+            if (IsRed(slot))
+                check.Resolved = _ =>
+                {
+                    _iceResolved[slot] = true;
+                    TryRetreatAfterIce(slot);
+                };
+            Scene.Run(check);
+        }
+
+        // 撞头与冰封的先后取决于实际接触位置和状态到期时刻，两项均完成后才可离开。
+        private void TryRetreatAfterIce(int slot)
+        {
+            if (_cleansed[slot] && _iceResolved[slot])
+                PlayRoute(slot, RedIceRoute(RedSide[slot], Now), "红冰撞头后撤离");
         }
 
         private void ResolveQuietus(SimActor holder)
@@ -384,7 +397,7 @@ namespace Simulant.Content.U7a.Presets
                 else
                 {
                     _heads[head].ActorControl(Simulant.Game.ActorControlCategory.SetModelScale, Npcs.龙头受击缩放);
-                    PlayRoute(slot, RedIceRoute(side, Now), "红冰撞头后撤离");
+                    TryRetreatAfterIce(slot);
                 }
 
                 var number = PuddleNumber(slot);
@@ -424,7 +437,7 @@ namespace Simulant.Content.U7a.Presets
         private void CleanseDragonCurse(int slot)
         {
             _cleansed[slot] = true;
-            ClearStatus(slot, DragonCurseStatus(slot));
+            Scene.Party[slot].RemoveStatus(DragonCurseStatus(slot));
         }
 
         private void CheckCleansed(IEnumerable<int> slots, string name)
@@ -456,7 +469,7 @@ namespace Simulant.Content.U7a.Presets
                 if (wave == 0)
                     _firstFront = front;
                 foreach (var slot in front)
-                    Status(slot, Statuses.魔法受伤加重.Duration(6));
+                    Scene.Party[slot].SetStatus(Statuses.魔法受伤加重.Duration(6), source: hit.Caster);
             }
         }
 
@@ -478,11 +491,17 @@ namespace Simulant.Content.U7a.Presets
                     wrongTank ? (tankCount == 2 ? "最前两位必须都是坦克。" : "最前方必须是坦克。") : "两次击退的前四人应互补，重复进入前排会受到易伤伤害。")
                     .WithAttribution(offenders.Distinct(), "自身排队位置不正确"));
             }
+
+            if (wave == 1)
+                _afterWings?.Invoke();
         }
 
-        // 等击退落地及延迟的电网检查完成，避免尚未判定出界就先显示成功。
-        protected override SimTimeline BuildExercise() => BuildMechanic().At(SecondWingAt + 0.9,
-            () => Scheduler.ScheduleAfter(Scene.Party[Self].JudgementAdvance, Complete, "两次圣翼击退完成提示"), "两次圣翼击退落地");
+        protected override SimTimeline BuildExercise()
+        {
+            // 仅单练在圣翼后结束。从第二次实际击退开始等落地和电网判定，不按预定时间提前报成功。
+            _afterWings = () => Scheduler.ScheduleAfter(0.9 + Scene.Party[Self].JudgementAdvance, Complete, "两次圣翼击退完成提示");
+            return BuildMechanic();
+        }
 
         internal SimTimeline BuildMechanic()
         {
@@ -491,7 +510,6 @@ namespace Simulant.Content.U7a.Presets
             AddHourglasses(timeline);
             AddWindAndWaves(timeline);
             AddRewindAndWings(timeline);
-            AddFinalStacks(timeline);
             return timeline;
         }
 
@@ -509,8 +527,8 @@ namespace Simulant.Content.U7a.Presets
                 dark = dark.Duration(1);
                 light = light.Duration(1);
             }
-            Scene.OracleP4.CastUntargeted(dark).OnHit(_ => Scene.SystemLogMessage(0x2997));
-            Scene.ShivaP4.CastUntargeted(light);
+            Scene.OracleP4.Cast(dark).OnHit(_ => Scene.SystemLogMessage(0x2997));
+            Scene.ShivaP4.Cast(light);
         }
 
         private void AddHourglasses(SimTimeline timeline)
@@ -531,17 +549,16 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(14.252, () =>
             {
                 SpawnHeads();
-                Scene.OracleP4.CastUntargeted(Actions.限速);
+                Scene.OracleP4.Cast(Actions.限速);
             }, "龙头生成与时间加减速");
-            timeline.At(15.903, () => HourglassFloor(0x20), "时间结晶地板连线");
+            timeline.At(15.903, () => Scene.HourglassFloor(0x20), "时间结晶地板连线");
             timeline.At(HeadsStartAt, () => Poll(0.1, WatchHeads, "龙头与白圈接触检查"), "检查龙头与白圈接触");
             timeline.At(19.739, ResolveTethers, "沙漏速度变化");
 
-            for (var i = 0; i < Scene.Hourglasses.Length; i++)
+            foreach (var dir6 in Enumerable.Range(0, Scene.HourglassPosByDir6.Count))
             {
-                var index = i;
-                var wave = HourglassWave(i);
-                timeline.At(SandCasts[wave], () => Scene.Hourglasses[index].BeginCastUntargeted(Actions.巨漩涡), "沙漏预兆");
+                var wave = HourglassWave(dir6);
+                timeline.At(SandCasts[wave], () => Scene.Hourglasses[dir6].BeginCast(Actions.巨漩涡), "沙漏预兆");
             }
 
             var fadeTimes = new[] { 20.372, 25.904, 31.076 };
@@ -589,9 +606,9 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(22.888, () => Scene.OracleP4.PlayTimeline(4576), "暗之巫女隐藏");
             timeline.At(42.026, () => Scene.OracleP4.PlayTimeline(4564), "暗之巫女显现");
 
-            AddJump(timeline, 26.986, 27.702, WaveStart(0), 27.985);
-            AddJump(timeline, 33.456, 34.173, WaveStart(1), 34.423);
-            AddJump(timeline, 45.309, 45.942, Center, 46.226);
+            timeline.At(26.986, 跳跃.Shiva(Scene, WaveStart(0), 0.716, 0.999));
+            timeline.At(33.456, 跳跃.Shiva(Scene, WaveStart(1), 0.717, 0.967));
+            timeline.At(45.309, 跳跃.Shiva(Scene, Center, 0.633, 0.917));
 
             timeline.At(stopFollowingAt, () =>
             {
@@ -643,7 +660,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(RewindTime, SaveRewind, "记录回返位置");
 
             timeline.At(SpiritTakerAt, () => Scene.OracleP4.ActorMove(new Vector3(Center + new Vector2(0, 5), 0), 0, 0), "暗之巫女准备碎灵一击");
-            timeline.At(SpiritTakerAt, 碎灵一击.Build(this, jump: false));
+            timeline.At(SpiritTakerAt, 碎灵一击.Build(this, Scene.OracleP4, jump: false));
 
             timeline.At(RewindTime, () => MoveAll(Spread, SpreadArrival, DefaultHoldUntil, urgent: true), "回返记录后分散");
 
@@ -656,7 +673,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(47.776, () =>
             {
                 for (var slot = 0; slot < 8; slot++)
-                    ClearStatus(slot, Statuses.延迟咏唱_计时);
+                    Scene.Party[slot].RemoveStatus(Statuses.延迟咏唱_计时);
             }, "移除回返头顶计时图标");
             if (IsY)
             {
@@ -678,55 +695,6 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(57.264, () => WingCast(1), "第二次圣翼击退预备");
         }
 
-        private void AddFinalStacks(SimTimeline timeline)
-        {
-            timeline.At(60.2, () =>
-            {
-                for (var i = 0; i < 8; i++)
-                    ClearStatus(i, Statuses.眩晕);
-
-                MoveAll(死亡轮回.GroupPosition, (62.4, 66.9), 71.5);
-            }, "击退落地后左右分组");
-
-            timeline.At(61.344, () =>
-            {
-                HourglassFloor(8);
-
-                foreach (var actor in Scene.Hourglasses)
-                    actor.SetEnemyListVisibility(false);
-
-                Scene.PlayMapEffect(0x28, 0x40);
-            }, "回场前场地效果");
-            timeline.At(61.515, 死亡轮回.Jump(Scene));
-            timeline.At(61.653, () =>
-            {
-                foreach (var actor in Scene.Hourglasses)
-                    actor.Despawn();
-            }, "回收沙漏");
-
-            timeline.At(62.785, () =>
-            {
-                Scene.ShivaP4.SetTargetable(true);
-                Scene.OracleP4.SetTargetable(true);
-            }, "双 Boss 可选中");
-
-            timeline.At(62.865, 死亡轮回.Build(this));
-        }
-
-        private void AddJump(SimTimeline timeline, double start, double landing, Vector2 destination, double wyrmLanding)
-        {
-            var actor = Scene.ShivaP4;
-            var heading = 0f;
-            timeline.At(start, () =>
-            {
-                heading = (float)actor.Pos.HeadingTo(destination);
-                actor.StopCasting();
-                actor.ExecuteAt(Actions.跳跃_光, new Vector3(destination, 0), heading);
-            }, "Boss 跳跃技能演出");
-            timeline.At(landing, () => actor.ActorMove(new Vector3(destination, 0), heading, 90), "Boss 跳跃落点");
-            timeline.At(wyrmLanding, () => Scene.Wyrm.ActorMove(new Vector3(destination, 0), heading, 60), "圣龙跟随落点");
-        }
-
         private void PlayRoute(int slot, IEnumerable<RouteStep> steps, string name)
             => Scheduler.PlayAt(new SimTimeline().AtEach(steps, move => move.Start,
                 move => Move(slot, move.Area, move.Arrival, DefaultHoldUntil, urgent: true), _ => name), TimelineOrigin, 0);
@@ -745,7 +713,7 @@ namespace Simulant.Content.U7a.Presets
         private void WingCast(int wave)
         {
             Scene.ShivaP4.ActorMove(new Vector3(WaveStart(wave), 0), WaveHeading(wave), 0);
-            Scene.ShivaP4.CastUntargeted(Actions.神圣之翼_击退).OnHit(hit => BeginWing(wave, hit));
+            Scene.ShivaP4.Cast(Actions.神圣之翼_击退).OnHit(hit => BeginWing(wave, hit));
         }
 
         private void SaveRewind()
@@ -754,10 +722,11 @@ namespace Simulant.Content.U7a.Presets
 
             for (var slot = 0; slot < 8; slot++)
             {
-                _returnPoints[slot] = new ReturnPoint(Scene.Party[slot]);
+                var actor = Scene.Party[slot];
+                _returnPoints[slot] = new ReturnPoint(actor);
                 _returnPoints[slot].ShowTo(Scene.Party[Self]);
-                ClearStatus(slot, Statuses.延迟咏唱回返_时间结晶);
-                Status(slot, Statuses.回返.Duration(7));
+                actor.RemoveStatus(Statuses.延迟咏唱回返_时间结晶);
+                actor.SetStatus(Statuses.回返.Duration(7), source: Scene.OracleP4);
             }
         }
 
@@ -767,8 +736,8 @@ namespace Simulant.Content.U7a.Presets
             {
                 var actor = Scene.Party[slot];
                 actor.SuspendBehavior(9.3);
-                ClearStatus(slot, Statuses.回返);
-                Status(slot, Statuses.眩晕.Duration(9));
+                actor.RemoveStatus(Statuses.回返);
+                actor.SetStatus(Statuses.眩晕.Duration(9), source: Scene.OracleP4);
             }
 
             ClearPartyMarks();
@@ -789,7 +758,6 @@ namespace Simulant.Content.U7a.Presets
         internal int[] BlueOrder;
         internal bool IsY => Solution == CrystalSolution.YAntiKnockback;
         internal const double HeadsStartAt = 18.9;
-        internal const double BlizzardAt = 24.8;
         internal const double RewindTime = 43.759;
         internal const double ReturnDebuffEnd = 50.759;
         internal const double SpiritTakerAt = 44.16;
@@ -944,11 +912,10 @@ namespace Simulant.Content.U7a.Presets
         internal SimPosition WindWait => Corner(NorthSlowSide * 60, -NorthSlowSide);
         internal SimPosition RedIceNorth => Circle(Center + new Vector2(0, -16));
 
-        internal IEnumerable<RouteStep> RedIceRoute(int side, double contactTime)
+        internal IEnumerable<RouteStep> RedIceRoute(int side, double readyAt)
         {
-            // 撞头后先留在原地，等自己的黑暗冰封结算再撤离，以免扫到北侧的蓝暗。
-            // 北侧先炸等沙漏结束，南侧先炸则先完成五人分摊。
-            yield return new RouteStep(Math.Max(contactTime, BlizzardAt + 0.05), 27.25, RedAfterIce(side));
+            // 撞头与冰封均已结算。北侧先炸等沙漏结束，南侧先炸则先完成五人分摊。
+            yield return new RouteStep(readyAt, 27.25, RedAfterIce(side));
             yield return new RouteStep(side == NorthSlowSide ? 27.98 : SandHits[1] + 0.08, 31.1, RedIceNorth);
         }
         internal IEnumerable<RouteStep> RedWindRoute(Vector2 position, double contactTime)
@@ -963,7 +930,8 @@ namespace Simulant.Content.U7a.Presets
 
         internal SimPosition RedHead(int side) => Circle(Center + Polar(13, (33 * side).Deg()), 0.9f);
 
-        internal int HourglassWave(int index) => Mod(NorthSlowSide * index, 3);
+        internal Vector2 Hourglass(int dir6) => Scene.HourglassPosByDir6[dir6];
+        internal int HourglassWave(int dir6) => Mod(NorthSlowSide * dir6, 3);
 
         internal static readonly double[] SandCasts =
         {

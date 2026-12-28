@@ -4,7 +4,6 @@ using Simulant.Core.Environment;
 using Simulant.Simulation.Checks;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Options;
-using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
 using Simulant.Simulation;
 using System.Collections.Generic;
@@ -24,18 +23,15 @@ namespace Simulant.Content.U7a.Presets
     }
 
     [PhaseSelectionOrder(1.4)]
-    internal sealed class P14爆炸塔 : U7aPreset
+    internal sealed class P14六人塔 : U7aPreset
     {
         public override PhaseData Phase => Scene.P1;
-        protected override SimActor PrepareBosses() => Scene.PrepareFatebreaker();
+        protected override void PrepareBosses() => Scene.PrepareFatebreaker();
 
-        public override string Name => "P1-4 爆炸塔";
+        public override string Name => "P1-4 六人塔";
         public override string Author => "Akitokunnn";
         public override DateTime LastUpdated => new DateTime(2026, 12, 27);
-        public override string Description =>
-            "ST 死刑后，六人在一侧踩三座塔，双坦在另一侧分开承受爆印。\n" +
-            "H1、H2、D4 固定踩北、中、南塔。D1、D2、D3 优先补北、中、南塔，本位塔只需一人时去补缺人的塔。\n" +
-            "火燃爆先躲中央直线，再贴近中线被击退进塔。雷燃爆直接站到塔里，双坦先躲中央直线，再退出加宽直线。";
+        public override string Description => null;
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
@@ -47,7 +43,8 @@ namespace Simulant.Content.U7a.Presets
         };
 
         private const double CastAt = 10.031;
-        private const double TowerAt = 20.494;
+        private const double TowerDelay = 10.463;
+        private const double TowerAt = CastAt + TowerDelay;
         private static readonly Vector2[] TowerOffsets = { new Vector2(13.085f, -9.194f), new Vector2(15.984f, 0), new Vector2(13.085f, 9.194f) };
         private static readonly int[][] TowerCounts =
         {
@@ -60,13 +57,15 @@ namespace Simulant.Content.U7a.Presets
         private static readonly Vector2[] TankFireFinal = { new Vector2(-3.5f, -6.3f), new Vector2(-7.4f, 7.5f) };
         private static readonly Vector2[] TankLightningWait = { new Vector2(-6.2f, -3.4f), new Vector2(-6.6f, 3.3f) };
         private static readonly Vector2[] TankLightningDodge = { new Vector2(-14.6f, -9), new Vector2(-15.9f, 6.8f) };
-        private static readonly Vector2[] TankLightningFinal = { new Vector2(-1.4f, -6.6f), new Vector2(-10.5f, 8.4f) };
+        // 两人都留在无塔侧，任意一人被点名时，最近的队员都是另一名坦克。
+        private static readonly Vector2[] TankLightningFinal = { new Vector2(-6.7f, -6.6f), new Vector2(-10.5f, 8.4f) };
         // 塔后回到首领身边，按 MT、ST、H1、H2、D1、D2、D3、D4 排列。
         private static readonly Vector2[] GatherOffsets =
         {
             new Vector2(-2, -13.7f), new Vector2(-8.2f, 8.6f), new Vector2(8.8f, -4.8f), new Vector2(8.8f, -4.6f),
             new Vector2(2.7f, 1.2f), new Vector2(2.3f, 2.9f), new Vector2(4.6f, -3), new Vector2(14.9f, 6.3f)
         };
+        private static readonly string[] TowerNames = { "北塔", "中塔", "南塔" };
         private static readonly int[] FixedSlots = { 2, 3, 7 };
         private static readonly int[] FlexSlots = { 4, 5, 6 };
 
@@ -76,8 +75,8 @@ namespace Simulant.Content.U7a.Presets
 
         public BurnishedGloryType Type { get; set; }
         private bool Fire => Type == BurnishedGloryType.Fire;
-        private double LineAt => CastAt + (Fire ? Actions.燃烧击_火 : Actions.燃烧击_雷).CastTime + 0.3;
-        private double BurstAt => CastAt + (Fire ? Actions.火燃爆_塔 : Actions.雷燃爆_塔).CastTime + 0.3;
+        private double LineAt => CastAt + 燃烧击.HitAt(Fire ? Actions.燃烧击_火 : Actions.燃烧击_雷);
+        private double BurstAt => CastAt + 燃烧击.HitAt(Fire ? Actions.火燃爆_塔 : Actions.雷燃爆_塔);
 
         protected override int HelperCount => 16;
 
@@ -88,8 +87,8 @@ namespace Simulant.Content.U7a.Presets
             AssignTowers();
         }
 
-        // 死刑点名 ST，由 MT 换回仇恨。
-        protected override void SetOpeningEnmity() => Boss.SetPartyEnmity(85, 100, 20, 20, 25, 25, 25, 25);
+        // 单练按 ST 一仇开场，完整阶段沿用场上仇恨。
+        protected override void SetOpeningEnmity() => Scene.Fatebreaker.SetPartyEnmity(85, 100, 20, 20, 25, 25, 25, 25);
 
         protected override void LoadSubPresetOptions(PresetConfiguration options)
         {
@@ -103,8 +102,13 @@ namespace Simulant.Content.U7a.Presets
             for (var tower = 0; tower < _counts.Length; tower++)
             {
                 _towers[FixedSlots[tower]] = tower;
-                _towers[FlexSlots[tower]] = vacancies[tower] > 0 ? tower : -1;
-                vacancies[tower] = Math.Max(0, vacancies[tower] - 1);
+                if (vacancies[tower] > 0)
+                {
+                    _towers[FlexSlots[tower]] = tower;
+                    vacancies[tower]--;
+                }
+                else
+                    _towers[FlexSlots[tower]] = -1;
             }
             foreach (var slot in FlexSlots.Where(slot => _towers[slot] < 0))
             {
@@ -118,12 +122,13 @@ namespace Simulant.Content.U7a.Presets
         internal SimTimeline BuildMechanic()
         {
             var timeline = new SimTimeline();
-            timeline.At(0, 连锁爆印.Build(this, 1, 1.015));
-            timeline.At(7.401, () => AttackTopEnmity(Actions.AutoAttack_P1), "绝命战士普攻");
-            timeline.At(7.497, () => Boss.ExecuteAt(Actions.瞬移_P1, Scene.Ground(Center), Boss.Heading), "绝命战士跳回场中");
-            timeline.At(8.381, () => Scene.FinishJump(Boss, Center, Boss.Heading), "绝命战士落地");
-            timeline.At(CastAt, StartCast, "燃烧击和三座塔读条");
-            timeline.At(LineAt, () => Boss.PlayVoice(8202397), "绝命战士语音");
+            AddPowderMark(timeline, 1.015);
+            timeline.At(7.401, () => 绝命战士普攻.Resolve(this), "连锁爆印后首次普攻");
+            timeline.At(7.497, 跳跃.ReturnToCenter(Scene.Fatebreaker, Actions.瞬移_P1, 0.884));
+            timeline.At(CastAt, StartCast, "燃烧击读条");
+            for (var tower = 0; tower < _counts.Length; tower++)
+                timeline.At(CastAt, BuildTower(tower));
+            timeline.At(LineAt, () => Scene.Fatebreaker.PlayVoice(8202397), "绝命战士语音");
             timeline.At(CastAt + 0.5, () => MoveAll(WaitingPosition, CastAt + 4, Fire ? LineAt : 21.6), "塔前等待");
             if (Fire)
             {
@@ -135,36 +140,34 @@ namespace Simulant.Content.U7a.Presets
                 timeline.At(LineAt + 0.05, () => MoveTanks(TankLightningDodge, BurstAt, BurstAt), "双坦退出加宽直线");
                 timeline.At(BurstAt + 0.1, () => MoveTanks(TankLightningFinal, TowerAt, 21.6), "双坦分开承受爆印");
             }
-            timeline.At(TowerAt, ResolveTowers, "爆炸塔结算");
-            timeline.At(20.536, () => AttackTopEnmity(Actions.AutoAttack_P1), "绝命战士普攻");
+            timeline.At(20.536, () => 绝命战士普攻.Resolve(this), "绝命战士普攻");
             timeline.At(21.610, () => MoveAll(slot => Spot(Center + Mirror(GatherOffsets[slot]), 0.4f), 26.560, 32.6), "塔后回到首领身边");
             return timeline;
+        }
+
+        private SimTimeline BuildTower(int tower)
+        {
+            var count = _counts[tower];
+            var action = (Fire ? Actions.爆炸_火塔 : Actions.爆炸_雷塔)[count - 1];
+            var name = $"爆炸塔{TowerNames[tower]}（{count} 人）";
+            var position = TowerPosition(tower);
+            var expected = AllSlots.Where(slot => slot > 1 && _towers[slot] == tower).ToArray();
+            return new SimTimeline()
+                .At(0, () => Scene.NextDummy(position).BeginCast(action), name + "读条")
+                .At(TowerDelay, Resolve, name + "结算");
+
+            void Resolve()
+                => Scene.Run(AssignedArea(name, action, position, expected, severity: MechanicFailureSeverity.Fatal).FromDummy(Scene));
         }
 
         private void StartCast()
         {
             var origin = Center + new Vector2(0, 40);
             if (Fire)
-                燃烧击.CastFire(this, Boss, Actions.燃烧击_火, Actions.火燃爆_塔, origin, πf, 134);
+                燃烧击.CastFire(this, Scene.Fatebreaker, Actions.燃烧击_火, Actions.火燃爆_塔, origin, πf);
             else
-                燃烧击.CastLightning(this, Boss, Actions.燃烧击_雷, Actions.雷燃爆_塔, origin, πf);
-            for (var tower = 0; tower < _counts.Length; tower++)
-                Scene.NextDummy(TowerPosition(tower)).BeginCast(Explosion(_counts[tower]));
+                燃烧击.CastLightning(this, Scene.Fatebreaker, Actions.燃烧击_雷, Actions.雷燃爆_塔, origin, πf);
         }
-
-        private void ResolveTowers()
-        {
-            for (var tower = 0; tower < _counts.Length; tower++)
-            {
-                var index = tower;
-                var expected = AllSlots.Where(slot => slot > 1 && _towers[slot] == index).ToArray();
-                var check = AssignedArea($"{_counts[tower]} 人塔", Explosion(_counts[tower]), TowerPosition(tower), expected).FromDummy(Scene);
-                check.FailureSeverity = MechanicFailureSeverity.Fatal;
-                Scene.Run(check);
-            }
-        }
-
-        private ActionDef Explosion(int count) => (Fire ? Actions.爆炸_火塔 : Actions.爆炸_雷塔)[count - 1];
 
         private Vector2 TowerPosition(int tower) => Center + Mirror(TowerOffsets[tower]);
 

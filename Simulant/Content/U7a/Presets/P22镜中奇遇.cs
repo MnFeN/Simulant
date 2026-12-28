@@ -32,13 +32,16 @@ namespace Simulant.Content.U7a.Presets
         private static readonly int[] FarGroup = { 2, 3, 6, 7 };
 
         public override PhaseData Phase => Scene.P2;
-        protected override SimActor PrepareBosses()
-            => Scene.PrepareIceMaiden(Center, (float)_layout.OpeningDir8.Dir8ToRad(), lightForm: true);
+        protected override void PrepareBosses()
+        {
+            Scene.PrepareIceMaiden(Center, (float)_layout.OpeningDir8.Dir8ToRad(), lightForm: true);
+            Scene.PrepareMirrors();
+        }
 
         public override string Name => "P2-2 镜中奇遇";
         public override string Author => "阿洛";
         public override DateTime LastUpdated => new DateTime(2026, 12, 27);
-        public override string Description => "MT 把首领拉到白镜对侧，T 和近战在首领处引导，治疗和远程在白镜处引导。两组随后分别转到红镜。最后双人分摊或全体分散。";
+        public override string Description => null;
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
@@ -71,10 +74,7 @@ namespace Simulant.Content.U7a.Presets
         protected override SimPosition InitialPartyPosition(int slot) => _layout.OpeningParty(slot);
 
         protected override void BeforeMainTimeline()
-        {
-            HoldOpeningTank();
-            ScheduleAtOrNow(-0.789, () => AttackTopEnmity(Actions.AutoAttack_P2), "冰巫女普攻");
-        }
+            => ScheduleAtOrNow(-0.789, () => AttackTopEnmity(Scene.ShivaP2, Actions.AutoAttack_P2), "冰巫女普攻");
 
         private const double MirrorsAppear = 5.082;
         private const double FirstPullStart = MirrorsAppear + 2.5;
@@ -88,8 +88,6 @@ namespace Simulant.Content.U7a.Presets
 
         private static uint MapEffectSlot(int dir8) => (uint)(Mod(-dir8, 8) + 1);
 
-        protected override void PrepareAdditionalActors() => Scene.PrepareMirrors();
-
         private void HoldOpeningTank()
         {
             var area = _layout.OpeningParty(0).WithPosition(Scene.ShivaP2.Pos);
@@ -97,15 +95,14 @@ namespace Simulant.Content.U7a.Presets
             Move(0, area.Contains(position) ? (SimPosition)position : area, 0, MirrorsAppear, urgent: true);
         }
 
-        protected override SimTimeline BuildExercise() => BuildMirrors().At(35.2, Complete, "镜中奇遇结束");
+        protected override SimTimeline BuildExercise() => BuildMechanic().At(35.2, Complete, "镜中奇遇结束");
 
-        internal SimTimeline BuildMechanic() => BuildMirrors().At(0, HoldOpeningTank, "主坦到首领脚下准备拉怪");
-
-        private SimTimeline BuildMirrors()
+        internal SimTimeline BuildMechanic()
         {
             var timeline = new SimTimeline();
+            timeline.At(0, HoldOpeningTank, "主坦到首领脚下准备拉怪");
             foreach (var time in new[] { 5.234, 8.264, 17.306, 20.303, 23.311, 26.348, 34.386 })
-                timeline.At(time, () => AttackTopEnmity(Actions.AutoAttack_P2), "冰巫女普攻");
+                timeline.At(time, () => AttackTopEnmity(Scene.ShivaP2, Actions.AutoAttack_P2), "冰巫女普攻");
             timeline.At(0, () => Scene.ShivaP2.Cast(Actions.镜中奇遇), "镜中奇遇读条");
             timeline.At(MirrorsAppear, ShowMirrors, "一白两红镜面出现");
             timeline.At(FirstPullStart, StartFirstPull, "镜面出现 2.5 秒后 MT 开始拉怪");

@@ -31,12 +31,12 @@ namespace Simulant.Content.U7a.Presets
 
         public override PhaseData Phase => Scene.P5;
 
-        protected override SimActor PrepareBosses() => Scene.PreparePandora();
+        protected override void PrepareBosses() => Scene.PreparePandora();
 
         public override string Name => "P5-3 星灵之剑";
         public override string Author => "阿洛";
         public override DateTime LastUpdated => new DateTime(2026, 11, 23);
-        public override string Description => "星灵之剑的四轮左右分摊。按所选顺序挡枪，回中躲开光暗余波，挡枪者受到耐性降低需要换边。";
+        public override string Description => null;
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {

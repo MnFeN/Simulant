@@ -1,5 +1,6 @@
 using Simulant.Content.U7a.EntityDefs;
 using Simulant.Content.U7a.ActionDefs;
+using Simulant.Content.U7a.Mechanics;
 using Simulant.Content.U7a.StatusDefs;
 using Simulant.Core.Environment;
 using Simulant.Simulation.Checks;
@@ -15,7 +16,7 @@ using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U7a.Presets
 {
-    [PhaseSelectionOrder(2.0)]
+    [PhaseSelectionOrder(2.9)]
     internal sealed class P2完整 : U7aPreset
     {
         public override PhaseData Phase => Scene.P2;
@@ -23,9 +24,7 @@ namespace Simulant.Content.U7a.Presets
         public override string Name => "P2 完整";
         public override string Author => "Akitokunnn";
         public override DateTime LastUpdated => new DateTime(2026, 12, 27);
-        public override string Description =>
-            "从希瓦登场开始，连续练习 P2 的完整机制，包含四剑斩、钻石星尘、镜中奇遇和光之失控，到绝对零度起读为止。\n\n" +
-            "四剑斩第一击后由 ST 挑衅接第二击，神圣射线前由 MT 挑衅拿回。自己是坦克时需要自己挑衅，MT 也可以开无敌连吃两击。";
+        public override string Description => "P2 完整机制练习（暂未包含 P2.5）。";
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
@@ -38,7 +37,6 @@ namespace Simulant.Content.U7a.Presets
         private const double DiamondDustAt = QuadrupleSlashAt + 15.651;
         private const double MirrorMirrorAt = DiamondDustAt + 64.070;
         private const double LightRampantAt = MirrorMirrorAt + 37.741;
-        private const double AdvanceAt = LightRampantAt + 51.374;
 
         private static readonly SimHpTrack HpTrack = new SimHpTrack(
             (0, Npcs.冰巫女_登场.MaxHp), (6.22, 24264878), (16.08, 22732672), (26.05, 20766482),
@@ -50,10 +48,9 @@ namespace Simulant.Content.U7a.Presets
 
         protected override int HelperCount => 40;
 
-        protected override SimActor PrepareBosses() => Scene.PrepareIceMaidenEntrance();
-
-        protected override void PrepareAdditionalActors()
+        protected override void PrepareBosses()
         {
+            Scene.PrepareIceMaidenEntrance();
             Scene.PrepareMirrors();
             Scene.PrepareReflection();
         }
@@ -66,27 +63,25 @@ namespace Simulant.Content.U7a.Presets
         {
             _lightRampant = CreateSubPreset<P23光之失控>();
             var timeline = new SimTimeline();
-            timeline.At(0, () => HpTrack.Play(Boss, Origin), "开始回放希瓦血量");
-            timeline.At(0, () => ShowDialogue(3, Boss), "ShowDialogue 希瓦·米特隆：竟然企图扰乱这份寂静……");
-            timeline.At(0, () => Boss.SetTargetable(true), "希瓦可选中");
-            timeline.At(0.086, () => Boss.PlayTimeline(7747), "希瓦登场");
-            timeline.At(2.271, () => Boss.FollowTopEnmity = EnmityFollowMode.FacingOnly, "希瓦跟随一仇转向");
+            timeline.At(0, () => HpTrack.Play(Scene.ShivaP2, Origin), "开始回放希瓦血量");
+            timeline.At(0, () => ShowDialogue(3, Scene.ShivaP2), "ShowDialogue 希瓦·米特隆：竟然企图扰乱这份寂静……");
+            timeline.At(0, () => Scene.ShivaP2.SetTargetable(true), "希瓦可选中");
+            timeline.At(0.086, () => Scene.ShivaP2.PlayTimeline(7747), "希瓦登场");
+            timeline.At(2.271, () => Scene.ShivaP2.FollowTopEnmity = EnmityFollowMode.FacingOnly, "希瓦跟随一仇转向");
             timeline.At(QuadrupleSlashAt, BuildQuadrupleSlash());
 
             const double southernJumpAt = DiamondDustAt - P21钻石星尘.FirstCastAt;
-            timeline.At(southernJumpAt, () => Boss.FollowTopEnmity = EnmityFollowMode.Disabled, "希瓦起跳后固定朝向");
+            timeline.At(southernJumpAt, () => Scene.ShivaP2.FollowTopEnmity = EnmityFollowMode.Disabled, "希瓦起跳后固定朝向");
             timeline.At(southernJumpAt, CreateSubPreset<P21钻石星尘>().BuildMechanic());
-            timeline.At(QuadrupleSlashAt + 67.631, () => Provoke(0), "主坦挑衅拿回一仇");
-            timeline.At(DiamondDustAt + 58.2, () => Boss.FollowTopEnmity = EnmityFollowMode.FacingOnly, "神圣射线后希瓦跟随一仇转向");
+            timeline.At(DiamondDustAt + 51.980, () => Provoke(Scene.ShivaP2, 0), "主坦挑衅拿回一仇");
+            timeline.At(DiamondDustAt + 58.2, () => Scene.ShivaP2.FollowTopEnmity = EnmityFollowMode.FacingOnly, "神圣射线后希瓦跟随一仇转向");
 
-            timeline.At(MirrorMirrorAt, () => Scene.SetTankTarget(Boss), "镜中奇遇由主坦拉怪");
             timeline.At(MirrorMirrorAt, CreateSubPreset<P22镜中奇遇>().BuildMechanic());
             timeline.At(MirrorMirrorAt + 33.6, () => MoveAll(LightRampantOpening, (LightRampantAt - 2, LightRampantAt), LightRampantAt + 1),
                 "放逐后回到场中准备光之失控");
 
             timeline.At(LightRampantAt - P23光之失控.FirstCastAt, _lightRampant.BuildMechanic());
             timeline.At(LightRampantAt, BuildAdvance());
-            timeline.At(AdvanceAt, Complete, "P2 结束");
             return timeline;
 
             SimPosition LightRampantOpening(int slot)
@@ -98,65 +93,58 @@ namespace Simulant.Content.U7a.Presets
             var timeline = new SimTimeline();
             timeline.At(0, () =>
             {
-                Boss.SetModelAttributes(Npcs.希瓦双剑部件);
-                Icon(Scene.Party.IndexOf(TopEnmity), 0xDA);
-                Boss.Cast(Actions.四剑斩_第一击, TopEnmity);
+                Scene.ShivaP2.SetModelAttributes(Npcs.希瓦双剑部件);
+                var target = Scene.ShivaP2.GetPartyEnmityOrder()[0];
+                Icon(Scene.Party.IndexOf(target), 0xDA);
+                Scene.ShivaP2.Cast(Actions.四剑斩_第一击, target);
             }, "四剑斩读条");
             timeline.At(5.600, () =>
             {
-                if (!TopEnmity.IsInvulnerable)
-                    Provoke(1);
+                if (!Scene.Party[0].IsInvulnerable)
+                    Provoke(Scene.ShivaP2, 1);
             }, "副坦挑衅接四剑斩第二击");
-            timeline.At(5.758, () => Boss.SetModelState(Npcs.希瓦双剑蓄力), "四剑斩第二击蓄力姿态");
-            timeline.At(6.650, () => Boss.Cast(Actions.四剑斩_第二击, TopEnmity).OnHit(CheckSecondHit), "四剑斩第二击读条");
-            timeline.At(9.949, () => Boss.SetModelState(Npcs.冰巫女.ModelState), "四剑斩姿态恢复");
+            timeline.At(5.758, () => Scene.ShivaP2.SetModelState(Npcs.希瓦双剑蓄力), "四剑斩第二击蓄力姿态");
+            timeline.At(6.650, () => Scene.ShivaP2.Cast(Actions.四剑斩_第二击, Scene.ShivaP2.GetPartyEnmityOrder()[0]).OnHit(CheckSecondHit), "四剑斩第二击读条");
+            timeline.At(9.949, () => Scene.ShivaP2.SetModelState(Npcs.冰巫女.ModelState), "四剑斩姿态恢复");
             timeline.At(12.222, () =>
             {
-                Boss.SetModelAttributes(Npcs.希瓦冰面部件);
-                Boss.SetModelState(Npcs.希瓦战斗姿态);
-                AttackTopEnmity(Actions.AutoAttack_P2);
+                Scene.ShivaP2.SetModelAttributes(Npcs.希瓦冰面部件);
+                Scene.ShivaP2.SetModelState(Npcs.希瓦战斗姿态);
+                AttackTopEnmity(Scene.ShivaP2, Actions.AutoAttack_P2);
             }, "希瓦收起双剑并普攻");
             return timeline;
+        }
 
-            void CheckSecondHit(ActionResult hit)
-            {
-                var target = hit.HitActors.Single();
-                var slot = Scene.Party.IndexOf(target);
-                if (slot >= 2 || (!target.IsInvulnerable && target.HasStatus(Statuses.物理受伤加重)))
-                    Report(MechanicError.Rule("四剑斩第二击", new[] { Self == 1 ? Self : slot },
-                        "需要坦克换仇，或在仍有物理受伤加重时开启无敌。"));
-            }
+        private void CheckSecondHit(ActionResult hit)
+        {
+            var slot = Scene.Party.IndexOf(hit.Target);
+            var repeated = hit.Target.HasStatus(Statuses.物理受伤加重_四剑斩) && !hit.Target.JudgementInvulnerable;
+            if (slot < 2 && !repeated)
+                return;
+
+            var reason = slot >= 2 ? "需要由坦克接四剑斩。" : "连续承受两击，第二击结算时无敌未生效。";
+            var error = MechanicError.Rule("四剑斩第二击", hit.Hits.Select(member => member.Slot), reason);
+            ReportSelf(null, error, slot < 2 && Self < 2, "请检查自己的挑衅或无敌时机");
         }
 
         private SimTimeline BuildAdvance()
         {
             var timeline = new SimTimeline();
-            timeline.At(42.3, () => Boss.FollowTopEnmity = EnmityFollowMode.FacingOnly, "光之波动后希瓦跟随一仇转向");
+            timeline.At(42.3, () => Scene.ShivaP2.FollowTopEnmity = EnmityFollowMode.FacingOnly, "光之波动后希瓦跟随一仇转向");
             foreach (var time in new[] { 45.059, 48.085 })
-                timeline.At(time, () => AttackTopEnmity(Actions.AutoAttack_P2), "希瓦普攻");
+                timeline.At(time, () => AttackTopEnmity(Scene.ShivaP2, Actions.AutoAttack_P2), "希瓦普攻");
             timeline.At(48.396, () =>
             {
                 foreach (var mirror in Scene.Mirrors)
                     mirror.Despawn();
             }, "回收镜子");
-            timeline.At(48.450, () =>
-            {
-                Boss.FollowTopEnmity = EnmityFollowMode.Disabled;
-                Boss.ExecuteAt(Actions.跳跃_光, Scene.Ground(Center), Boss.Heading);
-            }, "希瓦跳回场中");
-            timeline.At(49.151, () => Scene.FinishJump(Boss, Center, Boss.Heading), "希瓦落地");
-            timeline.At(49.781, () => ShowDialogue(16, Boss), "ShowDialogue 希瓦·米特隆：既然还要抵抗……");
-            timeline.At(49.991, () => Boss.ActorMove(Boss.Pos3D, 0, 90), "希瓦转向南侧");
-            timeline.At(51.374, () => Boss.BeginCast(Actions.绝对零度), "绝对零度读条");
+            timeline.At(48.450, () => Scene.ShivaP2.FollowTopEnmity = EnmityFollowMode.Disabled, "希瓦停止跟随一仇");
+            timeline.At(48.450, 跳跃.ReturnToCenter(Scene.ShivaP2, Actions.跳跃_光, 0.701));
+            timeline.At(49.781, () => ShowDialogue(16, Scene.ShivaP2), "ShowDialogue 希瓦·米特隆：既然还要抵抗……");
+            timeline.At(49.991, () => Scene.ShivaP2.ActorMove(Scene.ShivaP2.Pos3D, 0, 90), "希瓦转向南侧");
+            timeline.At(51.374, () => Scene.ShivaP2.BeginCast(Actions.绝对零度), "绝对零度读条");
+            timeline.After(0, Complete, "P2 结束");
             return timeline;
-        }
-
-        private SimActor TopEnmity => Boss.GetPartyEnmityOrder()[0];
-
-        private void Provoke(int slot)
-        {
-            if (slot != Self && TopEnmity == Scene.Party[slot ^ 1])
-                Scene.Party[slot].Provoke(Boss);
         }
     }
 }
