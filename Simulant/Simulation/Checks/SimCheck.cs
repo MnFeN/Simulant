@@ -63,6 +63,7 @@ namespace Simulant.Simulation.Checks
                         return;
                     }
 
+                    OnBegin();
                     Started?.Invoke(Context);
 
                     if (!_stopping)
@@ -77,6 +78,11 @@ namespace Simulant.Simulation.Checks
         }
 
         protected virtual void Validate()
+        {
+        }
+
+        /// <summary>在排入结算节点前安排判定自身的采样节点。</summary>
+        protected virtual void OnBegin()
         {
         }
 
@@ -124,7 +130,8 @@ namespace Simulant.Simulation.Checks
             }
         }
 
-        private void Resolve()
+        /// <summary>完成本次判定。持续判定可在首次违规时提前结算，取消剩余节点。</summary>
+        protected void Resolve()
         {
             var result = EvaluateAt();
             Present(result);

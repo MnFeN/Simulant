@@ -2,12 +2,31 @@ using Simulant.Simulation.Checks;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Threading;
 using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandler.Effect;
 
 namespace Simulant.Simulation.Runtime
 {
     public sealed partial class SimActor
     {
+        private double _animationLockUntil;
+
+        // 普通技能和极限技可能在不同线程结算。按副本时钟计算，重叠的动画锁只保留较晚的截止时刻。
+        internal void RecordAnimationLock(float seconds)
+        {
+            var until = Manager.Scheduler.ElapsedSeconds + seconds;
+            var current = Volatile.Read(ref _animationLockUntil);
+            while (until > current)
+            {
+                var previous = Interlocked.CompareExchange(ref _animationLockUntil, until, current);
+                if (previous == current)
+                    return;
+                current = previous;
+            }
+        }
+
+        internal bool IsAnimationLocked => Manager.Scheduler.ElapsedSeconds < Volatile.Read(ref _animationLockUntil);
+
         /// <summary>
         /// 立即结算，默认以自身为演出目标。传 result 复用判定结果，传 hits 直接指定受击者，传 snapshot 在给定站位上选人。
         /// 省略时按技能和当前站位结算。指定空名单表示无人受击。

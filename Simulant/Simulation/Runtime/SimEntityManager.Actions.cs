@@ -255,7 +255,7 @@ namespace Simulant.Simulation.Runtime
                 source.ReceiveActionResult(request, actionId, target, position, animationLock, effects);
                 if (pendingStatuses != null)
                     ScheduleActionStatuses(pendingStatuses, job, actionId, null, resolvedAt, 0);
-                ConsumeSharedCastProc(source, request);
+                ConfirmPlayerAction(source, request, animationLock);
             }
 
             var missed = target == null && request?.Kind == ActionRequestKind.Normal;
@@ -306,7 +306,7 @@ namespace Simulant.Simulation.Runtime
             if (pendingStatuses != null)
                 ScheduleActionStatuses(pendingStatuses, job, actionId, hits, resolvedAt, casterModelId);
             SchedulePlayerVitals(source, actionId, hits, resolvedAt, casterModelId);
-            ConsumeSharedCastProc(source, request);
+            ConfirmPlayerAction(source, request, animationLock);
             if (isAutoAttack || request?.ActionType == ActionType.Action && source.Identity.Slot == 0)
             {
                 var targets = hits.Select(hit => hit.Target).ToArray();
@@ -361,10 +361,15 @@ namespace Simulant.Simulation.Runtime
                 playerJudgementAt: resolvedAt, isAutoAttack: true);
         }
 
-        /// <summary>技能结算后按请求记录的咏唱修正消耗即刻咏唱。</summary>
-        private static void ConsumeSharedCastProc(Character source, ActionRequest request)
+        private void ConfirmPlayerAction(Character source, ActionRequest request, float animationLock)
         {
-            if (request?.CastProc == ActionManager.CastTimeProc.Swiftcast)
+            // 只有确认本机请求的首包更新动画锁。平 A、宠物和后续效果均无请求。
+            if (request == null)
+                return;
+
+            var encounter = PluginHost.Instance?.PlayerActions.EncounterEntities ?? this;
+            encounter.FindActor(source)?.RecordAnimationLock(animationLock);
+            if (request.CastProc == ActionManager.CastTimeProc.Swiftcast)
                 PlayerActions.PlayerActionRules.RemoveStatus(source, GeneralStatusId.即刻咏唱);
         }
 

@@ -117,6 +117,17 @@ namespace Simulant.Core.Entity
         public byte ModeParam => Native.ModeParam;
         public bool IsWeaponDrawn => Native.Timeline.IsWeaponDrawn;
 
+        // 本机动作状态。读条请求序号能区分连续咏唱同一个技能。
+        internal bool IsJumping => Conditions.Instance().Jumping;
+        internal uint? CastingSequence
+        {
+            get
+            {
+                var cast = Native.CastInfo;
+                return cast.IsCasting ? (uint)cast.SourceSequence : (uint?)null;
+            }
+        }
+
         /// <summary>通过 ActorControlTarget 更新角色的攻击目标；空目标表示取消选择。</summary>
         public void SetNetworkTarget(Character target)
         {
