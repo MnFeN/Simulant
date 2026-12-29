@@ -147,10 +147,10 @@ namespace Simulant.Simulation.Runtime
                 var earliest = now;
                 var returnNow = false;
                 if (!immediate && !hasWaypoints && state.Actor.BehaviorOptions.AttackTarget && state.Actions?.Melee == true &&
-                    _target?.IsActive == true && _target.Entity.IsTargetable && _target.Entity.Hp != 0)
+                    state.Target?.IsActive == true && state.Target.Entity.IsTargetable && state.Target.Entity.Hp != 0)
                 {
-                    var center = _target.Pos;
-                    var radius = _target.Entity.HitboxRadius + 2;
+                    var center = state.Target.Pos;
+                    var radius = state.Target.Entity.HitboxRadius + 2;
                     var outside = Distance(center, position) > radius + 1;
                     var leaving = Distance(center, destination) > radius + 1;
 
@@ -262,18 +262,18 @@ namespace Simulant.Simulation.Runtime
         }
 
         /// <summary>机制站位约束结束后，近战主动回到可攻击距离；不依赖空闲走动的半径与冷却。</summary>
-        private void UpdateMeleeReturn(State state, double now)
+        private void UpdateMeleeReturn(State state, double now, TargetSnapshot target)
         {
             if (state.Actions?.Melee != true || state.Move != null || state.ManualMovement || state.Actor.IsMoving)
                 return;
 
             var position = state.Actor.Pos;
-            var radius = _targetRadius + 2;
+            var radius = target.Radius + 2;
 
-            if (Distance(position, _targetPosition) <= radius + 1)
+            if (Distance(position, target.Position) <= radius + 1)
                 return;
 
-            var destination = _targetPosition + Polar(radius, _targetPosition.HeadingTo(position));
+            var destination = target.Position + Polar(radius, target.Position.HeadingTo(position));
             var plan = new MovePlan
             {
                 Destination = destination,
@@ -306,7 +306,7 @@ namespace Simulant.Simulation.Runtime
                 return;
             }
 
-            // Boss 已不可攻击，只取消可选的贪刀绕路，保留真正的机制目的地和期限。
+            // 换目标或无法继续攻击时，只取消贪刀绕路，保留机制目的地和期限。
             plan.Points.Clear();
             plan.Points.Add(plan.Destination);
             plan.Point = 0;

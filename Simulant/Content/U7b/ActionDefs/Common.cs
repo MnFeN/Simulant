@@ -5,7 +5,8 @@ namespace Simulant.Content.U7b.ActionDefs
 {
     internal static partial class Actions
     {
-        internal static readonly ActionDef AutoAttack = new ActionDef(49746).Lock(0.1);
+        /// <summary>用于 P1、P2、P4 的凯夫卡及 P3 的卡奥斯。</summary>
+        internal static readonly ActionDef AutoAttack_通用 = new ActionDef(49746).Lock(0.1);
 
         internal static readonly ActionDef 真冰 = new ActionDef(47768) { ConeAngle = 90, HitStatus = Statuses.伤害降低.Delay(0.62) };
         internal static readonly ActionDef 假冰_预兆 = new ActionDef(47771) { ConeAngle = 90 };

@@ -142,8 +142,12 @@ namespace Simulant.Simulation.Runtime.PlayerActions
 
         /// <summary>按目标朝向判断攻击者的身位。正面和背面各为 90 度，左右两侧均返回侧面。</summary>
         internal static Positional GetPositional(Character player, Character target)
+            => GetPositional(player.Pos, target.Pos, target.Heading);
+
+        /// <summary>按判定时的位置和朝向，判断指定点位于目标的正面、侧面还是背面。</summary>
+        internal static Positional GetPositional(Vector2 point, Vector2 target, float targetHeading)
         {
-            var dir4 = target.Pos.HeadingTo(player.Pos).ToRelativeHeading(target.Heading).RadToDir4();
+            var dir4 = target.HeadingTo(point).ToRelativeHeading(targetHeading).RadToDir4();
             switch (dir4)
             {
                 case 0:

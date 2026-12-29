@@ -15,7 +15,7 @@ namespace Simulant.Simulation.Runtime
     {
         private sealed class State
         {
-            public SimActor Actor;
+            public SimActor Actor, Target;
             public SimJobActions Actions;
             public Vector2 Anchor;
             public bool Initialized, ManualMovement, InCombat;
@@ -28,6 +28,13 @@ namespace Simulant.Simulation.Runtime
             public SimScheduledAction SprintEffect;
         }
 
+        private struct TargetSnapshot
+        {
+            public bool Active, Targetable;
+            public Vector2 Position;
+            public float Radius;
+        }
+
         private readonly object _gate = new object();
         private readonly Dictionary<SimActor, State> _states = new Dictionary<SimActor, State>();
         private readonly SimScheduler _scheduler;
@@ -38,9 +45,9 @@ namespace Simulant.Simulation.Runtime
         private readonly Action _update;
         private readonly Action<SimActor, bool> _sprintEffect;
         private SimScheduledAction _tick;
-        private SimActor _target;
-        private Vector2 _targetPosition;
-        private float _targetRadius;
+        // 单人练习没有假玩家，且预设可能在网络队员就绪前先选定全队目标。
+        private SimActor _defaultTarget;
+        private readonly Dictionary<SimActor, TargetSnapshot> _targets = new Dictionary<SimActor, TargetSnapshot>();
         private bool _disposed;
         private const double TickSeconds = 0.1;
         private const double SlideSeconds = 0.45;
@@ -68,6 +75,7 @@ namespace Simulant.Simulation.Runtime
                 _states.Add(actor, new State
                 {
                     Actor = actor,
+                    Target = _defaultTarget,
                     Actions = SimJobActions.For(actor.Job),
                     NextAction = _scheduler.ElapsedSeconds + _random.NextDouble() * 2.5
                 });
@@ -103,23 +111,32 @@ namespace Simulant.Simulation.Runtime
             get
             {
                 lock (_gate)
-                    return _target?.IsActive == true;
+                    return _states.Count == 0
+                        ? _defaultTarget?.IsActive == true
+                        : _states.Values.Any(state => state.Target?.IsActive == true);
             }
         }
 
-        internal void SetTarget(SimActor target)
+        internal void SetTarget(SimActor target, SimActor member = null)
         {
             lock (_gate)
             {
-                if (_disposed || ReferenceEquals(_target, target))
+                if (_disposed)
                     return;
 
-                _target = target;
+                if (member == null)
+                    _defaultTarget = target;
 
                 foreach (var state in _states.Values)
                 {
+                    if (state.Target == target || member != null && member != state.Actor)
+                        continue;
+
+                    state.Target = target;
                     CancelOwnCast(state);
+                    CancelMeleeApproach(state, _scheduler.ElapsedSeconds);
                     state.NextRefresh = 0;
+                    state.NextFacing = 0;
 
                     if (target != null)
                         state.NextAction = _scheduler.ElapsedSeconds + 0.2 + _random.NextDouble() * 1.8;
@@ -201,15 +218,8 @@ namespace Simulant.Simulation.Runtime
                 foreach (var boss in _bossStates)
                     UpdateBossFollow(boss.Key, boss.Value, now);
 
-                var inCombat = InCombat;
-                var targetable = inCombat && _target.Entity.IsTargetable && _target.Entity.Hp != 0;
-
-                if (inCombat)
-                {
-                    _targetPosition = _target.Pos;
-                    _targetRadius = _target.Entity.HitboxRadius;
-                }
-
+                // 每轮只读取一次同一目标的原生状态和位置。
+                _targets.Clear();
                 foreach (var state in _states.Values)
                 {
                     var actor = state.Actor;
@@ -243,59 +253,79 @@ namespace Simulant.Simulation.Runtime
                         continue;
                     }
 
-                    if (!targetable || !state.Actor.BehaviorOptions.AttackTarget)
+                    var target = ReadTarget(state.Target);
+                    if (!target.Targetable || !state.Actor.BehaviorOptions.AttackTarget)
                         CancelMeleeApproach(state, now);
 
                     UpdateMovement(state, now);
-                    RefreshCombat(state, now, inCombat, targetable);
+                    RefreshCombat(state, now, target);
 
-                    if (!inCombat)
+                    if (!target.Active)
                     {
                         CancelOwnCast(state);
                         continue;
                     }
 
-                    if (targetable && state.Actor.BehaviorOptions.AttackTarget)
+                    if (target.Targetable && state.Actor.BehaviorOptions.AttackTarget)
                     {
-                        UpdateMeleeReturn(state, now);
+                        UpdateMeleeReturn(state, now, target);
 
                         if (now >= state.NextFacing && !actor.IsMoving)
                         {
-                            FaceTarget(actor);
+                            FaceDirection(actor, target.Position - actor.Pos, RunSpeed);
                             state.NextFacing = now + 0.5;
                         }
 
-                        UpdateAction(state, now);
+                        UpdateAction(state, now, target);
                     }
                     else
                         CancelOwnCast(state);
 
-                    UpdateIdle(state, now, targetable);
+                    UpdateIdle(state, now, target);
                 }
 
                 QueueTick();
             }
         }
 
+        private TargetSnapshot ReadTarget(SimActor target)
+        {
+            if (target == null)
+                return default;
+
+            if (!_targets.TryGetValue(target, out var snapshot))
+            {
+                snapshot.Active = target.IsActive;
+                snapshot.Targetable = snapshot.Active && target.Entity.IsTargetable && target.Entity.Hp != 0;
+                if (snapshot.Targetable)
+                {
+                    snapshot.Position = target.Pos;
+                    snapshot.Radius = target.Entity.HitboxRadius;
+                }
+                _targets.Add(target, snapshot);
+            }
+            return snapshot;
+        }
+
         // 击退按实际到达落点恢复；原生插值尚未结束时不覆盖轨迹，也不额外追加固定等待。
         private bool CanResumeMovement(State state, double now)
             => now >= state.SuspendedUntil && !_movement.IsKnockingBack(state.Actor);
 
-        private void RefreshCombat(State state, double now, bool inCombat, bool targetable)
+        private void RefreshCombat(State state, double now, TargetSnapshot target)
         {
             // 原生调用只在入战、目标或拔刀状态需要改变时发送，不重复刷相同的收包操作。
-            var selected = inCombat && targetable && state.Actor.BehaviorOptions.AttackTarget ? _target.Id : 0xE0000000u;
+            var selected = target.Targetable && state.Actor.BehaviorOptions.AttackTarget ? state.Target.Id : 0xE0000000u;
 
             if (state.SelectedTarget != selected)
             {
-                state.Actor.Entity.SetNetworkTarget(selected == 0xE0000000 ? null : _target.Entity);
+                state.Actor.Entity.SetNetworkTarget(selected == 0xE0000000 ? null : state.Target.Entity);
                 state.SelectedTarget = selected;
             }
 
-            if (state.InCombat != inCombat)
+            if (state.InCombat != target.Active)
             {
-                state.Actor.Entity.ActorControl(ActorControlCategory.SetBattle, inCombat ? 1u : 0u);
-                state.InCombat = inCombat;
+                state.Actor.Entity.ActorControl(ActorControlCategory.SetBattle, target.Active ? 1u : 0u);
+                state.InCombat = target.Active;
             }
 
             if (now < state.NextRefresh)
@@ -303,12 +333,12 @@ namespace Simulant.Simulation.Runtime
 
             state.NextRefresh = now + 1;
 
-            if (inCombat && !state.Actor.Entity.IsWeaponDrawn)
+            if (target.Active && !state.Actor.Entity.IsWeaponDrawn)
                 // Sapphire Chara::setStance：Active=1，第二参数固定为 1。
                 state.Actor.Entity.ActorControl(ActorControlCategory.ToggleWeapon, 1, 1);
         }
 
-        private void UpdateAction(State state, double now)
+        private void UpdateAction(State state, double now, TargetSnapshot target)
         {
             var actor = state.Actor;
             var actions = state.Actions;
@@ -316,7 +346,7 @@ namespace Simulant.Simulation.Runtime
             if (actions == null || now < state.NextAction || actor.Entity.CastingActionId != 0 || actor.HasPendingAction)
                 return;
 
-            var distance = Distance(actor.Pos, _targetPosition) - _targetRadius;
+            var distance = Distance(actor.Pos, target.Position) - target.Radius;
             var moving = actor.IsMoving || MustRun(state, now);
             var step = actions.Loop[state.ActionIndex % actions.Loop.Length];
             var skill = actions.Caster && moving ? actions.MovingAction :
@@ -347,11 +377,11 @@ namespace Simulant.Simulation.Runtime
 
             if (castTime > 0)
             {
-                actor.Cast(skill, target: _target);
+                actor.Cast(skill, target: state.Target);
                 state.OwnCast = skill.Id;
             }
             else
-                actor.Execute(skill, target: _target);
+                actor.Execute(skill, target: state.Target);
 
             state.NextAction = now + Math.Max(2.5, castTime) + _random.NextDouble() * 0.12;
 
@@ -359,7 +389,7 @@ namespace Simulant.Simulation.Runtime
                 state.ActionIndex = (state.ActionIndex + 1) % actions.Loop.Length;
         }
 
-        private void UpdateIdle(State state, double now, bool targetable)
+        private void UpdateIdle(State state, double now, TargetSnapshot target)
         {
             if (state.Move != null || state.ManualMovement || state.Actor.IsMoving || now < state.NextIdle || state.Actor.BehaviorOptions.IdleRadius <= 0)
                 return;
@@ -373,9 +403,9 @@ namespace Simulant.Simulation.Runtime
             var position = state.Anchor + Polar(radius, heading);
 
             // 以原站位为锚，不累计漂移；已经在近战范围内时也不因闲逛丢失攻击距离。
-            if (targetable && state.Actor.BehaviorOptions.AttackTarget && state.Actions?.Melee == true &&
-                Distance(state.Anchor, _targetPosition) <= _targetRadius + 3 &&
-                Distance(position, _targetPosition) > _targetRadius + 2.8)
+            if (target.Targetable && state.Actor.BehaviorOptions.AttackTarget && state.Actions?.Melee == true &&
+                Distance(state.Anchor, target.Position) <= target.Radius + 3 &&
+                Distance(position, target.Position) > target.Radius + 2.8)
                 return;
 
             var plan = new MovePlan
@@ -395,14 +425,6 @@ namespace Simulant.Simulation.Runtime
             plan.Arrival = now + TravelTime(state.Actor.Pos, plan);
             plan.Latest = plan.Arrival + 1;
             state.Move = plan;
-        }
-
-        private void FaceTarget(SimActor actor)
-        {
-            if (actor.IsMoving)
-                return;
-
-            FaceDirection(actor, _targetPosition - actor.Pos, RunSpeed);
         }
 
         private static void FaceDirection(SimActor actor, Vector2 direction, byte speed)
@@ -439,7 +461,7 @@ namespace Simulant.Simulation.Runtime
             }
 
             if (_bossStates.Count != 0 ||
-                _states.Values.Any(state => _target != null || state.Move != null || state.ManualMovement || state.InCombat ||
+                _states.Values.Any(state => state.Target != null || state.Move != null || state.ManualMovement || state.InCombat ||
                     state.SelectedTarget != 0xE0000000))
                 _tick = _scheduler.ScheduleAfter(immediate ? 0 : TickSeconds, _update, "更新模拟战斗与走位");
         }
@@ -461,7 +483,8 @@ namespace Simulant.Simulation.Runtime
 
                 _states.Clear();
                 _bossStates.Clear();
-                _target = null;
+                _defaultTarget = null;
+                _targets.Clear();
             }
 
             foreach (var state in states)

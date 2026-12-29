@@ -16,8 +16,8 @@ namespace Simulant.Content.U7b.StatusDefs
         internal static readonly StatusDef 叉形闪电 = new StatusDef(5544);
         internal static readonly StatusDef 水属性压缩 = new StatusDef(5545);
         internal static readonly StatusDef 加速度炸弹 = new StatusDef(5546);
-        internal static readonly StatusDef 混沌之炎 = new StatusDef(5547);
-        internal static readonly StatusDef 混沌之水 = new StatusDef(5548);
+        internal static readonly StatusDef 混沌之炎_P4 = new StatusDef(5547);
+        internal static readonly StatusDef 混沌之水_P4 = new StatusDef(5548);
         internal static readonly StatusDef 超越死亡_真 = new StatusDef(1382).Duration(14);
         internal static readonly StatusDef 超越死亡_假 = new StatusDef(5464).Duration(15);
         internal static readonly StatusDef 亚拉戈领域 = new StatusDef(454).Duration(15);

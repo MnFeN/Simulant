@@ -51,7 +51,11 @@ namespace Simulant.Simulation
         /// <summary>单人练习借用本机角色作为唯一队员。</summary>
         internal void PrepareSoloParty() => Party.Add(EntityManager.Attach(_host.EntityProvider.GetMyself()));
 
+        /// <summary>统一设置全队假玩家的战斗目标，覆盖之前的单人设置。传 null 清空。</summary>
         internal void SetCombatTarget(SimActor target) => EntityManager.SetCombatTarget(target);
+
+        /// <summary>只设置该队伍槽位的假玩家目标，传 null 清空。本机角色自行选择目标。</summary>
+        internal void SetCombatTarget(int slot, SimActor target) => EntityManager.SetCombatTarget(slot, target);
 
         /// <summary>取消首领和所有木人的读条及待执行的自动结算，再播放死亡演出并清除攻击目标。</summary>
         internal void DefeatBoss(SimActor boss, uint deathAnimation = 0, bool resetTimeline = false)

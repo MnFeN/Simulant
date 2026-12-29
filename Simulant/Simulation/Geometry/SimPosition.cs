@@ -29,8 +29,7 @@ namespace Simulant.Simulation.Geometry
         public Vector2 Pos { get; }
         public double Heading { get; }
 
-        private SimPosition(Shape shape, Vector2 pos, float extent, float secondary, double heading, double halfAngle = 0,
-            float padding = 0)
+        private SimPosition(Shape shape, Vector2 pos, float extent, float secondary, double heading, double halfAngle = 0, float padding = 0)
         {
             RequirePosition(pos);
             RequireFinite(heading, nameof(heading));
@@ -44,8 +43,7 @@ namespace Simulant.Simulation.Geometry
         }
 
         /// <summary>椭圆；省略半短轴时为圆，半径为零时为精确点位。</summary>
-        public static SimPosition Ellipse(Vector2 pos, float semiMajor, float? semiMinor = null, double heading = π,
-            float padding = 0)
+        public static SimPosition Ellipse(Vector2 pos, float semiMajor, float? semiMinor = null, double heading = π, float padding = 0)
         {
             var minor = semiMinor ?? semiMajor;
             RequireLength(semiMajor, nameof(semiMajor));
@@ -64,8 +62,7 @@ namespace Simulant.Simulation.Geometry
         }
 
         /// <summary>以 Pos 为中心的矩形，沿 heading 前后各 halfLength，垂直方向两侧各 halfWidth。</summary>
-        public static SimPosition Rectangle(Vector2 pos, float halfLength, float halfWidth, double heading = π,
-            float padding = 0)
+        public static SimPosition Rectangle(Vector2 pos, float halfLength, float halfWidth, double heading = π, float padding = 0)
         {
             RequireLength(halfLength, nameof(halfLength));
             RequireLength(halfWidth, nameof(halfWidth));

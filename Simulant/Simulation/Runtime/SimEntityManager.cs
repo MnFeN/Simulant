@@ -248,11 +248,17 @@ namespace Simulant.Simulation.Runtime
         }
 
         /// <summary>设置假玩家的共同战斗目标；只允许本会话拥有的网络战斗 NPC，空值表示离开战斗。</summary>
-        public void SetCombatTarget(SimActor target)
+        public void SetCombatTarget(SimActor target) => SetCombatTarget(null, target);
+
+        internal void SetCombatTarget(int? slot, SimActor target)
         {
             lock (_gate)
             {
                 EnsureAcceptingEntities();
+
+                var member = slot.HasValue ? Party[slot.Value] : null;
+                if (slot.HasValue && member.BehaviorController == null)
+                    return;
 
                 if (target != null && (!target.IsActive || !_owned.Contains(target.Entity) ||
                     target.Entity.ObjectKind != Simulant.Game.FFCS.Client.Game.Object.ObjectKind.BattleNpc ||
@@ -261,11 +267,11 @@ namespace Simulant.Simulation.Runtime
 
                 if (target != null && Party.Count > 1 && _partyService?.IsOwnedBy(this) == true && !_partyEnmity.ContainsKey(target))
                     RegisterPartyEnmity(target, DefaultPartyEnmity.Take(Party.Count).ToArray());
-                _behaviors.SetTarget(target);
-                if (target == null)
-                    StopLimitBreakCharge();
-                else
+                _behaviors.SetTarget(target, member);
+                if (_behaviors.InCombat)
                     QueueLimitBreakCharge();
+                else
+                    StopLimitBreakCharge();
             }
         }
 

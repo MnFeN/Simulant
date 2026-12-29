@@ -150,7 +150,7 @@ namespace Simulant.Content.U7b.Presets
             timeline.At(22.33, FoldWings, "收起双翼");
             return timeline;
 
-            void AutoAttack() => boss.Execute(Actions.AutoAttack, boss.GetPartyEnmityOrder()[0]);
+            void AutoAttack() => boss.Execute(Actions.AutoAttack_通用, boss.GetPartyEnmityOrder()[0]);
             void FoldWings() => boss.ActorControl(ActorControlCategory.SetAnimationState, 0, 0);
         }
 

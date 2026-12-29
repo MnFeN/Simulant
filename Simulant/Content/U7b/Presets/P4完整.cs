@@ -58,7 +58,7 @@ namespace Simulant.Content.U7b.Presets
         public override string Name => "P4 完整阶段";
         public override string Author => "阿洛";
         public override DateTime LastUpdated => new DateTime(2026, 12, 29);
-        public override PhaseData Phase => Scene.P4;
+        public override PhaseData Phase => Scene.P34;
         public override WaymarkLayout Waymarks => Scene.Waymarks;
         public override int Level => 100;
         public override string Description => "国服野队解法。第一轮石化眼在场中雷安全区的对称轴方向处理，第二轮在正南处理；石化眼点名 TH 在左 DPS 在右（面向 Boss）。";
@@ -287,7 +287,7 @@ namespace Simulant.Content.U7b.Presets
                     Scene.NextDummy(Scene.Center).Cast(fire ? Actions.烈焰_伤害 : Actions.海啸_伤害);
                 }, fire ? "烈焰" : "海啸");
                 timeline.At(cast + 9.8, () => _chaos.RemoveStatus(Statuses.真假特效), "卡奥斯特效结束");
-                var status = fire ? Statuses.混沌之炎 : Statuses.混沌之水;
+                var status = fire ? Statuses.混沌之炎_P4 : Statuses.混沌之水_P4;
                 var seconds = fire ? (wave == 0 ? 60 : 45) : (wave == 0 ? 84 : 69);
                 timeline.At((fire ? 85.8 : 108.62) - seconds, () =>
                 {
@@ -332,7 +332,7 @@ namespace Simulant.Content.U7b.Presets
 
         private void Recenter() => _kefka.ExecuteAt(Actions.真假魔法_归中, new Vector3(Scene.Center, 0), _kefka.Heading);
 
-        private void AutoAttack() => _kefka.Execute(Actions.AutoAttack, _kefka.GetPartyEnmityOrder()[0]);
+        private void AutoAttack() => _kefka.Execute(Actions.AutoAttack_通用, _kefka.GetPartyEnmityOrder()[0]);
 
         private void Finish(ActionResult hit)
         {
