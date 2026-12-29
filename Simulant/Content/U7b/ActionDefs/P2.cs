@@ -35,7 +35,6 @@ namespace Simulant.Content.U7b.ActionDefs
         }.Lock(3.0);
 
         // P2-2 异三角
-        internal static readonly ActionDef AutoAttack_P2 = new ActionDef(49746).Lock(0.1);
         internal static readonly ActionDef 异三角_读条 = new ActionDef(47839).Lock(3.1);
         internal static readonly ActionDef 异三角_爆炸 = new ActionDef(47840)
         {

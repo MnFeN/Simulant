@@ -29,7 +29,9 @@ namespace Simulant.Content.U7b
         [PhaseSelectionOrder(2.5)]
         public static readonly PhaseData P2_2;
         [PhaseSelectionOrder(3)]
-        public static readonly PhaseData P34;
+        public static readonly PhaseData P3;
+        [PhaseSelectionOrder(4)]
+        public static readonly PhaseData P4;
         [PhaseSelectionOrder(5)]
         public static readonly PhaseData P5;
         [PhaseSelectionOrder(99.9)]
@@ -54,8 +56,11 @@ namespace Simulant.Content.U7b
             p22Effects[0x0] = 0x40;
             P2_2 = new PhaseData("P2 遗弃末世", 79, 20292, p22Effects);
 
-            var p34Effects = mapEffects.ToList();
-            P34 = new PhaseData("P3-4", 174, 20293, p34Effects);
+            P3 = new PhaseData("P3", 174, 20293, mapEffects);
+
+            var p4Effects = mapEffects.ToList();
+            p4Effects[0] = 0x200;
+            P4 = new PhaseData("P4", 174, 20293, p4Effects);
 
             var p5Effects = mapEffects.ToList();
             p5Effects[0x0] = 0x40;
