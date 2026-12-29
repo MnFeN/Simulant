@@ -131,7 +131,6 @@ namespace Simulant.Simulation.Runtime
                 // 关闭延迟与紧急意图都直接就位，不让自动读条、滑步、贪刀或绕路推迟移动。
                 var immediate = urgent || !state.Actor.BehaviorOptions.DelayArrival;
                 straight |= immediate;
-                // 每人只抽一次。先用这个时间判断能否回近战，路线确定后再按同一比例取可达区间。
                 var fraction = immediate ? 0 : _movementRandom.NextDouble();
                 var plan = new MovePlan
                 {
@@ -142,32 +141,36 @@ namespace Simulant.Simulation.Runtime
                     GapCloseOnly = gapCloseOnly,
                     Immediate = immediate,
                     Windowed = !immediate && arriveBy.Earliest.HasValue,
-                    NotBefore = arriveBy.Earliest ?? arriveBy.Latest - 1,
-                    Arrival = immediate ? now : arriveBy.Sample(fraction, now)
+                    NotBefore = arriveBy.Earliest ?? arriveBy.Latest - 1
                 };
-                var origin = position;
 
-                if (!straight && !hasWaypoints && state.Actor.BehaviorOptions.AttackTarget && state.Actions?.Melee == true &&
-                    _target != null && _target.IsActive && _target.Entity.IsTargetable && _target.Entity.Hp != 0)
+                var earliest = now;
+                var returnNow = false;
+                if (!immediate && !hasWaypoints && state.Actor.BehaviorOptions.AttackTarget && state.Actions?.Melee == true &&
+                    _target?.IsActive == true && _target.Entity.IsTargetable && _target.Entity.Hp != 0)
                 {
                     var center = _target.Pos;
                     var radius = _target.Entity.HitboxRadius + 2;
                     var outside = Distance(center, position) > radius + 1;
+                    var leaving = Distance(center, destination) > radius + 1;
 
-                    if (outside || Distance(center, destination) > radius + 1)
+                    if (outside || leaving)
                     {
-                        // 远处先沿当前方向返回最近的近战边缘；圈内则提前靠近下一站位的方向。
-                        var staging = center + Polar(radius, center.HeadingTo(outside ? position : destination));
-
-                        // 往返路程、两段更新余量之外，至少留一秒输出，避免刚回来就折返。
-                        if (Distance(origin, staging) > 0.3f &&
-                            now + (Distance(origin, staging) + Distance(staging, destination)) / 6 + 1.6 < plan.Arrival)
-                        {
-                            plan.Points.Add(staging);
-                            plan.StageFirst = true;
-                            origin = staging;
-                        }
+                        var staging = straight
+                            ? MeleePointOnLine(position, destination, center, radius)
+                            : center + Polar(radius, center.HeadingTo(outside ? position : destination));
+                        if (staging.HasValue)
+                            PlanMeleeApproach(plan, position, staging.Value, outside, now, fraction);
                     }
+
+                    // 需要离开攻击范围时，把到位时间放在允许区间的最后半秒。
+                    if (leaving && (!outside || plan.StageFirst))
+                        earliest = plan.Latest - 0.5;
+
+                    // 终点已能攻击，但直线可能停在 R+2 之外。此时直接回到终点，仍遵守最早到达时间。
+                    returnNow = outside && !leaving && !plan.StageFirst;
+                    if (returnNow)
+                        plan.NotBefore = arriveBy.Earliest ?? now;
                 }
 
                 // 即使下一次仍站在原点，只要有空闲也可先回近战，随后再回来处理机制。
@@ -185,15 +188,10 @@ namespace Simulant.Simulation.Runtime
                         plan.Points.Add(destination);
                         plan.RequiredRoute = new Queue<Vector2>(plan.Points);
                     }
+                    else if (straight || plan.StageFirst || returnNow)
+                        plan.Points.Add(destination);
                     else
-                        plan.Points.AddRange(CreateRoute(origin, destination, straight ? 0 : state.Actor.BehaviorOptions.RouteAngleDegrees, _movementRandom));
-
-                    if (plan.StageFirst && now + TravelTime(position, plan) + 1 > plan.Arrival)
-                    {
-                        plan.Points.Clear();
-                        plan.StageFirst = false;
                         plan.Points.AddRange(CreateRoute(position, destination, state.Actor.BehaviorOptions.RouteAngleDegrees, _movementRandom));
-                    }
 
                     if (!hasWaypoints && now + TravelTime(position, plan) > plan.Latest)
                     {
@@ -204,15 +202,8 @@ namespace Simulant.Simulation.Runtime
 
                     TrySprint(plan, position, now);
 
-                    if (plan.StageFirst)
-                    {
-                        // 贪刀前也留出各自的反应时间；只使用往返和输出之外的空闲，不挤占机制走位。
-                        var spare = Math.Max(0, plan.Arrival - now - TravelTime(position, plan) - 1);
-                        plan.StageAt = now + Math.Min(spare, 0.5 + _movementRandom.NextDouble() * 1.5);
-                    }
-
-                    var reachable = now + TravelTime(position, plan);
-                    plan.Arrival = plan.Windowed ? arriveBy.Sample(fraction, reachable) : Math.Max(reachable, plan.Arrival);
+                    var reachable = Math.Max(earliest, now + TravelTime(position, plan));
+                    plan.Arrival = immediate || returnNow ? reachable : Math.Max(reachable, arriveBy.Sample(fraction, reachable));
                 }
                 else
                     plan.Arrived = true;
@@ -231,8 +222,43 @@ namespace Simulant.Simulation.Runtime
                 if (plan.Immediate)
                     CancelOwnCast(state);
 
-                QueueTick(plan.Immediate);
+                QueueTick(plan.Immediate || returnNow || plan.StageFirst && plan.StageAt <= now);
             }
+        }
+
+        // 只在原线段上停留。横穿目标圈时取靠近终点的交点。
+        private static Vector2? MeleePointOnLine(Vector2 position, Vector2 destination, Vector2 center, float radius)
+        {
+            var delta = destination - position;
+            if (delta.Length() <= SimMovementController.NetworkArrivalTolerance)
+                return null;
+
+            var offset = position - center;
+            var roots = Utils.EquationHelper.SolveQuadratic(delta.LengthSquared(), 2 * Vector2.Dot(offset, delta),
+                offset.LengthSquared() - radius * radius);
+            if (!roots.HasValue)
+                return null;
+
+            var (enter, exit) = roots.Value;
+            var t = exit < 1 ? exit : enter;
+            if (t <= 0 || t >= 1)
+                return null;
+            return position + delta * (float)t;
+        }
+
+        // 圈外立即回近战，圈内提前靠向分散方向。两段路程外留 0.5 秒给坐标同步和走位轮询。
+        private static void PlanMeleeApproach(MovePlan plan, Vector2 position, Vector2 staging, bool outside, double now, double fraction)
+        {
+            var approach = Distance(position, staging);
+            var spare = plan.Latest - now - (approach + Distance(staging, plan.Destination)) / (RunSpeed / 10.0) - 0.5;
+            if (spare <= 0 || approach <= SimMovementController.NetworkArrivalTolerance)
+                return;
+
+            plan.Points.Add(staging);
+            plan.StageFirst = true;
+            // 两段按可用时间分别起跑，避免单时限走位再为两段重复扣除同步余量。
+            plan.Windowed = true;
+            plan.StageAt = outside ? now : now + Math.Min(spare / 2, 0.5 + fraction * 1.5);
         }
 
         /// <summary>机制站位约束结束后，近战主动回到可攻击距离；不依赖空闲走动的半径与冷却。</summary>

@@ -17,13 +17,13 @@ using System.Numerics;
 
 namespace Simulant.Content.U7b.Presets
 {
-    [PhaseSelectionOrder(2.5)]
-    internal sealed class P2遗弃末世 : SimPresetBase<Scene>
+    [PhaseSelectionOrder(2.1)]
+    internal sealed class P21遗弃末世 : SimPresetBase<Scene>
     {
         protected override Scene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
 
         public override int TerritoryId => 1363;
-        public override string Name => "P2遗弃末世";
+        public override string Name => "P2-1 遗弃末世";
         public override string Author => "阿洛";
         public override DateTime LastUpdated => new DateTime(2026, 11, 13);
         public override PhaseData Phase => Scene.P2_2;
@@ -927,7 +927,7 @@ namespace Simulant.Content.U7b.Presets
                 return SimPosition.Ellipse(FinalDodgePosition, 3);
 
             var heading = Number == 8 || FutureEnd ? π : 0;
-            return SimPosition.AnnularSector(P2遗弃末世.Center, melee ? 8 : 9.5f, heading, melee ? 1 : 1.5f, 8.Deg());
+            return SimPosition.AnnularSector(P21遗弃末世.Center, melee ? 8 : 9.5f, heading, melee ? 1 : 1.5f, 8.Deg());
         }
 
         internal ForsakenRound(int number, int northDirection, int[] soakers, int[] towerBySlot,

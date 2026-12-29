@@ -15,6 +15,8 @@ namespace Simulant.Content.U7b
     [SimTerritory(1363)]
     public sealed class Scene : SimScene
     {
+        internal static readonly Vector2 Center = new Vector2(100, 100);
+
         public static readonly WaymarkLayout Waymarks = WaymarkLayout.Center(100, 100, 0)
             .Circle("A1D4C3B2", true, 12, 12 * System.Math.Sqrt(2));
 
@@ -83,7 +85,7 @@ namespace Simulant.Content.U7b
 
         internal void PrepareKefka()
         {
-            Kefka = SpawnEnemy(Npcs.凯夫卡, new Vector2(100, 100), πf);
+            Kefka = SpawnEnemy(Npcs.凯夫卡, Center, πf);
         }
 
         internal void StartKefkaCombat(int mainTank)
@@ -99,13 +101,13 @@ namespace Simulant.Content.U7b
         internal void StartForsakenCombat()
             => ForsakenCasters[0].SetPartyEnmity(100, 90, 30, 30, 50, 50, 50, 50);
 
-        internal void PrepareForsakenCasters()
+        internal void PrepareForsakenCasters(int cloneCount = 3)
         {
-            var specs = new NetworkNpcSpawnSpec[4];
+            var specs = new NetworkNpcSpawnSpec[1 + cloneCount];
             for (var i = 0; i < specs.Length; i++)
             {
                 var caster = i == 0 ? Npcs.遗弃末世_本体 : Npcs.遗弃末世_分身;
-                specs[i] = caster.At(new Vector2(100, 100), πf);
+                specs[i] = caster.At(Center, πf);
             }
 
             ForsakenCasters = EntityManager.PrepareNpcs(specs);

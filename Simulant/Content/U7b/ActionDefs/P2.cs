@@ -1,10 +1,13 @@
+using Simulant.Content.U7b.StatusDefs;
 using Simulant.Simulation.Runtime;
 
 namespace Simulant.Content.U7b.ActionDefs
 {
     internal static partial class Actions
     {
-        // P2-2 遗弃末世
+        internal static readonly ActionDef 终末双腕 = new ActionDef(49740).Lock(3.1);
+
+        // P2-1 遗弃末世
         internal static readonly ActionDef 遗弃末世 = new ActionDef(47804).Lock(3.1);
         internal static readonly ActionDef 制裁之光 = new ActionDef(47805).Lock(3.1);
 
@@ -30,5 +33,23 @@ namespace Simulant.Content.U7b.ActionDefs
         {
             ConeAngle = 180
         }.Lock(3.0);
+
+        // P2-2 异三角
+        internal static readonly ActionDef AutoAttack_P2 = new ActionDef(49746).Lock(0.1);
+        internal static readonly ActionDef 异三角_读条 = new ActionDef(47839).Lock(3.1);
+        internal static readonly ActionDef 异三角_爆炸 = new ActionDef(47840)
+        {
+            HitStatus = Statuses.伤害降低
+        };
+        internal static readonly ActionDef 破坏之翼_左 = new ActionDef(47821)
+        {
+            HitStatus = Statuses.伤害降低
+        }.Lock(3.1);
+        internal static readonly ActionDef 破坏之翼_右 = new ActionDef(47822)
+        {
+            HitStatus = Statuses.伤害降低
+        }.Lock(3.1);
+        internal static readonly ActionDef 破坏之翼_双翼 = new ActionDef(50311).Lock(2.1);
+        internal static readonly ActionDef 破坏之翼_远近 = MagicHit(47823, 0.96f);
     }
 }
