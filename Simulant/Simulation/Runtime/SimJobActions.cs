@@ -15,16 +15,12 @@ namespace Simulant.Simulation.Runtime
         public bool Caster => MovingAction.Id != 0;
 
         private SimJobActions(bool melee, uint movingAction, uint distantAction, uint gapCloser, params uint[] loop)
-            : this(melee, movingAction, distantAction, gapCloser, Array.ConvertAll(loop, Attack))
+            : this(melee, movingAction, distantAction, gapCloser, Array.ConvertAll(loop, id => new ActionDef(id)))
         {
         }
 
+        // 移动和远程攻击含绝空拳等范围技能，队员演出只命中当前敌人。
         private static ActionDef Attack(uint id) => new ActionDef(id, targeting: ActionTargeting.Single);
-
-        private static ActionDef Instant(uint id) => new ActionDef(id, targeting: ActionTargeting.Single)
-        {
-            CastTime = 0
-        };
 
         private SimJobActions(bool melee, uint movingAction, uint distantAction, uint gapCloser, params ActionDef[] loop)
         {
@@ -58,7 +54,7 @@ namespace Simulant.Simulation.Runtime
             [Job.SMN] = new SimJobActions(false, 7426, 0, 0, 3579), // 毁荡／毁绝
             // 激荡交替接瞬发赤暴雷、赤暴风，移动时飞刺。
             [Job.RDM] = new SimJobActions(false, 7517, 0, 0,
-                Attack(37004), Instant(25855), Attack(37004), Instant(25856)),
+                new ActionDef(37004), new ActionDef(25855).Duration(0), new ActionDef(37004), new ActionDef(25856).Duration(0)),
             [Job.PCT] = new SimJobActions(false, 34662, 0, 0, 34650, 34651, 34652), // 火炎之红、疾风之绿、流水之蓝／神圣之白
             [Job.BLU] = new SimJobActions(false, 11423, 0, 0, 18308), // 音爆／投掷沙丁鱼
         };

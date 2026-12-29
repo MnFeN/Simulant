@@ -106,7 +106,7 @@ namespace Simulant.Content.U7a.Presets
         protected override int HelperCount => 4;
 
         protected override SimPosition InitialPartyPosition(int slot)
-            => Spot(Center + new Vector2((slot & 1) == 0 ? -1.5f : 1.5f, slot < 2 ? -8 : 5), 0.8f);
+            => SimPosition.Ellipse(Center + new Vector2((slot & 1) == 0 ? -1.5f : 1.5f, slot < 2 ? -8 : 5), 0.8f);
 
         protected override void LoadSubPresetOptions(PresetConfiguration options)
         {
@@ -208,7 +208,7 @@ namespace Simulant.Content.U7a.Presets
             ShowTower(0);
             Move(_initialTank, FirstRolePosition(0), 9, hit);
             foreach (var slot in TowerPair(0))
-                Move(slot, Spot(TowerCenter(0)), 8.5, hit);
+                Move(slot, SimPosition.Ellipse(TowerCenter(0), 0.8f), 8.5, hit);
         }
 
         private void StartFirstWing(double moveAt)
@@ -235,8 +235,8 @@ namespace Simulant.Content.U7a.Presets
 
         private void FaceNorth()
         {
-            Move(TankForWing(1), Spot(Center + new Vector2(0, -8), 0.4f), 23.40, 23.40, true);
-            Move(_initialTank, Spot(Center + new Vector2(0, 8), 0.4f), 23.40, 23.40, true);
+            Move(TankForWing(1), SimPosition.Ellipse(Center + new Vector2(0, -8), 0.4f), 23.40, 23.40, true);
+            Move(_initialTank, SimPosition.Ellipse(Center + new Vector2(0, 8), 0.4f), 23.40, 23.40, true);
             Scene.Pandora.FollowTopEnmity = EnmityFollowMode.FacingOnly;
         }
 

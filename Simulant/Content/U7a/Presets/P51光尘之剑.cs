@@ -110,7 +110,7 @@ namespace Simulant.Content.U7a.Presets
             var innerOffset = PolarDir4(Sqrt(50), centerDir4);
             var turn = RotateDirection == ExerciseTurn.Clockwise ? -1 : 1;
             _octagonCenter = Center + innerOffset;
-            _approachArea = Spot(Center + PolarDir4(6, centerDir4), 4);
+            _approachArea = SimPosition.Ellipse(Center + PolarDir4(6, centerDir4), 4);
             _lines = CalculateLines(innerOffset, firstDir8, turn);
 
             // 交点落在首线偏转半格的位置，窄扇先取逆着地火顺序的一边。
@@ -249,7 +249,7 @@ namespace Simulant.Content.U7a.Presets
                     continue;
 
                 var destination = usesComplexRoute
-                    ? Spot(pocket, PocketTolerance)
+                    ? SimPosition.Ellipse(pocket, PocketTolerance)
                     : SimplePosition(leg, slot == mainTank);
                 var member = slot;
                 if (leg == 0 || !Scene.Party[slot].BehaviorOptions.DelayArrival)
@@ -335,7 +335,7 @@ namespace Simulant.Content.U7a.Presets
                 {
                     var approach = points.Where(candidate => CanStackAt(candidate, StackApproachTolerance, SplitFormationAt))
                         .OrderBy(candidate => Vector2.DistanceSquared(candidate, point)).First();
-                    _stackApproach[side] = Spot(approach, StackApproachTolerance);
+                    _stackApproach[side] = SimPosition.Ellipse(approach, StackApproachTolerance);
                 }
             }
         }

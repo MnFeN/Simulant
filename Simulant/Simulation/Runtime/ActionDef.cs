@@ -13,7 +13,12 @@ namespace Simulant.Simulation.Runtime
     /// <summary>技能结算时选取受击者的规则。已指定受击名单或传入判定结果时，直接沿用该名单。</summary>
     public enum ActionTargeting
     {
-        /// <summary>优先使用指定的范围，否则查技能表。没有范围时，仅命中施法者以外的主目标。</summary>
+        /// <summary>
+        /// 显式指定 <see cref="ActionDef.Area"/> 时按该范围判定，否则查技能表。
+        /// <c>CastType = 1</c> 只命中主目标，可以命中自身，无主目标时无人命中。
+        /// <c>CastType &gt; 1</c> 且 <c>EffectRange &gt; 0</c> 时按范围筛选候选者，默认候选为小队成员，不额外排除施法者。
+        /// 其余技能仅在主目标存在且为其他实体时命中该目标。
+        /// </summary>
         Auto,
 
         /// <summary>只播放演出，即使指定了主目标也无人受击。</summary>
@@ -167,12 +172,18 @@ namespace Simulant.Simulation.Runtime
             return copy;
         }
 
+        /// <summary>
+        /// 未传入判定结果或命中名单时确定选人方式。返回 Auto 表示后续仍需按范围筛选。
+        /// 此处的 target 已由施法入口确定，null 表示无主目标。
+        /// </summary>
         internal ActionTargeting ResolveTargeting(SimActor caster, SimActor target)
         {
             if (Targeting != ActionTargeting.Auto || _area.HasValue)
                 return Targeting;
 
             var row = Row;
+            if (row.CastType == 1)
+                return ActionTargeting.Single;
             if (row.CastType > 1 && row.EffectRange > 0)
                 return ActionTargeting.Auto;
             return target == null || target == caster ? ActionTargeting.None : ActionTargeting.Single;
@@ -209,7 +220,7 @@ namespace Simulant.Simulation.Runtime
             {
                 foreach (var hit in hits)
                     if (!keepExisting || !hit.HasStatus(status))
-                        hit.RefreshStatusNow(status, 0, caster);
+                        hit.RefreshStatusNow(status, null, caster);
             }
         }
     }

@@ -41,15 +41,15 @@ namespace Simulant.Simulation.Runtime
         public uint Id => Entity.Id;
         public IntPtr Address => Entity.Address;
 
-        /// <summary>按定义的延迟和持续时间施加状态。省略来源表示无来源，自身施加时显式传入自身。</summary>
-        public void SetStatus(StatusDef status, ushort param = 0, SimActor source = null)
+        /// <summary>按定义的延迟和持续时间施加状态。省略 param 时使用定义的 ExtraParam，省略来源表示无来源。</summary>
+        public void SetStatus(StatusDef status, ushort? param = null, SimActor source = null)
             => status.Apply(Manager.Scheduler, () => Manager.SetStatus(this, status, param, source));
 
         /// <summary>生效时原位刷新同编号、同来源的状态。找不到同来源时，替换首条同编号状态或直接新增。</summary>
-        public void RefreshStatus(StatusDef status, ushort param = 0, SimActor source = null)
+        public void RefreshStatus(StatusDef status, ushort? param = null, SimActor source = null)
             => status.Apply(Manager.Scheduler, () => RefreshStatusNow(status, param, source));
 
-        internal void RefreshStatusNow(StatusDef status, ushort param, SimActor source)
+        internal void RefreshStatusNow(StatusDef status, ushort? param, SimActor source)
         {
             if (!Entity.TryGetStatus(status.Id, out _, source?.Id ?? SimCombatLog.NoTarget))
                 RemoveStatus(status.Id);

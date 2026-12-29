@@ -202,7 +202,7 @@ namespace Simulant.Content.U7a.Presets
         {
             foreach (var slot in NearGroup.Skip(1))
                 if (slot != Self)
-                    Scene.Party[slot].FollowForMechanic(() => Spot(Scene.ShivaP2.Pos, 2.5f), Origin + until);
+                    Scene.Party[slot].FollowForMechanic(() => SimPosition.Ellipse(Scene.ShivaP2.Pos, 2.5f), Origin + until);
         }
 
         private void MoveOtherMeleeToRedBaits()

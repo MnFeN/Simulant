@@ -895,14 +895,14 @@ namespace Simulant.Content.U7a.Presets
 
         internal static string Label(CrystalDebuff kind) => kind == CrystalDebuff.RedWind ? "红风" : kind == CrystalDebuff.RedIce ? "红冰" :
             kind == CrystalDebuff.BlueWater ? "蓝水" : kind == CrystalDebuff.BlueEarth ? "蓝土" : kind == CrystalDebuff.BlueDark ? "蓝暗" : "蓝冰";
-        internal static SimPosition Circle(Vector2 point, float tolerance = 1) => SimPosition.Ellipse(point, tolerance);
+
         private SimPosition StackArea(float radialTolerance, double angleTolerance)
             => SimPosition.AnnularSector(Center, 16, (135 * NorthSlowSide).Deg(), radialTolerance, angleTolerance.Deg());
 
         internal SimPosition Initial(int slot)
         {
             if (Debuffs[slot] == CrystalDebuff.RedIce)
-                return Circle(Center + new Vector2(13 * RedSide[slot], 0), 0.8f);
+                return SimPosition.Ellipse(Center + new Vector2(13 * RedSide[slot], 0), 0.8f);
 
             // 开场暗点名先避开第一轮沙漏；五人土分摊在沙漏结算后另行集合。
             if (Debuffs[slot] == CrystalDebuff.BlueDark)
@@ -930,8 +930,8 @@ namespace Simulant.Content.U7a.Presets
         // 红风留在正南，先横向躲光波，不能从另一名红风的撞头位置穿回场中。
         internal SimPosition SouthRest => SimPosition.Ellipse(Canonical(-2, 18.5f), 0.4f, 0.25f);
 
-        internal SimPosition Wind(int side) => Circle(Center + PolarDir12(19, 6 + side), 0.9f);
-        internal SimPosition WindApproach => Circle(Center + PolarDir12(17.5, 6 - NorthSlowSide), 0.9f);
+        internal SimPosition Wind(int side) => SimPosition.Ellipse(Center + PolarDir12(19, 6 + side), 0.9f);
+        internal SimPosition WindApproach => SimPosition.Ellipse(Center + PolarDir12(17.5, 6 - NorthSlowSide), 0.9f);
         internal SimPosition WindRider(Vector2 wind)
         {
             // 随实际红风位置平移，中轴固定朝场内，不随红风偏离预设中心而转向。
@@ -947,7 +947,7 @@ namespace Simulant.Content.U7a.Presets
         }
 
         internal SimPosition WindWait => Corner(NorthSlowSide * 60, -NorthSlowSide);
-        internal SimPosition RedIceNorth => Circle(Center + new Vector2(0, -16));
+        internal SimPosition RedIceNorth => SimPosition.Ellipse(Center + new Vector2(0, -16), 1);
 
         internal IEnumerable<RouteStep> RedIceRoute(int side, double contactTime)
         {
@@ -965,7 +965,7 @@ namespace Simulant.Content.U7a.Presets
             yield return new RouteStep(retreatEnd, 32.1, SouthRest);
         }
 
-        internal SimPosition RedHead(int side) => Circle(Center + Polar(13, (33 * side).Deg()), 0.9f);
+        internal SimPosition RedHead(int side) => SimPosition.Ellipse(Center + Polar(13, (33 * side).Deg()), 0.9f);
 
         internal Vector2 Hourglass(int index) => Center + PolarDir6(11, 3 + index);
         internal int HourglassWave(int index) => Mod(NorthSlowSide * index, 3);
@@ -1016,7 +1016,7 @@ namespace Simulant.Content.U7a.Presets
             yield return new RouteStep(32.46, 33.05, SimPosition.Ellipse(Canonical(2, redIce ? -14 : position.Y - 100), 0.8f, 0.3f));
 
             if (IsRed(slot))
-                yield return new RouteStep(33.48, 36.8, Circle(Canonical(-10, 7.5f)));
+                yield return new RouteStep(33.48, 36.8, SimPosition.Ellipse(Canonical(-10, 7.5f), 1));
             else
             {
                 var number = Array.IndexOf(BlueOrder, slot) + 1;
@@ -1025,11 +1025,11 @@ namespace Simulant.Content.U7a.Presets
 
                 if ((number == 2 || number == 3) && x > 0)
                 {
-                    yield return new RouteStep(33.48, 35.15, Circle(Canonical(-1.1f, 6)));
-                    yield return new RouteStep(35.5, 36.95, Circle(point, 0.9f));
+                    yield return new RouteStep(33.48, 35.15, SimPosition.Ellipse(Canonical(-1.1f, 6), 1));
+                    yield return new RouteStep(35.5, 36.95, SimPosition.Ellipse(point, 0.9f));
                 }
                 else
-                    yield return new RouteStep(33.48, x > 0 ? 35.05 : number == 2 || number == 3 ? 36.75 : 36.6, Circle(point, 0.9f));
+                    yield return new RouteStep(33.48, x > 0 ? 35.05 : number == 2 || number == 3 ? 36.75 : 36.6, SimPosition.Ellipse(point, 0.9f));
             }
 
             var staging = Canonical(-10, SecondSide > 0 ? 13 : 5);
@@ -1038,7 +1038,7 @@ namespace Simulant.Content.U7a.Presets
 
             // 南侧起波时，跨场的队员要在第二道光波前跑出条带。
             var arrival = IsY || SecondSide > 0 ? WaveAt(1) + 光之巨浪.HitAt(1) : 41;
-            yield return new RouteStep(37.8, arrival, Circle(staging));
+            yield return new RouteStep(37.8, arrival, SimPosition.Ellipse(staging, 1));
             yield return new RouteStep(39.92, IsY ? 41.5 : 43.6, Rewind(slot));
         }
 
@@ -1046,7 +1046,8 @@ namespace Simulant.Content.U7a.Presets
         {
             var x = (position.X - 100) * -FirstSide;
             var arrival = SecondSide > 0 && position.Y > 109 ? 37.25 : 38.6;
-            return new RouteStep(Math.Max(now, x > 10 ? 35.5 : now), arrival, Circle(Canonical(x > 0 ? 4 : -10, SecondSide > 0 ? 6 : 7.5f)));
+            return new RouteStep(Math.Max(now, x > 10 ? 35.5 : now), arrival,
+                SimPosition.Ellipse(Canonical(x > 0 ? 4 : -10, SecondSide > 0 ? 6 : 7.5f), 1));
         }
 
         internal SimPosition Rewind(int slot)
@@ -1055,7 +1056,7 @@ namespace Simulant.Content.U7a.Presets
             {
                 // 通用斜向标点半径为 10 米；双 T 站在标点相对北侧 2 米，人群在相对北侧 4 米。
                 var diagonal = 10 / (float)Math.Sqrt(2);
-                return Circle(slot < 2 ? RelativeNorth(slot == 0 ? -diagonal : diagonal, -diagonal - 2) : RelativeNorth(0, -4), 2);
+                return SimPosition.Ellipse(slot < 2 ? RelativeNorth(slot == 0 ? -diagonal : diagonal, -diagonal - 2) : RelativeNorth(0, -4), 2);
             }
 
             // 偶数下标为 MT、H1、D1、D3，奇数下标为另一组；两组都按坦、奶、近、远排列。
@@ -1065,7 +1066,7 @@ namespace Simulant.Content.U7a.Presets
             var rank = slot / 2;
             var front = rank == 0 ? 14.5f : 11.5f + (rank - 1) * 0.2f;
             var back = rank == 0 ? 9 : 8.5f;
-            return Circle(Center + new Vector2(FirstSide * (firstGroup ? front : back), SecondSide * (firstGroup ? back : front)));
+            return SimPosition.Ellipse(Center + new Vector2(FirstSide * (firstGroup ? front : back), SecondSide * (firstGroup ? back : front)), 1);
         }
 
         internal SimPosition Spread(int slot)
@@ -1075,7 +1076,7 @@ namespace Simulant.Content.U7a.Presets
                 // 按示意图取对称站位，再为完整的 2 米容差留足电网、水晶和分散间距。
                 var point = slot < 2 ? new Vector2(11, -14) : slot < 4 ? new Vector2(5, -1) :
                     slot < 6 ? new Vector2(13.5f, -5) : new Vector2(9, 9);
-                return Circle(RelativeNorth(slot % 2 == 0 ? -point.X : point.X, point.Y), 2);
+                return SimPosition.Ellipse(RelativeNorth(slot % 2 == 0 ? -point.X : point.X, point.Y), 2);
             }
 
             var firstGroup = (FirstSide == SecondSide) == (slot % 2 == 0);
@@ -1084,14 +1085,14 @@ namespace Simulant.Content.U7a.Presets
                 slot < 4 ? (firstGroup ? new Vector2(13, -4) : new Vector2(-7, 9)) :
                 slot < 6 ? (firstGroup ? new Vector2(6, -2) : new Vector2(-5, 2)) :
                 firstGroup ? new Vector2(10, -12) : new Vector2(-15, 5);
-            return Circle(Center + new Vector2(FirstSide * position.X, SecondSide * position.Y), 1);
+            return SimPosition.Ellipse(Center + new Vector2(FirstSide * position.X, SecondSide * position.Y), 1);
         }
 
         internal bool WingTanksCorrect(int[] order, int wave)
             => order.Take(IsY && wave == 1 ? 2 : 1).All(slot => slot < 2);
 
-        internal static SimPosition AkhMorn(int slot) => Circle(Center + new Vector2(slot % 2 == 0 ? -5 : 5, 3));
-        internal static SimPosition MornAfah => Circle(Center + new Vector2(0, 4));
+        internal static SimPosition AkhMorn(int slot) => SimPosition.Ellipse(Center + new Vector2(slot % 2 == 0 ? -5 : 5, 3), 1);
+        internal static SimPosition MornAfah => SimPosition.Ellipse(Center + new Vector2(0, 4), 1);
 
         internal static int[] FrontFour(IEnumerable<PartyMemberSnapshot> hits, int wave, int side)
             => hits.OrderByDescending(member => side * (wave == 0 ? member.Position.X : member.Position.Y))

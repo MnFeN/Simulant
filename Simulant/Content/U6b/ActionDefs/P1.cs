@@ -5,9 +5,9 @@ namespace Simulant.Content.U6b.ActionDefs
 {
     internal static partial class Actions
     {
-        internal static readonly ActionDef AutoAttack_P1 = new ActionDef(31741, targeting: ActionTargeting.Single).Lock(0.10);
+        internal static readonly ActionDef AutoAttack_P1 = new ActionDef(31741).Lock(0.10);
         /// <summary>循环程序开场读条</summary>
-        internal static readonly ActionDef 循环程序 = new ActionDef(31491, targeting: ActionTargeting.Single).Lock(2.10);
+        internal static readonly ActionDef 循环程序 = new ActionDef(31491).Lock(2.10);
         /// <summary>记忆污染塔判定</summary>
         internal static readonly ActionDef 清除记忆污染 = new ActionDef(31492, packetByHitCount: true).Lock(1.10);
         /// <summary>记忆污染塔失误爆炸</summary>
@@ -15,9 +15,9 @@ namespace Simulant.Content.U6b.ActionDefs
         {
             HitStatus = Statuses.伤害降低.Delay(0.8)
         };
-        internal static readonly ActionDef 冲击波_读条 = new ActionDef(31495, targeting: ActionTargeting.Single).Lock(0.20);
-        internal static readonly ActionDef 冲击波 = new ActionDef(31496, targeting: ActionTargeting.Single).Lock(9.00);
-        internal static readonly ActionDef 冲击波_末轮 = new ActionDef(31497, targeting: ActionTargeting.Single).Lock(3.10);
+        internal static readonly ActionDef 冲击波_读条 = new ActionDef(31495).Lock(0.20);
+        internal static readonly ActionDef 冲击波 = new ActionDef(31496).Lock(9.00);
+        internal static readonly ActionDef 冲击波_末轮 = new ActionDef(31497).Lock(3.10);
         internal static readonly ActionDef 冲击波_连线 = new ActionDef(31498, packetByHitCount: true)
         {
             HitStatus = Statuses.体力衰减
@@ -25,7 +25,7 @@ namespace Simulant.Content.U6b.ActionDefs
 
 
         /// <summary>全能之主开场读条</summary>
-        internal static readonly ActionDef 全能之主 = new ActionDef(31499, targeting: ActionTargeting.Single).Lock(2.10);
+        internal static readonly ActionDef 全能之主 = new ActionDef(31499).Lock(2.10);
         /// <summary>玩家脚下黄圈。</summary>
         internal static readonly ActionDef 导弹命中P_黄圈 = new ActionDef(31500, packetByHitCount: true)
         {

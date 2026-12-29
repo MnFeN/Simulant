@@ -156,7 +156,7 @@ namespace Simulant.Content.U7a.Presets
             }, "移除回返头顶计时图标");
             timeline.At(54.74, () =>
             {
-                MoveAll(Spot(Center, 1), (55.8, 57), 58.2);
+                MoveAll(SimPosition.Ellipse(Center, 1), (55.8, 57), 58.2);
                 Scene.OracleP3.CastUntargeted(Actions.破盾一击_读条);
             }, "眩晕结束，破盾一击读条");
             timeline.At(58.15, ResolveShockwave, "破盾一击判定");
@@ -272,7 +272,7 @@ namespace Simulant.Content.U7a.Presets
             if (wave == 2)
                 Move(target, LastLaserRetreat(relativeDir8), 49.00, 54.74, true);
             else
-                Move(target, Spot(Center, 0.7f), Now + 1.75, Now + 4.70, true);
+                Move(target, SimPosition.Ellipse(Center, 0.7f), Now + 1.75, Now + 4.70, true);
         }
 
         private void RecordReturn(bool early)

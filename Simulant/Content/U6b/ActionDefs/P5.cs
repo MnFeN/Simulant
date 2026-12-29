@@ -5,10 +5,10 @@ namespace Simulant.Content.U6b.ActionDefs
 {
     internal static partial class Actions
     {
-        internal static readonly ActionDef P5登场M = new ActionDef(31621, targeting: ActionTargeting.Single).Lock(2.1);
-        internal static readonly ActionDef P5登场F = new ActionDef(31622, targeting: ActionTargeting.Single).Lock(2.1);
-        internal static readonly ActionDef AutoAttack_P5M = new ActionDef(31745, targeting: ActionTargeting.Single).Lock(0.1);
-        internal static readonly ActionDef AutoAttack_P5F = new ActionDef(31746, targeting: ActionTargeting.Single).Lock(0.1);
+        internal static readonly ActionDef P5登场M = new ActionDef(31621).Lock(2.1);
+        internal static readonly ActionDef P5登场F = new ActionDef(31622).Lock(2.1);
+        internal static readonly ActionDef AutoAttack_P5M = new ActionDef(31745).Lock(0.1);
+        internal static readonly ActionDef AutoAttack_P5F = new ActionDef(31746).Lock(0.1);
 
         internal static readonly ActionDef[] 潜能量 =
         {
@@ -34,17 +34,17 @@ namespace Simulant.Content.U6b.ActionDefs
         internal static readonly ActionDef 太阳射线_P5M二段 = new ActionDef(31489, packetByHitCount: true).Lock(3.1);
         internal static readonly ActionDef 太阳射线_P5F二段 = new ActionDef(31490, packetByHitCount: true).Lock(3.1);
 
-        internal static readonly ActionDef 探测式波动炮_P5右 = new ActionDef(31638, targeting: ActionTargeting.Single).Lock(3.1);
-        internal static readonly ActionDef 探测式波动炮_P5左 = new ActionDef(31639, targeting: ActionTargeting.Single).Lock(3.1);
+        internal static readonly ActionDef 探测式波动炮_P5右 = new ActionDef(31638).Lock(3.1);
+        internal static readonly ActionDef 探测式波动炮_P5左 = new ActionDef(31639).Lock(3.1);
 
-        internal static readonly ActionDef 盲信_读条 = new ActionDef(31623, targeting: ActionTargeting.Single).Lock(2.1);
+        internal static readonly ActionDef 盲信_读条 = new ActionDef(31623).Lock(2.1);
         // 命中后立即向南推。假队友没有场地碰撞，直接以南墙汇聚点为终点。
         internal static readonly ActionDef 盲信 = new ActionDef(32626, packetByHitCount: true).Lock(1.1)
             .Knockback(79, delay: 0, ignoreImmunity: true, networkDestination: Scene.BlindFaithLanding);
 
         #region 一运
-        internal static readonly ActionDef 生成外设 = new ActionDef(31628, targeting: ActionTargeting.Single).Lock(3.1);
-        internal static readonly ActionDef 手臂归档 = new ActionDef(32630, targeting: ActionTargeting.Single).Lock(3.1);
+        internal static readonly ActionDef 生成外设 = new ActionDef(31628).Lock(3.1);
+        internal static readonly ActionDef 手臂归档 = new ActionDef(32630).Lock(3.1);
         internal static readonly ActionDef 飞拳爆炸 = new ActionDef(31482).Lock(2.1);
         internal static readonly ActionDef 飞拳大爆炸 = new ActionDef(31483).Lock(2.1);
         internal static readonly ActionDef 超能脉冲_转转手 = new ActionDef(31600).Lock(0.6);
@@ -54,10 +54,10 @@ namespace Simulant.Content.U6b.ActionDefs
         #endregion
 
         #region 二运
-        internal static readonly ActionDef 西格玛波动炮读条 = new ActionDef(31603, targeting: ActionTargeting.Single).Lock(3.1);
-        internal static readonly ActionDef 变形F = new ActionDef(32559, targeting: ActionTargeting.Single).Lock(2.1);
-        internal static readonly ActionDef 西格玛液态变形 = new ActionDef(32560, targeting: ActionTargeting.Single).Lock(4.1);
-        internal static readonly ActionDef 西格玛循环程序 = new ActionDef(31640, targeting: ActionTargeting.Single).Lock(3.1);
+        internal static readonly ActionDef 西格玛波动炮读条 = new ActionDef(31603).Lock(3.1);
+        internal static readonly ActionDef 变形F = new ActionDef(32559).Lock(2.1);
+        internal static readonly ActionDef 西格玛液态变形 = new ActionDef(32560).Lock(4.1);
+        internal static readonly ActionDef 西格玛循环程序 = new ActionDef(31640).Lock(3.1);
         internal static readonly ActionDef 西格玛波动炮 = new ActionDef(31604, packetByHitCount: true)
         {
             ConeAngle = 75,
@@ -76,18 +76,18 @@ namespace Simulant.Content.U6b.ActionDefs
 
         #region 三运
         // 本体预告并演出两次相互垂直的扩散波动炮，伤害由每次两名木人各自判定。
-        internal static readonly ActionDef 扩散波动炮_先前后 = new ActionDef(31643, targeting: ActionTargeting.Single).Lock(4.10);
-        internal static readonly ActionDef 扩散波动炮_先左右 = new ActionDef(31644, targeting: ActionTargeting.Single).Lock(4.10);
-        internal static readonly ActionDef 扩散波动炮_后前后 = new ActionDef(31607, targeting: ActionTargeting.Single).Lock(3.10);
-        internal static readonly ActionDef 扩散波动炮_后左右 = new ActionDef(31608, targeting: ActionTargeting.Single).Lock(3.10);
+        internal static readonly ActionDef 扩散波动炮_先前后 = new ActionDef(31643).Lock(4.10);
+        internal static readonly ActionDef 扩散波动炮_先左右 = new ActionDef(31644).Lock(4.10);
+        internal static readonly ActionDef 扩散波动炮_后前后 = new ActionDef(31607).Lock(3.10);
+        internal static readonly ActionDef 扩散波动炮_后左右 = new ActionDef(31608).Lock(3.10);
         internal static readonly ActionDef 扩散波动炮_实际扇形 = new ActionDef(31609, packetByHitCount: true)
         {
             ConeAngle = 120,
             HitStatus = Statuses.伤害降低.Delay(0.18)
         };
 
-        internal static readonly ActionDef 冲击波_四传读条 = new ActionDef(32374, targeting: ActionTargeting.Single).Lock(0.20);
-        internal static readonly ActionDef 冲击波_四传 = new ActionDef(31641, targeting: ActionTargeting.Single).Lock(3.10);
+        internal static readonly ActionDef 冲击波_四传读条 = new ActionDef(32374).Lock(0.20);
+        internal static readonly ActionDef 冲击波_四传 = new ActionDef(31641).Lock(3.10);
         internal static readonly ActionDef 冲击波_四传连线 = new ActionDef(32373, packetByHitCount: true)
         {
             HitStatus = Statuses.魔法受伤加重.Duration(5),

@@ -495,7 +495,7 @@ namespace Simulant.Content.U7a.Presets
 
         private void AddFinalWaves(SimTimeline timeline)
         {
-            timeline.At(35.0, () => MoveAll(slot => Spot(Center + SpreadOffset(slot), PositionTolerance),
+            timeline.At(35.0, () => MoveAll(slot => SimPosition.Ellipse(Center + SpreadOffset(slot), PositionTolerance),
                 (36.5, 40), 43.3), "八方分散准备光之波动");
             timeline.At(37.13, () => Scene.ShivaP2.SetTargetable(true), "冰巫女恢复可选中");
             timeline.At(37.223, () => Scene.ShivaP2.Cast(Actions.光之海啸_读条), "光之波动读条");
@@ -715,7 +715,7 @@ namespace Simulant.Content.U7a.Presets
         }
 
         private SimPosition HammerArea(int side, int wave)
-            => Spot(Center + HammerOffset(side, wave), HammerTolerance);
+            => SimPosition.Ellipse(Center + HammerOffset(side, wave), HammerTolerance);
 
         private SimPosition OrbArea(int slot, bool afterFirst) => OrbSafeArea(Center, Side(slot), afterFirst);
 
@@ -773,7 +773,7 @@ namespace Simulant.Content.U7a.Presets
                 var offset = Scene.Party[slot].StatusStacks(Statuses.过量光) == 2
                     ? SpreadOffset(slot) * 0.17f
                     : new Vector2(Side(slot) == 0 ? -6.2f : 6.2f, (slot % 4 - 1.5f) * 0.8f);
-                var position = Spot(Center + Rotate(offset), PositionTolerance);
+                var position = SimPosition.Ellipse(Center + Rotate(offset), PositionTolerance);
                 MoveAvoidingPuddles(slot, position, CenterTowerHit + 0.04);
             }
         }
@@ -803,7 +803,7 @@ namespace Simulant.Content.U7a.Presets
         {
             var target = _spread || slot < 4 ? slot : LightBanishPartners[slot];
             // 八人各有两米浮动，分散的相邻取样区域之间仍须留够五米。
-            return Spot(Center + PolarDir8(_spread ? 12 : 8, P2SpreadDir8[target]), PositionTolerance);
+            return SimPosition.Ellipse(Center + PolarDir8(_spread ? 12 : 8, P2SpreadDir8[target]), PositionTolerance);
         }
 
         private void ResolveCenterTower() => Scene.Run(ResolveTower(Center, CenterPlayers));

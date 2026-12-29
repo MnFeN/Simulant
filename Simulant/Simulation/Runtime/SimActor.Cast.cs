@@ -53,17 +53,21 @@ namespace Simulant.Simulation.Runtime
 
         private bool CanStartAction => Manager.CastsEnabled && IsActive;
 
-        /// <summary>对自身或指定目标读条，到期自动结算。通过返回值读取结果或登记命中回调。</summary>
+        /// <summary>
+        /// 读条结束后自动结算。省略 target 或传 null 时以自身为主目标，单体技能默认命中自身。
+        /// 指定 omenPosition 只改变落点，仍保留主目标。无主目标时用 <see cref="CastUntargeted"/>。
+        /// 通过返回值读取结果或登记命中回调。
+        /// </summary>
         public SimCast Cast(ActionDef action, SimActor target = null, float? heading = null,
             Vector3? omenPosition = null, float? omenDelay = null)
             => StartCast(action, target ?? this, omenPosition, heading, true, omenDelay);
 
-        /// <summary>无主目标读条，到期在落点发送技能结算事件。</summary>
+        /// <summary>无主目标读条，到期自动结算。单体技能无人命中，范围技能仍按落点筛选受击者。</summary>
         public SimCast CastUntargeted(ActionDef action, Vector3? omenPosition = null, float? heading = null,
             float? omenDelay = null)
             => StartCast(action, null, omenPosition, heading, true, omenDelay);
 
-        /// <summary>只显示读条。由独立时间轴节点决定结算时刻或结算技能。</summary>
+        /// <summary>只显示读条，省略 target 或传 null 时以自身为主目标。由独立时间轴节点另行结算。</summary>
         public void BeginCast(ActionDef action, SimActor target = null, float? heading = null,
             Vector3? omenPosition = null, float? omenDelay = null)
             => StartCast(action, target ?? this, omenPosition, heading, false, omenDelay);

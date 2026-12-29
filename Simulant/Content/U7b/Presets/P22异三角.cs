@@ -236,10 +236,10 @@ namespace Simulant.Content.U7b.Presets
                 if (slot >= 2)
                     return (start, wide ? Point(7.50f, 13, 2) : Point(0, 15, 2));
                 if (slot == (mtNear ? 0 : 1))
-                    return (start, wide ? Point(4, 7) : Point(2.6f, 9.5f));
-                return (start, wide ? Point(9.25f, 16) : Point(0, 18.25f));
+                    return (start, wide ? Point(4, 7, 1) : Point(2.6f, 9.5f, 1));
+                return (start, wide ? Point(9.25f, 16, 1) : Point(0, 18.25f, 1));
 
-                SimPosition Point(float x, float y, float radius = 1)
+                SimPosition Point(float x, float y, float radius)
                     => SimPosition.Ellipse(Scene.Center + new Vector2(left ? -x : x, -y).RotateDir(dir6, 6), radius);
             }
         }

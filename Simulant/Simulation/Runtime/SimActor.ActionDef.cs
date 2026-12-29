@@ -28,20 +28,22 @@ namespace Simulant.Simulation.Runtime
         internal bool IsAnimationLocked => Manager.Scheduler.ElapsedSeconds < Volatile.Read(ref _animationLockUntil);
 
         /// <summary>
-        /// 立即结算，默认以自身为演出目标。传 result 复用判定结果，传 hits 直接指定受击者，传 snapshot 在给定站位上选人。
-        /// 省略时按技能和当前站位结算。指定空名单表示无人受击。
+        /// 立即结算。省略 target 或传 null 时以自身为主目标，单体技能默认命中自身。
+        /// 无主目标时用 <see cref="ExecuteUntargeted"/> 或 <see cref="ExecuteAt"/>。
+        /// 优先复用 result，其次采用 hits 指定的名单（空名单表示无人受击）。
+        /// 两者均省略时按技能选人，snapshot 只提供候选者及其站位。
         /// 瞬发不打断已有读条，需要取消时先调用 StopCasting。
         /// </summary>
         public ActionResult Execute(ActionDef action, SimActor target = null, float? heading = null,
             PartySnapshot snapshot = null, CheckResult result = null, IEnumerable<SimActor> hits = null)
             => ResolveAction(action, target ?? this, null, heading, snapshot, result, hits);
 
-        /// <summary>在施法者当前位置结算无主目标技能。</summary>
+        /// <summary>无主目标，在施法者当前位置结算。默认单体技能无人命中，范围技能仍按范围选人。</summary>
         public ActionResult ExecuteUntargeted(ActionDef action, float? heading = null,
             PartySnapshot snapshot = null, CheckResult result = null, IEnumerable<SimActor> hits = null)
             => ResolveAction(action, null, null, heading, snapshot, result, hits);
 
-        /// <summary>在指定落点结算无主目标技能，不移动施法者。</summary>
+        /// <summary>无主目标，在指定落点结算，不移动施法者。默认单体技能无人命中，范围技能以该落点为中心判定。</summary>
         public ActionResult ExecuteAt(ActionDef action, Vector3 position, float heading = 0,
             PartySnapshot snapshot = null, CheckResult result = null, IEnumerable<SimActor> hits = null)
             => ResolveAction(action, null, position, heading, snapshot, result, hits);

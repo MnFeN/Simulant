@@ -61,7 +61,7 @@ namespace Simulant.Content.U7a.Presets
         {
             var index = Array.IndexOf(QueuePriority, slot);
             var offset = new Vector2(index < 4 ? -7 : 7, (index % 4 - 1.5f) * 3);
-            return Spot(Center + Orient(offset, EastWest), 0.2f);
+            return SimPosition.Ellipse(Center + Orient(offset, EastWest), 0.2f);
         }
 
         protected override void PrepareAdditionalActors()
@@ -156,7 +156,7 @@ namespace Simulant.Content.U7a.Presets
         }
 
         private void MoveInLine(int slot, int wave, int index, double arrive, double hold, bool spread = false)
-            => Move(slot, Spot(Center + Position(wave, index, !spread, EastWest), 0.2f), arrive, hold, urgent: true);
+            => Move(slot, SimPosition.Ellipse(Center + Position(wave, index, !spread, EastWest), 0.2f), arrive, hold, urgent: true);
 
         private static Vector2 Orient(Vector2 offset, bool eastWest) => eastWest ? new Vector2(offset.Y, offset.X) : offset;
 

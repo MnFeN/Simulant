@@ -14,6 +14,8 @@ namespace Simulant.Simulation.Runtime
         }
 
         public ushort Id { get; }
+        /// <summary>施加时的默认状态参数，可表示层数或特效编号。</summary>
+        public ushort ExtraParam { get; set; }
         /// <summary>持续秒数，0 表示常驻。</summary>
         public float Seconds { get; set; }
         /// <summary>从命中到状态实际生效的秒数。</summary>
@@ -31,6 +33,14 @@ namespace Simulant.Simulation.Runtime
                 scheduler.ScheduleRelativeToNode(DelaySeconds, effect, "施加状态", finishOnMechanicFailure: true);
             else
                 effect();
+        }
+
+        /// <summary>设置默认状态参数。施加时显式传入的值优先，包括 0。</summary>
+        public StatusDef Param(ushort param)
+        {
+            var copy = this;
+            copy.ExtraParam = param;
+            return copy;
         }
 
         public StatusDef Duration(float seconds)

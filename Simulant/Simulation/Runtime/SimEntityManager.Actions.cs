@@ -489,8 +489,8 @@ namespace Simulant.Simulation.Runtime
         }
 
         /// <summary>施加本会话的状态。来源为空表示没有施加者，0 秒表示常驻。</summary>
-        internal void SetStatus(SimActor actor, StatusDef status, ushort param, SimActor source)
-            => ApplyStatus(actor, status, param, source);
+        internal void SetStatus(SimActor actor, StatusDef status, ushort? param, SimActor source)
+            => ApplyStatus(actor, status, param ?? status.ExtraParam, source);
 
         internal void SetMovementLockStatus(SimActor actor, ushort statusId, float seconds, ushort param, SimActor source)
             => ApplyStatus(actor, new StatusDef(statusId).Duration(seconds), param, source, lockMovement: true);

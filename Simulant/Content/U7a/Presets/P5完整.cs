@@ -63,7 +63,7 @@ namespace Simulant.Content.U7a.Presets
 
         protected override int HelperCount => 32;
 
-        protected override SimPosition InitialPartyPosition(int slot) => Spot(Center + new Vector2(0, 14), 0.5f);
+        protected override SimPosition InitialPartyPosition(int slot) => SimPosition.Ellipse(Center + new Vector2(0, 14), 0.5f);
 
         protected override SimActor PrepareBosses()
         {

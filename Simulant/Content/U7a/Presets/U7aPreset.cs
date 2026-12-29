@@ -60,7 +60,7 @@ namespace Simulant.Content.U7a.Presets
         {
         }
 
-        protected virtual SimPosition InitialPartyPosition(int slot) => Spot(Center, 5);
+        protected virtual SimPosition InitialPartyPosition(int slot) => SimPosition.Ellipse(Center, 5);
         protected abstract SimActor PrepareBosses();
         protected virtual void PrepareAdditionalActors()
         {
@@ -83,9 +83,7 @@ namespace Simulant.Content.U7a.Presets
             PlayFromOrigin(BuildExercise());
         }
 
-        internal static SimPosition Spot(Vector2 position, float radius = 0.8f) => SimPosition.Ellipse(position, radius);
-
-        protected void Status(int slot, StatusDef status, ushort param = 0)
+        protected void Status(int slot, StatusDef status, ushort? param = null)
             => Scene.Party[slot].SetStatus(status, param, Boss);
 
         protected void ClearStatus(int slot, StatusDef status) => Scene.Party[slot].RemoveStatus(status);
