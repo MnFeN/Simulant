@@ -2,13 +2,8 @@ namespace Simulant.Game
 {
     /// <summary>ActorControl 系列的控制子类别，供原生分发函数使用。</summary>
     /// <remarks>
-    /// 依据国服和国际服 7.58、国服 7.59 的客户端处理逻辑。历史名称和旧版发送示例不代表现行行为。<br />
-    /// ActorControl 携带 a1–a4，ActorControlSelf 扩展至 a8。部分类别可通过两种包发送，如 0x00C8 和 0x0207。<br />
-    /// “待确认”表示用途或参数尚不明确，不能据此认定该参数未使用或该类别已废弃。<br />
-    /// a5–a8 及独立 targetId 必须通过完整的 HandleActorControl 入口传入；四参实体入口不能代替。<br />
-    /// 坐标采用客户端 X、Y、Z（Y 为高度）；压缩坐标解码为值 × 2000 / 65535 − 1000 米，
-    /// 压缩朝向解码为值 × 2π / 65535 − π 弧度。<br />
-    /// 类别的本机／远端限制及前置状态仍需满足；参数说明不表示该调用会同步服务端状态。
+    /// 依据国服 7.59 的客户端处理逻辑。<br />
+    /// ActorControl 携带 a1–a4，ActorControlSelf 扩展至 a8。部分类别可通过两种包发送，如 0x00C8 和 0x0207。
     /// </remarks>
     public enum ActorControlCategory : ushort
     {
@@ -195,8 +190,8 @@ namespace Simulant.Game
         /// </summary>
         UpdateRestedExp = 0x0018,
 
-        /// <summary>历史编号，用途和参数待确认。</summary>
-        Unknown0019 = 0x0019,
+        /// <summary>用途和参数待确认。</summary>
+        Unknown_0019 = 0x0019,
 
         /// <summary>
         /// 设置副手武器状态。<br />
@@ -678,14 +673,14 @@ namespace Simulant.Game
         /// </summary>
         ShowDirectorMessage = 0x0070,
 
-        /// <summary>旧称危命任务状态更新，当前用途和参数待确认。危命任务状态更新见 0x0931。</summary>
-        LegacyFateState = 0x0074,
+        /// <summary>用途和参数待确认。</summary>
+        Unknown_0074 = 0x0074,
 
-        /// <summary>旧称获得物品提示，是否仅用于危命任务及参数含义待确认。</summary>
-        ItemObtainMsg = 0x0075,
+        /// <summary>用途和参数待确认。</summary>
+        Unknown_0075 = 0x0075,
 
-        /// <summary>旧称危命任务请求失败提示，请求类型及参数待确认。</summary>
-        FateReqFailMsg = 0x0076,
+        /// <summary>用途和参数待确认。</summary>
+        Unknown_0076 = 0x0076,
 
         /// <summary>
         /// 向指定角色显示屏幕提示。<br />
@@ -702,14 +697,8 @@ namespace Simulant.Game
         /// </summary>
         UpdateDirectorEventItem = 0x007C,
 
-        /// <summary>
-        /// 旧称危命任务位置，当前用途、坐标编码和单位待确认。以下为旧解析器标注。<br />
-        /// a2：NPC ID，编号类型待确认。<br />
-        /// a3：半径。<br />
-        /// a4：X 坐标。<br />
-        /// a5、a6：Y、Z 坐标（仅 ActorControlSelf）。
-        /// </summary>
-        FatePosition = 0x007D,
+        /// <summary>用途和参数待确认。</summary>
+        Unknown_007D = 0x007D,
 
         /// <summary>
         /// 更新单项军队筹备任务交付标记。<br />
@@ -741,18 +730,14 @@ namespace Simulant.Game
         /// </summary>
         SetContentOpenFlag = 0x0083,
 
-        /// <summary>
-        /// 旧版物品或水晶获得提示，当前用途待确认。<br />
-        /// a1：Item 行号，水晶使用 CrystalType + 1。<br />
-        /// a2：获得的总数量。
-        /// </summary>
-        ItemObtainIcon = 0x0084,
+        /// <summary>用途和参数待确认。</summary>
+        Unknown_0084 = 0x0084,
 
-        /// <summary>旧称危命任务物品失败提示，失败条件和参数待确认。</summary>
-        FateItemFailMsg = 0x0085,
+        /// <summary>用途和参数待确认。</summary>
+        Unknown_0085 = 0x0085,
 
-        /// <summary>旧称物品失败提示，当前用途和参数待确认。</summary>
-        FateFailMsg = 0x0086,
+        /// <summary>用途和参数待确认。</summary>
+        Unknown_0086 = 0x0086,
 
         /// <summary>
         /// 显示技能习得提示。<br />
@@ -775,8 +760,8 @@ namespace Simulant.Game
         /// </summary>
         FreeEventPos = 0x008A,
 
-        /// <summary>旧称危命任务同步，当前用途和参数待确认。同步目标更新见 0x093A。</summary>
-        FateSync = 0x008B,
+        /// <summary>用途和参数待确认。</summary>
+        Unknown_008B = 0x008B,
 
         /// <summary>
         /// 播放双层屏幕过渡（FadeBack、FadeMiddle），持续 30 帧。<br />
@@ -862,8 +847,8 @@ namespace Simulant.Game
         /// <summary>清除染色窗口的当前选择并刷新界面。</summary>
         RefreshDyeUi = 0x0099,
 
-        /// <summary>旧称危命任务进度，当前用途和参数待确认。进度更新见 0x093C。</summary>
-        LegacyFateProgress = 0x009B,
+        /// <summary>用途和参数待确认。</summary>
+        Unknown_009B = 0x009B,
 
         /// <summary>
         /// 更新探索笔记完成状态。<br />
@@ -1025,7 +1010,7 @@ namespace Simulant.Game
         /// <summary>
         /// 回报指定时刻的本地时区。<br />
         /// a1：Unix 时间戳（秒）。<br />
-        /// a2、a3：随应答原样回传，用途待确认。
+        /// a2、a3：分别由命令 820 的 a3、a4 原样回传，用途待确认。
         /// </summary>
         TimeZoneResponse = 0x00BB,
 
@@ -1132,7 +1117,7 @@ namespace Simulant.Game
 
         /// <summary>
         /// 处理传送请求结果，获准后开始施放传送。<br />
-        /// a1：0 允许传送，2 金币不足，4 无法操作（原因待确认），5 未与目的地以太之光交感，6 正在执行其他传送，其他值显示通用错误提示。<br />
+        /// a1：0 允许传送，2 金币不足，4 仅在屏幕提示「无法进行操作」（原因待确认），5 未与目的地以太之光交感，6 正在执行其他传送，其他值显示通用错误提示。<br />
         /// a2：目的地 Aetheryte 行号。<br />
         /// a3：是否提示有队员不满足邀请条件。该提示不影响本机传送。
         /// </summary>
@@ -1149,18 +1134,11 @@ namespace Simulant.Game
         /// <summary>结束传送请求的等待状态。</summary>
         TeleportDone = 0x00CD,
 
-        /// <summary>旧版传送相关提示，实际用途和参数待确认。</summary>
-        TeleportDoneFadeOut = 0x00CE,
+        /// <summary>用途和参数待确认。</summary>
+        Unknown_00CE = 0x00CE,
 
-        /// <summary>
-        /// 旧版传送或战斗 NPC 消失通知，当前用途待确认。以下为 Sapphire 的旧版参数。<br />
-        /// a1：传送类型，NPC 消失时为 4。<br />
-        /// a2：传送类型或消失的 NPC 实体 ID。<br />
-        /// a3：0 传送，1 NPC 消失。<br />
-        /// a4：传送前的区域 ID。<br />
-        /// a5：传送时为 1。
-        /// </summary>
-        DespawnZoneScreenMsg = 0x00CF,
+        /// <summary>用途和参数待确认。</summary>
+        Unknown_00CF = 0x00CF,
 
         /// <summary>
         /// 处理区域边界预请求的应答，与 0x0198 相同。<br />
@@ -1269,7 +1247,8 @@ namespace Simulant.Game
 
         /// <summary>
         /// 设置本机后续移动上报和重同步的附加标志。<br />
-        /// a1：新的附加标志。同区传送和机关弹射可共用低两位的 1、2、3、0 循环，服务端用途待确认。<br />
+        /// a1：附加标志。同区传送、机关弹射、潜水、返回以及在座椅上坐下和起身可共用 1、2、3、0 的循环序号。<br />
+        /// 席地坐和起身不更新该序号。服务端用途待确认。<br />
         /// 上报时还可附加腾空（0x10）、动作位移（0x20）、扩展移动（0x40）及从坐姿或睡姿起身移动（0x100）等标志。
         /// </summary>
         SetMovementReportFlags = 0x00EC,
@@ -1527,7 +1506,9 @@ namespace Simulant.Game
         /// <summary>
         /// 播放情感动作并通知关联事件。<br />
         /// a1：Emote 行号。<br />
+        /// a2：播放时已有的 EmoteMode 行号，0 表示无，1 为席地坐，2 为椅坐。<br />
         /// a3：bit0 不显示日志，bit1 跳过动作播放，bit3 跳过初始坐下动作 50、51。<br />
+        /// a4：在座椅上坐下或起身时的压缩朝向。<br />
         /// targetId：动作目标。
         /// </summary>
         Emote = 0x0122,
@@ -1535,11 +1516,11 @@ namespace Simulant.Game
         /// <summary>中断情感动作。</summary>
         EmoteInterrupt = 0x0123,
 
-        /// <summary>旧版取消情感动作，当前用途待确认。中断情感动作见 0x0123。</summary>
-        EmoteModeInterrupt = 0x0124,
+        /// <summary>用途和参数待确认。</summary>
+        Unknown_0124 = 0x0124,
 
-        /// <summary>旧版延后中断持续情感动作，实际时机和参数待确认。</summary>
-        EmoteModeInterruptNonImmediate = 0x0125,
+        /// <summary>用途和参数待确认。</summary>
+        Unknown_0125 = 0x0125,
 
         /// <summary>
         /// 处理宠物或搭档操作的应答。<br />
@@ -1910,9 +1891,9 @@ namespace Simulant.Game
         MateriaMeldResult = 0x015E,
 
         /// <summary>
-        /// 播放魔晶石镶嵌动作，可附加失败特效。<br />
-        /// a1：是否允许附加 cft_matng 失败特效。<br />
-        /// a2：特效分档值，具体单位待确认。<br />
+        /// 播放魔晶石镶嵌动作和碎裂特效。<br />
+        /// a1：是否允许播放魔晶石碎裂特效。<br />
+        /// a2：本次损失的魔晶石数量。<br />
         /// 0: 不播放<br />
         /// 1–15: VFX 947<br />
         /// 16–30: VFX 948<br />
@@ -1996,12 +1977,8 @@ namespace Simulant.Game
         /// </summary>
         GlamourRemoveMessage = 0x016D,
 
-        /// <summary>
-        /// 旧版解除装备投影，当前用途待确认。以下为 Sapphire 的参数。<br />
-        /// a1：解除投影的装备 Item 行号。<br />
-        /// a2：是否使装备套装失效。
-        /// </summary>
-        GlamourRemoveMsg = 0x016E,
+        /// <summary>用途和参数待确认。</summary>
+        Unknown_016E = 0x016E,
 
         /// <summary>
         /// 按道具编号分别标记两条临时库存记录中匹配的项。<br />
@@ -2561,8 +2538,8 @@ namespace Simulant.Game
         /// </summary>
         SetGearsetMateria = 0x022B,
 
-        /// <summary>设置装备套装数量上限（待确认）。</summary>
-        SetMaxGearSets = 0x0230,
+        /// <summary>用途和参数待确认。</summary>
+        Unknown_0230 = 0x0230,
 
         /// <summary>
         /// 更新当前选中雇员的探险任务。<br />
@@ -2732,7 +2709,7 @@ namespace Simulant.Game
 
         /// <summary>
         /// 处理位移或传送请求失败、取消。<br />
-        /// a1：移动请求模式。4 传送，5 接受复活，7 返回，8 返回复活点，20 住宅传送，26 对应 WarpType.Dive，6、23 的用途待确认。<br />
+        /// a1：位移类型。4 传送，5 接受复活，6 传送网使用券，7 返回，8 返回复活点，20 住宅传送，23 同心戒指，26 潜水。<br />
         /// a2：是否跳过时间轴处理和常规位置回滚。跳过时模式 3 仍清除本机临时位置控制标志。<br />
         /// 未跳过时检查角色及其坐骑、配饰的动作。模式 7 匹配返回动作 163，模式 4、6、23 匹配传送动作 164。<br />
         /// 收尾时模式 4、7、20 清理预加载布局，模式 5、8 清理复活状态，均不受 a2 影响。实际回滚位置时也会卸载预加载布局。<br />
@@ -2789,7 +2766,7 @@ namespace Simulant.Game
         /// 设置可用的装备套装数量上限（旧版，现固定为 100）。<br />
         /// a1：装备套装数量上限。
         /// </summary>
-        SetMaxGearSetsSapphire = 0x0320,
+        SetGearSetLimit = 0x0320,
 
         /// <summary>
         /// 按各装备槽的切换结果提示并更新套装状态。<br />
@@ -2888,13 +2865,13 @@ namespace Simulant.Game
         SetPvpSeriesRewardProgress = 0x0359,
 
         /// <summary>
-        /// 请求执行内部命令 1003，具体用途待确认。<br />
-        /// a1：命令的第一个参数，其余参数为 0。
+        /// 执行命令 1003，具体用途待确认。<br />
+        /// a1：命令的首个参数，其余参数为 0。
         /// </summary>
-        InternalCommand1003 = 0x0384,
+        Unknown_ExecuteCommand1003 = 0x0384,
 
         /// <summary>
-        /// 目标战斗角色存在时更新炮台弹药槽，无需处于炮台模式。<br />
+        /// 目标战斗角色存在时更新本机炮台的一个弹药槽，无需处于炮台模式。进入炮台时重新载入全部四槽。<br />
         /// a1：槽索引 0–3。<br />
         /// a2：弹药值，0 表示无弹药，1–255 均表示可用。是否为剩余发数待确认。<br />
         /// Ballista.Bullet 为 1 时不检查弹药，2 要求任一槽可用，4–7 分别检查槽 0–3。检查失败时提示 652。<br />
@@ -2924,7 +2901,7 @@ namespace Simulant.Game
 
         /// <summary>
         /// 提示炮台或设施不可用。<br />
-        /// a1：错误类型 1–6，分别对应 LogMessage 647–652。
+        /// a1：错误类型。1 状态不符，2 距离过远，3 没有操作权限，4 已损坏，5 他人正在操作，6 弹匣已空。
         /// </summary>
         BallistaUnavailableMessage = 0x0389,
 
@@ -2990,7 +2967,7 @@ namespace Simulant.Game
         /// 同步陆行鸟竞赛解锁标志。<br />
         /// a1：竞赛标志，其余位含义待确认。<br />
         /// bit1: 已完成竞赛教学，显示「分级竞赛」。<br />
-        /// bit2: 跳过完成任务 66101 和竞赛教学后的回访对白（GoldSaucerTalk 310）。<br />
+        /// bit2: 完成任务 66101 和竞赛教学后，跳过羽力说明，直接进入参赛菜单。<br />
         /// bit5: 全部竞赛开放。<br />
         /// 「竞速挑战」仅在事件应答 16 含多个整数参数时显示，「竞赛教学」始终保留。
         /// </summary>
@@ -3123,9 +3100,10 @@ namespace Simulant.Game
         /// <summary>
         /// 更新金碟游乐场报名资格。<br />
         /// a1：资格标志，其余位含义待确认。<br />
-        /// bit0: 开放陆行鸟竞赛入口。此位或 0x04B6 的 bit0 置位均可启用「任务搜索器」主命令。<br />
-        /// bit1: 已登记可参赛的竞赛陆行鸟。<br />
-        /// bit2: 多玛方城战段位达到初段或更高。
+        /// bit0: 开放陆行鸟竞赛入口，包括竞赛教学、竞速挑战和各赛道。完成任务 66101 不代表入口已开放。<br />
+        /// 此位或 0x04B6 的 bit0 置位均可启用「任务搜索器」主命令。<br />
+        /// bit1: 已登记可参赛的竞赛陆行鸟，用于赛道及随机赛道的报名检查。<br />
+        /// bit2: 多玛方城战段位达到初段或更高，用于半庄战、东风战的有段桌报名检查。
         /// </summary>
         SetGoldSaucerEntryFlags = 0x03A5,
 
@@ -3423,7 +3401,7 @@ namespace Simulant.Game
 
         /// <summary>
         /// 初始化室内亮度和家具环境光遮蔽。<br />
-        /// a1：亮度档位 0–5。<br />
+        /// a1：亮度档位。0 最亮，5 最暗。<br />
         /// a2：是否启用家具的屏幕空间环境光遮蔽。
         /// </summary>
         InitializeInteriorLighting = 0x040A,
@@ -3431,7 +3409,7 @@ namespace Simulant.Game
         /// <summary>
         /// 同步室内亮度和家具环境光遮蔽。<br />
         /// a1：模式。0 应用设置并在变化时提示，1 立即应用，其他值仅同步界面和设置。<br />
-        /// a2：亮度档位 0–5，提示显示 5 减去该档位。<br />
+        /// a2：亮度档位。0 最亮，5 最暗，提示显示 5 减去该档位。<br />
         /// a3：是否启用家具的屏幕空间环境光遮蔽。
         /// </summary>
         SetInteriorEnvironment = 0x040B,
@@ -3528,7 +3506,7 @@ namespace Simulant.Game
 
         /// <summary>
         /// 处理房主和访客的住宅交流簿操作。<br />
-        /// a1：子命令。0 编辑房主留言，2 发表访客留言，3 取页失败，4 删除留言，5 设置批准前非公开，6 切换单条留言的公开状态，7 点赞。<br />
+        /// a1：子命令。0 编辑房主留言，2 发表访客留言，3 取页失败，4 删除留言，5 设置新留言的默认公开状态，6 切换单条留言的公开状态，7 点赞。<br />
         /// a2：结果码。0 成功，2 关闭窗口。切换公开状态时界面先翻转选中行的标记再处理结果。<br />
         /// a3：子命令 0 为房主留言的 Unix 时间戳（秒），2 为访客留言索引，4 表示当天能否再次留言。<br />
         /// a4：子命令 2 的访客留言时间戳。<br />
@@ -3774,10 +3752,10 @@ namespace Simulant.Game
         SetTripleTriadRoomFlags = 0x04B6,
 
         /// <summary>
-        /// 更新金碟游乐场状态。<br />
-        /// a1：状态值，具体用途待确认。
+        /// 更新金碟游乐场状态，具体用途待确认。<br />
+        /// a1：状态值，初始为 0。
         /// </summary>
-        GoldSaucerUnknownState = 0x04B7,
+        Unknown_GoldSaucerState = 0x04B7,
 
         /// <summary>
         /// 设置幻卡赛事排期偏移。<br />
@@ -3934,7 +3912,7 @@ namespace Simulant.Game
         /// a4：宠物 EntityId。<br />
         /// a5：当前体力和体力上限，后续可由 0x051A 分别更新。<br />
         /// a6：更新本方槽时的已用召唤点。按队列顺序累加 Companion.Cost，统计未超出阶段上限的可召唤数量。<br />
-        /// 阶段 3、4 上限为 60 点（规则 8 为 120 点），阶段 5 为 240 点。
+        /// 准备阶段（3、4）上限为 60 点，规则 8 为 120 点。对战阶段（5）上限为 240 点。
         /// </summary>
         SetLovmMinionSlot = 0x0527,
 
@@ -4161,10 +4139,10 @@ namespace Simulant.Game
         SetDutyHelperNpc = 0x05F5,
 
         /// <summary>
-        /// 更新本机 DutyHelperInfo 的独立标志，具体用途待确认。<br />
-        /// a1：是否置位。是否存在助手由 0x0114 另行更新。
+        /// 更新副本助手标志，具体用途待确认。是否有支援队员由 0x0114 单独更新。<br />
+        /// a1：0 关闭，非零开启。
         /// </summary>
-        DutyHelperUnknownFlag = 0x05F6,
+        Unknown_DutyHelperFlag = 0x05F6,
 
         /// <summary>播放支援 NPC 极限技动作（ActionTimeline 5631）。</summary>
         PlaySupportNpcLimitBreak = 0x05F7,
@@ -4224,7 +4202,7 @@ namespace Simulant.Game
 
         /// <summary>
         /// 推进技能冷却，最多推进至冷却结束。<br />
-        /// a1：冷却组索引。<br />
+        /// a1：冷却组索引（Action.CooldownGroup 减 1）。<br />
         /// a2：已过时间的增量（0.01 秒）。
         /// </summary>
         IncrementRecast = 0x0601,
@@ -4269,10 +4247,11 @@ namespace Simulant.Game
         SetAreaObjectVfxTrigger = 0x0606,
 
         /// <summary>
-        /// 显示斗兽战斗提示。<br />
-        /// a1：提示类型，0 精准闪躲，1 精准反击，2 升腾火焰，3 攻防事件。负值按 0 处理，大于 3 按 3 处理。
+        /// 显示《最终幻想16》联动战斗提示。<br />
+        /// a1：提示类型，0 精准闪躲，1 精准反击，2 升腾火焰，3 攻防事件。负值按 0 处理，大于 3 按 3 处理。<br />
+        /// 精准强击和升腾火焰也能通过 ActionEffect 直接触发对应提示。
         /// </summary>
-        ShowBeastmasterBattleFeedback = 0x0607,
+        ShowFF16BattleFeedback = 0x0607,
 
         /// <summary>
         /// 设置兽笛选定的魔兽。<br />
@@ -4324,7 +4303,7 @@ namespace Simulant.Game
         /// 0x40000001、0x40000004、0x40000006：a2 为剩余逻辑秒数。<br />
         /// 0x40000005：清空入场过场编号，释放结果窗口数据。<br />
         /// 0、1：a2 为 SharedGroup 布局实例编号。0 的 a3 低、高 16 位分别为当前及恢复状态掩码，1 的 a3 为启动动作掩码，仅启动尚未播放的有效时间轴。<br />
-        /// 7、9：分别设置危急时刻和加时状态，a2 表示是否启用。进入该状态时，7 仅在 a3 为 1 时显示横幅 485，9 在 0x0649 的显示样式为 2 时显示横幅 1107，否则显示 484。<br />
+        /// 7、9：分别设置危急时刻和加时状态，a2 为 1 时开启，其他值关闭。进入该状态时，7 仅在 a3 为 1 时显示横幅 485，9 在 0x0649 的显示样式为 2 时显示横幅 1107，否则显示 484。<br />
         /// 8：a2、a3 分别为已确认再战人数和总人数，a4 表示是否无法再战。<br />
         /// 12：a2 为比赛提示类型，类型 1 的 a3、a4 为双方成员下标，a5 为显示的击倒数。<br />
         /// 类型 2、4、6、9、11 分别提示火山喷发、湍流形成、水晶解除停止、机关狂欢、热浪来袭。<br />
@@ -4384,11 +4363,11 @@ namespace Simulant.Game
 
         /// <summary>
         /// 同步观战赛事信息和成员记录数。<br />
-        /// a1：高 16 位为 InstanceContent 行号，bits8–15 为显示样式，2 显示水晶冲突的押运时长及加时提示，其他值显示持有战章数。<br />
+        /// a1：高 16 位为 InstanceContent 行号，赛事名称取自对应的 ContentFinderCondition。<br />
+        /// bits8–15 为显示样式，2 显示水晶冲突的押运时长及加时提示，其他值显示持有战章数。<br />
         /// a2：bit0、bit1 分别表示危急时刻和加时状态，不直接播放提示。<br />
         /// a3：高 8 位为成员记录数，缩减时移除末尾记录。bits8–23 用途待确认。<br />
-        /// a4：清除最低位后减去 a5 得到第二个界限值。<br />
-        /// a5：第一个界限值。两者与竞技场战章算法一致，观战用途待确认。
+        /// a4、a5：按旧竞技场战章算法计算上下限。上限为 a5，下限为 a4 向下取偶数后减去 a5。观战用途待确认。
         /// </summary>
         SetSpectatorMatchState = 0x0649,
 
@@ -4499,8 +4478,8 @@ namespace Simulant.Game
         /// a1：与 0x073A 的 a3 共用的旗标。单独改变旗标不请求刷新场景组。<br />
         /// bits0–2、8–11、12–15、21–23: 分别对应常风、恒冰、涌火、丰水的岛内以太之光共鸣点（EurekaAethernet 行 1–14）<br />
         /// bits3–6: 依次隐藏常风补给负责人、货物调度员、常风盖罗尔特、恒冰盖罗尔特的姓名牌提示图标<br />
-        /// bit16: 涌火幻想嵌写器的事件显示条件<br />
-        /// bit20: 丰水剧情进度 86–89 重新判定场景时，置位将对应场景组从 restart 改为 hide，并排除进度 86、89 的艾吉卡交互。<br />
+        /// bit16: 是否显示涌火之地的幻想嵌写器交互<br />
+        /// bit20: 丰水剧情进度 86–89 时隐藏对应场景组。进度 86、89 时禁用艾吉卡的「优雷卡传奇」交互，不影响可露儿的交互条件。<br />
         /// 其余位的含义待确认。
         /// </summary>
         SetEurekaStoryFlags = 0x073C,
@@ -4576,7 +4555,8 @@ namespace Simulant.Game
         /// a1：对象的 EntityId，可为 BattleNpc。<br />
         /// a2：交互标志，0 保留记录并禁止交互，移除记录用 0x0930。<br />
         /// bit0：是否允许非 BattleNpc 对象的 FATE 交互出现在选择列表。<br />
-        /// bit1：是否在职业匹配且当前模式等级超过 FATE 上限时优先拒绝交互并提示 2074，否则按 bit0 判断。<br />
+        /// bit1：职业匹配且等级超过 FATE 上限时，是否拒绝交互并提示等级差距过大。否则按 bit0 判断。<br />
+        /// 优雷卡使用元素等级，新月岛使用知见等级，其余使用职业等级。<br />
         /// bits2–7：用途待确认。<br />
         /// 仅在无记录且规则为 2、7、8、9 时，对事件物件检查等级、职业和前置任务 RequiredQuest2。
         /// </summary>
@@ -4596,9 +4576,9 @@ namespace Simulant.Game
         /// 2：检查解除同步，不显示发起或交付标记。<br />
         /// 3：准备，检查解除同步，仅显示发起标记。<br />
         /// 4：进行中，到达或超出区域边界时检查解除同步。<br />
-        /// 5、6：分别标记成功、失败。5 可替换目标文本，4–6 均可显示交付标记。<br />
+        /// 5、6：分别标记成功、失败。5 可提示继续交付或确认工程进度。4–6 均可显示交付标记。<br />
         /// 7、8：分别为成功、失败结束，可显示对应横幅，停止显示发起和交付标记。<br />
-        /// 9：用途待确认。<br />
+        /// 9：普通危命任务清除本机参与标记，不显示成败横幅。触发条件待确认。<br />
         /// 10：可见于 0x0935 移除后，随后回到 0。<br />
         /// 中间阶段的正式名称待确认。
         /// </summary>
@@ -4935,7 +4915,8 @@ namespace Simulant.Game
         /// <summary>刷新无人岛素材出售界面的素材持有量与货币。</summary>
         RefreshIslandMaterialSales = 0x0C88,
 
-        /// <summary>清除无人岛工房供需缓存，标记供需资料需要重算，刷新相关界面和访客权限。</summary>
+        /// <summary>清除无人岛工房供需缓存，标记供需资料需要重算，刷新相关界面并检查建筑是否完工。<br />
+        /// 特别委托窗口打开时重新请求委托资料。</summary>
         RefreshIslandSupplyDemand = 0x0C89,
 
         /// <summary>
@@ -5030,7 +5011,7 @@ namespace Simulant.Game
 
         /// <summary>
         /// 设置无人岛访客权限。<br />
-        /// a1：bit0、bit1、bit2 分别表示是否允许好友、部队成员和小队成员进入。
+        /// a1：允许入场的对象，可组合。1 好友，2 部队成员，4 小队成员。
         /// </summary>
         SetIslandEntryPermissions = 0x0C96,
 
@@ -5257,7 +5238,7 @@ namespace Simulant.Game
         /// a1：指南书分类和通知优先级。0–3 依次为常规任务、每周任务、每周小莫古挑战、莫古莫古挑战，越界时打开常规任务。<br />
         /// 指南书未激活且无通知正在处理时，分类大于队首的新通知插到队首，否则追加到队尾。<br />
         /// 按队首通知的服务器时间倒计时 30 秒。点击时若指南书无对应活动期数则清空队列。<br />
-        /// a2：用途待确认，不影响分类导航。
+        /// a2：随通知保存，不参与任务定位，具体用途待确认。
         /// </summary>
         NotifyMoogleCollectionReward = 0x0D7F,
 
@@ -5418,7 +5399,7 @@ namespace Simulant.Game
 
         /// <summary>
         /// 确认机甲驾驶或地面支援。<br />
-        /// a2：是否获选为驾驶员，未获选时初始化地面支援。<br />
+        /// a2：1 表示获选为驾驶员，其他值表示地面支援。<br />
         /// a3：地面支援的 MassivePcContentBattleTalk 行号，0 不安排对白。<br />
         /// a4：对应对白的子行号。
         /// </summary>
@@ -5518,8 +5499,9 @@ namespace Simulant.Game
         /// 执行宇宙探索机甲行动的反应对象交互，成功后回传 (a1, a3, 0, 0)。<br />
         /// a1：WKSMechaEventData 行号，须与已激活的机甲行动匹配。<br />
         /// a2：ReactionEventObject 行号，取子行 0，结合 ReactionEventObjectInfo 匹配处理器。处理器类型与资源行的对应关系待确认。<br />
-        /// a3：交互参数。处理器类型 7、8 在该值非零时按 ActionId 匹配机甲动作快照和候选对象的动作列表。<br />
-        /// 按技能范围及朝向判定，施法类型 2 为圆形，3、13 为扇形，4、12 为矩形。判定后清除快照，命中结果按 LayoutId 最多回报 5 组。
+        /// a3：处理器 7、8 使用的 ActionId。为 0 或与当前机甲动作快照不符时跳过判定。<br />
+        /// 仅判定可受该动作影响的对象。施法类型 2 为圆形，3、13 为扇形，4、12 为矩形。<br />
+        /// 命中结果按 LayoutId 最多回报 5 组。判定后即使没有命中也清除快照。
         /// </summary>
         ExecuteMechaInteraction = 0x0E00,
 
@@ -5769,7 +5751,8 @@ namespace Simulant.Game
         /// 场上已有反应对象时执行嫩枝大清扫技能交互。<br />
         /// a2：ReactionEventObject 行号，取子行 0，结合 ReactionEventObjectInfo 匹配已激活的处理器。<br />
         /// a3：割草动作的 ActionId。交互成功后回传 (a3, 0, 0, 0)，命中结果另行计算。<br />
-        /// 类型 9 仅在 a3 与动作快照匹配时判定。45127、42038 为圆形，42039 为矩形。42038 未命中时另发命令 3757。
+        /// 类型 9 仅在 a3 与动作快照匹配时判定。45127、42038 为圆形，42039 为矩形。<br />
+        /// 已登记 42038 时，交互条件不满足发命令 3756，执行后未命中发命令 3757。
         /// </summary>
         ExecuteMowingInteraction = 0x0EE3,
 
@@ -5788,21 +5771,21 @@ namespace Simulant.Game
 
         /// <summary>
         /// 启用教学时请求暂停嫩枝大清扫倒计时。<br />
-        /// a1：1、2 分别登记两种回执，可同时登记，发送前同种只记一次。其他值仅请求暂停。两种回执对应的事件待确认。<br />
+        /// a1：教学回执编号。1、2 可同时登记，发送前同一编号只记一次。其他值仅请求暂停。对应的事件待确认。<br />
         /// 开始命令 3751 与收尾命令 3753 之间，界面状态不允许时跳过本帧回执。<br />
-        /// 无对白播放时按 1、2 的顺序逐项尝试恢复计时并发送命令 3754。最后 10 秒内暂停会隐藏倒计时，恢复时按剩余整秒显示。
+        /// 无对白时按 1、2 的顺序尝试恢复计时，即使仍在暂停也会发送回执（命令 3754）。最后 10 秒内暂停会隐藏倒计时，恢复时按剩余整秒显示。
         /// </summary>
         RequestMowingTimerPause = 0x0EE6,
 
         /// <summary>
-        /// 清除本机状态管理器的首个视觉槽，保留状态，刷新时可重新生成特效。<br />
-        /// a1：回执参数，具体含义待确认。即使没有特效也会回传。
+        /// 清除本机的主状态特效，保留状态本身，刷新时可重新生成特效。<br />
+        /// a1：命令 3755 的回执参数，具体含义待确认。即使没有特效也原样回传。
         /// </summary>
         ClearMowingStatusVfx = 0x0EE7,
 
         /// <summary>
-        /// 嫩枝大清扫成功时显示横幅并暂停计时，教学中延后发送结束回执。<br />
-        /// 进入收尾阶段后，若已发过结束回执则立即确认，否则等到计时回调再确认。
+        /// 嫩枝大清扫成功时显示横幅并暂停计时，教学中启动 6 秒计时，到期发送命令 3752（0）。<br />
+        /// 收尾期间收到成功通知时，若已发过结束回执则立即发送 3752（2），否则等到计时结束时发送。
         /// </summary>
         MowingSuccess = 0x0EE8,
 
