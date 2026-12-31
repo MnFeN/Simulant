@@ -163,8 +163,9 @@ namespace Simulant.Content.U6b.Mechanics
             }
         }
 
-        /// <summary>盾击与能量投射分别按结算时的站位选人。P2 优先检验本机站位，P5 按本体距离引导。</summary>
-        internal static void ShieldCombo(U6bPreset preset, SimActor caster, IEnumerable<int> group, Action<int> onBash)
+        /// <summary>盾击与能量投射分别按结算时的站位选人。P2 优先检验本机站位，P5 从离本体最近的两人中选一人。</summary>
+        internal static void ShieldCombo(U6bPreset preset, SimActor caster, IEnumerable<int> group, Action<int> onBash,
+            Func<int[], int> pickBash = null)
         {
             var scene = preset.Scene;
             var isP2 = preset.Phase == Scene.P2;
@@ -187,7 +188,8 @@ namespace Simulant.Content.U6b.Mechanics
                         return self.Slot;
                 }
 
-                return party.Nearest(caster.JudgementPosition, 2)[preset.Random.Next(2)].Slot;
+                var nearest = party.Nearest(caster.JudgementPosition, 2);
+                return pickBash == null ? nearest[preset.Random.Next(2)].Slot : pickBash(new[] { nearest[0].Slot, nearest[1].Slot });
             }
 
             void Bash()

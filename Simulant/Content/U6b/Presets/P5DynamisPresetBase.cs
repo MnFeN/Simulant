@@ -3,9 +3,11 @@ using Simulant.Content.U6b.Mechanics;
 using Simulant.Content.U6b.StatusDefs;
 using Simulant.Core.Environment;
 using Simulant.Game.FFCS.Client.Game.UI;
+using Simulant.Simulation;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
+using System;
 using System.Linq;
 using System.Numerics;
 using static Simulant.Content.U6b.Scene;
@@ -107,12 +109,46 @@ namespace Simulant.Content.U6b.Presets
             boss.Cast(Actions.潜能量[Operation - 1], heading: πf);
         }
 
-        // 按远世界、近世界、两名引导者、四名接世界者排列（宝宝椅）。
+        // 按远世界、近世界、两名引导者、四名接世界者排列。
         private static readonly MarkerType[] EnergyMarkers =
         {
             MarkerType.Bind1, MarkerType.Bind2, MarkerType.Stop1, MarkerType.Stop2,
             MarkerType.Attack1, MarkerType.Attack2, MarkerType.Attack3, MarkerType.Attack4
         };
+
+        /// <summary>单练指定头标时先排分工，再反推开场层数。两轮不能重复持有世界，也不能重复当引导者。</summary>
+        protected int[] PracticeWorldGroup(MarkerType? mark, int[] other = null)
+        {
+            // 只指定一轮时，另一轮先从本人可用的头标中等概率抽取，再给其他人分配。
+            var selfIndex = mark.HasValue ? Array.IndexOf(EnergyMarkers, mark.Value)
+                : Random.Shuffled(AllSlots).First(index => CanAssign(index, Self));
+            var pool = AllSlots.Where(slot => slot != Self).ToList();
+            var group = new int[EnergyMarkers.Length];
+            group[selfIndex] = Self;
+            for (var i = 0; i < group.Length; i++)
+            {
+                if (i == selfIndex)
+                    continue;
+
+                var candidates = pool.Where(slot => CanAssign(i, slot)).ToArray();
+                group[i] = candidates[Random.Next(candidates.Length)];
+                pool.Remove(group[i]);
+            }
+            return group;
+
+            // 锁链和禁止各占相邻两个位置，攻击标记可以重复。
+            bool CanAssign(int index, int slot)
+                => other == null || index >= 4 || other[index] != slot && other[index ^ 1] != slot;
+        }
+
+        /// <summary>先在同层队员中随机选出两名引导者，再分别打乱禁止和攻击的编号。</summary>
+        protected int[] DrawWorldGroup(int far, int near, Func<int, int> priority)
+        {
+            var rest = Random.Shuffled(AllSlots).Where(slot => slot != far && slot != near)
+                .OrderByDescending(priority).ToArray();
+            return new[] { far, near }.Concat(Random.Shuffled(rest.Take(2).ToArray()))
+                .Concat(Random.Shuffled(rest.Skip(2).ToArray())).ToArray();
+        }
 
         protected void MarkEnergyGroup(int[] slots) => MarkGroup(EnergyMarkers, slots);
 

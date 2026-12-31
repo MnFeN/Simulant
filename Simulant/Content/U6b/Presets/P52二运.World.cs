@@ -5,7 +5,6 @@ using Simulant.Simulation.Checks;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
-using System.Linq;
 using System.Numerics;
 using static Simulant.Content.U6b.Scene;
 using static Simulant.Utils.Maths;
@@ -17,13 +16,10 @@ namespace Simulant.Content.U6b.Presets
         // 锁链 1、2，禁止 1、2，攻击 1～4。远世界传给攻击 1、2，近世界传给攻击 3、4。
         private int[] _world;
 
-        /// <summary>先排远近世界，再选潜能量层数最高的两人引导右臂。剩余四人重新按小队优先级分配。</summary>
+        /// <summary>远近世界之外，优先选潜能量层数最高的两人引导右臂。</summary>
         private void AssignWorld()
         {
-            var others = AllSlots.Where(slot => slot != _farWorld && slot != _nearWorld)
-                .OrderByDescending(Energy).ThenBy(slot => slot).ToArray();
-            _world = new[] { _farWorld, _nearWorld, others[0], others[1] }
-                .Concat(others.Skip(2).OrderBy(slot => slot)).ToArray();
+            _world = _world ?? DrawWorldGroup(_farWorld, _nearWorld, Energy);
             MarkEnergyGroup(_world);
         }
 

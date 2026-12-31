@@ -3,6 +3,7 @@ using Simulant.Content.U6b.EntityDefs;
 using Simulant.Content.U6b.Mechanics;
 using Simulant.Core.Environment;
 using Simulant.Game;
+using Simulant.Game.FFCS.Client.Game.UI;
 using Simulant.Simulation;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Options;
@@ -22,11 +23,6 @@ namespace Simulant.Content.U6b.Presets
     [PhaseSelectionOrder(5.3)]
     internal sealed partial class P53三运 : P5DynamisPresetBase
     {
-        internal enum World
-        {
-            Random, Far1, Near1, Far2, Near2, None
-        }
-
         internal enum Wave
         {
             [RandomEnum(FrontBack, Sides)]
@@ -35,19 +31,32 @@ namespace Simulant.Content.U6b.Presets
 
         public override string Name => "P5-3 三运（欧米茄）";
         public override string Author => "阿洛";
-        public override DateTime LastUpdated => new DateTime(2026, 12, 27);
-        public override string Description => null;
+        public override DateTime LastUpdated => new DateTime(2026, 12, 31);
+        public override string Description => "为确保可练习全部情况，远近世界点名全随机，无优先级。";
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             Role8Option(),
-            Choice(nameof(SelfWorld), "自身远近世界", World.Random,
-                (World.Random, "随机"),
-                (World.Far1, "一号远世界"),
-                (World.Near1, "一号近世界"),
-                (World.Far2, "二号远世界"),
-                (World.Near2, "二号近世界"),
-                (World.None, "无点名")),
+            Choice<MarkerType?>(nameof(ThirdMark), "三传点名", null,
+                (null, "随机"),
+                (MarkerType.Attack1, "攻击 1（远传 2）"),
+                (MarkerType.Attack2, "攻击 2（远传 1）"),
+                (MarkerType.Attack3, "攻击 3（近传 1）"),
+                (MarkerType.Attack4, "攻击 4（近传 2）"),
+                (MarkerType.Bind1, "锁链 1（远世界）"),
+                (MarkerType.Bind2, "锁链 2（近世界）"),
+                (MarkerType.Stop1, "禁止 1（闲人，引导屏幕）"),
+                (MarkerType.Stop2, "禁止 2（闲人，引导屏幕）")),
+            Choice<MarkerType?>(nameof(FourthMark), "四传点名", null,
+                (null, "随机"),
+                (MarkerType.Attack1, "攻击 1（远传 2）"),
+                (MarkerType.Attack2, "攻击 2（远传 1）"),
+                (MarkerType.Attack3, "攻击 3（近传 1）"),
+                (MarkerType.Attack4, "攻击 4（近传 2）"),
+                (MarkerType.Bind1, "锁链 1（远世界）"),
+                (MarkerType.Bind2, "锁链 2（近世界）"),
+                (MarkerType.Stop1, "禁止 1（闲人，接线）"),
+                (MarkerType.Stop2, "禁止 2（闲人，接线）")),
             Choice(nameof(FirstWave), "扩散波动炮", Wave.Random,
                 (Wave.Random, "随机"),
                 (Wave.FrontBack, "先前后，再左右"),
@@ -60,7 +69,8 @@ namespace Simulant.Content.U6b.Presets
                 (Monitor.Right, "右侧屏幕"))
         };
 
-        internal World SelfWorld { get; set; }
+        internal MarkerType? ThirdMark { get; set; }
+        internal MarkerType? FourthMark { get; set; }
         internal Wave FirstWave { get; set; }
         internal bool HidePartyDuringCombo { get; set; }
         internal Monitor BossMonitor { get; set; }
@@ -78,10 +88,21 @@ namespace Simulant.Content.U6b.Presets
         private readonly int[] _maleDirN4 = new int[2];
         private (bool Shield, bool Sword)[] _forms;
 
+        protected override void PrepareBosses()
+        {
+            if (IsBind(ThirdMark) && IsBind(FourthMark))
+                throw new InvalidOperationException("三传和四传的世界持有者不能重复，请勿两轮都选锁链。");
+            if (IsStop(ThirdMark) && IsStop(FourthMark))
+                throw new InvalidOperationException("两轮都选禁止将无法获得三层潜能量，请勿两轮都选禁止。");
+            base.PrepareBosses();
+
+            bool IsBind(MarkerType? mark) => mark == MarkerType.Bind1 || mark == MarkerType.Bind2;
+            bool IsStop(MarkerType? mark) => mark == MarkerType.Stop1 || mark == MarkerType.Stop2;
+        }
+
         protected override void LoadSubPresetOptions(PresetConfiguration options)
         {
             HidePartyDuringCombo = options.Read(nameof(HidePartyDuringCombo), false);
-            SelfWorld = World.Random;
             FirstWave = Wave.Random.ResolveRandom(Random);
             BossMonitor = Monitor.Either.ResolveRandom(Random);
         }

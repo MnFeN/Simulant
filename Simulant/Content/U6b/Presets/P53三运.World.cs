@@ -23,9 +23,20 @@ namespace Simulant.Content.U6b.Presets
         /// <summary>单练模拟前两传的十二层潜能量，连续练习保留队员实有层数。</summary>
         protected override void SeedEnergy()
         {
-            var order = Random.Shuffled(AllSlots);
-            for (var i = 0; i < 8; i++)
-                SetEnergy(order[i], i < 4 ? 2 : 1);
+            if (!ThirdMark.HasValue && !FourthMark.HasValue)
+            {
+                var order = Random.Shuffled(AllSlots);
+                for (var i = 0; i < 8; i++)
+                    SetEnergy(order[i], i < 4 ? 2 : 1);
+                return;
+            }
+
+            // 先安排指定的那一轮，另一轮避开重复的锁链和禁止。两轮共四名禁止各少接一次世界。
+            var first = ThirdMark.HasValue ? 0 : 1;
+            _worldGroups[first] = PracticeWorldGroup(ThirdMark ?? FourthMark);
+            _worldGroups[1 - first] = PracticeWorldGroup(first == 0 ? FourthMark : ThirdMark, _worldGroups[first]);
+            foreach (var slot in AllSlots)
+                SetEnergy(slot, _worldGroups.Any(group => group[2] == slot || group[3] == slot) ? 2 : 1);
         }
 
         private void AddWorlds(SimTimeline timeline)
@@ -53,16 +64,21 @@ namespace Simulant.Content.U6b.Presets
         /// <summary>一次抽出四名不同的世界持有者，一号在三传结算，二号在四传结算。</summary>
         private void MarkWorlds()
         {
-            var pool = new[] { World.Far1, World.Near1, World.Far2, World.Near2, World.None, World.None, World.None, World.None };
-            var draws = SelfWorld == World.Random
-                ? AssignmentRandom.EqualDraw(pool, Random)
-                : AssignmentRandom.EqualDraw(pool, Random, Self, world => world == SelfWorld);
+            if (_worldGroups[0] == null)
+            {
+                var draws = Random.Shuffled(AllSlots);
+                _holders[0] = (draws[0], draws[1]);
+                _holders[1] = (draws[2], draws[3]);
+            }
+            else
+            {
+                for (var i = 0; i < 2; i++)
+                    _holders[i] = (_worldGroups[i][0], _worldGroups[i][1]);
+            }
 
             for (var i = 0; i < 2; i++)
             {
-                var far = Array.IndexOf(draws, i == 0 ? World.Far1 : World.Far2);
-                var near = Array.IndexOf(draws, i == 0 ? World.Near1 : World.Near2);
-                _holders[i] = (far, near);
+                var (far, near) = _holders[i];
                 远近世界.Mark(this, near, far, i == 0 ? 32 : 50);
                 Scene.Party[near].SetStatus(Statuses.目标序号[i]);
                 Scene.Party[far].SetStatus(Statuses.目标序号[i]);
@@ -79,18 +95,17 @@ namespace Simulant.Content.U6b.Presets
         /// <summary>三传给二号世界持有者预留一层，优先让预计满层者引导屏幕。四传按实际层数选接线人。</summary>
         private void AssignWorld(int round)
         {
-            var marks = new[] { _holders[round].Far, _holders[round].Near };
-            var rest = AllSlots.Except(marks)
-                .OrderByDescending(slot => Energy(slot) + (round == 0 && (_holders[1].Far == slot || _holders[1].Near == slot) ? 1 : 0) >= 3)
-                .ThenByDescending(slot => round == 0 && Energy(slot) == 2)
-                .ThenBy(slot => slot)
-                .ToArray();
-
-            // 禁止和攻击各组内部重新按 MT、ST、H1、H2、D1～D4 排列。
-            Array.Sort(rest, 0, 2);
-            Array.Sort(rest, 2, 4);
-            _worldGroups[round] = marks.Concat(rest).ToArray();
+            var (far, near) = _holders[round];
+            _worldGroups[round] = _worldGroups[round] ?? DrawWorldGroup(far, near, Priority);
             MarkEnergyGroup(_worldGroups[round]);
+
+            int Priority(int slot)
+            {
+                var stacks = Energy(slot);
+                if (round == 0 && stacks == 2 && (slot == _holders[1].Far || slot == _holders[1].Near))
+                    return 3;
+                return stacks;
+            }
         }
 
         private void ResolveJumps(int round)

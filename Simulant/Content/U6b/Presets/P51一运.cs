@@ -3,6 +3,7 @@ using Simulant.Content.U6b.EntityDefs;
 using Simulant.Content.U6b.Mechanics;
 using Simulant.Content.U6b.StatusDefs;
 using Simulant.Core.Environment;
+using Simulant.Game.FFCS.Client.Game.UI;
 using Simulant.Simulation;
 using Simulant.Simulation.Options;
 using Simulant.Simulation.Runtime;
@@ -28,20 +29,52 @@ namespace Simulant.Content.U6b.Presets
             Right
         }
 
+        internal enum Target
+        {
+            Random,
+            Self,
+            Other
+        }
+
         public override string Name => "P5-1 一运（德尔塔）";
         public override string Author => "阿洛";
-        public override DateTime LastUpdated => new DateTime(2026, 12, 28);
+        public override DateTime LastUpdated => new DateTime(2026, 12, 31);
         public override string Description =>
-            "国服野队解法，机制完全依照头标。标点在组内等概率分配，以便练习全部情况。";
+            "国服野队解法，按头标分工。为确保可练习全部情况，远近世界点名全随机，无优先级。";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             Role8Option(),
+            Choice<MarkerType?>(nameof(InitialMark), "初始点名", null,
+                (null, "随机"),
+                (MarkerType.Attack1, "攻击 1（近线）"), 
+                (MarkerType.Attack2, "攻击 2（近线）"),
+                (MarkerType.Attack3, "攻击 3（近线）"), 
+                (MarkerType.Attack4, "攻击 4（近线）"),
+                (MarkerType.Bind1, "锁链 1（远世界）"), 
+                (MarkerType.Bind2, "锁链 2（近世界）"),
+                (MarkerType.Stop1, "禁止 1（远世界同线）"), 
+                (MarkerType.Stop2, "禁止 2（近世界同线）")),
+            Choice(nameof(ShieldTarget), "自身引导盾连击时", Target.Random,
+                (Target.Random, "随机"),
+                (Target.Self, "点名自己"),
+                (Target.Other, "不点自己")),
+            Choice(nameof(ScreenTarget), "自身为远线组时的屏幕探测", Target.Random,
+                (Target.Random, "随机"),
+                (Target.Self, "点名自己"),
+                (Target.Other, "不点自己")),
             Choice(nameof(Monitor), "本体屏幕", Side.Random,
-                (Side.Random, "随机"), (Side.Left, "左"), (Side.Right, "右")),
+                (Side.Random, "随机"), 
+                (Side.Left, "左"), 
+                (Side.Right, "右")),
             Choice(nameof(Sweep), "回旋式波动炮", Side.Random,
-                (Side.Random, "随机"), (Side.Left, "左"), (Side.Right, "右"))
+                (Side.Random, "随机"), 
+                (Side.Left, "左"), 
+                (Side.Right, "右"))
         };
 
+        internal MarkerType? InitialMark { get; set; }
+        internal Target ShieldTarget { get; set; }
+        internal Target ScreenTarget { get; set; }
         internal Side Monitor { get; set; }
         internal Side Sweep { get; set; }
         protected override int Operation => 1;
@@ -49,6 +82,11 @@ namespace Simulant.Content.U6b.Presets
         protected override int HelperCount => 12;
 
         // 发线顺序为近世界组、远世界组、两组绿线。每对先发起端、后接收端，合拳沿用这个顺序。
+        private static readonly MarkerType[] LineMarks =
+        {
+            MarkerType.Bind2, MarkerType.Stop2, MarkerType.Bind1, MarkerType.Stop1,
+            MarkerType.Attack1, MarkerType.Attack2, MarkerType.Attack3, MarkerType.Attack4
+        };
         private int[] _lineSlots;
         // 走位顺序为蓝线远世界组、近世界组、绿线内组、外组。
         private int[] _order;
@@ -84,7 +122,8 @@ namespace Simulant.Content.U6b.Presets
             timeline.At(26.9, () => 光学射线F.Cast(this, _eye), "光学射线 F");
             timeline.At(28.25, LockFists, "飞拳锁定落点并配色");
             timeline.At(28.5, StartMonitor, "一运屏幕与探测式波动炮");
-            timeline.At(28.5, () => OmegaMF.ShieldCombo(this, Scene.OmegaM, _order.Take(4), ShieldBash), "盾连击 S 读条");
+            timeline.At(28.5, () => OmegaMF.ShieldCombo(this, Scene.OmegaM, _order.Take(4), ShieldBash,
+                slots => PickTarget(slots, ShieldTarget)), "盾连击 S 读条");
             timeline.At(33.25, HideFists, "回收火箭飞拳");
             timeline.At(33.7, AimArms, "六手锁定最近的队员");
             timeline.At(39.7, HideArms, "六手退场");
@@ -106,16 +145,30 @@ namespace Simulant.Content.U6b.Presets
             var eyeDir4 = Random.Next(4);
             _eyeSlot = (uint)(1 + 2 * eyeDir4);
             _east = π / 2 - eyeDir4 * π / 2;
-            // 八人只洗牌一次。绿线按发线顺序分内外和南北，每个职能抽到任一头标的概率都是 1/8。
             _lineSlots = Random.Shuffled(AllSlots);
+            if (InitialMark.HasValue)
+            {
+                var current = Array.IndexOf(_lineSlots, Self);
+                var target = Array.IndexOf(LineMarks, InitialMark.Value);
+                (_lineSlots[current], _lineSlots[target]) = (_lineSlots[target], _lineSlots[current]);
+            }
             _order = new[]
             {
                 _lineSlots[2], _lineSlots[3], _lineSlots[0], _lineSlots[1],
                 _lineSlots[4], _lineSlots[5], _lineSlots[6], _lineSlots[7]
             };
-            _screen = _order[Random.Next(4)];
+            _screen = PickTarget(_order.Take(4).ToArray(), ScreenTarget);
             _screenRight = Random.Next(2) == 0;
             DrawFistColors();
+        }
+
+        private int PickTarget(int[] slots, Target target)
+        {
+            if (target == Target.Self && slots.Contains(Self))
+                return Self;
+            if (target == Target.Other)
+                slots = slots.Where(slot => slot != Self).ToArray();
+            return slots[Random.Next(slots.Length)];
         }
 
         private Vector2 Point(double x, double y) => Center + Polar(x, _east) + Polar(y, _east - π / 2);

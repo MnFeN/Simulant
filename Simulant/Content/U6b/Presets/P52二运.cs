@@ -3,6 +3,7 @@ using Simulant.Content.U6b.EntityDefs;
 using Simulant.Content.U6b.Mechanics;
 using Simulant.Content.U6b.StatusDefs;
 using Simulant.Core.Environment;
+using Simulant.Game.FFCS.Client.Game.UI;
 using Simulant.Simulation;
 using Simulant.Simulation.Options;
 using Simulant.Simulation.Runtime;
@@ -30,24 +31,40 @@ namespace Simulant.Content.U6b.Presets
 
         public override string Name => "P5-2 二运（西格玛）";
         public override string Author => "阿洛";
-        public override DateTime LastUpdated => new DateTime(2026, 12, 25);
+        public override DateTime LastUpdated => new DateTime(2026, 12, 31);
         public override string Description =>
-            "国服野队解法，可改用正米。斜米 1 号注意偏下半场并靠外引导激光。远线分散时，斜米 3、4 号和正米全员的连线搭档会故意靠内，请贴边站。";
+            "国服野队解法，可改用正米。斜米 1/2 号需注意偏下半场，且 1 靠外、2 靠内，假队友会故意降低此容错。为确保可练习全部情况，远近世界点名全随机，无优先级。";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             Role8Option(),
             new CheckBoxOption(nameof(Diagonal), "斜米分散", true, "关闭后使用正米分散和对应头标。"),
-            Choice(nameof(SelfNumber), "自身点名", TargetNumber.Random,
+            Choice(nameof(SelfNumber), "初始点名", TargetNumber.Random,
                 "1～3 号随机获得同号攻击或锁链。第四组斜米为攻击 4 或方块，正米为禁止 1 或禁止 2。",
-                (TargetNumber.Random, "随机"), (TargetNumber.First, "1 号"), (TargetNumber.Second, "2 号"), (TargetNumber.Third, "3 号"),
+                (TargetNumber.Random, "随机"), 
+                (TargetNumber.First, "1 号"), 
+                (TargetNumber.Second, "2 号"), 
+                (TargetNumber.Third, "3 号"),
                 (TargetNumber.Fourth, "4 号（斜米）/ 禁止（正米）")),
+            Choice<MarkerType?>(nameof(WorldMark), "后续点名", null,
+                (null, "随机"),
+                (MarkerType.Attack1, "攻击 1（远传 1）"),
+                (MarkerType.Attack2, "攻击 2（远传 2）"),
+                (MarkerType.Attack3, "攻击 3（近传 1）"),
+                (MarkerType.Attack4, "攻击 4（近传 2）"),
+                (MarkerType.Bind1, "锁链 1（远世界）"),
+                (MarkerType.Bind2, "锁链 2（近世界）"),
+                (MarkerType.Stop1, "禁止 1（闲人，引导远激光）"),
+                (MarkerType.Stop2, "禁止 2（闲人，引导远激光）")),
             GlitchLinkDistanceOption(),
             WeaponTypeOptionF(),
             Choice(nameof(Turn), "背环激光", TailDirection.Random,
-                (TailDirection.Random, "随机"), (TailDirection.Clockwise, "顺时针"), (TailDirection.Counterclockwise, "逆时针"))
+                (TailDirection.Random, "随机"), 
+                (TailDirection.Clockwise, "顺时针"), 
+                (TailDirection.Counterclockwise, "逆时针"))
         };
 
         internal bool Diagonal { get; set; } = true;
+        internal MarkerType? WorldMark { get; set; }
         internal TailDirection Turn { get; set; }
         protected override int Operation => 2;
         protected override double EndAt => 70;
@@ -65,10 +82,13 @@ namespace Simulant.Content.U6b.Presets
         private int _nearWorld;
         private int _farWorld;
 
-        /// <summary>一运结束时有六人各一层潜能量。完整阶段沿用实际层数。</summary>
+        /// <summary>一运结束时六人各有一层。二传两名禁止不接世界，指定分工时须让两人都带一层。</summary>
         protected override void SeedEnergy()
         {
-            foreach (var slot in Random.Shuffled(AllSlots).Take(6))
+            if (WorldMark.HasValue)
+                _world = PracticeWorldGroup(WorldMark);
+            var order = Random.Shuffled(AllSlots).OrderByDescending(slot => _world != null && (slot == _world[2] || slot == _world[3]));
+            foreach (var slot in order.Take(6))
                 SetEnergy(slot, 1);
         }
 
@@ -88,9 +108,9 @@ namespace Simulant.Content.U6b.Presets
             var timeline = base.BuildMechanic();
             _maleDir8 = Random.Next(8);
             _femaleDir8 = Random.Next(8);
-            var worlds = Random.Shuffled(AllSlots);
-            _nearWorld = worlds[0];
-            _farWorld = worlds[1];
+            var worlds = _world ?? Random.Shuffled(AllSlots);
+            _farWorld = worlds[0];
+            _nearWorld = worlds[1];
             DrawPairs();
 
             timeline.At(0.35, SpawnParts, "生成欧米茄本体、分身和部件");
