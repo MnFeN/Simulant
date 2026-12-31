@@ -68,7 +68,7 @@ namespace Simulant.Simulation
             if (resetTimeline)
                 boss.ActorControl(ActorControlCategory.ResetActionTimeline);
             boss.ActorControl(ActorControlCategory.DeathAnimation, deathAnimation);
-            boss.ActorControl(ActorControlCategory.SetStatus, 2);
+            boss.ActorControl(ActorControlCategory.SetCharacterMode, 2);
             boss.SetTargetable(false);
             SetCombatTarget(null);
         }

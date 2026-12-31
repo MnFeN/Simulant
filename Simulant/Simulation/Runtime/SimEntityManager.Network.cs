@@ -128,7 +128,7 @@ namespace Simulant.Simulation.Runtime
             // 重新召唤宝石兽时，旧实体先播放死亡动作并切到死亡模式。
             // 2 秒后开始淡出，4 秒后从角色表回收。
             pet.ActorControl(ActorControlCategory.DeathAnimation);
-            pet.ActorControl(ActorControlCategory.SetStatus, (uint)CharacterModes.Dead);
+            pet.ActorControl(ActorControlCategory.SetCharacterMode, (uint)CharacterModes.Dead);
             _scheduler.ScheduleAfter(2, () =>
             {
                 if (pet.IsActive)
@@ -229,7 +229,7 @@ namespace Simulant.Simulation.Runtime
                         return false;
                 }
 
-                owner.ActorControl(ActorControlCategory.ShowPetHotbar, a1: petId, a2: (uint)command);
+                owner.ActorControl(ActorControlCategory.UpdatePetState, a1: petId, a2: (uint)command);
                 return true;
             }
         }
@@ -250,10 +250,10 @@ namespace Simulant.Simulation.Runtime
 
         private static void SetPlayerPetState(Character owner, byte petId, uint entityId)
         {
-            // SetCompanionEntity 的 a5=1 更新小队的 PetEntityId；ShowPetHotbar 同步本机 PetInfo 的类型。
+            // SetCompanionEntity 的 a5=1 更新小队的 PetEntityId；UpdatePetState 同步本机 PetInfo 的类型。
             PacketDispatcher.HandleActorControl(owner.Id, ActorControlCategory.SetCompanionEntity,
                 owner.Id, petId, entityId, 1, 1, 0, 0, 0, 0xE0000000, 0);
-            owner.ActorControl(ActorControlCategory.ShowPetHotbar, a1: petId, a2: (uint)PetCommand.跟随);
+            owner.ActorControl(ActorControlCategory.UpdatePetState, a1: petId, a2: (uint)PetCommand.跟随);
         }
 
         internal SimActor[] GetPets(Character owner)

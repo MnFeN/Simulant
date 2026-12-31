@@ -162,7 +162,7 @@ namespace Simulant.Replay
             [0x00EF] = "FinishTimelineMovement",
             [0x00F1] = "WarpWithAnimation",
             [0x0101] = "PetTargets",
-            [0x0104] = "PetHotbar",
+            [0x0104] = "PetState",
             [0x010A] = "FadeOut",
             [0x010B] = "FadeIn",
             [0x0123] = "CancelEmote",

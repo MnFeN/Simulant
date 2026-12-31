@@ -407,7 +407,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions.Jobs
                 packet.AddStatus(slot, StatusId.无相身形, 30, atSource: true);
                 packet.AddCombo(slot);
             }
-            player.ActorControl(ActorControlCategory.MonkChakraConsumptionEffect);
+            player.ActorControl(ActorControlCategory.MonkBeastChakraConsumptionEffect);
         }
 
         private static void AddBeastChakra(MonkGauge gauge, BeastChakraType form)
