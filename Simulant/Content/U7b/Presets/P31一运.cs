@@ -134,8 +134,7 @@ namespace Simulant.Content.U7b.Presets
             AssignElements();
             var timeline = new SimTimeline();
             timeline.At(0, () => _kefka.Cast(Actions.重构), "重构");
-            timeline.At(4.94, () => _exdeath.PlayTimeline(7747), "艾克斯迪司出现");
-            timeline.At(4.94, () => _chaos.PlayTimeline(7747), "卡奥斯出现");
+            timeline.At(4.94, ShowDuelBosses, "双首领出现");
             timeline.At(7, EngageDuelBosses, "双首领可选中");
             timeline.At(7, () => ShowDialogue(0x15, _kefka), "决战对白");
             timeline.At(7.08, () => _kefka.PlayTimeline(7737), "凯夫卡消失");

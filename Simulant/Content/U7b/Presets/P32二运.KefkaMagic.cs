@@ -1,7 +1,6 @@
 using Simulant.Content.U7b.ActionDefs;
 using Simulant.Content.U7b.Mechanics;
 using Simulant.Content.U7b.StatusDefs;
-using Simulant.Game;
 using Simulant.Simulation.Checks;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Runtime;
@@ -20,7 +19,7 @@ namespace Simulant.Content.U7b.Presets
 
         private void BuildMagic(SimTimeline timeline)
         {
-            timeline.At(17.18, EnlargeKefka, "凯夫卡放大回中");
+            timeline.At(17.18, () => EnlargeKefka(0), "凯夫卡放大回中");
             timeline.At(17.26, () => _kefka.PlayTimeline(0x11D4), "凯夫卡登场");
             Turn(0, 23.41, 25.45);
             Turn(1, 53.68, 55.70);
@@ -86,14 +85,6 @@ namespace Simulant.Content.U7b.Presets
                 timeline.At(start + 8.35, () => ResolveSlap(stack, round), name + " 分摊");
                 return AllSlots.Select(slot => SlapPoint(slot, heading, stack)).ToArray();
             }
-        }
-
-        private void EnlargeKefka()
-        {
-            _kefka.ActorControl(ActorControlCategory.GainEffect, Statuses.放大.Id, Statuses.放大.ExtraParam);
-            _kefka.SetStatus(Statuses.放大);
-            _kefka.SetModelState(5);
-            _kefka.ActorSetPos(new Vector3(Center, 0), 0);
         }
 
         private void ResolveSlap(bool stack, int round)

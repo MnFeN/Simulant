@@ -110,8 +110,7 @@ namespace Simulant.Content.U7b.Presets
             // 一运结束时已完成幻化。单练只补状态，避免放大登场时再次播放变身的隐去动作。
             _kefka.SetFormStatus(Npcs.凯夫卡_放大);
             _kefka.PlayTimeline(7737);
-            _chaos.PlayTimeline(7747);
-            _exdeath.PlayTimeline(7747);
+            ShowDuelBosses();
             EngageDuelBosses();
         }
 

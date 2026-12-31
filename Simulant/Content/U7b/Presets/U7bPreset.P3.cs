@@ -1,5 +1,6 @@
 using Simulant.Content.U7b.EntityDefs;
 using Simulant.Content.U7b.StatusDefs;
+using Simulant.Game;
 using Simulant.Simulation;
 using Simulant.Simulation.Checks;
 using Simulant.Simulation.Geometry;
@@ -45,6 +46,12 @@ namespace Simulant.Content.U7b.Presets
             _statue = Scene.EntityManager.PrepareNpc(Npcs.众神之像.At(new Vector3(100, 52.5f, 10.7f)));
         }
 
+        protected void ShowDuelBosses()
+        {
+            _exdeath.PlayTimeline(7747);
+            _chaos.PlayTimeline(7747);
+        }
+
         protected void EngageDuelBosses()
         {
             _chaos.SetTargetable(true);
@@ -53,6 +60,14 @@ namespace Simulant.Content.U7b.Presets
             _exdeath.SetPartyEnmity(false, 100, 90, 30, 30, 50, 50, 50, 50);
             _chaos.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
             _exdeath.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
+        }
+
+        protected void EnlargeKefka(float heading)
+        {
+            _kefka.ActorControl(ActorControlCategory.GainEffect, Statuses.放大.Id, Statuses.放大.ExtraParam);
+            _kefka.SetStatus(Statuses.放大);
+            _kefka.SetModelState(5);
+            _kefka.ActorSetPos(new Vector3(Center, 0), heading);
         }
 
         internal override void OnPlayerAbility(PlayerActionResult result)

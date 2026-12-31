@@ -19,6 +19,7 @@ namespace Simulant.Content.U7b.StatusDefs
         internal static readonly StatusDef 风属性耐性大幅降低 = new StatusDef(1052).Duration(1.0f);
         internal static readonly StatusDef 幻化 = new StatusDef(2273);
         internal static readonly StatusDef 放大 = new StatusDef(2536).Param(0x1FA);
+        internal static readonly StatusDef 冻结 = new StatusDef(3480).Duration(3);
         internal static readonly StatusDef 泥土 = new StatusDef(1604).Duration(14);
         internal static readonly StatusDef 混沌之土 = new StatusDef(5454);
         internal static readonly StatusDef 第一目标 = new StatusDef(3004);
