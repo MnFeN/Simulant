@@ -60,13 +60,15 @@ namespace Simulant.Simulation.Runtime
         /// <summary>接线成功后通知机制，依次传入更新后的连线、原端点角色和接线人。</summary>
         private Action<SimTether, SimActor, SimActor> _onTransfer;
 
-        internal SimTether(SimActor source, SimActor target, uint slot = 0, byte visualWidth = 15)
+        /// <param name="initialId">生成包已经建立的连线编号。登记时不再发送连线事件。</param>
+        internal SimTether(SimActor source, SimActor target, uint slot = 0, byte visualWidth = 15, uint initialId = 0)
         {
             source.GetTether(slot)?.Cancel();
             Source = source;
             Target = target;
             Slot = slot;
             Width = visualWidth;
+            Id = initialId;
             source.Manager.Tethers.Add(this);
         }
 

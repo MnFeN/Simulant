@@ -350,7 +350,7 @@ namespace Simulant.Simulation.Runtime
             => (text ?? string.Empty).Replace('|', ' ').Replace('\r', ' ').Replace('\n', ' ');
 
         private static string Vitals(Character actor)
-            => actor == null ? "|||||||||" :
+            => actor?.IsAlive != true ? "|||||||||" :
                 FormattableString.Invariant($"{actor.Hp}|{actor.MaxHp}|{actor.Mp}|{actor.MaxMp}|||{Position(actor.Pos3D, actor.Heading)}");
 
         private static string Position(Vector3 point, float heading)

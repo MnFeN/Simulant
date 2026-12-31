@@ -73,6 +73,7 @@ namespace Simulant.Simulation.Runtime
             // OverlayPlugin 的 272 行读取生成包 0x58、0x7C 和 0x95；这里对应连接对端、连线类型和动画状态。
             var parent = spec.TetherTargetId;
             var tether = spec.TetherId;
+            var initialTarget = tether == 0 ? null : FindActor(parent);
             var animation = spec.AnimationState;
             var enemyListVisibility = spec.EnemyListVisibility;
             return QueueNetworkSpawn((out NetworkCharacterSpawnRequest request) => _spawner.BeginSpawnNetworkBNpc(spec, out request),
@@ -81,6 +82,8 @@ namespace Simulant.Simulation.Runtime
                     actor.BNpcNameId = nameId;
                     RegisterEnemy(actor, enemyListVisibility);
                     CombatLog?.SpawnNpc(actor.Id, parent, tether, animation);
+                    if (initialTarget?.IsActive == true)
+                        new SimTether(actor, initialTarget, initialId: tether);
                 });
         }
 

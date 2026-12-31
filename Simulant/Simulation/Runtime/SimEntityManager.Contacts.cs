@@ -84,7 +84,7 @@ namespace Simulant.Simulation.Runtime
                             (other.StatusId == status.StatusId || other.StatusId == rule.Immunity?.Id) && other.TryGetParam(out _)))
                             continue;
 
-                        ApplyStatus(target, definition, param, status.SourceActor, remaining: remaining);
+                        ApplyStatus(target, definition, param, remaining: remaining, inheritSource: status);
                         if (rule.OnTransfer != null)
                             notifications.Add((rule, holder.Actor, target));
                         if (rule.KeepOriginal)
@@ -93,8 +93,8 @@ namespace Simulant.Simulation.Runtime
                         RemoveOwnedStatus(status);
                         if (status.LockMovement)
                             RefreshMovementLocks();
-                        if (rule.Immunity.HasValue)
-                            holder.Actor.SetStatus(rule.Immunity.Value, source: status.SourceActor);
+                        if (rule.Immunity is StatusDef immunity)
+                            immunity.Apply(Scheduler, () => ApplyStatus(holder.Actor, immunity, immunity.ExtraParam, inheritSource: status));
                         break;
                     }
                 }
