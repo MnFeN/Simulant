@@ -17,7 +17,7 @@ using static Simulant.Utils.Maths;
 namespace Simulant.Content.U7b.Presets
 {
     [PhaseSelectionOrder(2.2)]
-    internal sealed class P22异三角 : SimPresetBase<Scene>
+    internal sealed class P22异三角 : U7bPreset
     {
         internal enum Side
         {
@@ -27,13 +27,10 @@ namespace Simulant.Content.U7b.Presets
             Right
         }
 
-        public override int TerritoryId => 1363;
         public override string Name => "P2-2 异三角";
         public override string Author => "阿洛";
         public override DateTime LastUpdated => new DateTime(2026, 12, 29);
         public override PhaseData Phase => Scene.P2_2;
-        public override WaymarkLayout Waymarks => Scene.Waymarks;
-        public override int Level => 100;
         public override string Description => null;
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
@@ -67,7 +64,6 @@ namespace Simulant.Content.U7b.Presets
             }
         }
 
-        protected override Scene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
         protected override string FormatFailure(MechanicError error) => TimedFailure("异三角", error);
 
         protected override void OnStart()

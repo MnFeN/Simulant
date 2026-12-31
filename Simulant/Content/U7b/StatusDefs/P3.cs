@@ -18,5 +18,14 @@ namespace Simulant.Content.U7b.StatusDefs
         internal static readonly StatusDef 混沌之逆风 = new StatusDef(1603).Duration(68.0f);
         internal static readonly StatusDef 风属性耐性大幅降低 = new StatusDef(1052).Duration(1.0f);
         internal static readonly StatusDef 幻化 = new StatusDef(2273);
+        internal static readonly StatusDef 放大 = new StatusDef(2536).Param(0x1FA);
+        internal static readonly StatusDef 泥土 = new StatusDef(1604).Duration(14);
+        internal static readonly StatusDef 混沌之土 = new StatusDef(5454);
+        internal static readonly StatusDef 第一目标 = new StatusDef(3004);
+        internal static readonly StatusDef 第二目标 = new StatusDef(3005);
+        internal static readonly StatusDef 第三目标 = new StatusDef(3006);
+        internal static readonly StatusDef 无之侵蚀 = new StatusDef(5452).Param(1);
+        internal static readonly StatusDef 无之腐蚀 = new StatusDef(5453);
+        internal static readonly StatusDef 土属性耐性大幅降低 = new StatusDef(3372).Duration(2);
     }
 }

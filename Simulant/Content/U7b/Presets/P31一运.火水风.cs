@@ -1,4 +1,5 @@
 using Simulant.Content.U7b.ActionDefs;
+using Simulant.Content.U7b.Mechanics;
 using Simulant.Content.U7b.StatusDefs;
 using Simulant.Core.Entity;
 using Simulant.Game;
@@ -11,7 +12,6 @@ using Simulant.Simulation.Timeline;
 using System;
 using System.Linq;
 using System.Numerics;
-using static Simulant.Content.U7b.Scene;
 using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U7b.Presets
@@ -135,21 +135,8 @@ namespace Simulant.Content.U7b.Presets
 
         private void CastImplosion()
         {
-            var longitudinal = Random.Next(2) == 0;
-            var center = _chaos.Pos;
-            var axis = _chaos.Heading + (longitudinal ? 0 : π / 2);
-            _chaos.Cast(longitudinal ? Actions.经度聚爆 : Actions.纬度聚爆);
-            var timeline = new SimTimeline();
-            timeline.At(5.67, () => Pair(axis, "聚爆第一轮"), "第一对冲击波");
-            timeline.At(7.70, () => Pair(axis + π / 2, "聚爆第二轮"), "第二对冲击波");
-            Play(timeline);
+            var (center, axis) = 经纬聚爆.Cast(this, _chaos, Random.Next(2) == 0);
             MoveForImplosion(center, axis);
-
-            void Pair(double angle, string name)
-            {
-                Scene.Run(Avoid(name, Actions.聚爆_扇形判定, center, (float)NormalizeRad(angle)));
-                Scene.Run(Avoid(name, Actions.聚爆_扇形判定, center, (float)NormalizeRad(angle + π)));
-            }
         }
 
         private void Jump()

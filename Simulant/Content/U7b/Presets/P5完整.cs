@@ -15,6 +15,7 @@ namespace Simulant.Content.U7b.Presets
         public override string Name => "P5 完整阶段";
         public override string Author => "阿洛";
         public override DateTime LastUpdated => new DateTime(2026, 12, 23);
+        public override PhaseData Phase => Scene.P5;
         public override string Description => "完整练习 P5 机制。\n癫狂交响曲八方站位、三星找塔方式沿用单独阶段的预设选项。";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
@@ -35,10 +36,11 @@ namespace Simulant.Content.U7b.Presets
 
         public Role8 FirstInvulnerableTank { get; set; } = Role8.ST;
 
-        protected override int InitialMainTank => FirstInvulnerableTank == Role8.MT ? 1 : 0;
         protected override int HelperCount => 24;
 
-        protected override SimTimeline BuildExercise()
+        protected override void OnStart() => StartP5(BuildExercise, FirstInvulnerableTank == Role8.MT ? 1 : 0);
+
+        private SimTimeline BuildExercise()
         {
             const double forsakenAt = 149.68;
             const double end = 214.30;

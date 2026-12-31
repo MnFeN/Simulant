@@ -21,6 +21,7 @@ namespace Simulant.Content.U7b.Presets
         public override string Name => "P5-2 癫狂交响曲";
         public override string Author => "阿洛";
         public override DateTime LastUpdated => new DateTime(2026, 12, 23);
+        public override PhaseData Phase => Scene.P5;
         public override string Description => "神圣坦接一仇，须开无敌覆盖最后的混沌神圣和核爆扩散。魔击可由双坦分摊或一仇坦开无敌单吃。";
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
@@ -37,15 +38,16 @@ namespace Simulant.Content.U7b.Presets
         public Role8 InvulnerableTank { get; set; } = Role8.ST;
 
         protected override double StartDelay => 4;
-        protected override int InitialMainTank => InvulnerableTank == Role8.MT ? 1 : 0;
-        protected override SimPosition InitialPartyPosition(int slot) => SimPosition.Ellipse(Center, 10);
+        protected override SimPosition P5InitialPosition(int slot) => SimPosition.Ellipse(Center, 10);
 
         protected override int HelperCount => 5;
 
         protected override void LoadSubPresetOptions(PresetConfiguration options)
             => Spread八方 = options.Read(nameof(Spread八方), OrchestraSpread.正八方);
 
-        protected override SimTimeline BuildExercise()
+        protected override void OnStart() => StartP5(BuildExercise, InvulnerableTank == Role8.MT ? 1 : 0);
+
+        private SimTimeline BuildExercise()
         {
             var tank = (int)InvulnerableTank - 1;
             var timeline = BuildMechanic(tank);

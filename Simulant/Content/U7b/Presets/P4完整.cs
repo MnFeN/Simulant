@@ -17,7 +17,7 @@ using static Simulant.Utils.Maths;
 namespace Simulant.Content.U7b.Presets
 {
     [PhaseSelectionOrder(4.9)]
-    internal sealed partial class P4完整 : SimPresetBase<Scene>
+    internal sealed partial class P4完整 : U7bPreset
     {
         internal enum Element
         {
@@ -54,13 +54,10 @@ namespace Simulant.Content.U7b.Presets
             N, NW, W, SW, S, SE, E, NE
         }
 
-        public override int TerritoryId => 1363;
         public override string Name => "P4 完整阶段";
         public override string Author => "阿洛";
         public override DateTime LastUpdated => new DateTime(2026, 12, 29);
         public override PhaseData Phase => Scene.P34;
-        public override WaymarkLayout Waymarks => Scene.Waymarks;
-        public override int Level => 100;
         public override string Description => "国服野队解法。第一轮石化眼在场中雷安全区的对称轴方向处理，第二轮在正南处理；石化眼点名 TH 在左 DPS 在右（面向 Boss）。";
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
@@ -107,9 +104,6 @@ namespace Simulant.Content.U7b.Presets
             (80.208, 18026054), (90.217, 15687516), (99.513, 14014816), (109.539, 11919522),
             (120.422, 7360251), (125.685, 5726346));
 
-        private SimActor _kefka;
-        private SimActor _exdeath;
-        private SimActor _chaos;
         private 真假机制 _magic;
 
         // 前三组同时施放，第四组分开储存，第五组按魔法放出的头标反转或保留储存的真假。
@@ -118,7 +112,6 @@ namespace Simulant.Content.U7b.Presets
         private readonly bool[] _iceReal = new bool[5];
         private readonly bool[] _boltReal = new bool[5];
 
-        protected override Scene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
         protected override string FormatFailure(MechanicError error) => TimedFailure("P4", error);
 
         protected override void OnStart()

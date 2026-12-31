@@ -4,7 +4,6 @@ using Simulant.Simulation.Checks;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
 using System.Numerics;
-using static Simulant.Content.U7b.Scene;
 using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U7b.Presets

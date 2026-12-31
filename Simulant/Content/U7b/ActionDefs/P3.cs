@@ -30,5 +30,9 @@ namespace Simulant.Content.U7b.ActionDefs
         internal static readonly ActionDef 以太连接_卡 = new ActionDef(49892).Lock(3.1);
         internal static readonly ActionDef 以太连接_艾 = new ActionDef(49893).Lock(3.1);
         internal static readonly ActionDef 究极冲击波_判定 = new ActionDef(47844) { HitStatus = Statuses.魔法受伤加重.Duration(3) };
+        internal static readonly ActionDef 放大 = new ActionDef(47845);
+        internal static readonly ActionDef 地震_卡 = new ActionDef(50545).Lock(3.1);
+        internal static readonly ActionDef 地震_血量归一 = new ActionDef(50546);
+        internal static readonly ActionDef 地震_消土 = new ActionDef(47866) { HitStatus = Statuses.土属性耐性大幅降低 };
     }
 }

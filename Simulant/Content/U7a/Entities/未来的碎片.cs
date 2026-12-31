@@ -83,7 +83,7 @@ namespace Simulant.Content.U7a.Entities
             Actor.StopCasting();
             Actor.Entity.SetNetworkVitals(0);
             Actor.ActorControl(ActorControlCategory.DeathAnimation);
-            Actor.ActorControl(ActorControlCategory.SetStatus, 2);
+            Actor.ActorControl(ActorControlCategory.SetCharacterMode, 2);
             _map(0x2E, 0x10);
         }
     }

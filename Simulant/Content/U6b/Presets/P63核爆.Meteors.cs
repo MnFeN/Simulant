@@ -66,7 +66,7 @@ namespace Simulant.Content.U6b.Presets
                 return;
 
             _meteors[index] = null;
-            meteor.ActorControl(ActorControlCategory.SetStatus, 2);
+            meteor.ActorControl(ActorControlCategory.SetCharacterMode, 2);
             meteor.SetTargetable(false);
             Scene.PlayMapEffect((uint)(index < 6 ? 0x11 - index : 0x12 + index - 6), 8);
             meteor.Despawn(8);

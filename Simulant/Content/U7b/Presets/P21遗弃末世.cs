@@ -18,17 +18,12 @@ using System.Numerics;
 namespace Simulant.Content.U7b.Presets
 {
     [PhaseSelectionOrder(2.1)]
-    internal sealed class P21遗弃末世 : SimPresetBase<Scene>
+    internal sealed class P21遗弃末世 : U7bPreset
     {
-        protected override Scene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
-
-        public override int TerritoryId => 1363;
         public override string Name => "P2-1 遗弃末世";
         public override string Author => "阿洛";
         public override DateTime LastUpdated => new DateTime(2026, 11, 13);
         public override PhaseData Phase => Scene.P2_2;
-        public override WaymarkLayout Waymarks => Scene.Waymarks;
-        public override int Level => 100;
         public override string Description =>
             "按国服通用解法，A 组踩 1238 轮塔，B 组踩 4567 轮塔；攻略选项支持选择奇数轮站位、闲人左右分组方式。\n\n" +
             "半场刀引导偏离超过 30° 时判定为错误，半场刀偏离及命中队员不中断机制，其他错误中断机制。";
@@ -509,7 +504,6 @@ namespace Simulant.Content.U7b.Presets
             }
         }
 
-        internal static readonly Vector2 Center = new Vector2(100, 100);
         internal const float TowerRadius = 4;
         internal const float SpellRadius = 5;
         internal const int MemberCount = 8;

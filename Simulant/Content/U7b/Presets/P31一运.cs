@@ -1,32 +1,23 @@
 using Simulant.Content.U7b.ActionDefs;
 using Simulant.Content.U7b.EntityDefs;
-using Simulant.Content.U7b.StatusDefs;
-using Simulant.Core;
 using Simulant.Core.Environment;
+using Simulant.Content.U7b.StatusDefs;
 using Simulant.Game;
 using Simulant.Simulation;
 using Simulant.Simulation.Checks;
 using Simulant.Simulation.Options;
 using Simulant.Simulation.Runtime;
-using Simulant.Simulation.Runtime.PlayerActions;
 using Simulant.Simulation.Timeline;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using static Simulant.Content.U7b.Scene;
-using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U7b.Presets
 {
     [PhaseSelectionOrder(3.1)]
-    internal sealed partial class P31一运 : SimPresetBase<Scene>
+    internal sealed partial class P31一运 : U7bPreset
     {
-        internal enum ThunderOrder
-        {
-            MTMT, STST, MTST, STMT
-        }
-
         internal enum Element
         {
             [RandomEnum(Fire, Water, Free, Free)]
@@ -60,13 +51,10 @@ namespace Simulant.Content.U7b.Presets
             One, Two, Three, Four, Five, Six, Seven, Eight
         }
 
-        public override int TerritoryId => 1363;
         public override string Name => "P3-1 一运";
         public override string Author => "阿洛";
         public override DateTime LastUpdated => new DateTime(2026, 12, 29);
         public override PhaseData Phase => Scene.P34;
-        public override WaymarkLayout Waymarks => Scene.Waymarks;
-        public override int Level => 100;
         public override string Description =>
             "从 P3 开场至 2 暴雷结束。国服野队逃课火解法。\n" +
             "ST、H1、D1、D2 左，MT、H2、D3、D4 右。\n" +
@@ -116,53 +104,16 @@ namespace Simulant.Content.U7b.Presets
         public Order First { get; set; }
 
         protected override int HelperCount => 9;
-        protected override Scene CreateScene(SimEntityManager entities) => new Scene(_host, entities);
         protected override string FormatFailure(MechanicError error) => TimedFailure("一运", error);
 
-        internal override void OnPlayerAbility(PlayerActionResult result)
-        {
-            // 只看主动攻击主目标在结算时的结果，不因范围技能波及另一名首领而报警。
-            if (result.IsAutoAttack || result.PrimaryAttackResolution != PlayerAbilityResolution.Ineffective)
-                return;
-
-            var self = new[] { Self };
-            var target = result.PrimaryAttackTarget.Id == _chaos.Id ? "艾克斯迪司" : "卡奥斯";
-            Report(MechanicError.Rule("决战", self, $"本次攻击无效，请切换到{target}。")
-                .WithAttribution(self, "自身攻击了应战状态屏蔽的目标"));
-        }
-
-        private SimActor _kefka;
-        private SimActor _chaos;
-        private SimActor _exdeath;
-        private SimActor _statue;
         private SimActor[] _clones;
         private readonly Element[] _elements = new Element[8];
         private readonly bool[] _reverse = new bool[8];
         private int _fireDirN4;
 
-        private static ComboBoxOption<ThunderOrder> ThunderOption(string property, int round, ThunderOrder order)
-            => Choice(property, $"第 {round} 轮暴雷", order,
-                "每发命中离艾克斯迪司最近的人。换人时，首发命中后让另一名坦克靠近。",
-                (ThunderOrder.MTMT, "MT 无敌"), (ThunderOrder.STST, "ST 无敌"),
-                (ThunderOrder.MTST, "MT → ST"), (ThunderOrder.STMT, "ST → MT"));
-
-        private static readonly SimHpTrack ChaosHp = new SimHpTrack(
-            (7, 37552669), (10.10, 37049275), (20.76, 35035503), (29.63, 34045126), (39.15, 33176847),
-            (50.56, 31728553), (59.52, 30119293), (71.50, 25460375), (80.32, 22613084), (89.44, 20330776), (98.40, 19891827),
-            (99.23, 19761024), (99.50, 22852412), (103.93, 22532037), (107.34, 22259558),
-            (110.38, 21890213), (113.38, 21560676), (116.30, 20989797), (118.97, 20592356));
-        private static readonly SimHpTrack ExdeathHp = new SimHpTrack(
-            (7, 37552669), (10.10, 37236491), (20.76, 35969436), (29.63, 34823959), (41.31, 33565496),
-            (50.56, 32937793), (59.52, 32517663), (71.11, 30711318), (80.48, 28421343), (89.44, 27296914), (98.40, 26228906),
-            (99.23, 26228906), (99.50, 22852413), (104.43, 22428552), (107.34, 22112242),
-            (110.38, 21829601), (113.38, 21747760), (116.30, 21623450), (118.97, 21340416));
-
         protected override void OnStart()
         {
-            _kefka = Scene.SpawnEnemy(Npcs.凯夫卡_重构, Center, 0);
-            _chaos = Scene.SpawnEnemy(Npcs.卡奥斯_决战, new Vector2(92, 100), 0);
-            _exdeath = Scene.SpawnEnemy(Npcs.艾克斯迪司, new Vector2(108, 100), 0);
-            _statue = Scene.EntityManager.PrepareNpc(Npcs.众神之像.At(new Vector3(100, 52.5f, 10.7f)));
+            PrepareDuelBosses(new Vector2(92, 100), new Vector2(108, 100), 0);
             _clones = Scene.EntityManager.PrepareNpcs(Enumerable.Range(0, 8).Select(_ => Npcs.凯夫卡_究极冲击波.At(Center)).ToArray());
             PositionParty(InitialPosition, Center);
             Scene.EntityManager.ShowLimitBreakGauge(Scene.Party[Self], 3, 30000);
@@ -185,10 +136,10 @@ namespace Simulant.Content.U7b.Presets
             timeline.At(0, () => _kefka.Cast(Actions.重构), "重构");
             timeline.At(4.94, () => _exdeath.PlayTimeline(7747), "艾克斯迪司出现");
             timeline.At(4.94, () => _chaos.PlayTimeline(7747), "卡奥斯出现");
-            timeline.At(7, Engage, "双首领可选中");
+            timeline.At(7, EngageDuelBosses, "双首领可选中");
             timeline.At(7, () => ShowDialogue(0x15, _kefka), "决战对白");
             timeline.At(7.08, () => _kefka.PlayTimeline(7737), "凯夫卡消失");
-            timeline.At(7.10, () => _chaos.Cast(Actions.决战_卡).OnHit(Duel), "决战 α");
+            timeline.At(7.10, () => _chaos.Cast(Actions.决战_卡).OnHit(AssignDuelGroups), "决战 α");
             timeline.At(7.10, () => _exdeath.Cast(Actions.决战_艾), "决战 β");
             timeline.At(9.07, () => ShowDialogue(0x16, _kefka), "凯夫卡登场对白");
             timeline.At(9.07, () => _kefka.ActorSetPos(new Vector3(100, 90, 0), 0), "凯夫卡移到北侧");
@@ -232,18 +183,6 @@ namespace Simulant.Content.U7b.Presets
             }
         }
 
-        private void Engage()
-        {
-            _chaos.SetTargetable(true);
-            _exdeath.SetTargetable(true);
-            _chaos.SetPartyEnmity(false, 90, 100, 30, 30, 50, 50, 50, 50);
-            _exdeath.SetPartyEnmity(false, 100, 90, 30, 30, 50, 50, 50, 50);
-            _chaos.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
-            _exdeath.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
-            ChaosHp.Play(_chaos, Origin);
-            ExdeathHp.Play(_exdeath, Origin);
-        }
-
         private void AddAutoAttacks(SimTimeline timeline)
         {
             foreach (var at in new[] { 13.14, 16.15, 19.19, 22.23, 30.17, 33.24, 36.25, 39.22, 42.23, 45.30, 48.28,
@@ -253,42 +192,6 @@ namespace Simulant.Content.U7b.Presets
             foreach (var at in new[] { 13.22, 16.18, 19.27, 22.23, 25.20, 28.22, 31.26, 34.27, 37.31, 40.30, 60.54,
                 64.58, 67.62, 70.66, 73.64, 76.66, 79.70, 82.73, 93.73, 96.69, 99.78, 102.77, 105.79, 108.77, 116.79 })
                 timeline.At(at, () => _exdeath.Execute(Actions.AutoAttack_艾, _exdeath.GetPartyEnmityOrder()[0]), "艾克斯迪司普攻");
-        }
-
-        private void Duel(ActionResult _)
-        {
-            // 按距卡奥斯从近到远分配 1T、1H、2D，其余人按同一距离顺序获得应战 β。
-            var quota = new[] { 1, 1, 2 };
-            var alpha = new List<int>(4);
-            var beta = new List<int>(4);
-            foreach (var member in Scene.Snapshot().Nearest(_chaos.Pos, 8))
-            {
-                var slot = member.Slot;
-                var role = slot < 2 ? 0 : slot < 4 ? 1 : 2;
-                if (quota[role] > 0)
-                {
-                    quota[role]--;
-                    alpha.Add(slot);
-                }
-                else
-                    beta.Add(slot);
-            }
-
-            _chaos.SetStatus(Statuses.求战α);
-            Assign(alpha, Statuses.应战α, _chaos);
-            _exdeath.SetStatus(Statuses.求战β);
-            Assign(beta, Statuses.应战β, _exdeath);
-            if (!alpha.OrderBy(i => i).SequenceEqual(West))
-                Report(MechanicError.Fixed("决战 · 西侧应战α", West, alpha, "卡奥斯选取离自己最近的 1T、1H、2D。"));
-
-            void Assign(List<int> slots, StatusDef status, SimActor boss)
-            {
-                foreach (var slot in slots)
-                {
-                    Scene.Party[slot].SetStatus(status);
-                    Scene.SetCombatTarget(slot, boss);
-                }
-            }
         }
 
         private void EndDuel()

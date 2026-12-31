@@ -18,6 +18,7 @@ namespace Simulant.Content.U7b.Presets
         public override string Name => "P5-5 遗弃末世（软狂暴）";
         public override string Author => "阿洛";
         public override DateTime LastUpdated => new DateTime(2026, 12, 23);
+        public override PhaseData Phase => Scene.P5;
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             Role8Option()
@@ -31,7 +32,9 @@ namespace Simulant.Content.U7b.Presets
 
         protected override int HelperCount => 4;
 
-        protected override SimTimeline BuildExercise()
+        protected override void OnStart() => StartP5(BuildExercise);
+
+        private SimTimeline BuildExercise()
         {
             const double end = 43;
             var timeline = BuildMechanic(end);

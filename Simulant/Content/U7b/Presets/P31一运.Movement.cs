@@ -5,17 +5,14 @@ using Simulant.Simulation.Timeline;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using static Simulant.Content.U7b.Scene;
 using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U7b.Presets
 {
     internal sealed partial class P31一运
     {
-        private static readonly int[] West = { 1, 2, 4, 5 };
-
         private static SimPosition InitialPosition(int slot)
-            => SimPosition.Ellipse(Center + new Vector2(Array.IndexOf(West, slot) >= 0 ? -4 : 4, 0), 3);
+            => SimPosition.Ellipse(Center + new Vector2(Array.IndexOf(DuelAlphaSlots, slot) >= 0 ? -4 : 4, 0), 3);
 
         private void BuildMovement(SimTimeline timeline)
         {
@@ -88,8 +85,7 @@ namespace Simulant.Content.U7b.Presets
 
         private void AddThunder(SimTimeline timeline, int round, double castAt, ThunderOrder order)
         {
-            var first = order == ThunderOrder.MTMT || order == ThunderOrder.MTST ? 0 : 1;
-            var second = order == ThunderOrder.MTMT || order == ThunderOrder.STMT ? 0 : 1;
+            var (first, second) = ThunderTanks(order);
             timeline.At(castAt, 暴雷.Build(this, _exdeath, round, first, second));
 
             if (round == 1)
@@ -101,13 +97,13 @@ namespace Simulant.Content.U7b.Presets
             else if (first != second)
             {
                 timeline.At(110.15, PrepareSwap, "麻将结束，双 T 准备交接暴雷");
-                timeline.At(castAt + 5.3, Swap, "暴雷换人，沿第二个 T 的方向进退");
+                timeline.At(castAt + 5.3, () => SwapThunder(first, second, castAt), "暴雷换人，沿第二个 T 的方向进退");
             }
             else
                 timeline.At(110.15, PrepareSecond, "麻将结束，双 T 去艾克斯迪司身边，其余人回中");
 
-            if (first == second && first != Self)
-                timeline.At(castAt + 4.05, () => Scene.Party[first].UseInvulnerability(), "开无敌连吃两发暴雷");
+            if (first == second)
+                InvulnerableThunder(timeline, first, castAt);
 
             void PrepareFirst()
             {
@@ -152,26 +148,8 @@ namespace Simulant.Content.U7b.Presets
                 {
                     var heading = Center.HeadingTo(Scene.Party[slot].Pos);
                     var point = SimPosition.AnnularSector(Center, 7, heading, 5, π / 4).Sample(MovementRandom);
-                    Move(slot, Dodge(point, center, 6), (113.5, 115.4), 119.05, straight: true);
+                    Move(slot, DodgeThunder(point, center, 6), (113.5, 115.4), 119.05, straight: true);
                 }
-            }
-
-            void Swap()
-            {
-                var center = _exdeath.Pos;
-                var direction = center.HeadingTo(Scene.Party[second].Pos);
-                var bait = center + Polar(2, direction);
-                Move(second, bait, (117.65, 118.35), 119.05, straight: true);
-                Move(first, center - Polar(5.8, direction), (117.65, 118.35), 119.05, straight: true);
-                for (var slot = 2; slot < 8; slot++)
-                    Move(slot, Dodge(Scene.Party[slot].Pos, bait, 5), (117.65, 118.35), 119.05, straight: true);
-            }
-
-            SimPosition Dodge(Vector2 point, Vector2 source, float radius)
-            {
-                if (Vector2.Distance(point, source) > radius)
-                    return point;
-                return SimPosition.Ellipse(source + Polar(radius + 1, source.HeadingTo(point)), 0.5f);
             }
         }
 
