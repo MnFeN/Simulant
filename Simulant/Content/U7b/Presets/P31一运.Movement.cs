@@ -92,12 +92,12 @@ namespace Simulant.Content.U7b.Presets
             {
                 timeline.At(49.6, PrepareFirst, "火点名归队，场中引导暴雷");
                 if (first != second)
-                    timeline.At(castAt + 5.3, () => PositionFirst(second, (castAt + 6.8, castAt + 7.5)), "场中暴雷换人");
+                    timeline.At(castAt + 暴雷.FirstHit, () => PositionFirst(second, (castAt + 6.8, castAt + 7.5)), "场中暴雷换人");
             }
             else if (first != second)
             {
                 timeline.At(110.15, PrepareSwap, "麻将结束，双 T 准备交接暴雷");
-                timeline.At(castAt + 5.3, () => SwapThunder(first, second, castAt), "暴雷换人，沿第二个 T 的方向进退");
+                timeline.At(castAt + 暴雷.FirstHit, () => SwapThunder(first, second, castAt), "暴雷换人，沿第二个 T 的方向进退");
             }
             else
                 timeline.At(110.15, PrepareSecond, "麻将结束，双 T 去艾克斯迪司身边，其余人回中");
@@ -115,8 +115,8 @@ namespace Simulant.Content.U7b.Presets
             void PositionFirst(int tank, ArrivalWindow arrive, ArrivalWindow? standby = null)
             {
                 // 艾留在水侧，引导者开读前站在场中偏火侧。
-                Move(tank, SimPosition.Ellipse(Center + PolarDirN4(1.5, _fireDirN4), 1), arrive, castAt + 8.3, straight: true);
-                Move(1 - tank, SimPosition.Ellipse(Center + PolarDirN4(9.5, _fireDirN4), 1), standby ?? arrive, castAt + 8.3, straight: true);
+                Move(tank, SimPosition.Ellipse(Center + PolarDirN4(1.5, _fireDirN4), 1), arrive, castAt + 8.3, urgent: tank == first, straight: true);
+                Move(1 - tank, SimPosition.Ellipse(Center + PolarDirN4(9.5, _fireDirN4), 1), standby ?? arrive, castAt + 8.3, urgent: tank != first, straight: true);
             }
 
             void PrepareSecond()
@@ -127,7 +127,7 @@ namespace Simulant.Content.U7b.Presets
                 var side = Polar(8, outward + π / 2);
                 if (Vector2.Dot(side, Scene.ST.Pos - center) < 0)
                     side = -side;
-                Move(first, SimPosition.Ellipse(center + Polar(1.5, outward), 1.5f), (113.3, 115.45), 119.05, straight: true);
+                Move(first, SimPosition.Ellipse(center + Polar(1.5, outward), 1.5f), 115.45, 119.05, urgent: true);
                 Move(1 - first, SimPosition.Ellipse(center + side, 1), (113.3, 115.45), 119.05, straight: true);
                 for (var slot = 2; slot < 8; slot++)
                     Move(slot, SimPosition.Ellipse(Center, 3), (113.5, 115.4), 119.05, straight: true);
@@ -140,8 +140,8 @@ namespace Simulant.Content.U7b.Presets
                 SimPosition standby = from;
                 if (Vector2.Distance(center, from) > 8.5f)
                     standby = SimPosition.Ellipse(center + Polar(7.5, center.HeadingTo(from)), 1);
-                Move(first, SimPosition.Ellipse(center, 1), (113.3, 115.45), 116.15, straight: true);
-                Move(second, standby, (113.3, 115.45), 116.15, straight: true);
+                Move(first, SimPosition.Ellipse(center, 1), 115.45, castAt + 暴雷.FirstHit, urgent: true);
+                Move(second, standby, (113.3, 115.45), castAt + 暴雷.FirstHit, straight: true);
 
                 // 从各自麻将点往内收。首发落在艾脚下 1 米内，连同暴雷半径共留 6 米。
                 for (var slot = 2; slot < 8; slot++)

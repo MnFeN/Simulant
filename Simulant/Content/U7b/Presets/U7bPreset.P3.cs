@@ -143,7 +143,7 @@ namespace Simulant.Content.U7b.Presets
             var direction = center.HeadingTo(Scene.Party[second].Pos);
             var bait = center + Polar(2, direction);
             Move(second, bait, arrival, castAt + 8.2, straight: true);
-            Move(first, center - Polar(5.8, direction), arrival, castAt + 8.2, straight: true);
+            Move(first, center - Polar(5.8, direction), castAt + 7.5, castAt + 8.2, urgent: true);
             for (var slot = 2; slot < 8; slot++)
                 Move(slot, DodgeThunder(Scene.Party[slot].Pos, bait, 5), arrival, castAt + 8.2, straight: true);
         }

@@ -183,22 +183,34 @@ namespace Simulant.Content.U7b.Presets
         {
             var (first, second) = ThunderTanks(order);
             timeline.At(castAt, 暴雷.Build(this, _exdeath, round, first, second));
-            timeline.At(moveAt, Prepare, $"第 {round} 轮暴雷就位");
+            var hold = castAt + (first == second ? 8.2 : 暴雷.FirstHit);
+            Vector2 bait = default;
+            timeline.At(round == 4 ? castAt : moveAt, PrepareTank, $"第 {round} 轮暴雷首发就位");
+            timeline.At(moveAt, PrepareOthers, $"第 {round} 轮暴雷避让");
             if (first != second)
-                timeline.At(castAt + 5.3, () => SwapThunder(first, second, castAt), "暴雷换人");
+                timeline.At(castAt + 暴雷.FirstHit, () => SwapThunder(first, second, castAt), "暴雷换人");
             else
                 InvulnerableThunder(timeline, first, castAt);
 
-            void Prepare()
+            void PrepareTank()
+            {
+                if (first == Self)
+                    return;
+
+                bait = SimPosition.Ellipse(_exdeath.Pos, 1).Sample(MovementRandom);
+                // 第四轮起读时 1、2 号仍在引线。场中 3.7 米内避得开两种引导角度的激光，超出则等末拍判定。
+                if (round == 4 && (first == _order[0] || first == _order[1] || Vector2.Distance(bait, Center) > 3.7f))
+                    Scheduler.ScheduleRelativeToNode(moveAt - castAt, Enter, "黑洞结束后暴雷首发就位");
+                else
+                    Enter();
+
+                void Enter() => Move(first, bait, castAt + 4.6, hold, urgent: true);
+            }
+
+            void PrepareOthers()
             {
                 var center = _exdeath.Pos;
                 var arrival = (castAt + 3.75, castAt + 4.6);
-                var hold = castAt + (first == second ? 8.2 : 5.3);
-                // 假 T 与避让的队员共用同一个落点，避免队员追着还在进场的 T 反向跑。
-                var bait = SimPosition.Ellipse(center, 1);
-                if (first == second && first != Self)
-                    bait = bait.Sample(MovementRandom);
-                Move(first, bait, arrival, hold, straight: true);
                 foreach (var slot in AllSlots)
                 {
                     if (slot == first)
@@ -213,7 +225,7 @@ namespace Simulant.Content.U7b.Presets
                     var point = Scene.Party[slot].Pos;
                     SimPosition safe;
                     if (first == second)
-                        safe = first == Self ? point : DodgeThunder(point, bait.Pos, 5.5f);
+                        safe = first == Self ? point : DodgeThunder(point, bait, 5.5f);
                     else if (slot == second && Vector2.Distance(point, center) > 8.5f)
                         safe = SimPosition.Ellipse(center + Polar(7.5, center.HeadingTo(point)), 1);
                     else

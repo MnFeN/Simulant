@@ -11,6 +11,8 @@ namespace Simulant.Content.U7b.Mechanics
 {
     internal static class 暴雷
     {
+        internal const double FirstHit = 5.06;
+
         /// <summary>艾克斯迪司只读一次条，两发伤害各自选取结算时离它最近的队员。</summary>
         internal static SimTimeline Build(SimPresetBase<Scene> preset, SimActor exdeath, int round, int first, int second)
         {
@@ -18,7 +20,7 @@ namespace Simulant.Content.U7b.Mechanics
             var name = $"第 {round} 轮暴雷";
             return new SimTimeline()
                 .At(0, () => exdeath.Cast(Actions.暴雷_死刑读条), name)
-                .At(5.06, () => Hit(1, first), name + "首发")
+                .At(FirstHit, () => Hit(1, first), name + "首发")
                 .At(8.10, () => Hit(2, second), name + "二段");
 
             void Hit(int number, int expected)
