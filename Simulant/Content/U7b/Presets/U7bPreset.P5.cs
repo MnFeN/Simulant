@@ -1,3 +1,4 @@
+using Simulant.Content.U7b.EntityDefs;
 using Simulant.Content.U7b.Mechanics;
 using Simulant.Core;
 using Simulant.Simulation.Geometry;
@@ -24,14 +25,14 @@ namespace Simulant.Content.U7b.Presets
         /// <summary>准备 P5 凯夫卡与小队站位，开战后按本次一仇启动练习。</summary>
         protected void StartP5(Func<SimTimeline> buildExercise, int mainTank = 0)
         {
-            Scene.PrepareKefka();
+            Scene.KefkaP5 = Scene.SpawnEnemy(Npcs.凯夫卡, Center, πf);
             PositionParty(P5InitialPosition, Center);
-            StartCombat(() => Scene.StartKefkaCombat(mainTank), () => BeginP5(buildExercise));
+            StartCombat(() => Scene.StartP5Combat(mainTank), () => BeginP5(buildExercise));
         }
 
         private void BeginP5(Func<SimTimeline> buildExercise)
         {
-            Scene.Kefka.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
+            Scene.KefkaP5.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
             var timeline = buildExercise();
             BeginTimeline();
             if (PlayerSlot == Role8.MT || PlayerSlot == Role8.ST)
@@ -45,7 +46,7 @@ namespace Simulant.Content.U7b.Presets
                 return false;
 
             // 100.1f 与场心相减约为 0.099998，消除坐标相减在阈值上的舍入误差。
-            if (Math.Round(Vector2.Distance(Scene.Kefka.Pos, Center), 5) < 0.1)
+            if (Math.Round(Vector2.Distance(Scene.KefkaP5.Pos, Center), 5) < 0.1)
                 return true;
 
             GameChat.SendEcho("<se.11> 拉怪错误：Boss 已偏离场中");
@@ -84,7 +85,7 @@ namespace Simulant.Content.U7b.Presets
                 FailureSeverity = severity,
                 Rule = players => AreaCheck.CheckPartyAssignment(players, Expected(players)),
                 Failed = result => Report(result.DescribeFailure(name, Expected(result.Participants), target), result)
-            }.FromDummy(Scene, Scene.Party[target], origin ?? Center, heading ?? Scene.Kefka.Heading);
+            }.FromDummy(Scene, Scene.Party[target], origin ?? Center, heading ?? Scene.KefkaP5.Heading);
 
             IEnumerable<int> Expected(IReadOnlyList<PartyMemberSnapshot> players)
                 => optional == null ? expected : expected.Union(players.Select(player => player.Slot).Intersect(optional));

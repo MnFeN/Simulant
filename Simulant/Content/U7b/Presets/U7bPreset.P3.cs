@@ -1,4 +1,4 @@
-using Simulant.Content.U7b.EntityDefs;
+using Simulant.Content.U7b.ActionDefs;
 using Simulant.Content.U7b.StatusDefs;
 using Simulant.Game;
 using Simulant.Simulation;
@@ -8,6 +8,7 @@ using Simulant.Simulation.Options;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Runtime.PlayerActions;
 using Simulant.Simulation.Timeline;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -23,7 +24,6 @@ namespace Simulant.Content.U7b.Presets
         }
 
         protected static readonly int[] DuelAlphaSlots = { 1, 2, 4, 5 };
-        protected SimActor _statue;
 
         protected static ComboBoxOption<ThunderOrder> ThunderOption(string property, int round, ThunderOrder order)
             => Choice(property, $"第 {round} 轮暴雷", order,
@@ -38,36 +38,57 @@ namespace Simulant.Content.U7b.Presets
             return (first, second);
         }
 
-        protected void PrepareDuelBosses(Vector2 chaos, Vector2 exdeath, float heading)
+        protected void StartP3(P31一运 first, Action begin)
         {
-            _kefka = Scene.SpawnEnemy(Npcs.凯夫卡_重构, Center, 0);
-            _chaos = Scene.SpawnEnemy(Npcs.卡奥斯_决战, chaos, heading);
-            _exdeath = Scene.SpawnEnemy(Npcs.艾克斯迪司, exdeath, heading);
-            _statue = Scene.EntityManager.PrepareNpc(Npcs.众神之像.At(new Vector3(100, 52.5f, 10.7f)));
+            Scene.PrepareDuelBosses(new Vector2(92, 100), new Vector2(108, 100), 0);
+            first.PrepareOpening();
+            Scene.EntityManager.ShowLimitBreakGauge(Scene.Party[Self], 3, 30000);
+            StartCombat(() => Scheduler.ScheduleAfter(StartDelay - 0.16,
+                () => ShowDialogue(0x14, Scene.KefkaP3), "凯夫卡重构前对白"), begin);
+        }
+
+        protected void EndDuel(SimActor target)
+        {
+            Scene.ChaosP3.RemoveStatus(Statuses.求战α);
+            Scene.ExdeathP3.RemoveStatus(Statuses.求战β);
+            foreach (var actor in Scene.Party)
+            {
+                actor.RemoveStatus(Statuses.应战α);
+                actor.RemoveStatus(Statuses.应战β);
+            }
+            Scene.SetCombatTarget(target);
+        }
+
+        protected SimTimeline PrepareStomp()
+        {
+            var timeline = new SimTimeline();
+            timeline.At(0, () => Scene.KefkaP3.Execute(Actions.本色出演的我_第二次收尾), "第二次本色出演的我收尾");
+            timeline.At(0.79, () => Scene.KefkaP3.SetModelState(6), "凯夫卡准备跺脚");
+            return timeline;
         }
 
         protected void ShowDuelBosses()
         {
-            _exdeath.PlayTimeline(7747);
-            _chaos.PlayTimeline(7747);
+            Scene.ExdeathP3.PlayTimeline(7747);
+            Scene.ChaosP3.PlayTimeline(7747);
         }
 
         protected void EngageDuelBosses()
         {
-            _chaos.SetTargetable(true);
-            _exdeath.SetTargetable(true);
-            _chaos.SetPartyEnmity(false, 90, 100, 30, 30, 50, 50, 50, 50);
-            _exdeath.SetPartyEnmity(false, 100, 90, 30, 30, 50, 50, 50, 50);
-            _chaos.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
-            _exdeath.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
+            Scene.ChaosP3.SetTargetable(true);
+            Scene.ExdeathP3.SetTargetable(true);
+            Scene.ChaosP3.SetPartyEnmity(false, 90, 100, 30, 30, 50, 50, 50, 50);
+            Scene.ExdeathP3.SetPartyEnmity(false, 100, 90, 30, 30, 50, 50, 50, 50);
+            Scene.ChaosP3.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
+            Scene.ExdeathP3.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
         }
 
         protected void EnlargeKefka(float heading)
         {
-            _kefka.ActorControl(ActorControlCategory.GainEffect, Statuses.放大.Id, Statuses.放大.ExtraParam);
-            _kefka.SetStatus(Statuses.放大);
-            _kefka.SetModelState(5);
-            _kefka.ActorSetPos(new Vector3(Center, 0), heading);
+            Scene.KefkaP3.ActorControl(ActorControlCategory.GainEffect, Statuses.放大.Id, Statuses.放大.ExtraParam);
+            Scene.KefkaP3.SetStatus(Statuses.放大);
+            Scene.KefkaP3.SetModelState(5);
+            Scene.KefkaP3.ActorSetPos(new Vector3(Center, 0), heading);
         }
 
         internal override void OnPlayerAbility(PlayerActionResult result)
@@ -77,7 +98,7 @@ namespace Simulant.Content.U7b.Presets
                 return;
 
             var self = new[] { Self };
-            var target = result.PrimaryAttackTarget.Id == _chaos.Id ? "艾克斯迪司" : "卡奥斯";
+            var target = result.PrimaryAttackTarget.Id == Scene.ChaosP3.Id ? "艾克斯迪司" : "卡奥斯";
             Report(MechanicError.Rule("决战", self, $"本次攻击无效，请切换到{target}。")
                 .WithAttribution(self, "自身攻击了应战状态屏蔽的目标"));
         }
@@ -88,7 +109,7 @@ namespace Simulant.Content.U7b.Presets
             var quota = new[] { 1, 1, 2 };
             var alpha = new List<int>(4);
             var beta = new List<int>(4);
-            foreach (var member in Scene.Snapshot().Nearest(_chaos.Pos, 8))
+            foreach (var member in Scene.Snapshot().Nearest(Scene.ChaosP3.Pos, 8))
             {
                 var slot = member.Slot;
                 var role = slot < 2 ? 0 : slot < 4 ? 1 : 2;
@@ -101,10 +122,10 @@ namespace Simulant.Content.U7b.Presets
                     beta.Add(slot);
             }
 
-            _chaos.SetStatus(Statuses.求战α);
-            Assign(alpha, Statuses.应战α, _chaos);
-            _exdeath.SetStatus(Statuses.求战β);
-            Assign(beta, Statuses.应战β, _exdeath);
+            Scene.ChaosP3.SetStatus(Statuses.求战α);
+            Assign(alpha, Statuses.应战α, Scene.ChaosP3);
+            Scene.ExdeathP3.SetStatus(Statuses.求战β);
+            Assign(beta, Statuses.应战β, Scene.ExdeathP3);
             if (!alpha.OrderBy(i => i).SequenceEqual(DuelAlphaSlots))
                 Report(MechanicError.Fixed("决战 · 应战α", DuelAlphaSlots, alpha, "卡奥斯选取离自己最近的 1T、1H、2D。"));
 
@@ -153,7 +174,7 @@ namespace Simulant.Content.U7b.Presets
 
         protected void SwapThunder(int first, int second, double castAt)
         {
-            var center = _exdeath.Pos;
+            var center = Scene.ExdeathP3.Pos;
             var arrival = (castAt + 6.8, castAt + 7.5);
             var direction = center.HeadingTo(Scene.Party[second].Pos);
             var bait = center + Polar(2, direction);

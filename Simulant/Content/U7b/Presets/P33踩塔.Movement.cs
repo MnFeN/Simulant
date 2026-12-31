@@ -7,17 +7,17 @@ namespace Simulant.Content.U7b.Presets
 {
     internal sealed partial class P33踩塔
     {
-        // 背后为相对北，面前为相对南。凯夫卡右手在图左，先落第 1、3 塔。
-        private Vector2 Point(float x, float y) => Center + new Vector2(x, y).RotateDir(_northDir8, 8);
-
         private static bool Left(Route route) => route == Route.FrontLeft || route == Route.BackLeft;
 
-        private void AddTowersAndMovement(SimTimeline timeline, bool thFirst)
+        private void AddTowersAndMovement(SimTimeline timeline, bool thFirst, int northDir8)
         {
             Pair(MTH1, 0, 2, thFirst);
             Pair(STH2, 1, 3, thFirst);
             Pair(D1D3, 4, 6, !thFirst);
             Pair(D2D4, 5, 7, !thFirst);
+
+            // 背后为相对北，面前为相对南。凯夫卡右手在图左，先落第 1、3 塔。
+            Vector2 Point(float x, float y) => Center + new Vector2(x, y).RotateDir(northDir8, 8);
 
             void Pair(Route route, int a, int b, bool stackFirst)
             {

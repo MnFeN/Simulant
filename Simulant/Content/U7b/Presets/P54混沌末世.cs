@@ -233,8 +233,8 @@ namespace Simulant.Content.U7b.Presets
             var right = RoundsFor(RightExaFlareOrder);
             timeline.At(0, () =>
             {
-                Scene.Kefka.FollowTopEnmity = EnmityFollowMode.Disabled;
-                Scene.Kefka.Cast(Actions.混沌末世_读条);
+                Scene.KefkaP5.FollowTopEnmity = EnmityFollowMode.Disabled;
+                Scene.KefkaP5.Cast(Actions.混沌末世_读条);
             }, "混沌末世读条");
 
             for (var i = 0; i < 6; i++)
@@ -295,10 +295,10 @@ namespace Simulant.Content.U7b.Presets
 
             timeline.At(16.16, () =>
             {
-                Scene.Kefka.Cast(Actions.混沌涡旋_读条);
-                Scene.Kefka.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
-                Scene.Kefka.NpcYell(19495);
-                Scene.Kefka.PlayVoice(8206500);
+                Scene.KefkaP5.Cast(Actions.混沌涡旋_读条);
+                Scene.KefkaP5.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
+                Scene.KefkaP5.NpcYell(19495);
+                Scene.KefkaP5.PlayVoice(8206500);
             }, "混沌涡旋读条");
             timeline.At(VortexHit, () =>
             {

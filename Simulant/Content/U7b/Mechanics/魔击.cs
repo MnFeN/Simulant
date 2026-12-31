@@ -16,13 +16,13 @@ namespace Simulant.Content.U7b.Mechanics
         {
             var scene = preset.Scene;
             var timeline = new SimTimeline();
-            timeline.At(hit - 0.80, () => scene.Kefka.Execute(Actions.魔击_本体), "魔击起手");
+            timeline.At(hit - 0.80, () => scene.KefkaP5.Execute(Actions.魔击_本体), "魔击起手");
             timeline.At(hit, Resolve, "三项职能分摊结算");
             return timeline;
 
             void Resolve()
             {
-                var first = scene.Party.IndexOf(scene.Kefka.GetPartyEnmityOrder()[0]);
+                var first = scene.Party.IndexOf(scene.KefkaP5.GetPartyEnmityOrder()[0]);
                 // 治疗和输出分摊检查此前各圈已经施加的易伤。
                 scene.Run(CheckTanks(preset, $"第 {number} 次魔击（坦克）", first));
                 scene.Run(CheckOverlap(preset, $"第 {number} 次魔击（治疗）", Actions.魔击_H, healer));
@@ -38,7 +38,7 @@ namespace Simulant.Content.U7b.Mechanics
             {
                 Rule = Check,
                 Failed = result => preset.Report(result.DescribeFailure(name, expected, first), result)
-            }.FromDummy(scene, scene.Party[first], U7bPreset.Center, scene.Kefka.Heading);
+            }.FromDummy(scene, scene.Party[first], U7bPreset.Center, scene.KefkaP5.Heading);
 
             string Check(IReadOnlyList<PartyMemberSnapshot> players)
             {
@@ -56,7 +56,7 @@ namespace Simulant.Content.U7b.Mechanics
             {
                 Rule = Check,
                 Failed = result => preset.Report(MechanicError.Rule(name, overlap, result.Reason), result)
-            }.FromDummy(scene, scene.Party[target], U7bPreset.Center, scene.Kefka.Heading);
+            }.FromDummy(scene, scene.Party[target], U7bPreset.Center, scene.KefkaP5.Heading);
 
             string Check(IReadOnlyList<PartyMemberSnapshot> players)
             {

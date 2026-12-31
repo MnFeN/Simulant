@@ -52,7 +52,7 @@ namespace Simulant.Content.U7b.Presets
                 .ThenBy(i => Priority[Priority.Length == 3 ? i % 3 : soil[i]])
                 .Select(i => soil[i]).ToArray();
 
-            timeline.At(12.22, () => _chaos.Cast(Actions.地震_卡), "地震");
+            timeline.At(12.22, () => Scene.ChaosP3.Cast(Actions.地震_卡), "地震");
             timeline.At(12.22, () => Scene.NextDummy(Center).Cast(Actions.地震_血量归一).OnHit(ReduceHp), "地震血量归一");
             timeline.At(19.56, () => ApplySoil(soil), "混沌之土与泥土");
 
@@ -62,8 +62,20 @@ namespace Simulant.Content.U7b.Presets
                 foreach (var slot in AllSlots)
                     if (slot != mudDps)
                         Heal(Scene.Party[slot]);
-            }, "奶满治疗的泥土");
-            timeline.At(27.58, () => Heal(Scene.Party[mudDps]), "奶满输出的泥土");
+            }, "奶满治疗的死宣");
+            timeline.At(27.58, () => Heal(Scene.Party[mudDps]), "奶满输出的死宣");
+
+            if (AutoMarkByPriority)
+                timeline.At(151.20, () =>
+                {
+                    foreach (var marker in SoilMarkers)
+                        Scene.ClearMark(marker);
+                }, "清除接线标记");
+            timeline.At(152.17, () =>
+            {
+                foreach (var actor in Scene.Party)
+                    actor.RemoveStatus(Statuses.无之腐蚀);
+            }, "解除无之腐蚀");
         }
 
         private void ReduceHp(ActionResult hit)

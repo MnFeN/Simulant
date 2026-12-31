@@ -123,32 +123,32 @@ namespace Simulant.Content.U7b.Presets
 
         private void CastSteel()
         {
-            _exdeath.TetherTo(_statue, 0x40);
+            Scene.ExdeathP3.TetherTo(Scene.Statue, 0x40);
             var steel = Actions.暴雷_钢铁;
-            steel.Area = ActionArea.FromAction(steel.Id, _exdeath.Entity.HitboxRadius);
-            _exdeath.Cast(steel).OnHit(hit =>
+            steel.Area = ActionArea.FromAction(steel.Id, Scene.ExdeathP3.Entity.HitboxRadius);
+            Scene.ExdeathP3.Cast(steel).OnHit(hit =>
             {
-                _exdeath.CancelTether();
+                Scene.ExdeathP3.CancelTether();
                 Scene.Run(new AreaCheck("暴雷（钢铁）", hit).RequireSlots().ReportTo(this));
             });
         }
 
         private void CastImplosion()
         {
-            var (center, axis) = 经纬聚爆.Cast(this, _chaos, Random.Next(2) == 0);
+            var (center, axis) = 经纬聚爆.Cast(this, Scene.ChaosP3, Random.Next(2) == 0);
             MoveForImplosion(center, axis);
         }
 
         private void Jump()
         {
-            var farthest = Scene.Snapshot().Nearest(_chaos.Pos, 8).Last();
+            var farthest = Scene.Snapshot().Nearest(Scene.ChaosP3.Pos, 8).Last();
             if (farthest.Slot != 6)
                 Report(MechanicError.Bait("本影爆碎", new[] { 6 }, new[] { farthest.Slot }, 6, farthest.Slot,
                     reason: "由 D3 在水侧引导离卡奥斯最远的落点。"));
             var landing = new Vector3(farthest.Position, 0);
-            var heading = (float)_chaos.Pos.HeadingTo(farthest.Position);
-            _chaos.CastUntargeted(Actions.本影爆碎, landing, heading);
-            Scheduler.ScheduleRelativeToNode(6.55, () => _chaos.ActorMove(landing, heading, 0), "本影爆碎落地");
+            var heading = (float)Scene.ChaosP3.Pos.HeadingTo(farthest.Position);
+            Scene.ChaosP3.CastUntargeted(Actions.本影爆碎, landing, heading);
+            Scheduler.ScheduleRelativeToNode(6.55, () => Scene.ChaosP3.ActorMove(landing, heading, 0), "本影爆碎落地");
         }
 
         private void VacuumWave(ActionResult hit)

@@ -26,7 +26,7 @@ namespace Simulant.Content.U7b.Presets
 
         private void BuildHoles(SimTimeline timeline)
         {
-            timeline.At(33.34, () => _exdeath.Cast(Actions.黑洞), "黑洞读条");
+            timeline.At(33.34, () => Scene.ExdeathP3.Cast(Actions.黑洞), "黑洞读条");
 
             // 四轮内圈在四正和四斜之间交替，中圈相对正点的偏转也逐轮反向。
             var innerDir8 = Random.Next(2);

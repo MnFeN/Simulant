@@ -52,7 +52,7 @@ namespace Simulant.Content.U7b.Presets
                     (start + 1.5, hit - 1.5), hit + 1.2, straight: true), $"第 {round + 1} 轮东西分散，南北三人分摊");
                 timeline.At(hit - 1.1, () =>
                 {
-                    // 动炸弹提前一个行为更新间隔起跑，按 6 米每秒径向跑 1.2 秒，覆盖判定前完整的 1 秒。
+                    // 假炸弹按 6 米每秒径向跑 1.2 秒，经过分散或分摊点时保持移动。
                     foreach (var slot in _bombs[round])
                         if (_keepMoving[slot])
                             Move(slot, Scene.Party[slot].Pos + CardinalDirection(slot, round) * 7.2f,

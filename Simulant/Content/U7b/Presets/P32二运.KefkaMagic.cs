@@ -14,13 +14,13 @@ namespace Simulant.Content.U7b.Presets
 {
     internal sealed partial class P32二运
     {
-        // 前四次现身的背向分别是四轮黑洞的相对北，最后一次转向只影响末拍直条。
+        // 前四次现身的背向分别是四轮黑洞的相对北，最后一次转向决定末拍直条和随后踩塔的方向。
         private readonly int[] _kefkaDir8 = new int[5];
 
         private void BuildMagic(SimTimeline timeline)
         {
             timeline.At(17.18, () => EnlargeKefka(0), "凯夫卡放大回中");
-            timeline.At(17.26, () => _kefka.PlayTimeline(0x11D4), "凯夫卡登场");
+            timeline.At(17.26, () => Scene.KefkaP3.PlayTimeline(0x11D4), "凯夫卡登场");
             Turn(0, 23.41, 25.45);
             Turn(1, 53.68, 55.70);
             Turn(2, 81.01, 83.05);
@@ -39,29 +39,27 @@ namespace Simulant.Content.U7b.Presets
             timeline.At(83.73, () => CastCommand(), "第二次诅咒敕令");
             timeline.At(84.15, DodgeBeam, "卡奥斯背后兼顾直条");
             timeline.At(85.32, () => CastBeam(false), "第一次本色出演的我");
-            timeline.At(90.38, () => _kefka.SetModelState(7), "凯夫卡变形");
-            timeline.At(92.40, () => _kefka.Execute(Actions.本色出演的我_第一次收尾), "第一次本色出演的我收尾");
-            timeline.At(93.17, () => _kefka.SetModelState(5), "凯夫卡恢复");
+            timeline.At(90.38, () => Scene.KefkaP3.SetModelState(7), "凯夫卡变形");
+            timeline.At(92.40, () => Scene.KefkaP3.Execute(Actions.本色出演的我_第一次收尾), "第一次本色出演的我收尾");
+            timeline.At(93.17, () => Scene.KefkaP3.SetModelState(5), "凯夫卡恢复");
 
             timeline.At(118.25, () => MoveAll(SimPosition.Ellipse(Center, 3), (120.3, 122.6), 124.4), "第三轮黑洞后归中");
             timeline.At(119.75, () => FaceForImplosion(third[2].Midpoint()), "ST 拉经纬聚爆面向");
-            timeline.At(124.19, () => _exdeath.Cast(Actions.白洞).OnHit(WhiteHole), "白洞");
+            timeline.At(124.19, () => Scene.ExdeathP3.Cast(Actions.白洞).OnHit(WhiteHole), "白洞");
             (Vector2 Center, double Axis) implosion = default;
-            timeline.At(124.19, () => implosion = 经纬聚爆.Cast(this, _chaos, Random.Next(2) == 0), "经纬聚爆");
+            timeline.At(124.19, () => implosion = 经纬聚爆.Cast(this, Scene.ChaosP3, Random.Next(2) == 0), "经纬聚爆");
             timeline.At(125.85, () => MoveForImplosion(implosion.Center, implosion.Axis, third), "聚爆与第三次耳光");
 
             timeline.At(143.08, () => CastBeam(true), "第二次本色出演的我");
-            timeline.At(148.13, () => _kefka.SetModelState(7), "凯夫卡变形");
-            timeline.At(150.13, () => _kefka.Execute(Actions.本色出演的我_第二次收尾), "第二次本色出演的我收尾");
-            timeline.At(150.92, () => _kefka.SetModelState(6), "凯夫卡准备跺脚");
+            timeline.At(148.13, () => Scene.KefkaP3.SetModelState(7), "凯夫卡变形");
 
             void Turn(int index, double fade, double appear)
             {
                 _kefkaDir8[index] = Random.Next(8);
                 var heading = (float)_kefkaDir8[index].Dir8ToRad();
-                timeline.At(fade, () => _kefka.PlayTimeline(0x1E3A), "凯夫卡隐去");
-                timeline.At(appear, () => _kefka.ActorSetPos(new Vector3(Center, 0), heading), "凯夫卡转向");
-                timeline.At(appear + 0.11, () => _kefka.PlayTimeline(0x1E44), "凯夫卡现身");
+                timeline.At(fade, () => Scene.KefkaP3.PlayTimeline(0x1E3A), "凯夫卡隐去");
+                timeline.At(appear, () => Scene.KefkaP3.ActorSetPos(new Vector3(Center, 0), heading), "凯夫卡转向");
+                timeline.At(appear + 0.11, () => Scene.KefkaP3.PlayTimeline(0x1E44), "凯夫卡现身");
             }
 
             SimPosition[] Slap(int index, double start, int round)
@@ -70,7 +68,7 @@ namespace Simulant.Content.U7b.Presets
                 var heading = _kefkaDir8[index].Dir8ToRad();
                 var action = stack ? Actions.响亮亮耳光_分摊 : Actions.响亮亮耳光_职能;
                 var name = $"第 {round} 次响亮亮耳光";
-                timeline.At(start, () => _kefka.Cast(action), name);
+                timeline.At(start, () => Scene.KefkaP3.Cast(action), name);
                 var side = Center + Polar(10, heading + (stack ? -π / 2 : π / 2));
                 var hand = (float)NormalizeRad(heading + (stack ? π : 0));
                 var delay = new[] { 5.75, 6.31, 7.04 };
@@ -113,16 +111,16 @@ namespace Simulant.Content.U7b.Presets
         private SimCast CastCommand()
         {
             // 起读时朝向一名队员，技能主目标仍是卡奥斯自身。
-            var heading = (float)_chaos.Pos.HeadingTo(Scene.Party[Random.Next(8)].JudgementPosition);
-            _chaos.ActorSetPos(_chaos.Pos3D, heading);
-            return _chaos.Cast(Actions.诅咒敕令, heading: heading)
+            var heading = (float)Scene.ChaosP3.Pos.HeadingTo(Scene.Party[Random.Next(8)].JudgementPosition);
+            Scene.ChaosP3.ActorSetPos(Scene.ChaosP3.Pos3D, heading);
+            return Scene.ChaosP3.Cast(Actions.诅咒敕令, heading: heading)
                 .OnHit(hit => Scene.Run(new AreaCheck("诅咒敕令", hit).RequireSlots().ReportTo(this)));
         }
 
         private void CastBeam(bool last)
         {
             var heading = (float)_kefkaDir8[last ? 4 : 2].Dir8ToRad();
-            _kefka.Cast(last ? Actions.本色出演的我_第二次 : Actions.本色出演的我_第一次);
+            Scene.KefkaP3.Cast(last ? Actions.本色出演的我_第二次 : Actions.本色出演的我_第一次);
             // 木人在场中，百米长直条从身后 50 米开始。
             var origin = new Vector3(Center - Polar(50, heading), 0);
             Scene.NextDummy(Center, heading).Cast(Actions.本色出演的我_直条, heading: heading, omenPosition: origin)
@@ -143,8 +141,8 @@ namespace Simulant.Content.U7b.Presets
 
             foreach (var member in injured)
             {
-                Scene.EntityManager.SetMovementLockStatus(member.Actor, Statuses.石化.Id, Statuses.石化.Seconds, 0, _exdeath);
-                member.Actor.SetStatus(Statuses.伤害降低, source: _exdeath);
+                Scene.EntityManager.SetMovementLockStatus(member.Actor, Statuses.石化.Id, Statuses.石化.Seconds, 0, Scene.ExdeathP3);
+                member.Actor.SetStatus(Statuses.伤害降低, source: Scene.ExdeathP3);
             }
             var slots = injured.Select(member => member.Slot).ToArray();
             Report(MechanicError.Rule("白洞", slots, "白洞结算时生命值未回满，石化 3 秒。").WithAttribution(slots));
@@ -163,11 +161,11 @@ namespace Simulant.Content.U7b.Presets
 
         private void MoveForCommand(SimCast command, SimPosition[] goals)
         {
-            var front = UnitVector(_chaos.Heading);
+            var front = UnitVector(Scene.ChaosP3.Heading);
             foreach (var slot in AllSlots)
             {
                 var point = goals[slot].Sample(MovementRandom);
-                var depth = Vector2.Dot(point - _chaos.Pos, front);
+                var depth = Vector2.Dot(point - Scene.ChaosP3.Pos, front);
                 if (depth < -0.1f)
                 {
                     Move(slot, point, (59.85, 61.23), 66.35, straight: true);
@@ -182,19 +180,19 @@ namespace Simulant.Content.U7b.Presets
 
         private void DodgeBeam()
         {
-            var back = -UnitVector(_chaos.Heading);
+            var back = -UnitVector(Scene.ChaosP3.Heading);
             var side = UnitVector(_kefkaDir8[2].Dir8ToRad() + π / 2);
             if (Vector2.Dot(side, back) < 0)
                 side = -side;
             var point = Center + side * 9.5f;
-            point += back * Math.Max(0, 1.75f - Vector2.Dot(point - _chaos.Pos, back));
+            point += back * Math.Max(0, 1.75f - Vector2.Dot(point - Scene.ChaosP3.Pos, back));
             MoveAll(SimPosition.Ellipse(point, 1.25f), (86.8, 88.35), 90.4, straight: true);
         }
 
         private void FaceForImplosion(Vector2 goal)
         {
             // 让一条聚爆分界线从卡奥斯脚下穿过治疗分摊点，四种面向中优先朝场内。
-            var center = _chaos.Pos;
+            var center = Scene.ChaosP3.Pos;
             var axis = center.HeadingTo(goal) + π / 4;
             var turn = Math.Round(axis.RelAngleTo(center.HeadingTo(Center)) / (π / 2));
             var point = center + Polar(6, axis + turn * π / 2);

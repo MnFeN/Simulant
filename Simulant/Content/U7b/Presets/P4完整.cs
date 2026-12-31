@@ -116,7 +116,7 @@ namespace Simulant.Content.U7b.Presets
 
         protected override void OnStart()
         {
-            _kefka = Scene.SpawnEnemy(Npcs.凯夫卡_真假魔法, Scene.Center, πf);
+            Scene.KefkaP4 = Scene.SpawnEnemy(Npcs.凯夫卡_真假魔法, Center, πf);
             _magic = new 真假机制(this);
             PositionParty(InitialPosition, Scene.Center);
             StartCombat(Opening, BeginExercise);
@@ -126,31 +126,22 @@ namespace Simulant.Content.U7b.Presets
         {
             const double targetableAt = 3.05;
             var timeline = new SimTimeline();
-            timeline.At(0.92, () => ShowDialogue(0x2E, _kefka), "凯夫卡登场对白");
-            timeline.At(1, () => _kefka.PlayTimeline(0x1E43), "凯夫卡在场中显现");
-            timeline.At(1.16, SpawnCasters, "生成艾克斯迪司和卡奥斯");
+            timeline.At(0.92, () => ShowDialogue(0x2E, Scene.KefkaP4), "凯夫卡登场对白");
+            timeline.At(1, () => Scene.KefkaP4.PlayTimeline(0x1E43), "凯夫卡在场中显现");
+            timeline.At(1.16, Scene.SpawnMagicCasters, "生成艾克斯迪司和卡奥斯");
             timeline.At(targetableAt, Engage, "凯夫卡可选中");
-            timeline.At(3.86, () => _kefka.FollowTopEnmity = EnmityFollowMode.FacingOnly, "凯夫卡面向一仇");
+            timeline.At(3.86, () => Scene.KefkaP4.FollowTopEnmity = EnmityFollowMode.FacingOnly, "凯夫卡面向一仇");
             timeline.At(5.12, AutoAttack, "凯夫卡普攻");
-            timeline.At(8.15, () => ShowDialogue(0x1F, _kefka), "魂击前对白");
+            timeline.At(8.15, () => ShowDialogue(0x1F, Scene.KefkaP4), "魂击前对白");
             timeline.At(8.15, AutoAttack, "凯夫卡普攻");
             Play(timeline);
 
-            void SpawnCasters()
-            {
-                // 两人先生成在东西两侧（隐藏），魂击结束时移到斜角，播放各自的登场动作。
-                Scene.EntityManager.SpawnNetworkBNpc(Npcs.新生艾克斯迪司.At(new Vector2(120, 100), -πf / 2),
-                    actor => _exdeath = actor);
-                Scene.EntityManager.SpawnNetworkBNpc(Npcs.卡奥斯.At(new Vector2(82, 100), πf / 2),
-                    actor => _chaos = actor);
-            }
-
             void Engage()
             {
-                _kefka.SetTargetable(true);
-                _kefka.SetPartyEnmity(100, 90, 30, 30, 50, 50, 50, 50);
+                Scene.KefkaP4.SetTargetable(true);
+                Scene.KefkaP4.SetPartyEnmity(100, 90, 30, 30, 50, 50, 50, 50);
                 new SimHpTrack((0, Npcs.凯夫卡_真假魔法.MaxHp), (StartDelay - targetableAt, HpTrack.HpAt(0)))
-                    .Play(_kefka, Scheduler.ElapsedSeconds);
+                    .Play(Scene.KefkaP4, Scheduler.ElapsedSeconds);
             }
         }
 
@@ -173,12 +164,12 @@ namespace Simulant.Content.U7b.Presets
         private SimTimeline BuildExercise()
         {
             var timeline = new SimTimeline();
-            timeline.At(0, () => HpTrack.Play(_kefka, Origin), "凯夫卡血量");
-            timeline.At(0, () => _kefka.Cast(Actions.闹哄哄魂击), "闹哄哄魂击");
-            timeline.At(4.92, () => MoveToEdge(_exdeath, 7, 20), "艾克斯迪司移至东北");
-            timeline.At(4.94, () => MoveToEdge(_chaos, 1, 18), "卡奥斯移至西北");
-            timeline.At(5.02, () => _exdeath.PlayTimeline(0x11D1), "艾克斯迪司登场");
-            timeline.At(5.02, () => _chaos.PlayTimeline(0x1E43), "卡奥斯登场");
+            timeline.At(0, () => HpTrack.Play(Scene.KefkaP4, Origin), "凯夫卡血量");
+            timeline.At(0, () => Scene.KefkaP4.Cast(Actions.闹哄哄魂击), "闹哄哄魂击");
+            timeline.At(4.92, () => MoveToEdge(Scene.ExdeathP4, 7, 20), "艾克斯迪司移至东北");
+            timeline.At(4.94, () => MoveToEdge(Scene.ChaosP4, 1, 18), "卡奥斯移至西北");
+            timeline.At(5.02, () => Scene.ExdeathP4.PlayTimeline(0x11D1), "艾克斯迪司登场");
+            timeline.At(5.02, () => Scene.ChaosP4.PlayTimeline(0x1E43), "卡奥斯登场");
             timeline.At(8.15, Recenter, "凯夫卡回场中");
             Combined(0, 9.59);
             GrandCross(0, 9.97, 18.93, 20.35);
@@ -188,26 +179,26 @@ namespace Simulant.Content.U7b.Presets
             StoreChaos(1, 30.02);
             Combined(2, 39.70);
             GrandCross(2, 39.91, 50.29, 50.29);
-            timeline.At(42.08, () => _chaos.PlayTimeline(0x1E39), "卡奥斯退场");
+            timeline.At(42.08, () => Scene.ChaosP4.PlayTimeline(0x1E39), "卡奥斯退场");
 
             timeline.At(47.85, () => CastNorth(Actions.真假魔法_隐身), "凯夫卡切换形态");
-            timeline.At(51.64, () => _kefka.SetModelState(4), "凯夫卡形态 4");
-            timeline.At(51.95, () => _exdeath.PlayTimeline(0x1E39), "艾克斯迪司退场");
-            timeline.At(53.91, () => MoveToEdge(_exdeath, _potDir8, 20), "艾克斯迪司移至无之泛滥位置");
-            timeline.At(54, () => _exdeath.PlayTimeline(0x11D1), "艾克斯迪司在场边重新出现");
-            timeline.At(55.95, () => _exdeath.SetStatus(_exReal[3] ? Statuses.真艾 : Statuses.假艾), "无之泛滥真假");
-            timeline.At(56.05, () => _magic.无之泛滥(_exdeath, _potDir8, _exReal[3], _purpleLeft, ResolveHalf), "无之泛滥");
-            timeline.At(61.68, () => _exdeath.RemoveStatus(Statuses.真假特效), "无之泛滥特效结束");
-            timeline.At(64.18, () => _exdeath.PlayTimeline(0x1E39), "艾克斯迪司退场");
-            timeline.At(64.70, () => _kefka.Execute(Actions.真假魔法_现身), "凯夫卡恢复形态");
+            timeline.At(51.64, () => Scene.KefkaP4.SetModelState(4), "凯夫卡形态 4");
+            timeline.At(51.95, () => Scene.ExdeathP4.PlayTimeline(0x1E39), "艾克斯迪司退场");
+            timeline.At(53.91, () => MoveToEdge(Scene.ExdeathP4, _potDir8, 20), "艾克斯迪司移至无之泛滥位置");
+            timeline.At(54, () => Scene.ExdeathP4.PlayTimeline(0x11D1), "艾克斯迪司在场边重新出现");
+            timeline.At(55.95, () => Scene.ExdeathP4.SetStatus(_exReal[3] ? Statuses.真艾 : Statuses.假艾), "无之泛滥真假");
+            timeline.At(56.05, () => _magic.无之泛滥(Scene.ExdeathP4, _potDir8, _exReal[3], _purpleLeft, ResolveHalf), "无之泛滥");
+            timeline.At(61.68, () => Scene.ExdeathP4.RemoveStatus(Statuses.真假特效), "无之泛滥特效结束");
+            timeline.At(64.18, () => Scene.ExdeathP4.PlayTimeline(0x1E39), "艾克斯迪司退场");
+            timeline.At(64.70, () => Scene.KefkaP4.Execute(Actions.真假魔法_现身), "凯夫卡恢复形态");
             timeline.At(65.26, ResolveFields, "清除生死状态，锁定亚拉戈领域");
-            timeline.At(65.50, () => _kefka.SetModelState(0), "凯夫卡形态复原");
+            timeline.At(65.50, () => Scene.KefkaP4.SetModelState(0), "凯夫卡形态复原");
 
-            timeline.At(66.79, () => _kefka.Cast(Actions.魔法储存), "魔法储存");
+            timeline.At(66.79, () => Scene.KefkaP4.Cast(Actions.魔法储存), "魔法储存");
             ResolveCross(0, 70, 79);
             timeline.At(72.93, () =>
             {
-                _kefka.SetStatus(Statuses.储存暴雷);
+                Scene.KefkaP4.SetStatus(Statuses.储存暴雷);
                 BoltIcon(3);
             }, "储存暴雷");
             timeline.At(73, () =>
@@ -215,11 +206,11 @@ namespace Simulant.Content.U7b.Presets
                 CastNorth(Actions.劈啪啪暴雷_本体);
                 _magic.雷(_outerBoltDirN4[3], _boltReal[3]);
             }, "劈啪啪暴雷");
-            timeline.At(83.18, () => _kefka.Cast(Actions.扑腾腾究极), "第一次扑腾腾究极");
+            timeline.At(83.18, () => Scene.KefkaP4.Cast(Actions.扑腾腾究极), "第一次扑腾腾究极");
             timeline.At(85.88, () => _magic.水火(true, FirstChaos == Chaos.Steel), "混沌之炎锁定脚下");
             timeline.At(90.92, () =>
             {
-                _kefka.SetStatus(Statuses.储存冰封);
+                Scene.KefkaP4.SetStatus(Statuses.储存冰封);
                 IceIcon(3);
             }, "储存冰封");
             timeline.At(91, () =>
@@ -228,7 +219,7 @@ namespace Simulant.Content.U7b.Presets
                 _magic.冰(_iceDir8[3] == 1, _iceReal[3]);
             }, "扩大大冰封");
             ResolveCross(1, 95, 103);
-            timeline.At(96.75, () => _kefka.RemoveStatus(Statuses.魔法储存), "储存结束，保留冰封和暴雷");
+            timeline.At(96.75, () => Scene.KefkaP4.RemoveStatus(Statuses.魔法储存), "储存结束，保留冰封和暴雷");
             timeline.At(102.31, () => ShowIcons(4), "魔法放出头标");
             timeline.At(102.42, () => CastNorth(Actions.魔法放出), "魔法放出");
             timeline.At(108.70, () => _magic.水火(false, SecondChaos == Chaos.Donut), "混沌之水锁定脚下");
@@ -239,11 +230,11 @@ namespace Simulant.Content.U7b.Presets
             }, "按储存与放出的两次真假结算冰雷");
             timeline.At(110.20, () =>
             {
-                _kefka.RemoveStatus(Statuses.储存冰封);
-                _kefka.RemoveStatus(Statuses.储存暴雷);
+                Scene.KefkaP4.RemoveStatus(Statuses.储存冰封);
+                Scene.KefkaP4.RemoveStatus(Statuses.储存暴雷);
             }, "消耗冰封和暴雷");
             timeline.At(120.77, Recenter, "凯夫卡回场中");
-            timeline.At(122.21, () => _kefka.Cast(Actions.扑腾腾究极).OnHit(Finish), "第二次扑腾腾究极");
+            timeline.At(122.21, () => Scene.KefkaP4.Cast(Actions.扑腾腾究极).OnHit(Finish), "第二次扑腾腾究极");
 
             foreach (var time in new[] { 7.99, 16.04, 19.07, 22.10, 30.15, 33.20, 36.21, 39.24, 47.31,
                 66.69, 72.75, 80.82, 88.88, 96.93, 99.97, 110.00, 113.04, 116.08, 119.12 })
@@ -263,23 +254,23 @@ namespace Simulant.Content.U7b.Presets
 
             void GrandCross(int wave, double cast, double apply, double clear)
             {
-                timeline.At(cast - 0.08, () => _exdeath.SetStatus(_exReal[wave] ? Statuses.真艾 : Statuses.假艾), "大十字真假");
-                timeline.At(cast, () => _exdeath.Cast(Actions.大十字), $"第 {wave + 1} 次大十字");
+                timeline.At(cast - 0.08, () => Scene.ExdeathP4.SetStatus(_exReal[wave] ? Statuses.真艾 : Statuses.假艾), "大十字真假");
+                timeline.At(cast, () => Scene.ExdeathP4.Cast(Actions.大十字), $"第 {wave + 1} 次大十字");
                 timeline.At(apply, () => ApplyCross(wave), $"第 {wave + 1} 次大十字附加状态");
-                timeline.At(clear, () => _exdeath.RemoveStatus(Statuses.真假特效), "大十字特效结束");
+                timeline.At(clear, () => Scene.ExdeathP4.RemoveStatus(Statuses.真假特效), "大十字特效结束");
             }
 
             void StoreChaos(int wave, double cast)
             {
                 var fire = (wave == 0) == _fireFirst;
                 var real = fire ? FirstChaos == Chaos.Steel : SecondChaos == Chaos.Donut;
-                timeline.At(cast - 0.1, () => _chaos.SetStatus(real ? Statuses.真卡 : Statuses.假卡), "卡奥斯真假");
+                timeline.At(cast - 0.1, () => Scene.ChaosP4.SetStatus(real ? Statuses.真卡 : Statuses.假卡), "卡奥斯真假");
                 timeline.At(cast, () =>
                 {
-                    _chaos.Cast(fire ? Actions.烈焰_读条 : Actions.海啸_读条);
+                    Scene.ChaosP4.Cast(fire ? Actions.烈焰_读条 : Actions.海啸_读条);
                     Scene.NextDummy(Scene.Center).Cast(fire ? Actions.烈焰_伤害 : Actions.海啸_伤害);
                 }, fire ? "烈焰" : "海啸");
-                timeline.At(cast + 9.8, () => _chaos.RemoveStatus(Statuses.真假特效), "卡奥斯特效结束");
+                timeline.At(cast + 9.8, () => Scene.ChaosP4.RemoveStatus(Statuses.真假特效), "卡奥斯特效结束");
                 var status = fire ? Statuses.混沌之炎_P4 : Statuses.混沌之水_P4;
                 var seconds = fire ? (wave == 0 ? 60 : 45) : (wave == 0 ? 84 : 69);
                 timeline.At((fire ? 85.8 : 108.62) - seconds, () =>
@@ -306,10 +297,10 @@ namespace Simulant.Content.U7b.Presets
         }
 
         private void IceIcon(int round)
-            => _kefka.ActorControl(ActorControlCategory.TargetIcon, _iceReal[round] ? 0x2A4u : 0x2A3u, _kefka.Id);
+            => Scene.KefkaP4.ActorControl(ActorControlCategory.TargetIcon, _iceReal[round] ? 0x2A4u : 0x2A3u, Scene.KefkaP4.Id);
 
         private void BoltIcon(int round)
-            => _kefka.ActorControl(ActorControlCategory.TargetIcon, _boltReal[round] ? 0x2A6u : 0x2A5u, _kefka.Id);
+            => Scene.KefkaP4.ActorControl(ActorControlCategory.TargetIcon, _boltReal[round] ? 0x2A6u : 0x2A5u, Scene.KefkaP4.Id);
 
         private void ShowIcons(int round)
         {
@@ -319,17 +310,17 @@ namespace Simulant.Content.U7b.Presets
 
         private void CastNorth(ActionDef action)
         {
-            _kefka.ActorMove(_kefka.Pos3D, πf, 0);
-            _kefka.Cast(action, heading: πf);
+            Scene.KefkaP4.ActorMove(Scene.KefkaP4.Pos3D, πf, 0);
+            Scene.KefkaP4.Cast(action, heading: πf);
         }
 
-        private void Recenter() => _kefka.ExecuteAt(Actions.真假魔法_归中, new Vector3(Scene.Center, 0), _kefka.Heading);
+        private void Recenter() => Scene.KefkaP4.ExecuteAt(Actions.真假魔法_归中, new Vector3(Scene.Center, 0), Scene.KefkaP4.Heading);
 
-        private void AutoAttack() => _kefka.Execute(Actions.AutoAttack_通用, _kefka.GetPartyEnmityOrder()[0]);
+        private void AutoAttack() => Scene.KefkaP4.Execute(Actions.AutoAttack_通用, Scene.KefkaP4.GetPartyEnmityOrder()[0]);
 
         private void Finish(ActionResult hit)
         {
-            _kefka.SetTargetable(false);
+            Scene.KefkaP4.SetTargetable(false);
             Complete();
         }
     }

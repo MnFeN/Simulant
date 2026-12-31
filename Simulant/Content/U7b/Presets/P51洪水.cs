@@ -45,9 +45,9 @@ namespace Simulant.Content.U7b.Presets
             var last = Step(middleDir4 + turn);
             timeline.At(0, () =>
             {
-                Scene.Kefka.Cast(Actions.洪水_读条);
-                Scene.Kefka.NpcYell(19494);
-                Scene.Kefka.PlayVoice(8206499);
+                Scene.KefkaP5.Cast(Actions.洪水_读条);
+                Scene.KefkaP5.NpcYell(19494);
+                Scene.KefkaP5.PlayVoice(8206499);
                 MoveAll(first, (2.1, 5.6), 9.25);
             }, "洪水读条与四连水波起跑");
 

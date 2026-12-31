@@ -66,8 +66,8 @@ namespace Simulant.Content.U7b.Presets
 
             timeline.At(0, () =>
             {
-                Scene.Kefka.Cast(Actions.遗弃末世_读条);
-                stackHeading = Scene.Kefka.Heading;
+                Scene.KefkaP5.Cast(Actions.遗弃末世_读条);
+                stackHeading = Scene.KefkaP5.Heading;
                 MoveAll(StackArea(StartDir8), (2.0, 4.5), 10.05);
             }, "遗弃末世读条与集合");
             for (var i = 0; i < roundCount; i++)
@@ -113,7 +113,7 @@ namespace Simulant.Content.U7b.Presets
                     holes.Add(second.Pos);
                 }, "紫圈变为黑洞");
                 if (round + 1 < roundCount)
-                    timeline.At(hit + 3.1, () => Scene.Kefka.Execute(Actions.遗弃末世_追加全屏), "遗弃末世追加全屏");
+                    timeline.At(hit + 3.1, () => Scene.KefkaP5.Execute(Actions.遗弃末世_追加全屏), "遗弃末世追加全屏");
 
                 void MoveToStack(IEnumerable<int> slots, bool urgent)
                 {

@@ -93,14 +93,26 @@ namespace Simulant.Content.U7b.Presets
 
         private int _initialDir8;
 
+        internal int StompNorthDir8 => (_kefkaDir8[4] + 4) % 8;
+
+        protected override void LoadSubPresetOptions(PresetConfiguration options)
+        {
+            Thunder3 = options.Read(nameof(Thunder3), Thunder3);
+            Thunder4 = options.Read(nameof(Thunder4), Thunder4);
+            Thunder5 = options.Read(nameof(Thunder5), Thunder5);
+            Priority = options.Read(nameof(Priority), Priority);
+            HoleOrder = options.Read(nameof(HoleOrder), HoleOrder);
+            AutoMarkByPriority = options.Read(nameof(AutoMarkByPriority), AutoMarkByPriority);
+        }
+
         protected override void OnStart()
         {
             if (Self < 2 && (SelfTarget == Target.FirstMud || SelfTarget == Target.SecondMud))
-                throw new InvalidOperationException("坦克不会被点名泥土，请将「自身点名」改为随机、一组无泥土、二组无泥土或三组。");
+                throw new InvalidOperationException("坦克不会被点名泥土，请将「自身点名」改为随机 / 一组无泥土 / 二组无泥土 / 三组。");
 
             _initialDir8 = Random.Next(8);
             var heading = (float)NormalizeRad(StepToRad(_initialDir8, 8));
-            PrepareDuelBosses(Opening(-1, -12.1f), Opening(4.3f, -10.4f), heading);
+            Scene.PrepareDuelBosses(Opening(-1, -12.1f), Opening(4.3f, -10.4f), heading);
             PositionParty(InitialPosition, Opening(0, -12));
             StartCombat(Engage, BeginExercise);
         }
@@ -108,8 +120,8 @@ namespace Simulant.Content.U7b.Presets
         private void Engage()
         {
             // 一运结束时已完成幻化。单练只补状态，避免放大登场时再次播放变身的隐去动作。
-            _kefka.SetFormStatus(Npcs.凯夫卡_放大);
-            _kefka.PlayTimeline(7737);
+            Scene.KefkaP3.SetFormStatus(Npcs.凯夫卡_放大);
+            Scene.KefkaP3.PlayTimeline(7737);
             ShowDuelBosses();
             EngageDuelBosses();
         }
@@ -127,6 +139,8 @@ namespace Simulant.Content.U7b.Presets
         {
             BeginTimeline();
             var timeline = BuildMechanic();
+            timeline.At(0, () => MoveAll(InitialPosition, (1, 2.4), 7.35), "按决战分组");
+            timeline.At(150.13, PrepareStomp());
             timeline.At(150.95, Complete, "二运结束");
             PlayFromOrigin(timeline);
         }
@@ -134,23 +148,22 @@ namespace Simulant.Content.U7b.Presets
         internal SimTimeline BuildMechanic()
         {
             var timeline = new SimTimeline();
-            timeline.At(0, () => _chaos.Cast(Actions.决战_卡).OnHit(AssignDuelGroups), "决战 α");
-            timeline.At(0.07, () => _exdeath.Cast(Actions.决战_艾), "决战 β");
-            timeline.At(0, () => MoveAll(InitialPosition, (1, 2.4), 7.35), "按决战分组");
-            timeline.At(6.99, () => _kefka.ActorSetPos(new Vector3(100, 90, 0), 0), "凯夫卡移到北侧");
-            timeline.At(7.07, () => _kefka.PlayTimeline(7747), "凯夫卡出现");
-            timeline.At(9.09, () => ShowDialogue(0x1A, _kefka), "放大对白");
-            timeline.At(9.16, () => _kefka.Cast(Actions.放大), "放大");
-            timeline.At(17.18, () => ShowDialogue(0x1B, _kefka), "凯夫卡登场对白");
-            timeline.At(32.58, () => ShowDialogue(0x1C, _kefka), "耳光对白");
-            timeline.At(88.21, () => ShowDialogue(0x1D, _kefka), "本色出演对白");
+            timeline.At(0, () => Scene.ChaosP3.Cast(Actions.决战_卡).OnHit(AssignDuelGroups), "决战 α");
+            timeline.At(0.07, () => Scene.ExdeathP3.Cast(Actions.决战_艾), "决战 β");
+            timeline.At(6.99, () => Scene.KefkaP3.ActorSetPos(new Vector3(100, 90, 0), 0), "凯夫卡移到北侧");
+            timeline.At(7.07, () => Scene.KefkaP3.PlayTimeline(7747), "凯夫卡出现");
+            timeline.At(9.09, () => ShowDialogue(0x1A, Scene.KefkaP3), "放大对白");
+            timeline.At(9.16, () => Scene.KefkaP3.Cast(Actions.放大), "放大");
+            timeline.At(17.18, () => ShowDialogue(0x1B, Scene.KefkaP3), "凯夫卡登场对白");
+            timeline.At(32.58, () => ShowDialogue(0x1C, Scene.KefkaP3), "耳光对白");
+            timeline.At(88.21, () => ShowDialogue(0x1D, Scene.KefkaP3), "本色出演对白");
 
             AddThunder(timeline, 3, 7.31, 7.35, Thunder3);
             timeline.At(15.55, () => MoveAll(SimPosition.Ellipse(Center, 3), (18.2, 19.45), 27.7), "地震回中");
             timeline.At(19.55, () =>
             {
                 // ST 穿过场心再走到对面，卡奥斯在地震动画锁结束后追至场中。
-                var pull = Center + Polar(8.5, _chaos.Pos.HeadingTo(Center));
+                var pull = Center + Polar(8.5, Scene.ChaosP3.Pos.HeadingTo(Center));
                 Move(1, SimPosition.Ellipse(pull, 0.75f), (21.7, 22.8), 24.5, straight: true);
             }, "ST 拉卡奥斯回中");
             timeline.At(24.5, () => Move(1, SimPosition.Ellipse(Center, 3), (26, 27.5), 27.7), "ST 回中");
@@ -162,22 +175,22 @@ namespace Simulant.Content.U7b.Presets
             BuildHoleMovement(timeline);
             foreach (var at in new[] { 43.49, 109.97 })
             {
-                timeline.At(at, () => _chaos.Execute(Actions.以太连接_卡), "卡奥斯以太连接");
-                timeline.At(at, () => _exdeath.Execute(Actions.以太连接_艾), "艾克斯迪司以太连接");
+                timeline.At(at, () => Scene.ChaosP3.Execute(Actions.以太连接_卡), "卡奥斯以太连接");
+                timeline.At(at, () => Scene.ExdeathP3.Execute(Actions.以太连接_艾), "艾克斯迪司以太连接");
             }
             foreach (var at in new[] { 4.89, 7.90, 10.87, 23.25, 26.25, 29.29, 32.35, 35.31, 38.38, 41.33, 44.38,
                 47.42, 50.48, 53.41, 56.48, 64.47, 67.48, 70.50, 91.78, 94.81, 97.78, 100.85, 103.87, 136.24 })
-                timeline.At(at, () => _chaos.Execute(Actions.AutoAttack_通用, _chaos.GetPartyEnmityOrder()[0]), "卡奥斯普攻");
+                timeline.At(at, () => Scene.ChaosP3.Execute(Actions.AutoAttack_通用, Scene.ChaosP3.GetPartyEnmityOrder()[0]), "卡奥斯普攻");
             foreach (var at in new[] { 5.04, 23.25, 26.25, 29.29, 32.35, 38.38, 41.33, 44.38, 47.42, 57.48, 60.50,
                 63.46, 66.54, 69.53, 87.72, 95.72, 98.71, 101.77, 104.77, 133.22, 136.24 })
-                timeline.At(at, () => _exdeath.Execute(Actions.AutoAttack_艾, _exdeath.GetPartyEnmityOrder()[0]), "艾克斯迪司普攻");
+                timeline.At(at, () => Scene.ExdeathP3.Execute(Actions.AutoAttack_艾, Scene.ExdeathP3.GetPartyEnmityOrder()[0]), "艾克斯迪司普攻");
             return timeline;
         }
 
         private void AddThunder(SimTimeline timeline, int round, double castAt, double moveAt, ThunderOrder order)
         {
             var (first, second) = ThunderTanks(order);
-            timeline.At(castAt, 暴雷.Build(this, _exdeath, round, first, second));
+            timeline.At(castAt, 暴雷.Build(this, Scene.ExdeathP3, round, first, second));
             var hold = castAt + (first == second ? 8.2 : 暴雷.FirstHit);
             Vector2 bait = default;
             timeline.At(round == 4 ? castAt : moveAt, PrepareTank, $"第 {round} 轮暴雷首发就位");
@@ -192,9 +205,9 @@ namespace Simulant.Content.U7b.Presets
                 if (first == Self)
                     return;
 
-                bait = SimPosition.Ellipse(_exdeath.Pos, 1).Sample(MovementRandom);
-                // 第四轮起读时 1、2 号仍在引线。场中 3.7 米内避得开两种引导角度的激光，超出则等末拍判定。
-                if (round == 4 && (first == _order[0] || first == _order[1] || Vector2.Distance(bait, Center) > 3.7f))
+                bait = SimPosition.Ellipse(Scene.ExdeathP3.Pos, 1).Sample(MovementRandom);
+                // 第四轮起读时 1、2 号仍在引线。引导圈距中 6.5 米、半径 0.5 米时，激光边缘距中至少 2.89 米。
+                if (round == 4 && (first == _order[0] || first == _order[1] || Vector2.Distance(bait, Center) > 2.8f))
                     Scheduler.ScheduleRelativeToNode(moveAt - castAt, Enter, "黑洞结束后暴雷首发就位");
                 else
                     Enter();
@@ -204,7 +217,7 @@ namespace Simulant.Content.U7b.Presets
 
             void PrepareOthers()
             {
-                var center = _exdeath.Pos;
+                var center = Scene.ExdeathP3.Pos;
                 var arrival = (castAt + 3.75, castAt + 4.6);
                 foreach (var slot in AllSlots)
                 {

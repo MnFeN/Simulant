@@ -56,8 +56,8 @@ namespace Simulant.Content.U7b.Presets
             }, "D3 去水侧引导超级跳");
             timeline.At(85.9, () =>
             {
-                var heading = _exdeath.Pos.HeadingTo(Center);
-                var origin = _exdeath.Pos + Polar(5, heading);
+                var heading = Scene.ExdeathP3.Pos.HeadingTo(Center);
+                var origin = Scene.ExdeathP3.Pos + Polar(5, heading);
                 var stack = SimPosition.Rectangle(origin, 1.5f, 0.35f, heading);
                 foreach (var slot in AllSlots)
                     Move(slot, stack, (89.5, slot == 0 && Self >= 2 ? 90.7 : 93.0), 95, straight: true);
@@ -86,7 +86,7 @@ namespace Simulant.Content.U7b.Presets
         private void AddThunder(SimTimeline timeline, int round, double castAt, ThunderOrder order)
         {
             var (first, second) = ThunderTanks(order);
-            timeline.At(castAt, 暴雷.Build(this, _exdeath, round, first, second));
+            timeline.At(castAt, 暴雷.Build(this, Scene.ExdeathP3, round, first, second));
 
             if (round == 1)
             {
@@ -122,7 +122,7 @@ namespace Simulant.Content.U7b.Presets
             void PrepareSecond()
             {
                 // MT 的麻将点决定艾的位置。引导者贴艾外侧，另一人沿切线在靠 ST 的一侧等候。
-                var center = _exdeath.Pos;
+                var center = Scene.ExdeathP3.Pos;
                 var outward = Center.HeadingTo(center);
                 var side = Polar(8, outward + π / 2);
                 if (Vector2.Dot(side, Scene.ST.Pos - center) < 0)
@@ -135,7 +135,7 @@ namespace Simulant.Content.U7b.Presets
 
             void PrepareSwap()
             {
-                var center = _exdeath.Pos;
+                var center = Scene.ExdeathP3.Pos;
                 var from = Scene.Party[second].Pos;
                 SimPosition standby = from;
                 if (Vector2.Distance(center, from) > 8.5f)
@@ -157,7 +157,7 @@ namespace Simulant.Content.U7b.Presets
         {
             // 以火阵为北，卡奥斯朝左后方。
             var offset = PolarDir4(-5, _fireDirN4);
-            Move(1, SimPosition.Ellipse(_chaos.Pos + offset, 0.3f), (64.8, 65.05), 65.6, straight: true);
+            Move(1, SimPosition.Ellipse(Scene.ChaosP3.Pos + offset, 0.3f), (64.8, 65.05), 65.6, straight: true);
         }
 
         private void MoveForImplosion(Vector2 center, double axis)
@@ -177,8 +177,10 @@ namespace Simulant.Content.U7b.Presets
                 var across = Vector2.Normalize(side - forward);
                 var distance = Math.Max(4, Math.Min(7.5f, Vector2.Dot(offset, along)));
                 var edge = center + along * distance;
-                Move(slot, SimPosition.Ellipse(edge + across * 2, 1.2f), (68.4, 70.65), 71.25, straight: true);
-                next[slot] = SimPosition.Ellipse(edge - across * 2, 1.2f);
+                // 距边 0.5～1.5 米，沿边只取一次点，第二轮垂直过线 2 米。
+                var first = SimPosition.Rectangle(edge + across, 1.2f, 0.5f, along.Heading()).Sample(MovementRandom);
+                Move(slot, first, (68.4, 70.65), 71.25, straight: true);
+                next[slot] = first - across * 2;
             }
             Scheduler.ScheduleRelativeToNode(5.82, () => MoveAll(next, (72.25, 72.85), 73.25, straight: true),
                 "横移躲避第二对冲击波");
@@ -203,7 +205,7 @@ namespace Simulant.Content.U7b.Presets
                 if (slot == Self)
                     continue;
                 var actor = Scene.Party[slot];
-                var heading = actor.Pos.HeadingTo(_exdeath.Pos);
+                var heading = actor.Pos.HeadingTo(Scene.ExdeathP3.Pos);
                 if (!_reverse[slot])
                     heading += π;
                 actor.SuspendBehavior(1.5);

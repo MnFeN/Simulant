@@ -223,8 +223,8 @@ namespace Simulant.Content.U7b.Presets
                 Scene.NextDummy(member.Position).Execute(Actions.死亡爆弹, member.Actor);
                 var slots = new[] { member.Slot };
                 var rule = _keepMoving[member.Slot]
-                    ? "假炸弹判定前 1 秒需要保持移动，或在最后 0.5 秒持续做动作。"
-                    : "真炸弹判定前 1 秒需要停止移动，最后 0.5 秒也不能做动作。";
+                    ? "假炸弹判定前 0.2 秒需要保持移动或持续做动作。"
+                    : "真炸弹判定前 0.7 秒需要停止移动，也不能做动作。";
                 Report(MechanicError.Rule(name, slots, rule).WithAttribution(slots, "自身" + result.Reason), result);
             }
         }

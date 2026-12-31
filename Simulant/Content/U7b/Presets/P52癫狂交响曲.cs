@@ -67,11 +67,11 @@ namespace Simulant.Content.U7b.Presets
             var flare = 1 - holy;
             timeline.At(0, () =>
             {
-                Scene.Kefka.Cast(Actions.癫狂交响曲_读条);
+                Scene.KefkaP5.Cast(Actions.癫狂交响曲_读条);
                 if (!secondOrchestra)
                 {
-                    Scene.Kefka.NpcYell(19496);
-                    Scene.Kefka.PlayVoice(8206501);
+                    Scene.KefkaP5.NpcYell(19496);
+                    Scene.KefkaP5.PlayVoice(8206501);
                 }
 
                 MoveAll(slot => SpreadArea(slot, slot < 2 ? 9 : 8.5),
@@ -84,7 +84,7 @@ namespace Simulant.Content.U7b.Presets
                 Scene.Party[flare].SetStatus(Statuses.顺手加个核爆.OnExpire(ResolveFlare));
                 Scene.Party[holy].SetStatus(Statuses.顺手加个神圣.OnExpire(ResolveHoly));
             }, "施加顺手加个核爆与神圣");
-            timeline.At(8.16, () => Scene.Kefka.Execute(Actions.癫狂交响曲_起手), "癫狂交响曲追加演出");
+            timeline.At(8.16, () => Scene.KefkaP5.Execute(Actions.癫狂交响曲_起手), "癫狂交响曲追加演出");
             timeline.At(9.06, ResolveSecondHoly, "混沌核爆与最近三人神圣结算");
             timeline.At(9.15, SwapTanks, "核爆坦去场边，神圣坦接仇恨，大团远离核爆");
             timeline.At(11.25, () =>
@@ -107,7 +107,7 @@ namespace Simulant.Content.U7b.Presets
 
             void ResolveFirstHoly()
             {
-                var enmity = Scene.Kefka.GetPartyEnmityOrder();
+                var enmity = Scene.KefkaP5.GetPartyEnmityOrder();
                 if (enmity.Length >= 2)
                 {
                     flare = Scene.Party.IndexOf(enmity[0]);
@@ -140,7 +140,7 @@ namespace Simulant.Content.U7b.Presets
 
             void ResolveSecondHoly()
             {
-                var closest = Scene.Snapshot().Nearest(Scene.Kefka.Pos, 3).Select(member => member.Slot).ToArray();
+                var closest = Scene.Snapshot().Nearest(Scene.KefkaP5.Pos, 3).Select(member => member.Slot).ToArray();
                 Scene.Run(Targeted("癫狂交响曲／混沌核爆", Actions.混沌核爆_分摊, flare, Tanks));
                 foreach (var slot in closest)
                     Scene.Run(Targeted("癫狂交响曲／第二轮神圣", Actions.神圣, slot));
@@ -156,10 +156,10 @@ namespace Simulant.Content.U7b.Presets
             {
                 // 神圣坦接一仇并开无敌单吃神圣，核爆坦独自去场边。
                 if (holy != Self)
-                    Scene.Party[holy].Provoke(Scene.Kefka);
+                    Scene.Party[holy].Provoke(Scene.KefkaP5);
                 Move(flare, SimPosition.Ellipse(Center + PolarDir4(18.7, 0), 0.5f), 12.20, 12.7, urgent: true);
                 Move(holy, SimPosition.Ellipse(Center + PolarDir4(8, 0), 0.5f), 12.20, 12.7, urgent: true);
-                var south = SimPosition.AnnularSector(Center, Scene.Kefka.Entity.HitboxRadius + 1.5f, 2.Dir4ToRad(), 1.5f, 15.Deg());
+                var south = SimPosition.AnnularSector(Center, Scene.KefkaP5.Entity.HitboxRadius + 1.5f, 2.Dir4ToRad(), 1.5f, 15.Deg());
                 for (var slot = 2; slot < 8; slot++)
                     Move(slot, south, (10.7, 12.0), 12.7);
             }

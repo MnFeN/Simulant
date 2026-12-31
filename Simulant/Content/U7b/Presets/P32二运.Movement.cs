@@ -127,7 +127,7 @@ namespace Simulant.Content.U7b.Presets
             var side = final ? LastWaveSide(source) : UnitVector(axis - turn.Deg());
             var bait = final
                 ? SimPosition.Ellipse(Center + 10.2f * side, 1)
-                : SimPosition.Ellipse(Center + 7.5f * side, 0.5f);
+                : SimPosition.Ellipse(Center + 6.5f * side, 0.5f);
             const float pickupRadius = 4;
             var pickup = Center + Polar(pickupRadius, axis);
             var relay = beat > 0 && round.Numbers[beat - 1][hole] != 0;

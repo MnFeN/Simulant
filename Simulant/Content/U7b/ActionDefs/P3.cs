@@ -34,5 +34,6 @@ namespace Simulant.Content.U7b.ActionDefs
         internal static readonly ActionDef 地震_卡 = new ActionDef(50545).Lock(3.1);
         internal static readonly ActionDef 地震_血量归一 = new ActionDef(50546);
         internal static readonly ActionDef 地震_消土 = new ActionDef(47866) { HitStatus = Statuses.土属性耐性大幅降低 };
+        internal static readonly ActionDef 陨石流星_狂暴 = new ActionDef(50718);
     }
 }

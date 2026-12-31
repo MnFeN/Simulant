@@ -89,75 +89,86 @@ namespace Simulant.Content.U7b.Presets
         }
 
         private const double UpliftAt = 22.78;
-        private int _northDir8;
         private readonly Vector2[] _stackCenters = new Vector2[2];
 
-        protected override void OnStart()
+        protected override void LoadSubPresetOptions(PresetConfiguration options)
+        {
+            MTH1 = options.Read(nameof(MTH1), MTH1);
+            STH2 = options.Read(nameof(STH2), STH2);
+            D1D3 = options.Read(nameof(D1D3), D1D3);
+            D2D4 = options.Read(nameof(D2D4), D2D4);
+            StartAt = options.Read(nameof(StartAt), StartAt);
+            ValidateRoutes();
+        }
+
+        private void ValidateRoutes()
         {
             if (Left(MTH1) == Left(STH2) || Left(D1D3) == Left(D2D4))
                 throw new InvalidOperationException("TH 两对和 DPS 两对各自需要分踩左右两侧的塔，请检查路线。");
+        }
 
-            _northDir8 = Random.Next(8);
-            var heading = (float)(_northDir8 + 4).Dir8ToRad();
+        protected override void OnStart()
+        {
+            ValidateRoutes();
+            var northDir8 = Random.Next(8);
+            var heading = (float)(northDir8 + 4).Dir8ToRad();
             var bosses = SimPosition.Ellipse(Center, 1);
-            PrepareDuelBosses(bosses.Sample(MovementRandom), bosses.Sample(MovementRandom), heading);
+            Scene.PrepareDuelBosses(bosses.Sample(MovementRandom), bosses.Sample(MovementRandom), heading);
             PositionParty(_ => SimPosition.Ellipse(Center, 5), Center);
-            StartCombat(Engage, BeginExercise);
+            StartCombat(Engage, () => BeginExercise(northDir8));
 
             void Engage()
             {
                 ShowDuelBosses();
                 EngageDuelBosses();
                 foreach (var slot in AllSlots)
-                    Scene.SetCombatTarget(slot, DuelAlphaSlots.Contains(slot) ? _chaos : _exdeath);
+                    Scene.SetCombatTarget(slot, DuelAlphaSlots.Contains(slot) ? Scene.ChaosP3 : Scene.ExdeathP3);
 
-                _kefka.SetFormStatus(Npcs.凯夫卡_放大);
+                Scene.KefkaP3.SetFormStatus(Npcs.凯夫卡_放大);
                 EnlargeKefka(heading);
-                _kefka.PlayTimeline(0x1E44);
-                Scheduler.ScheduleAfter(StartDelay - 2, () => _kefka.SetModelState(7), "凯夫卡变形");
+                Scene.KefkaP3.PlayTimeline(0x1E44);
+                Scheduler.ScheduleAfter(StartDelay - 2, () => Scene.KefkaP3.SetModelState(7), "凯夫卡变形");
             }
         }
 
-        private void BeginExercise()
+        private void BeginExercise(int northDir8)
         {
             BeginTimeline();
-            var timeline = BuildMechanic();
+            var timeline = BuildMechanic(northDir8);
             timeline.At(UpliftAt, Complete, "踩塔结束");
             PlayFromOrigin(timeline);
         }
 
-        internal SimTimeline BuildMechanic()
+        internal SimTimeline BuildMechanic(int northDir8)
         {
             var thFirst = FirstStack == Target.TH || FirstStack == Target.Random && Random.Next(2) == 0;
             var first = (thFirst ? 0 : 4) + Random.Next(4);
             var second = (thFirst ? 4 : 0) + Random.Next(4);
-            var timeline = new SimTimeline();
-            timeline.At(0, () => _kefka.Execute(Actions.本色出演的我_第二次收尾), "第二次本色出演的我收尾");
-            timeline.At(0.79, () => _kefka.SetModelState(6), "凯夫卡准备跺脚");
-            timeline.At(4.12, () => _exdeath.Cast(Actions.冰封_放圈), "冰封");
-            timeline.At(6.05, () => ShowDialogue(0x1E, _kefka), "跺脚对白");
-            timeline.At(6.13, () => _kefka.Cast(Actions.轰隆隆跺脚), "轰隆隆跺脚");
+            var timeline = PrepareStomp();
+            timeline.At(4.12, () => Scene.ExdeathP3.Cast(Actions.冰封_放圈), "冰封");
+            timeline.At(6.05, () => ShowDialogue(0x1E, Scene.KefkaP3), "跺脚对白");
+            timeline.At(6.13, () => Scene.KefkaP3.Cast(Actions.轰隆隆跺脚), "轰隆隆跺脚");
             timeline.At(7.22, () => DropIce(1), "第一批黄圈");
-            timeline.At(7.65, () => _chaos.Cast(Actions.轰击), "轰击");
+            timeline.At(7.65, () => Scene.ChaosP3.Cast(Actions.轰击), "轰击");
             timeline.At(7.65, () => Icon(first, 0xA1), "第一次轰击点名");
             timeline.At(10.23, () => DropIce(2), "第二批黄圈");
-            timeline.At(12.735, () => _kefka.SetModelState(5), "凯夫卡恢复");
+            timeline.At(12.735, () => Scene.KefkaP3.SetModelState(5), "凯夫卡恢复");
             timeline.At(12.735, () => Stack(0, first), "第一次轰击");
             timeline.At(13.12, () => Icon(second, 0xA1), "第二次轰击点名");
             timeline.At(17.18, () => Scene.PlayMapEffect(0x22, 2), "众神之像发光");
             timeline.At(17.50, CastFreeze, "冰封（移动）");
-            timeline.At(17.74, () => _chaos.Cast(Actions.顶起), "顶起");
+            timeline.At(17.74, () => Scene.ChaosP3.Cast(Actions.顶起), "顶起");
             timeline.At(18.20, () => Stack(1, second), "第二次轰击");
             timeline.At(UpliftAt, () => Uplift(0), "第一次轰击位置顶起");
             timeline.At(UpliftAt, () => Uplift(1), "第二次轰击位置顶起");
             timeline.At(25.53, () => Scene.PlayMapEffect(0x22, 8), "众神之像复原");
 
             foreach (var at in new[] { 2.04, 5.05, 13.12, 16.10 })
-                timeline.At(at, () => _chaos.Execute(Actions.AutoAttack_通用, _chaos.GetPartyEnmityOrder()[0]), "卡奥斯普攻");
+                timeline.At(at, () => Scene.ChaosP3.Execute(Actions.AutoAttack_通用, Scene.ChaosP3.GetPartyEnmityOrder()[0]), "卡奥斯普攻");
             foreach (var at in new[] { 2.04, 8.10, 11.12, 14.10, 17.18 })
-                timeline.At(at, () => _exdeath.Execute(Actions.AutoAttack_艾, _exdeath.GetPartyEnmityOrder()[0]), "艾克斯迪司普攻");
+                timeline.At(at, () => Scene.ExdeathP3.Execute(Actions.AutoAttack_艾, Scene.ExdeathP3.GetPartyEnmityOrder()[0]), "艾克斯迪司普攻");
 
-            AddTowersAndMovement(timeline, thFirst);
+            AddTowersAndMovement(timeline, thFirst, northDir8);
             return timeline;
         }
 
@@ -173,7 +184,7 @@ namespace Simulant.Content.U7b.Presets
 
         private void Stack(int index, int target)
         {
-            var hit = Scene.NextDummy(_chaos.Pos, _chaos.Heading).Execute(Actions.轰击_分摊, Scene.Party[target]);
+            var hit = Scene.NextDummy(Scene.ChaosP3.Pos, Scene.ChaosP3.Heading).Execute(Actions.轰击_分摊, Scene.Party[target]);
             _stackCenters[index] = hit.Center;
             CheckSoak($"轰击 · 第 {index + 1} 次分摊", hit, Enumerable.Range(target < 4 ? 0 : 4, 4).ToArray(), target);
         }
@@ -227,26 +238,26 @@ namespace Simulant.Content.U7b.Presets
 
         private void CastFreeze()
         {
-            _exdeath.TetherTo(_statue, 0x40);
+            Scene.ExdeathP3.TetherTo(Scene.Statue, 0x40);
             var motion = new MotionStateCheck(Self, true, 4, duration: 0)
             {
                 Name = "冰封",
                 FailureSeverity = MechanicFailureSeverity.Warning
             };
             Scene.Run(motion);
-            _exdeath.Cast(Actions.冰封_移动).OnHit(Resolve);
+            Scene.ExdeathP3.Cast(Actions.冰封_移动).OnHit(Resolve);
 
             void Resolve(ActionResult hit)
             {
-                _exdeath.CancelTether();
+                Scene.ExdeathP3.CancelTether();
                 var player = Scene.Party[Self];
                 if (motion.Result.Success || !hit.HitActors.Contains(player))
                     return;
 
                 var status = Statuses.冻结;
-                Scene.EntityManager.SetMovementLockStatus(player, status.Id, status.Seconds, 0, _exdeath);
+                Scene.EntityManager.SetMovementLockStatus(player, status.Id, status.Seconds, 0, Scene.ExdeathP3);
                 var slots = new[] { Self };
-                Report(MechanicError.Rule("冰封", slots, "未持续移动，冻结 3 秒。").WithAttribution(slots), motion.Result);
+                Report(MechanicError.Rule("冰封", slots, "判定前 0.2 秒内有停顿，冻结 3 秒。").WithAttribution(slots), motion.Result);
             }
         }
     }

@@ -50,7 +50,7 @@ namespace Simulant.Content.U7b.Presets
             var firstTank = (int)FirstInvulnerableTank - 1;
             var secondTank = 1 - firstTank;
             var timeline = new SimTimeline();
-            timeline.At(0, () => HpTrack.Play(Scene.Kefka, Origin), "开始回放本体血量");
+            timeline.At(0, () => HpTrack.Play(Scene.KefkaP5, Origin), "开始回放本体血量");
 
             // 时间轴以本体可选中为零点。
             timeline.At(3.13, BuildUltima(second: false));
@@ -64,14 +64,14 @@ namespace Simulant.Content.U7b.Presets
             timeline.At(99.61, exaflares.BuildMechanic());
             timeline.At(124.93, CreateSubPreset<P52癫狂交响曲>().BuildMechanic(secondTank, secondOrchestra: true));
             timeline.At(forsakenAt, CreateSubPreset<P55遗弃末世>().BuildMechanic(end - forsakenAt));
-            timeline.At(194.25, () => Scene.Kefka.BeginCast(Actions.遗弃末点), "遗弃末点读条");
+            timeline.At(194.25, () => Scene.KefkaP5.BeginCast(Actions.遗弃末点), "遗弃末点读条");
             timeline.At(195.15, () =>
             {
                 for (uint slot = 0x1D; slot <= 0x20; slot++)
                     Scene.PlayMapEffect(slot, 8, 4);
                 Scene.PlayMapEffect(0x21, 0x10, 8);
             }, "软狂暴瓦砾之塔切换至最终演出");
-            timeline.At(212.913, () => Scene.DefeatBoss(Scene.Kefka), "完成阶段，凯夫卡倒下");
+            timeline.At(212.913, () => Scene.DefeatBoss(Scene.KefkaP5), "完成阶段，凯夫卡倒下");
             timeline.At(end, Complete, "凯夫卡战斗结束");
             return timeline;
         }
@@ -81,15 +81,15 @@ namespace Simulant.Content.U7b.Presets
             var timeline = new SimTimeline();
             timeline.At(0, () =>
             {
-                Scene.Kefka.Cast(Actions.连续究极_读条);
+                Scene.KefkaP5.Cast(Actions.连续究极_读条);
                 if (second)
                 {
-                    Scene.Kefka.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
-                    Scene.Kefka.NpcYell(19497);
-                    Scene.Kefka.PlayVoice(8206502);
+                    Scene.KefkaP5.FollowTopEnmity = EnmityFollowMode.MoveAndFace;
+                    Scene.KefkaP5.NpcYell(19497);
+                    Scene.KefkaP5.PlayVoice(8206502);
                 }
             }, "连续究极读条");
-            timeline.Repeat(5.1, 0.7, 4, _ => Scene.NextDummy(Center, Scene.Kefka.Heading)
+            timeline.Repeat(5.1, 0.7, 4, _ => Scene.NextDummy(Center, Scene.KefkaP5.Heading)
                 .Execute(Actions.连续究极_结算), "连续究极结算");
             return timeline;
         }
