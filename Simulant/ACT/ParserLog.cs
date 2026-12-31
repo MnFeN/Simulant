@@ -103,8 +103,8 @@ namespace Simulant.ACT
 
                 var category = BitConverter.ToUInt16(message, 0x20);
                 var filter = Filter;
-                var listed = ActorControlCategories.TryGetValue(category, out var info);
-                if (listed ? filter.DisabledActorControlCategories.Contains(category) : !filter.LogUnlistedActorControl)
+                if (ActorControlCategories.TryGetValue(category, out var info) &&
+                    !filter.LogAllActorControlTemporarily && filter.DisabledActorControlCategories.Contains(category))
                     return;
 
                 var id = BitConverter.ToUInt32(message, 4);

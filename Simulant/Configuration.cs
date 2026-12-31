@@ -30,7 +30,9 @@ namespace Simulant
         public double SlidecastWindow { get; set; } = 0.50;
         public bool GenerateActLogs { get; set; }
         public bool GenerateParserLogs { get; set; }
-        public bool LogUnlistedActorControl { get; set; } = true;
+
+        [XmlIgnore]
+        public bool LogAllActorControlTemporarily { get; set; }
 
         [XmlArrayItem("Id")]
         public HashSet<ushort> DisabledActorControlCategories { get; set; } = new HashSet<ushort>();
@@ -77,7 +79,7 @@ namespace Simulant
                 SlidecastWindow = SlidecastWindow,
                 GenerateActLogs = GenerateActLogs,
                 GenerateParserLogs = GenerateParserLogs,
-                LogUnlistedActorControl = LogUnlistedActorControl,
+                LogAllActorControlTemporarily = LogAllActorControlTemporarily,
                 DisabledActorControlCategories = new HashSet<ushort>(DisabledActorControlCategories),
                 DeveloperMode = DeveloperMode,
                 FfxivPath = FfxivPath?.Trim() ?? string.Empty,
