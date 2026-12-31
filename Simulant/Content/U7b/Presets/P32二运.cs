@@ -30,8 +30,6 @@ namespace Simulant.Content.U7b.Presets
             NorthClockwise, NorthCounterclockwise
         }
 
-        private const string FixedTH = "FixedTH";
-        private const string FixedD = "FixedD";
         private const string DefaultPriority = "12783456";
 
         public override string Name => "P3-2 二运";
@@ -39,9 +37,7 @@ namespace Simulant.Content.U7b.Presets
         public override DateTime LastUpdated => new DateTime(2026, 12, 31);
         public override PhaseData Phase => Scene.P34;
         public override string Description =>
-            "从第三轮暴雷前的决战读条至四轮黑洞结束。ST、H1、D1、D2 靠卡，MT、H2、D3、D4 靠艾。\n" +
-            "黑洞按单线接力处理。先分配有初始连线的洞，再分配其余洞。\n" +
-            "泥土按治疗 → 输出的顺序自动奶满，消土后自动回血。";
+            "黑洞固定只接单线；拉线不得远离场中。";
 
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
@@ -51,8 +47,8 @@ namespace Simulant.Content.U7b.Presets
             ThunderOption(nameof(Thunder5), 5, ThunderOrder.MTST),
             Choice(nameof(Priority), "每组点名内分配 1-3 的方式", DefaultPriority,
                 "固定式将污泥排在组内最后。使用优先级时，污泥也按职能参与排序。",
-                (FixedTH, "固定式（1 无污泥 TH，2 无污泥 D，3 污泥）"),
-                (FixedD, "固定式（1 无污泥 D，2 无污泥 TH，3 污泥）"),
+                ("123", "固定式（1 无污泥 TH，2 无污泥 D，3 污泥）"),
+                ("213", "固定式（1 无污泥 D，2 无污泥 TH，3 污泥）"),
                 ("12345678", "优先级 MT > ST > H12 > D1-4"),
                 ("21345678", "优先级 ST > MT > H12 > D1-4"),
                 (DefaultPriority, "优先级 MT > ST > D1-4 > H12（国服）"),

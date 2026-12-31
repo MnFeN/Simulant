@@ -47,10 +47,9 @@ namespace Simulant.Content.U7b.Presets
 
             // 固定式按组内的无泥土 TH、无泥土 D、泥土取名次。
             // 职能优先级按 MT、ST、H1、H2、D1–D4 取名次，泥土也参与排序。
-            var fixedRanks = Priority == FixedTH ? "123" : Priority == FixedD ? "213" : null;
             _order = Enumerable.Range(0, soil.Length)
                 .OrderBy(i => i / 3)
-                .ThenBy(i => fixedRanks == null ? Priority[soil[i]] : fixedRanks[i % 3])
+                .ThenBy(i => Priority[Priority.Length == 3 ? i % 3 : soil[i]])
                 .Select(i => soil[i]).ToArray();
 
             timeline.At(12.22, () => _chaos.Cast(Actions.地震_卡), "地震");
