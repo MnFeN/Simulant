@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using Simulant.Simulation.Geometry;
 using static Simulant.Utils.Maths;
@@ -12,13 +13,25 @@ namespace Simulant.Simulation.Runtime
         {
             public Vector2 Destination;
             public readonly List<Vector2> Points = new List<Vector2>();
-            public Queue<Vector2> RequiredRoute;
+            public Queue<Vector2> Route;
+            public bool HasWaypoints;
             public int Point;
             public double Arrival, NotBefore, Latest, HoldUntil, StageAt;
             public bool Windowed, Immediate, StageFirst, Arrived, Running, ReturnToMelee, GapClose, GapCloseOnly;
             public byte Speed = RunSpeed;
             public Func<SimPosition> Follow;
             public double SampleFirst, SampleSecond, NorthHeading;
+
+            public bool ApproachingMelee => StageFirst && Point == 0;
+
+            public void GoDirect()
+            {
+                Points.Clear();
+                Points.Add(Destination);
+                Point = 0;
+                Route = null;
+                StageFirst = false;
+            }
         }
 
         internal void FollowForMechanic(SimActor actor, Func<SimPosition> destination, double until, double northHeading)
@@ -139,6 +152,7 @@ namespace Simulant.Simulation.Runtime
                     Destination = destination,
                     Latest = arriveBy.Latest,
                     HoldUntil = holdUntil,
+                    HasWaypoints = hasWaypoints,
                     GapClose = gapClose,
                     GapCloseOnly = gapCloseOnly,
                     Immediate = immediate,
@@ -188,7 +202,6 @@ namespace Simulant.Simulation.Runtime
                             plan.Points.Add(waypoint);
                         }
                         plan.Points.Add(destination);
-                        plan.RequiredRoute = new Queue<Vector2>(plan.Points);
                     }
                     else if (straight || plan.StageFirst || returnNow)
                         plan.Points.Add(destination);
@@ -196,11 +209,7 @@ namespace Simulant.Simulation.Runtime
                         plan.Points.AddRange(CreateRoute(position, destination, state.Actor.BehaviorOptions.RouteAngleDegrees, _movementRandom));
 
                     if (!hasWaypoints && now + TravelTime(position, plan) > plan.Latest)
-                    {
-                        plan.Points.Clear();
-                        plan.Points.Add(destination);
-                        plan.StageFirst = false;
-                    }
+                        plan.GoDirect();
 
                     TrySprint(plan, position, now);
 
@@ -294,7 +303,7 @@ namespace Simulant.Simulation.Runtime
         private void CancelMeleeApproach(State state, double now)
         {
             var plan = state.Move;
-            if (plan == null || !plan.ReturnToMelee && !(plan.StageFirst && plan.Point == 0))
+            if (plan == null || !plan.ReturnToMelee && !plan.ApproachingMelee)
                 return;
 
             _movement.StopVoluntary(state.Actor);
@@ -309,10 +318,7 @@ namespace Simulant.Simulation.Runtime
             }
 
             // 换目标或无法继续攻击时，只取消贪刀绕路，保留机制目的地和期限。
-            plan.Points.Clear();
-            plan.Points.Add(plan.Destination);
-            plan.Point = 0;
-            plan.StageFirst = false;
+            plan.GoDirect();
         }
 
         private void UpdateMovement(State state, double now)
@@ -352,36 +358,24 @@ namespace Simulant.Simulation.Runtime
                 return;
             }
 
-            if (plan.RequiredRoute != null)
-            {
-                if (actor.IsMoving)
-                    return;
-                if (plan.RequiredRoute.Count == 0)
-                {
-                    plan.Arrived = true;
-                    SetSprintEffect(state, false);
-                    return;
-                }
-
-                // 移动控制器沿路推进队列。被定身打断后，从剩余路线继续。
-                plan.Point = plan.Points.Count - plan.RequiredRoute.Count;
-                TrySprint(plan, _movement.PositionAfterKnockback(actor), now);
-                if (!MustRun(state, now))
-                    return;
-
-                if (actor.RemainingCastTime > SlideSeconds)
-                    CancelOwnCast(state);
-                _movement.MoveNetworkPath(actor, plan.RequiredRoute, plan.Speed);
-                plan.Running = true;
-                SetSprintEffect(state, plan.Speed > RunSpeed);
+            var moving = actor.IsMoving;
+            // 必经路线和按区间安排的连续移动只在起跑时决定是否冲刺。终点包发出后等待位置同步。
+            if (moving && (plan.HasWaypoints || plan.Windowed || _movement.IsMovingTo(actor, plan.Destination, requireSent: true)))
                 return;
+
+            // 连续移动与行为层共用剩余点队列。定身打断后，从尚未发出的路段继续。
+            if (plan.Route != null)
+            {
+                plan.Point = plan.Points.Count - plan.Route.Count;
+                if (!moving)
+                    plan.Route = null;
             }
 
-            var position = _movement.PositionAfterKnockback(actor);
-            if (!actor.IsMoving)
+            var position = _movement.PositionAfterKnockback(actor, plan.Route);
+            if (!moving)
             {
-                while (plan.Point < plan.Points.Count && Distance(position, plan.Points[plan.Point]) <=
-                    SimMovementController.NetworkArrivalTolerance)
+                while (!plan.HasWaypoints && plan.Point < plan.Points.Count &&
+                    Distance(position, plan.Points[plan.Point]) <= SimMovementController.NetworkArrivalTolerance)
                     plan.Point++;
 
                 if (plan.Point == plan.Points.Count)
@@ -391,33 +385,23 @@ namespace Simulant.Simulation.Runtime
                     return;
                 }
             }
-            else if (plan.Windowed || _movement.IsMovingTo(actor, plan.Destination, requireSent: true))
-            {
-                // 按区间安排到位时只在每段起点决定是否冲刺。发出终点包后等客户端同步。
-                return;
-            }
 
-            // 到位时间只用于规划和冲刺，迟到也继续赶路；机制是否成功按判定时的实际位置决定。
-            // 延迟或原生插值较慢时，先删去可选绕路，再按需要开启冲刺。
-            var shortcut = plan.Points.Count - plan.Point > 1 && now + TravelTime(position, plan) > plan.Latest - 0.1;
+            // 只裁掉可选的绕路，保留指定的必经点。迟到后仍按实际站位判定。
+            var shortcut = !plan.HasWaypoints && plan.Points.Count - plan.Point > 1 &&
+                now + TravelTime(position, plan) > plan.Latest - 0.1;
             if (shortcut)
-            {
-                plan.Points.Clear();
-                plan.Points.Add(plan.Destination);
-                plan.Point = 0;
-                plan.StageFirst = false;
-            }
+                plan.GoDirect();
 
             if (TrySprint(plan, position, now))
                 CancelOwnCast(state);
-            else if (shortcut)
-                _movement.StopVoluntary(actor);
-            else if (actor.IsMoving)
+            else if (moving && !shortcut)
                 return;
+            else if (moving && !plan.Running)
+                _movement.StopVoluntary(actor);
 
             var casting = actor.RemainingCastTime;
             var run = MustRun(state, now);
-            var slide = !run && state.Actions?.Caster == true &&
+            var slide = !run && !plan.HasWaypoints && state.Actions?.Caster == true &&
                 state.OwnCast != 0 && casting > 0 && casting <= SlideSeconds;
 
             if (!run && !slide)
@@ -425,8 +409,10 @@ namespace Simulant.Simulation.Runtime
 
             var next = plan.Points[plan.Point];
 
-            // 滑步与提前接近不能绕过延迟到达；最后一段仍由实体等待到合理时刻再完成。
-            if (!plan.Immediate && plan.Point == plan.Points.Count - 1 && now + Distance(position, next) / (plan.Speed / 10.0) < plan.NotBefore)
+            // 随机绕路按整条折线限制最早到达。必经路线已按完整路程和同步余量安排起跑。
+            // 滑步和贪刀可提前移动，但不能因此提前跑到终点。
+            if (!plan.Immediate && !plan.HasWaypoints && !plan.ApproachingMelee &&
+                (!slide || plan.Point == plan.Points.Count - 1) && now + RunTime(position, plan) < plan.NotBefore)
                 return;
 
             if (casting > 0 && !slide && casting > SlideSeconds)
@@ -445,11 +431,16 @@ namespace Simulant.Simulation.Runtime
                 next = position + delta / length * step;
             }
 
-            if (run && !(plan.StageFirst && plan.Point == 0))
+            if (run && !plan.ApproachingMelee)
                 plan.Running = true;
 
-            // 途中换速沿最后发出的位置继续，避免从尚未同步的客户端坐标重新起跑。
-            _movement.FollowNetworkTo(actor, next, plan.Speed);
+            if (plan.HasWaypoints || plan.Running && plan.Points.Count - plan.Point > 1)
+            {
+                plan.Route = new Queue<Vector2>(plan.Points.Skip(plan.Point));
+                _movement.MoveNetworkPath(actor, plan.Route, plan.Speed);
+            }
+            else
+                _movement.FollowNetworkTo(actor, next, plan.Speed);
             SetSprintEffect(state, plan.Speed > RunSpeed);
         }
 
@@ -487,48 +478,46 @@ namespace Simulant.Simulation.Runtime
 
             plan.Speed = 78;
             plan.Immediate = plan.Running = true;
-            plan.StageFirst = false;
-            if (plan.RequiredRoute == null)
-            {
-                plan.Points.Clear();
-                plan.Points.Add(plan.Destination);
-                plan.Point = 0;
-            }
+            if (!plan.HasWaypoints)
+                plan.GoDirect();
             return true;
         }
 
         private bool MustRun(State state, double now)
         {
             var plan = state.Move;
-            return plan != null && !plan.Arrived && (plan.Immediate || plan.Running || plan.StageFirst && plan.Point == 0 && now >= plan.StageAt ||
+            return plan != null && !plan.Arrived && (plan.Immediate || plan.Running || plan.ApproachingMelee && now >= plan.StageAt ||
                 now + TravelTime(_movement.PositionAfterKnockback(state.Actor), plan) >= plan.Arrival);
         }
 
         private bool CanWait(State state, double now, double duration)
         {
             var plan = state.Move;
-            return plan == null || plan.Arrived || !plan.Immediate && !(plan.StageFirst && plan.Point == 0) &&
+            return plan == null || plan.Arrived || !plan.Immediate && !plan.ApproachingMelee &&
                 now + duration + TravelTime(_movement.PositionAfterKnockback(state.Actor), plan) < plan.Arrival;
         }
 
         private static double TravelTime(Vector2 origin, MovePlan plan)
         {
-            double distance = 0;
+            var duration = RunTime(origin, plan);
+            // 随机拐点连续通过。近战先到攻击位置再择时离开，仍需等第一次到位。
+            if (plan.Windowed)
+                return duration + (plan.ApproachingMelee ? 0.2 : 0);
 
+            // 单个截止时刻保留终点同步和轮询余量，指定途经点沿用原有的时间安排。
+            return duration + (plan.HasWaypoints ? 0.2 * (plan.Points.Count - plan.Point) + 0.2 : 0.4);
+        }
+
+        private static double RunTime(Vector2 origin, MovePlan plan)
+        {
+            double distance = 0;
             for (var i = plan.Point; i < plan.Points.Count; i++)
             {
                 distance += Distance(origin, plan.Points[i]);
                 origin = plan.Points[i];
             }
 
-            var duration = distance / (plan.Speed / 10.0);
-            var remaining = plan.Points.Count - plan.Point;
-            // 指定区间时按路程倒推出发时间。普通绕路需在每个拐点等坐标同步，必经路线会连续发送。
-            if (plan.Windowed)
-                return duration + (plan.RequiredRoute == null ? 0.2 * (remaining - 1) : 0);
-
-            // 单个截止时刻沿用原有的轮询和原生插值余量。
-            return duration + 0.2 * remaining + 0.2;
+            return distance / (plan.Speed / 10.0);
         }
 
         private static bool Finite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);

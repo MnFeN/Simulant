@@ -37,7 +37,7 @@ namespace Simulant.Simulation.Runtime
             public bool FromKnockback;
             public bool EnmityPursuit;
             public float? FixedHeading;
-            public Queue<Vector2> RequiredRoute;
+            public Queue<Vector2> Route;
             public bool Landed => Knockback && NetworkDestinationSent;
         }
 
@@ -140,7 +140,7 @@ namespace Simulant.Simulation.Runtime
             => StartNetworkMovement(actor, target, speedParam / 10f, speedParam, false, onArrived);
 
         internal void MoveNetworkPath(SimActor actor, Queue<Vector2> route, byte speedParam)
-            => StartNetworkMovement(actor, route.Peek(), speedParam / 10f, speedParam, false, null, requiredRoute: route);
+            => StartNetworkMovement(actor, route.Peek(), speedParam / 10f, speedParam, false, null, route: route);
 
         internal void FollowNetworkTo(SimActor actor, Vector2 target, byte speedParam)
             => StartNetworkMovement(actor, target, speedParam / 10f, speedParam, false, null, retarget: true);
@@ -220,7 +220,7 @@ namespace Simulant.Simulation.Runtime
 
         private void StartNetworkMovement(SimActor actor, Vector2 target, float speed, byte speedParam,
             bool knockback, Action onArrived, bool retarget = false, bool enmityPursuit = false, float? fixedHeading = null,
-            Queue<Vector2> requiredRoute = null)
+            Queue<Vector2> route = null)
         {
             if (actor == null)
                 throw new ArgumentNullException(nameof(actor));
@@ -259,8 +259,10 @@ namespace Simulant.Simulation.Runtime
                     var current = _moving[index];
 
                     if (current.Network && current.EnmityPursuit == enmityPursuit && !current.Knockback &&
-                        !current.Stopping && !current.Arrived && current.OnArrived == null && current.RequiredRoute == null)
+                        !current.Stopping && !current.Arrived && current.OnArrived == null)
                     {
+                        // 绕路中途改为直达或冲刺时，从最后发出的位置接续，舍弃原来的后续拐点。
+                        current.Route = null;
                         current.FixedHeading = fixedHeading;
                         if (current.Target == target && current.SpeedParam == speedParam)
                             return;
@@ -299,7 +301,7 @@ namespace Simulant.Simulation.Runtime
                     EnmityPursuit = enmityPursuit,
                     FixedHeading = knockback ? actor.Heading : fixedHeading,
                     OnArrived = onArrived,
-                    RequiredRoute = requiredRoute
+                    Route = route
                 };
                 if (landing != null)
                 {
@@ -353,8 +355,8 @@ namespace Simulant.Simulation.Runtime
             }
         }
 
-        /// <summary>走位按预计落点及首段已发坐标规划，避免用尚在击退途中的客户端坐标误判需要冲刺。</summary>
-        internal Vector2 PositionAfterKnockback(SimActor actor)
+        /// <summary>走位按预计击退落点或当前路线已发坐标规划，避免因客户端同步滞后误判需要冲刺。</summary>
+        internal Vector2 PositionAfterKnockback(SimActor actor, Queue<Vector2> route = null)
         {
             lock (_gate)
             {
@@ -365,7 +367,11 @@ namespace Simulant.Simulation.Runtime
                 var movement = _moving[index];
                 if (movement.Knockback)
                     return movement.Target;
-                return movement.FromKnockback ? movement.NetworkLastSent : actor.Pos;
+
+                // 途经点在发包时出队，剩余路程也从同一条路线最后发出的位置算起。
+                if (movement.FromKnockback || route != null && movement.Route == route && movement.NetworkStarted)
+                    return movement.NetworkLastSent;
+                return actor.Pos;
             }
         }
 
@@ -546,7 +552,7 @@ namespace Simulant.Simulation.Runtime
             var dx = (double)movement.Target.X - current.X;
             var dy = (double)movement.Target.Y - current.Y;
             var withinTolerance = dx * dx + dy * dy <= NetworkArrivalTolerance * NetworkArrivalTolerance;
-            var hasNext = movement.RequiredRoute?.Count > 1;
+            var hasNext = movement.Route?.Count > 1;
 
             // 原生位置可能已经追上前一个包；路程未按时间走完时，不能提前宣布到达。
             if (!hasNext && withinTolerance && (!movement.NetworkStarted || movement.NetworkDestinationSent))
@@ -554,7 +560,7 @@ namespace Simulant.Simulation.Runtime
                 if (movement.Knockback && movement.NetworkStarted)
                     movement.Actor.ActorMove(current, movement.FixedHeading.Value, 0);
 
-                movement.RequiredRoute?.Dequeue();
+                movement.Route?.Dequeue();
                 return true;
             }
 
@@ -607,8 +613,8 @@ namespace Simulant.Simulation.Runtime
                     if (final && hasNext)
                     {
                         // 发完途经点的位置包就继续下一段；只在整条路线的终点等待客户端位置追上。
-                        movement.RequiredRoute.Dequeue();
-                        movement.Target = movement.RequiredRoute.Peek();
+                        movement.Route.Dequeue();
+                        movement.Target = movement.Route.Peek();
                         BeginNetworkLeg(movement, next, now);
                     }
                     else
