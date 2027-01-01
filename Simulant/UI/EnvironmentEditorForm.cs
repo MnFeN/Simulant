@@ -4,6 +4,7 @@ using Simulant.Game.Data;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -18,6 +19,31 @@ namespace Simulant.UI
         private readonly LabelEx _feedback = MakeLabel(string.Empty, LabelTone.Muted);
         private readonly LabelEx _weatherNow = MakeLabel(string.Empty, LabelTone.Muted);
         private readonly DataGridViewEx _weather = ConfigureGrid(new DataGridViewEx(), 2.2);
+        private readonly TableLayoutPanel _timeBar = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill, AutoSize = true, Margin = Padding.Empty, ColumnCount = 4, RowCount = 1, Enabled = false
+        };
+        private readonly LabelEx _timeNow = new LabelEx
+        {
+            Text = "--:--", Tone = LabelTone.Heading, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
+            Cursor = Cursors.Hand, AccessibleName = "编辑艾欧泽亚时间"
+        };
+        private readonly TextBoxEx _timeInput = new TextBoxEx
+        {
+            AccessibleName = "艾欧泽亚时间", Visible = false, Font = WorkbenchTheme.SectionFont,
+            TextAlign = HorizontalAlignment.Center, BorderStyle = BorderStyle.None
+        };
+        private readonly ButtonEx _restoreTime = new ButtonEx
+        {
+            Text = "恢复时间", Enabled = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Anchor = AnchorStyles.Left, Padding = new Padding(6, 1, 6, 1), Margin = new Padding(8, 0, 10, 0)
+        };
+        private readonly TimeSlider _timeSlider = new TimeSlider
+        {
+            AccessibleName = "艾欧泽亚时间（分钟）", Anchor = AnchorStyles.Left | AnchorStyles.Right,
+            AutoSize = false, Height = 24, TickStyle = TickStyle.None, Maximum = 24 * 60 - 1, LargeChange = 60,
+            BackColor = WorkbenchTheme.Surface, Margin = Padding.Empty
+        };
         private readonly TabControlEx _tabs = new TabControlEx
         {
             Dock = DockStyle.Fill, Margin = Padding.Empty
@@ -34,6 +60,7 @@ namespace Simulant.UI
         private readonly ComboBoxEx _sceneVariant = new ComboBoxEx { DropDownStyle = ComboBoxStyle.DropDownList, Width = 128 };
 
         private LiveEnvironment _shown;
+        private LiveEnvironment? _timeEdit;
         private GameDataService _gameData;
         private EditorResources _resources;
         private bool _hasSnapshot;
@@ -54,7 +81,7 @@ namespace Simulant.UI
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
             ClientSize = new Size(1100, 800);
-            MinimumSize = new Size(300, 200);
+            MinimumSize = new Size(400, 200);
             Padding = new Padding(16);
 
             _keepOnTop.CheckedChanged += (_, __) => TopMost = _keepOnTop.Checked;
@@ -137,12 +164,51 @@ namespace Simulant.UI
 
             var tab = new TabPageEx { Text = "天气", Padding = new Padding(14) };
             var layout = MakeRows();
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            layout.Controls.Add(_weatherNow, 0, 0);
-            layout.Controls.Add(_weather, 0, 1);
+            layout.Controls.Add(BuildTimeBar(), 0, 0);
+            layout.Controls.Add(_weatherNow, 0, 1);
+            layout.Controls.Add(_weather, 0, 2);
             tab.Controls.Add(layout);
             return tab;
+        }
+
+        private TableLayoutPanel BuildTimeBar()
+        {
+            var clock = new Panel
+            {
+                Size = new Size(62, 26), Anchor = AnchorStyles.Left, Margin = Padding.Empty
+            };
+            clock.Controls.Add(_timeNow);
+            clock.Controls.Add(_timeInput);
+            clock.Layout += (_, __) => _timeInput.SetBounds(0, (clock.Height - _timeInput.Height) / 2, clock.Width, _timeInput.Height);
+            _timeBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            _timeBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            _timeBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            _timeBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            _timeBar.Controls.Add(new LabelEx
+            {
+                Text = "ET", ForeColor = WorkbenchTheme.Muted, AutoSize = true, Anchor = AnchorStyles.Left, Margin = Padding.Empty
+            }, 0, 0);
+            _timeBar.Controls.Add(clock, 1, 0);
+            _timeBar.Controls.Add(_restoreTime, 2, 0);
+            _timeBar.Controls.Add(_timeSlider, 3, 0);
+
+            _timeNow.Click += (_, __) =>
+            {
+                _timeEdit = _shown;
+                _timeInput.Text = _timeNow.Text;
+                _timeNow.Hide();
+                _timeInput.Show();
+                _timeInput.Focus();
+                _timeInput.SelectAll();
+            };
+            _timeInput.KeyDown += TimeInputKeyDown;
+            _timeInput.Leave += (_, __) => FinishTimeEdit(_timeInput.Text != _timeNow.Text);
+            _restoreTime.Click += (_, __) => ApplyEorzeaTime(null);
+            _timeSlider.Scroll += (_, __) => ApplyEorzeaTime(_timeSlider.Value);
+            return _timeBar;
         }
 
         private static TableLayoutPanel MakeRows()
@@ -233,7 +299,7 @@ namespace Simulant.UI
             => grid.Rows.GetRowsHeight(DataGridViewElementStates.Visible) + grid.ColumnHeadersHeight > height
                 ? SystemInformation.VerticalScrollBarWidth : 0;
 
-        /// <summary>区域或副本槽列表变化时重读资源。常规刷新读取生效的天气和场地动画。</summary>
+        /// <summary>区域或副本槽列表变化时重读资源。常规刷新读取生效的天气、日照时间和场地动画。</summary>
         private async void UpdateView(bool reload = false)
         {
             if (_loading || _switchingSceneVariant)
@@ -383,6 +449,7 @@ namespace Simulant.UI
 
         private void RefreshCurrent()
         {
+            RefreshTimeControls();
             if (_weatherId != _shown.WeatherId)
             {
                 _weatherId = _shown.WeatherId;
@@ -405,6 +472,102 @@ namespace Simulant.UI
             }
             RefreshSceneAnimations();
             RefreshSceneVariantAvailability();
+        }
+
+        private void RefreshTimeControls()
+        {
+            var available = !_switchingSceneVariant && _resources != null && _shown.Scene.Ptr != IntPtr.Zero;
+            if (_timeEdit.HasValue && (!available || !_timeEdit.Value.IsSameScene(_shown)))
+                FinishTimeEdit(false);
+            _timeBar.Enabled = available;
+            if (!available)
+            {
+                _timeNow.Text = "--:--";
+                _restoreTime.Enabled = false;
+                return;
+            }
+
+            // 部分地图用 86400 秒表示午夜。
+            if (!_timeEdit.HasValue && !_timeSlider.Capture)
+                ShowEorzeaTime((int)_shown.DayTimeSeconds / 60 % (24 * 60), _host.EnvironmentService.HasTimeOverride(_shown));
+        }
+
+        private void TimeInputKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode != Keys.Enter && e.KeyCode != Keys.Escape)
+                return;
+
+            e.SuppressKeyPress = true;
+            FinishTimeEdit(e.KeyCode == Keys.Enter, keepInvalid: true);
+        }
+
+        private void FinishTimeEdit(bool apply, bool keepInvalid = false)
+        {
+            if (!_timeEdit.HasValue)
+                return;
+
+            int? minute = null;
+            if (apply)
+            {
+                var input = _timeInput.Text.Trim().Replace('：', ':');
+                if (DateTime.TryParseExact(input, new[] { "H:mm", "HHmm" }, CultureInfo.InvariantCulture,
+                    DateTimeStyles.None, out var time))
+                    minute = time.Hour * 60 + time.Minute;
+                else if (keepInvalid)
+                {
+                    _timeInput.IsInvalid = true;
+                    _timeInput.SelectAll();
+                    SetFeedback("请输入 00:00 至 23:59 的时间，例如 13:46。", failed: true);
+                    return;
+                }
+            }
+
+            _timeEdit = null;
+            _timeInput.Hide();
+            _timeNow.Show();
+            if (_timeInput.IsInvalid)
+            {
+                _timeInput.IsInvalid = false;
+                SetFeedback(string.Empty);
+            }
+            if (minute.HasValue)
+                ApplyEorzeaTime(minute.Value);
+        }
+
+        private void ShowEorzeaTime(int minute, bool adjusted)
+        {
+            _timeSlider.Value = minute;
+            _timeNow.Text = $"{minute / 60:00}:{minute % 60:00}";
+            _timeNow.ForeColor = adjusted ? WorkbenchTheme.Accent : WorkbenchTheme.Text;
+            _restoreTime.Enabled = adjusted;
+        }
+
+        private void ApplyEorzeaTime(int? minute)
+        {
+            var environment = _host.EnvironmentService;
+            try
+            {
+                if (!minute.HasValue)
+                {
+                    environment.RestoreEorzeaTime();
+                    _restoreTime.Enabled = false;
+                    SetFeedback("已恢复场景时间。");
+                    UpdateView();
+                }
+                else if (environment.TrySetEorzeaTime(_shown, minute.Value))
+                {
+                    ShowEorzeaTime(minute.Value, true);
+                    SetFeedback("日照已固定。关闭场景调整窗口或切换区域时自动恢复。");
+                }
+                else
+                {
+                    SetFeedback("场景已变化，请刷新后重试。", failed: true);
+                }
+            }
+            catch (Exception ex)
+            {
+                SetFeedback("调整艾欧泽亚时间失败。", ex);
+            }
         }
 
         private void ShowSceneVariants(uint[] keys)
@@ -446,6 +609,7 @@ namespace Simulant.UI
             var key = index == 0 ? 0u : keys[index];
             var territoryId = _shown.TerritoryId;
             _switchingSceneVariant = true;
+            RefreshTimeControls();
             RefreshSceneVariantAvailability();
             RefreshEffectInput();
             try
@@ -504,6 +668,7 @@ namespace Simulant.UI
             _resources = null;
             _weatherId = -1;
             _weatherNow.Text = string.Empty;
+            RefreshTimeControls();
             _effectNow.Text = string.Empty;
             SetFeedback(string.Empty);
             RefreshEffectInput();
@@ -525,6 +690,14 @@ namespace Simulant.UI
         {
             if (disposing)
             {
+                try
+                {
+                    _host.EnvironmentService.RestoreEorzeaTime();
+                }
+                catch (Exception error)
+                {
+                    _host.LogWarning("恢复场景时间失败：" + error.Message);
+                }
                 DisposeCollisionTools();
                 FlushStudioSettings();
                 _studioSaveTimer.Dispose();
@@ -533,6 +706,69 @@ namespace Simulant.UI
                 _resources?.Dispose();
             }
             base.Dispose(disposing);
+        }
+
+        private sealed class TimeSlider : TrackBar
+        {
+            private const int TbmGetThumbRect = 0x0400 + 25;
+            private const int TbmGetChannelRect = 0x0400 + 26;
+
+            internal TimeSlider()
+            {
+                SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
+                    ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            }
+
+            protected override void OnValueChanged(EventArgs e)
+            {
+                base.OnValueChanged(e);
+                Invalidate();
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                var track = GetTrackRect(TbmGetChannelRect);
+                var thumb = GetTrackRect(TbmGetThumbRect);
+                // 滑块中心的行程比轨道短一个滑块宽度，刻度沿实际行程排列。
+                var left = track.Left + thumb.Width / 2;
+                var length = track.Width - thumb.Width;
+                var center = thumb.Left + thumb.Width / 2;
+                var y = ClientSize.Height / 2;
+                var thickness = LogicalToDeviceUnits(2);
+                var g = e.Graphics;
+                using (var rail = new SolidBrush(WorkbenchTheme.Dim))
+                using (var minor = new SolidBrush(WorkbenchTheme.Muted))
+                using (var major = new SolidBrush(WorkbenchTheme.Text))
+                {
+                    g.FillRectangle(rail, left, y - thickness / 2, length, thickness);
+                    for (var hour = 0; hour <= 24; hour++)
+                    {
+                        var large = hour % 6 == 0;
+                        var minute = Math.Min(hour * 60, Maximum);
+                        var x = left + (int)Math.Round((double)length * minute / Maximum);
+                        var height = LogicalToDeviceUnits(large ? 20 : 8);
+                        var width = large ? thickness : LogicalToDeviceUnits(1);
+                        g.FillRectangle(large ? major : minor, x - width / 2, y - height / 2, width, height);
+                    }
+                }
+
+                var radius = LogicalToDeviceUnits(7);
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                using (var fill = new SolidBrush(Enabled ? WorkbenchTheme.Accent : WorkbenchTheme.Dim))
+                using (var outline = new Pen(Focused ? WorkbenchTheme.Text : BackColor, thickness))
+                {
+                    g.FillEllipse(fill, center - radius, y - radius, 2 * radius, 2 * radius);
+                    g.DrawEllipse(outline, center - radius, y - radius, 2 * radius, 2 * radius);
+                }
+            }
+
+            private unsafe Rectangle GetTrackRect(int message)
+            {
+                int* rect = stackalloc int[4];
+                var request = Message.Create(Handle, message, IntPtr.Zero, (IntPtr)rect);
+                DefWndProc(ref request);
+                return Rectangle.FromLTRB(rect[0], rect[1], rect[2], rect[3]);
+            }
         }
 
         private sealed class EditorResources : IDisposable

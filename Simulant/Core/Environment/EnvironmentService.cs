@@ -4,6 +4,7 @@ using Simulant.Game.FFCS.Client.Game.Event;
 using Simulant.Game.FFCS.Client.Game.InstanceContent;
 using Simulant.Game.FFCS.Client.Game.Network;
 using Simulant.Game.FFCS.Client.Graphics.Environment;
+using Simulant.Game.FFCS.Client.Graphics.Scene;
 using Simulant.Game.FFCS.Client.LayoutEngine;
 using Simulant.Game.FFCS.Client.LayoutEngine.Group;
 using Simulant.Game.FFCS.Client.System.Framework;
@@ -14,6 +15,8 @@ namespace Simulant.Core.Environment
     internal sealed class EnvironmentService
     {
         private readonly PluginHost _host;
+        private readonly object _timeGate = new object();
+        private (LiveEnvironment Region, float OriginalSeconds, bool WasFixed, float AppliedSeconds)? _timeOverride;
 
         public EnvironmentService(PluginHost host)
         {
@@ -33,7 +36,7 @@ namespace Simulant.Core.Environment
             envManager.TransitionTime.Set(transitionTime);
         }
 
-        /// <summary>读取已加载的区域及其当前生效的天气和场地效果列表。</summary>
+        /// <summary>读取已加载的区域及其当前生效的天气、日照时间和场地效果列表。</summary>
         internal bool TryReadCurrent(out LiveEnvironment current)
         {
             current = default;
@@ -42,6 +45,7 @@ namespace Simulant.Core.Environment
                 _host.IsInitializing || _host.IsSwitchingTerritory || _host.Disposed)
                 return false;
 
+            var generation = _host.WorldGeneration;
             var game = GameMain.Instance;
             if (game.IsNull() || EnvManager.InstancePtrPtr == IntPtr.Zero || game.TerritoryLoadState.Get() != 2)
                 return false;
@@ -57,11 +61,16 @@ namespace Simulant.Core.Environment
             var list = director.IsNull() ? default : director.MapEffects;
             var count = list.IsNull() ? 0 : Math.Min((int)list.ItemCount.Get(), ContentDirector.MapEffectList.Capacity);
             var weather = manager.ActiveWeather.Get();
+            var scene = manager.EnvScene;
+            // 区域时钟和渲染帧都会写 DayTimeSeconds。场景固定日照时直接读取渲染帧采用的值。
+            float dayTimeSeconds = !scene.IsNull() && scene.IsTimeFixed ? scene.FixedTimeSeconds : manager.DayTimeSeconds;
             if (game.TerritoryLoadState.Get() != 2 || territory != game.CurrentTerritoryTypeId.Get() ||
-                layerFilterKey != game.CurrentTerritoryFilterKey || !ReferenceEquals(connection, GameInterop.Connection))
+                layerFilterKey != game.CurrentTerritoryFilterKey || !ReferenceEquals(connection, GameInterop.Connection) ||
+                generation != _host.WorldGeneration)
                 return false;
 
-            current = new LiveEnvironment(connection, territory, layerFilterKey, manager, weather, director, list, count);
+            current = new LiveEnvironment(connection, generation, territory, layerFilterKey, manager, scene, dayTimeSeconds,
+                weather, director, list, count);
             return true;
         }
 
@@ -73,6 +82,94 @@ namespace Simulant.Core.Environment
             // 与 Hyperborea 的天气编辑行为一致，使用半秒过渡。
             WriteWeather(current.Manager, weather, 0.5f);
             return true;
+        }
+
+        internal bool HasTimeOverride(LiveEnvironment shown)
+        {
+            lock (_timeGate)
+                return _timeOverride.HasValue && _timeOverride.Value.Region.IsSameScene(shown) &&
+                    _timeOverride.Value.AppliedSeconds == shown.DayTimeSeconds;
+        }
+
+        /// <summary>按从午夜起的分钟数固定场景日照。连续调整只保留第一次修改前的状态。</summary>
+        internal bool TrySetEorzeaTime(LiveEnvironment shown, int minuteOfDay)
+        {
+            lock (_timeGate)
+            {
+                if (shown.Scene.IsNull() || shown.Connection != GameInterop.Connection)
+                    return false;
+
+                var applied = false;
+                shown.Connection.RunInFrame(() =>
+                {
+                    if (!TryReadCurrent(out var current) || !shown.IsSameScene(current))
+                        return;
+
+                    var scene = current.Scene;
+                    float seconds = scene.FixedTimeSeconds;
+                    bool wasFixed = scene.IsTimeFixed;
+                    var saved = _timeOverride.GetValueOrDefault();
+                    if (!saved.Region.IsSameScene(current) || !wasFixed || seconds != saved.AppliedSeconds)
+                        saved = (current, seconds, wasFixed, minuteOfDay * 60);
+                    else
+                        saved.AppliedSeconds = minuteOfDay * 60;
+
+                    WriteSceneTime(scene, (seconds, wasFixed), (saved.AppliedSeconds, true));
+                    _timeOverride = saved;
+                    applied = true;
+                });
+                return applied;
+            }
+        }
+
+        internal void RestoreEorzeaTime()
+        {
+            lock (_timeGate)
+            {
+                if (!_timeOverride.HasValue)
+                    return;
+
+                var saved = _timeOverride.Value;
+                var region = saved.Region;
+                if (region.Connection == GameInterop.Connection && GameInterop.IsReady)
+                {
+                    region.Connection.RunInFrame(() =>
+                    {
+                        var game = GameMain.Instance;
+                        var manager = EnvManager.Instance;
+                        if (region.Generation != _host.WorldGeneration || game.TerritoryLoadState != 2 ||
+                            game.CurrentTerritoryTypeId != region.TerritoryId || manager.Ptr != region.Manager.Ptr)
+                            return;
+
+                        var scene = manager.EnvScene;
+                        if (scene.Ptr != region.Scene.Ptr || !scene.IsTimeFixed || scene.FixedTimeSeconds != saved.AppliedSeconds)
+                            return;
+
+                        // 离线练习没有区域连接，解除固定后客户端不会逐帧重算日照。
+                        if (!saved.WasFixed && _host.ZoneService.HasOfflinePractice)
+                            manager.DayTimeSeconds.Set(region.DayTimeSeconds);
+                        WriteSceneTime(scene, (saved.AppliedSeconds, true), (saved.OriginalSeconds, saved.WasFixed));
+                    });
+                }
+                _timeOverride = null;
+            }
+        }
+
+        private static void WriteSceneTime(EnvScene scene, (float Seconds, bool Fixed) before, (float Seconds, bool Fixed) after)
+        {
+            scene.FixedTimeSeconds.Set(after.Seconds);
+            if (before.Fixed == after.Fixed)
+                return;
+
+            try
+            {
+                scene.IsTimeFixed.Set(after.Fixed);
+            }
+            catch
+            {
+                scene.FixedTimeSeconds.Set(before.Seconds);
+                throw;
+            }
         }
 
         /// <summary>读取当前场景已加载的动画及其播放状态，副本槽位同时提供记录状态。</summary>
@@ -256,31 +353,39 @@ namespace Simulant.Core.Environment
 
     internal readonly struct LiveEnvironment
     {
-        private readonly GameConnection _connection;
-
-        internal LiveEnvironment(GameConnection connection, uint territoryId, uint layerFilterKey, EnvManager manager, byte weatherId,
-            ContentDirector director, ContentDirector.MapEffectList mapEffects, int slotCount)
+        internal LiveEnvironment(GameConnection connection, int generation, uint territoryId, uint layerFilterKey, EnvManager manager,
+            EnvScene scene, float dayTimeSeconds, byte weatherId, ContentDirector director, ContentDirector.MapEffectList mapEffects, int slotCount)
         {
-            _connection = connection;
+            Connection = connection;
+            Generation = generation;
             TerritoryId = territoryId;
             LayerFilterKey = layerFilterKey;
             Manager = manager;
+            Scene = scene;
+            DayTimeSeconds = dayTimeSeconds;
             WeatherId = weatherId;
             Director = director;
             MapEffects = mapEffects;
             SlotCount = slotCount;
         }
 
+        internal GameConnection Connection { get; }
+        internal int Generation { get; }
         internal uint TerritoryId { get; }
         internal uint LayerFilterKey { get; }
         internal EnvManager Manager { get; }
+        internal EnvScene Scene { get; }
+        internal float DayTimeSeconds { get; }
         internal byte WeatherId { get; }
         internal ContentDirector Director { get; }
         internal ContentDirector.MapEffectList MapEffects { get; }
         internal int SlotCount { get; }
 
-        internal bool IsSameRegion(LiveEnvironment other) => ReferenceEquals(_connection, other._connection) &&
+        internal bool IsSameRegion(LiveEnvironment other) => ReferenceEquals(Connection, other.Connection) &&
             TerritoryId == other.TerritoryId && Manager.Ptr == other.Manager.Ptr;
+
+        internal bool IsSameScene(LiveEnvironment other) => IsSameRegion(other) &&
+            Generation == other.Generation && Scene.Ptr == other.Scene.Ptr;
 
         internal bool IsSameMapEffectList(LiveEnvironment other) => IsSameRegion(other) &&
             Director.Ptr == other.Director.Ptr && MapEffects.Ptr == other.MapEffects.Ptr && SlotCount == other.SlotCount;

@@ -558,6 +558,7 @@ namespace Simulant.Core
 
             Cleanup(() => _ui?.StopCurrentSession());
             Cleanup(StopDebugEntities);
+            Cleanup(() => EnvironmentService?.RestoreEorzeaTime());
             lock (_initLock)
                 Studio?.StopTracking();
             Cleanup(VfxManager.Clear);
@@ -1059,6 +1060,7 @@ namespace Simulant.Core
                         _updateNotification = null;
                     });
                     TryCleanup("卸载时关闭工具窗口失败", () => _ui?.CloseToolWindows());
+                    TryCleanup("卸载时恢复场景时间失败", () => EnvironmentService?.RestoreEorzeaTime());
                     TryCleanup("卸载时停止模拟失败", () => _ui?.StopCurrentSession());
                     TryCleanup("卸载时停止调试失败", StopDebugEntities);
                     TryCleanup("卸载时清理模拟技能失败", () => PlayerActions?.Reset());
@@ -1305,8 +1307,9 @@ namespace Simulant.Core
                 if (_disposeCompleted || _entityProcess == identity)
                     return false;
 
-                _entityProcess = identity;
                 PluginReady = false;
+                EnvironmentService?.RestoreEorzeaTime();
+                _entityProcess = identity;
                 lock (_subscriptionGate)
                 {
                     StopParserLog();
