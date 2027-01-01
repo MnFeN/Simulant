@@ -47,7 +47,7 @@ namespace Simulant.Simulation.Runtime
                 plan.Destination = SampleFollowTarget(plan);
 
                 if (CanResumeMovement(state, _scheduler.ElapsedSeconds))
-                    _movement.Stop(actor);
+                    _movement.StopVoluntary(actor);
 
                 SetSprintEffect(state, false);
                 CancelOwnCast(state);
@@ -73,10 +73,10 @@ namespace Simulant.Simulation.Runtime
         {
             if (now >= plan.HoldUntil)
             {
-                _movement.Stop(state.Actor);
+                _movement.StopVoluntary(state.Actor);
                 SetSprintEffect(state, false);
                 state.Move = null;
-                state.Anchor = state.Actor.Pos;
+                state.Anchor = _movement.PositionAfterKnockback(state.Actor);
                 state.NextIdle = now + 3;
                 return;
             }
@@ -86,12 +86,14 @@ namespace Simulant.Simulation.Runtime
             plan.Points.Add(plan.Destination);
             plan.Point = 0;
             state.Anchor = plan.Destination;
-            var position = state.Actor.Pos;
+            var position = _movement.PositionAfterKnockback(state.Actor);
             plan.Arrived = Distance(position, plan.Destination) <= SimMovementController.NetworkArrivalTolerance;
 
             if (plan.Arrived)
             {
-                _movement.Stop(state.Actor);
+                // 已发坐标进入容差时，仍让同一段跟随发完终点并等到回写，避免从旧坐标再次起跑。
+                if (!_movement.IsMovingTo(state.Actor, plan.Destination))
+                    _movement.StopVoluntary(state.Actor);
                 SetSprintEffect(state, false);
                 plan.Speed = RunSpeed;
                 return;
@@ -209,7 +211,7 @@ namespace Simulant.Simulation.Runtime
                     plan.Arrived = true;
 
                 if (CanResumeMovement(state, _scheduler.ElapsedSeconds))
-                    _movement.Stop(actor);
+                    _movement.StopVoluntary(actor);
 
                 if (plan.Speed == RunSpeed || plan.Arrived)
                     SetSprintEffect(state, false);
@@ -267,7 +269,7 @@ namespace Simulant.Simulation.Runtime
             if (state.Actions?.Melee != true || state.Move != null || state.ManualMovement || state.Actor.IsMoving)
                 return;
 
-            var position = state.Actor.Pos;
+            var position = _movement.PositionAfterKnockback(state.Actor);
             var radius = target.Radius + 2;
 
             if (Distance(position, target.Position) <= radius + 1)
@@ -295,13 +297,13 @@ namespace Simulant.Simulation.Runtime
             if (plan == null || !plan.ReturnToMelee && !(plan.StageFirst && plan.Point == 0))
                 return;
 
-            _movement.Stop(state.Actor);
+            _movement.StopVoluntary(state.Actor);
             SetSprintEffect(state, false);
 
             if (plan.ReturnToMelee)
             {
                 state.Move = null;
-                state.Anchor = state.Actor.Pos;
+                state.Anchor = _movement.PositionAfterKnockback(state.Actor);
                 state.NextIdle = now + 3;
                 return;
             }
@@ -323,7 +325,7 @@ namespace Simulant.Simulation.Runtime
                 if (state.ManualMovement && !actor.IsMoving)
                 {
                     state.ManualMovement = false;
-                    state.Anchor = actor.Pos;
+                    state.Anchor = _movement.PositionAfterKnockback(actor);
                     state.NextIdle = now + 4;
                 }
 
@@ -363,7 +365,7 @@ namespace Simulant.Simulation.Runtime
 
                 // 移动控制器沿路推进队列。被定身打断后，从剩余路线继续。
                 plan.Point = plan.Points.Count - plan.RequiredRoute.Count;
-                TrySprint(plan, actor.Pos, now);
+                TrySprint(plan, _movement.PositionAfterKnockback(actor), now);
                 if (!MustRun(state, now))
                     return;
 
@@ -375,7 +377,7 @@ namespace Simulant.Simulation.Runtime
                 return;
             }
 
-            var position = actor.Pos;
+            var position = _movement.PositionAfterKnockback(actor);
             if (!actor.IsMoving)
             {
                 while (plan.Point < plan.Points.Count && Distance(position, plan.Points[plan.Point]) <=
@@ -389,7 +391,7 @@ namespace Simulant.Simulation.Runtime
                     return;
                 }
             }
-            else if (plan.Windowed || _movement.HasSentDestination(actor, plan.Destination))
+            else if (plan.Windowed || _movement.IsMovingTo(actor, plan.Destination, requireSent: true))
             {
                 // 按区间安排到位时只在每段起点决定是否冲刺。发出终点包后等客户端同步。
                 return;
@@ -409,7 +411,7 @@ namespace Simulant.Simulation.Runtime
             if (TrySprint(plan, position, now))
                 CancelOwnCast(state);
             else if (shortcut)
-                _movement.Stop(actor);
+                _movement.StopVoluntary(actor);
             else if (actor.IsMoving)
                 return;
 
@@ -499,14 +501,14 @@ namespace Simulant.Simulation.Runtime
         {
             var plan = state.Move;
             return plan != null && !plan.Arrived && (plan.Immediate || plan.Running || plan.StageFirst && plan.Point == 0 && now >= plan.StageAt ||
-                now + TravelTime(state.Actor.Pos, plan) >= plan.Arrival);
+                now + TravelTime(_movement.PositionAfterKnockback(state.Actor), plan) >= plan.Arrival);
         }
 
         private bool CanWait(State state, double now, double duration)
         {
             var plan = state.Move;
             return plan == null || plan.Arrived || !plan.Immediate && !(plan.StageFirst && plan.Point == 0) &&
-                now + duration + TravelTime(state.Actor.Pos, plan) < plan.Arrival;
+                now + duration + TravelTime(_movement.PositionAfterKnockback(state.Actor), plan) < plan.Arrival;
         }
 
         private static double TravelTime(Vector2 origin, MovePlan plan)

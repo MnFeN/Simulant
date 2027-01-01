@@ -205,6 +205,13 @@ namespace Simulant.Simulation.Runtime
             }
         }
 
+        /// <summary>击退轨迹发完时立即检查排队的走位，仍遵守独立的眩晕和移动限制。</summary>
+        internal void ResumeAfterKnockback()
+        {
+            lock (_gate)
+                QueueTick(immediate: true);
+        }
+
         private void Tick()
         {
             lock (_gate)
@@ -240,7 +247,7 @@ namespace Simulant.Simulation.Runtime
 
                     if (!state.Initialized)
                     {
-                        state.Anchor = actor.Pos;
+                        state.Anchor = _movement.PositionAfterKnockback(actor);
                         state.Initialized = true;
                         state.NextIdle = now + 3 + _random.NextDouble() * 3;
                     }
@@ -272,7 +279,8 @@ namespace Simulant.Simulation.Runtime
 
                         if (now >= state.NextFacing && !actor.IsMoving)
                         {
-                            FaceDirection(actor, target.Position - actor.Pos, RunSpeed);
+                            var position = _movement.PositionAfterKnockback(actor);
+                            FaceDirection(actor, target.Position - position, RunSpeed, position);
                             state.NextFacing = now + 0.5;
                         }
 
@@ -307,7 +315,7 @@ namespace Simulant.Simulation.Runtime
             return snapshot;
         }
 
-        // 击退按实际到达落点恢复；原生插值尚未结束时不覆盖轨迹，也不额外追加固定等待。
+        // 假队员按发出的击退轨迹恢复自主行为，不把客户端插值延迟叠加到控制时间上。
         private bool CanResumeMovement(State state, double now)
             => now >= state.SuspendedUntil && !_movement.IsKnockingBack(state.Actor);
 
@@ -427,14 +435,14 @@ namespace Simulant.Simulation.Runtime
             state.Move = plan;
         }
 
-        private static void FaceDirection(SimActor actor, Vector2 direction, byte speed)
+        private static void FaceDirection(SimActor actor, Vector2 direction, byte speed, Vector2? position = null)
         {
             if (direction.LengthSquared() < 0.01f)
                 return;
 
             var heading = (float)direction.Heading();
             if (AngleBetween(actor.Heading, heading) > 0.05)
-                actor.ActorMove(actor.Pos3D, heading, speed);
+                actor.ActorMove(position.HasValue ? new Vector3(position.Value, actor.Pos3D.Z) : actor.Pos3D, heading, speed);
         }
 
         private void CancelOwnCast(State state)

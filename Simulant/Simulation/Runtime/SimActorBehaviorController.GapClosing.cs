@@ -23,7 +23,7 @@ namespace Simulant.Simulation.Runtime
                 return false;
 
             var actor = state.Actor;
-            var position = actor.Pos;
+            var position = _movement.PositionAfterKnockback(actor);
             var targetPosition = target.Position;
             var radius = target.Radius + 0.5f;
             if (Distance(position, targetPosition) <= radius + SimMovementController.NetworkArrivalTolerance)
@@ -33,9 +33,9 @@ namespace Simulant.Simulation.Runtime
             var destination = targetPosition - Polar(radius, angle);
             var heading = (float)angle;
             CancelOwnCast(state);
-            _movement.Stop(actor);
+            _movement.StopVoluntary(actor);
             SetSprintEffect(state, false);
-            actor.ActorMove(actor.Pos3D, heading, 0);
+            actor.ActorMove(new Vector3(position, actor.Pos3D.Z), heading, 0);
             if (actor.Job == Job.NIN || actor.Job == Job.ROG)
                 actor.ExecuteAt(action.Value, new Vector3(destination, actor.Pos3D.Z), heading);
             else

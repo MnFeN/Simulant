@@ -34,9 +34,11 @@ namespace Simulant.Simulation.Runtime
             public double NextPollAt;
             public bool Stopping;
             public bool Knockback;
+            public bool FromKnockback;
             public bool EnmityPursuit;
             public float? FixedHeading;
             public Queue<Vector2> RequiredRoute;
+            public bool Landed => Knockback && NetworkDestinationSent;
         }
 
         private const double TickIntervalSeconds = 0.016;
@@ -170,7 +172,7 @@ namespace Simulant.Simulation.Runtime
         internal void DashTo(SimActor actor, Vector2 target, float duration)
         {
             ValidateSpeed(duration);
-            var speed = Distance(actor.Pos, target) / duration;
+            var speed = Distance(PositionAfterKnockback(actor), target) / duration;
             ValidateSpeed(speed);
             StartNetworkMovement(actor, target, speed, (byte)Math.Max(1, Math.Min(255, speed * 10)), false, null);
         }
@@ -279,7 +281,13 @@ namespace Simulant.Simulation.Runtime
                     }
                 }
 
-                StopCore(actor);
+                // 击退终点已发出时，直接从落点接下一段。此时客户端可能还停在半空，不能用它的坐标发停止包。
+                var landing = index >= 0 && _moving[index].Landed ? _moving[index] : null;
+                if (landing == null)
+                    StopCore(actor);
+                else
+                    _moving.RemoveAt(index);
+
                 var movement = new Movement
                 {
                     Actor = actor,
@@ -293,6 +301,12 @@ namespace Simulant.Simulation.Runtime
                     OnArrived = onArrived,
                     RequiredRoute = requiredRoute
                 };
+                if (landing != null)
+                {
+                    movement.FromKnockback = true;
+                    BeginNetworkLeg(movement, landing.Target, _scheduler.ElapsedSeconds);
+                    movement.NextPollAt = movement.UpdatedAt + Math.Min(NetworkPollIntervalSeconds, movement.NetworkDuration);
+                }
                 _moving.Add(movement);
 
                 try
@@ -315,18 +329,18 @@ namespace Simulant.Simulation.Runtime
             lock (_gate)
             {
                 var index = Find(actor);
-                return !_disposed && actor.IsActive && index >= 0 && !_moving[index].Arrived;
+                return !_disposed && actor.IsActive && index >= 0 && !_moving[index].Arrived && !_moving[index].Landed;
             }
         }
 
-        /// <summary>当前移动是否已向客户端发出指定终点的坐标包。</summary>
-        internal bool HasSentDestination(SimActor actor, Vector2 destination)
+        /// <summary>检查当前移动的目标，可要求该终点包已经发出。</summary>
+        internal bool IsMovingTo(SimActor actor, Vector2 destination, bool requireSent = false)
         {
             lock (_gate)
             {
                 var index = Find(actor);
-                return index >= 0 && _moving[index].NetworkDestinationSent
-                    && _moving[index].Target == destination;
+                return index >= 0 && _moving[index].Target == destination
+                    && (!requireSent || _moving[index].NetworkDestinationSent);
             }
         }
 
@@ -335,17 +349,23 @@ namespace Simulant.Simulation.Runtime
             lock (_gate)
             {
                 var index = Find(actor);
-                return index >= 0 && _moving[index].Knockback && !_moving[index].Arrived && !_moving[index].Stopping;
+                return index >= 0 && _moving[index].Knockback && !_moving[index].NetworkDestinationSent && !_moving[index].Stopping;
             }
         }
 
+        /// <summary>走位按预计落点及首段已发坐标规划，避免用尚在击退途中的客户端坐标误判需要冲刺。</summary>
         internal Vector2 PositionAfterKnockback(SimActor actor)
         {
             lock (_gate)
             {
                 var index = Find(actor);
-                return index >= 0 && _moving[index].Knockback && !_moving[index].Stopping
-                    ? _moving[index].Target : actor.Pos;
+                if (index < 0 || _moving[index].Stopping)
+                    return actor.Pos;
+
+                var movement = _moving[index];
+                if (movement.Knockback)
+                    return movement.Target;
+                return movement.FromKnockback ? movement.NetworkLastSent : actor.Pos;
             }
         }
 
@@ -397,6 +417,7 @@ namespace Simulant.Simulation.Runtime
         private void Tick()
         {
             List<Movement> completed = null;
+            SimActorBehaviorController landed = null;
 
             lock (_gate)
             {
@@ -432,7 +453,10 @@ namespace Simulant.Simulation.Runtime
 
                         if (movement.Network)
                         {
+                            var knockingBack = movement.Knockback && !movement.Landed;
                             arrived = UpdateNetworkMovement(movement, now);
+                            if (knockingBack && movement.Landed)
+                                landed = movement.Actor.BehaviorController ?? landed;
                         }
                         else
                         {
@@ -476,6 +500,9 @@ namespace Simulant.Simulation.Runtime
                     QueueTick();
             }
 
+            // 同一会话的假队员共用行为节点。释放移动锁后再唤醒，避免反向取锁。
+            landed?.ResumeAfterKnockback();
+
             if (completed == null)
                 return;
 
@@ -497,6 +524,14 @@ namespace Simulant.Simulation.Runtime
                 // 用户代码可继续移动、读条或回收实体，不能持有移动锁调用。
                 callback?.Invoke();
             }
+        }
+
+        private static void BeginNetworkLeg(Movement movement, Vector2 origin, double now)
+        {
+            movement.NetworkStarted = true;
+            movement.UpdatedAt = movement.NetworkLastSentAt = now;
+            movement.NetworkOrigin = movement.NetworkLastSent = origin;
+            movement.NetworkDuration = Distance(origin, movement.Target) / movement.Speed;
         }
 
         private bool UpdateNetworkMovement(Movement movement, double now)
@@ -527,11 +562,7 @@ namespace Simulant.Simulation.Runtime
             {
                 // 首包也在共享调度线程发送；此前取消无需发送停止包。
                 // 先记录已尝试发送，确保原生调用部分成功后抛错仍能被清理。
-                movement.NetworkStarted = true;
-                movement.UpdatedAt = now;
-                movement.NetworkLastSentAt = now;
-                movement.NetworkOrigin = movement.NetworkLastSent = new Vector2(current.X, current.Y);
-                movement.NetworkDuration = Math.Sqrt(dx * dx + dy * dy) / movement.Speed;
+                BeginNetworkLeg(movement, new Vector2(current.X, current.Y), now);
                 movement.Actor.ActorMove(current,
                     movement.FixedHeading ?? (float)movement.NetworkOrigin.HeadingTo(movement.Target), movement.SpeedParam,
                     movement.Knockback ? ActorMoveFlags.Knockback : ActorMoveFlags.None);
@@ -577,17 +608,15 @@ namespace Simulant.Simulation.Runtime
                     {
                         // 发完途经点的位置包就继续下一段；只在整条路线的终点等待客户端位置追上。
                         movement.RequiredRoute.Dequeue();
-                        movement.NetworkOrigin = next;
                         movement.Target = movement.RequiredRoute.Peek();
-                        movement.UpdatedAt = now;
-                        movement.NetworkDuration = Distance(next, movement.Target) / movement.Speed;
+                        BeginNetworkLeg(movement, next, now);
                     }
                     else
                         movement.NetworkDestinationSent = final;
                 }
             }
 
-            // 最后一个不足轮询间隔的分段按截止时间补发；终点包只发送一次，随后只等待实际到达。
+            // 终点包只发送一次。击退发完即可接续走位，无后续指令时等客户端追上再清除击退姿态。
             var interval = movement.Knockback ? KnockbackPacketIntervalSeconds : NetworkPollIntervalSeconds;
             movement.NextPollAt = movement.NetworkDestinationSent
                 ? now + NetworkPollIntervalSeconds
@@ -606,7 +635,12 @@ namespace Simulant.Simulation.Runtime
             {
                 // Detach 已将 actor 标记为不活动，但仍应停止本次拥有的原生移动。
                 if (entity.IsAlive)
-                    movement.Actor.ActorMove(entity.Pos3D, entity.Heading, movement.SpeedParam);
+                {
+                    var position = entity.Pos3D;
+                    if (movement.Landed || movement.FromKnockback)
+                        position = new Vector3(movement.NetworkLastSent, position.Z);
+                    movement.Actor.ActorMove(position, entity.Heading, movement.SpeedParam);
+                }
 
                 movement.NetworkStarted = false;
             }
