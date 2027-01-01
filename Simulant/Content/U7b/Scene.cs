@@ -43,7 +43,9 @@ namespace Simulant.Content.U7b
 
             var p1Effects = mapEffects.ToList();
             P1_1 = new PhaseData("P1 前半", 77, 20293, p1Effects);
-            P1_2 = new PhaseData("P1 后半", 78, 20289, p1Effects); // 20289-20291
+            var goddessEffects = p1Effects.ToList();
+            goddessEffects[0] = 0x10;
+            P1_2 = new PhaseData("P1 后半", 78, 20291, goddessEffects);
 
             var p21Effects = mapEffects.ToList();
             P2_1 = new PhaseData("P2 金色场地", 79, 20292, p21Effects);
@@ -79,6 +81,8 @@ namespace Simulant.Content.U7b
         internal Scene(PluginHost host, SimEntityManager entities) : base(host, entities)
         {
         }
+
+        internal SimActor KefkaP1 { get; set; }
 
         internal SimActor KefkaP3 { get; private set; }
         internal SimActor ChaosP3 { get; private set; }

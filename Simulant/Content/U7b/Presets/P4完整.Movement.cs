@@ -68,33 +68,11 @@ namespace Simulant.Content.U7b.Presets
             }
         }
 
-        // 以外雷中点为北。北侧两条雷之间宽 10 米，冰轴穿过外雷时只剩左右各 45° 的小三角。
         private SimPosition MagicPosition(int slot, int round)
         {
-            var northDir8 = _outerBoltDirN4[round] * 2 + 1;
-            var small = northDir8 % 4 == _iceDir8[round] % 4;
-            var release = round == 4;
-            // 前三次取 4–8 米。放出时钢铁取 8–10 米，月环取 2–4 米。
-            var (radius, halfWidth) = !release ? (6f, 2f) : SecondChaos == Chaos.Steel ? (9f, 1f) : (3f, 1f);
-            if (small)
-                return Nearer(Sector(northDir8 + 1.5), Sector(northDir8 - 1.5));
-
-            var north = Sector(northDir8);
-            if (release)
-                return north;
-
-            var south = SimPosition.Ellipse(Scene.Center - PolarDir8(12.5, northDir8), 2.5f, padding: 0.1f);
-            return Nearer(north, south);
-
-            SimPosition Sector(double dir8) => SimPosition.AnnularSector(Scene.Center, radius,
-                dir8.DirToRad(8), halfWidth, (small ? 20 : 40).Deg(), padding: 0.1f);
-
-            SimPosition Nearer(SimPosition first, SimPosition second)
-            {
-                var from = Scene.Party[slot].Pos;
-                return Vector2.DistanceSquared(from, first.Midpoint()) < Vector2.DistanceSquared(from, second.Midpoint())
-                    ? first : second;
-            }
+            // 魔法放出时钢铁取 8–10 米，月环取 2–4 米。
+            float? releaseRadius = round == 4 ? (SecondChaos == Chaos.Steel ? 9f : 3f) : (float?)null;
+            return IceThunderPosition(slot, _iceDir8[round] == 1, _outerBoltDirN4[round], releaseRadius);
         }
 
         private SimPosition PotPosition(int slot)

@@ -71,15 +71,9 @@ namespace Simulant.Content.U7b.Presets
             void Circle(byte index, int dirN4, double fade)
             {
                 EventObject circle = null;
-                timeline.At(29.70, () => circle = Scene.SpawnEObj(new EventObjectSpawnSpec
-                {
-                    Index = index,
-                    BaseId = 2015290u + index,
-                    LayoutId = (uint)(12327016 - dirN4),
-                    Pos = new Vector3(Center + PolarDirN4(14, dirN4), 0),
-                    Heading = (float)NormalizeRad(dirN4.DirN4ToRad() + π),
-                    Arg = 0x410003u + ((uint)index << 16)
-                }), "火水风法阵出现");
+                timeline.At(29.70, () => circle = Scene.SpawnEObj(index, 2015290u + index,
+                    new Vector3(Center + PolarDirN4(14, dirN4), 0), (float)NormalizeRad(dirN4.DirN4ToRad() + π)),
+                    "火水风法阵出现");
                 timeline.At(fade, () => circle.ActorControl(ActorControlCategory.ActorVisualControl, circle.Id, 1, 0, 100),
                     "法阵淡出");
                 timeline.At(fade + 1.2, () => Scene.RemoveEObj(circle), "法阵消失");
