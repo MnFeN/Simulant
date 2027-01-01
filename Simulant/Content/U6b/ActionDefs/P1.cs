@@ -13,14 +13,14 @@ namespace Simulant.Content.U6b.ActionDefs
         /// <summary>记忆污染塔失误爆炸</summary>
         internal static readonly ActionDef 引爆记忆污染 = new ActionDef(31494, packetByHitCount: true)
         {
-            HitStatus = Statuses.伤害降低.Delay(0.8)
+            HitStatus = Statuses.伤害降低.Delay(0.625, 0.0444)
         };
         internal static readonly ActionDef 冲击波_读条 = new ActionDef(31495).Lock(0.20);
         internal static readonly ActionDef 冲击波 = new ActionDef(31496).Lock(9.00);
         internal static readonly ActionDef 冲击波_末轮 = new ActionDef(31497).Lock(3.10);
         internal static readonly ActionDef 冲击波_连线 = new ActionDef(31498, packetByHitCount: true)
         {
-            HitStatus = Statuses.体力衰减
+            HitStatus = Statuses.体力衰减.Delay(0.625, 0.0444)
         }.Lock(1.10);
 
 
@@ -29,18 +29,18 @@ namespace Simulant.Content.U6b.ActionDefs
         /// <summary>玩家脚下黄圈。</summary>
         internal static readonly ActionDef 导弹命中P_黄圈 = new ActionDef(31500, packetByHitCount: true)
         {
-            HitStatus = Statuses.伤害降低
+            HitStatus = Statuses.伤害降低.Delay(0.625)
         };
         /// <summary>初始可见范围的扇形读条及判定。</summary>
         internal static readonly ActionDef 火炎放射_初始读条 = new ActionDef(31501, packetByHitCount: true)
         {
-            HitStatus = Statuses.伤害降低
+            HitStatus = Statuses.伤害降低.Delay(0.67)
         };
         /// <summary>后续的旋转扇形，不含初始判定。</summary>
         internal static readonly ActionDef 火炎放射_后续旋转 = new ActionDef(32368, packetByHitCount: true)
         {
             OmenDelay = 2,
-            HitStatus = Statuses.伤害降低
+            HitStatus = Statuses.伤害降低.Delay(0.625)
         };
         internal static readonly ActionDef 跟踪导弹P_分散圆形 = new ActionDef(31502, packetByHitCount: true)
         {

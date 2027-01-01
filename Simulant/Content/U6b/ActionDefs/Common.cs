@@ -51,12 +51,12 @@ namespace Simulant.Content.U6b.ActionDefs
         internal static readonly ActionDef 双子归位F = new ActionDef(31555, targetCapacity: 8).Lock(1.1);
         internal static readonly ActionDef 合成盾 = new ActionDef(32369).Lock(5.1);
 
-        internal static readonly ActionDef 速射式波动炮 = new ActionDef(31567) { HitStatus = Statuses.伤害降低 };
+        internal static readonly ActionDef 速射式波动炮 = new ActionDef(31567) { HitStatus = Statuses.伤害降低.Delay(0.625) };
         internal static readonly ActionDef[] 速射式波动炮_环 =
         {
-            new ActionDef(31568, packetByHitCount: true) { InnerRadius = 6, HitStatus = Statuses.伤害降低 },
-            new ActionDef(31569, packetByHitCount: true) { InnerRadius = 12, HitStatus = Statuses.伤害降低 },
-            new ActionDef(31570, packetByHitCount: true) { InnerRadius = 18, HitStatus = Statuses.伤害降低 }
+            new ActionDef(31568, packetByHitCount: true) { InnerRadius = 6, HitStatus = Statuses.伤害降低.Delay(0.625) },
+            new ActionDef(31569, packetByHitCount: true) { InnerRadius = 12, HitStatus = Statuses.伤害降低.Delay(0.625) },
+            new ActionDef(31570, packetByHitCount: true) { InnerRadius = 18, HitStatus = Statuses.伤害降低.Delay(0.625) }
         };
     }
 }

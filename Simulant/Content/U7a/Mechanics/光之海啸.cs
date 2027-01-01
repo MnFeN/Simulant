@@ -16,7 +16,7 @@ namespace Simulant.Content.U7a.Mechanics
 
         /// <summary>一个施法点一次选出距离最近的几名队员，每道扇形独立结算。</summary>
         internal static void Resolve(U7aPreset preset, Vector2 source, int[] expected, ActionDef action,
-            Action<CheckResult, SimActor> onHit)
+            Action<ActionResult> onHit)
         {
             var scene = preset.Scene;
             foreach (var target in scene.Snapshot().Nearest(source, expected.Length))
@@ -30,8 +30,8 @@ namespace Simulant.Content.U7a.Mechanics
                 void ResolveCone(CheckResult result)
                 {
                     var caster = scene.NextDummy(source, heading);
-                    caster.Execute(action, heading: heading, result: result);
-                    onHit?.Invoke(result, caster);
+                    var hit = caster.Execute(action, heading: heading, result: result);
+                    onHit?.Invoke(hit);
                 }
             }
         }

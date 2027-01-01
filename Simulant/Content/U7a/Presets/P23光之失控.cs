@@ -499,12 +499,7 @@ namespace Simulant.Content.U7a.Presets
                 (36.5, 40), 43.3), "八方分散准备光之波动");
             timeline.At(37.13, () => Scene.ShivaP2.SetTargetable(true), "冰巫女恢复可选中");
             timeline.At(37.223, () => Scene.ShivaP2.Cast(Actions.光之海啸_读条), "光之波动读条");
-            timeline.At(43.119, () => 光之海啸.Resolve(this, Center, AllSlots, Actions.光之海啸_失控扇形, GrantStacks), "最后八道光之波动及光层");
-            timeline.At(44.5, () =>
-            {
-                for (var slot = 0; slot < 8; slot++)
-                    ClearStatus(slot, Statuses.过量光);
-            }, "光之失控结束");
+            timeline.At(43.119, () => 光之海啸.Resolve(this, Center, AllSlots, Actions.光之海啸_失控扇形, GrantLightStacks), "最后八道光之波动及光层");
         }
 
         private void AssignLight()
@@ -637,7 +632,7 @@ namespace Simulant.Content.U7a.Presets
                     >= ChainBreakDistance * ChainBreakDistance))
                     continue;
                 var point = snapshot.Get(first).Position;
-                ApplyDamageDown(Scene.NextDummy(point).ExecuteAt(Actions.光之束缚, Scene.Ground(point), snapshot: snapshot));
+                Scene.NextDummy(point).ExecuteAt(Actions.光之束缚, Scene.Ground(point), snapshot: snapshot);
                 CancelChains();
                 Report(MechanicError.Rule("无尽光连线", new[] { first, second },
                     dead ? "连线玩家倒下，触发光之束缚。" : "两名相连玩家距离过近，触发光之束缚。"));
@@ -688,30 +683,10 @@ namespace Simulant.Content.U7a.Presets
 
             void ResolveLight(CheckResult result)
             {
-                var source = Scene.NextDummy(center);
-                source.ExecuteAt(Actions.侵蚀光, point, result: result);
-                GrantStacks(result, source);
+                GrantLightStacks(Scene.NextDummy(center).ExecuteAt(Actions.侵蚀光, point, result: result));
                 if (result.Participants.Count < expected.Length)
-                    ApplyDamageDown(Scene.NextDummy(center).ExecuteAt(Actions.曝露光, point));
+                    Scene.NextDummy(center).ExecuteAt(Actions.曝露光, point);
             }
-        }
-
-        private void GrantStacks(CheckResult result, SimActor source)
-        {
-            foreach (var player in result.Participants)
-            {
-                if (player.Actor.StatusStacks(Statuses.过量光) >= 5)
-                    continue;
-                if (player.Actor.AdjustStatusStacks(Statuses.过量光, 1, source) == 5)
-                    ResolveLightsteep(player, source);
-            }
-        }
-
-        private void ResolveLightsteep(PartyMemberSnapshot player, SimActor source)
-        {
-            var result = Scene.NextDummy(player.Position).Execute(Actions.过量光, player.Actor, 0);
-            ApplyDamageDown(result, source);
-            Report(MechanicError.Rule("过量光", new[] { player.Slot }, "过量光叠到五层，以该玩家为中心爆炸。"));
         }
 
         private SimPosition HammerArea(int side, int wave)
@@ -730,10 +705,9 @@ namespace Simulant.Content.U7a.Presets
 
             void ResolveWeight(CheckResult result)
             {
-                var source = Scene.NextDummy(result.Center);
-                source.Execute(Actions.光爆, holder, 0, result: result);
+                var hit = Scene.NextDummy(result.Center).Execute(Actions.光爆, holder, 0, result: result);
                 死亡刻印.ApplyIfUnderfilled(result, 4, Scene.ShivaP2);
-                GrantStacks(result, source);
+                GrantLightStacks(hit);
             }
         }
 

@@ -18,18 +18,18 @@ namespace Simulant.Content.U7a.ActionDefs
         internal static readonly ActionDef 罪烈焰 = new ActionDef(40156)
         {
             ConeAngle = 90,
-            HitStatus = Statuses.魔法受伤加重.Duration(3.955f)
+            HitStatus = Statuses.魔法受伤加重.Duration(4)
         };
 
         internal static readonly ActionDef 罪雷 = new ActionDef(40142)
         {
-            HitStatus = Statuses.魔法受伤加重.Duration(3.955f)
+            HitStatus = Statuses.魔法受伤加重.Duration(4)
         };
 
         internal static readonly ActionDef 弓形冲波 = new ActionDef(40143, targetCapacity: 1)
         {
             ConeAngle = 120,
-            HitStatus = Statuses.魔法受伤加重.Duration(3.955f)
+            HitStatus = Statuses.魔法受伤加重.Duration(4)
         };
     }
 }

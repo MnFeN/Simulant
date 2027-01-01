@@ -70,7 +70,7 @@ namespace Simulant.Content.U6b.ActionDefs
             KeepExistingHitStatus = true
         }.Lock(2.1);
         internal static readonly ActionDef 清除记忆污染_双人 = new ActionDef(31493, packetByHitCount: true);
-        internal static readonly ActionDef 背环激光 = new ActionDef(31631) { HitStatus = Statuses.伤害降低 }.Lock(0.6);
+        internal static readonly ActionDef 背环激光 = new ActionDef(31631) { HitStatus = Statuses.伤害降低.Delay(0.49) }.Lock(0.6);
         internal static readonly ActionDef 背环激光_旋转 = new ActionDef(31632) { HitStatus = Statuses.伤害降低.Delay(0.49) }.Lock(0.6);
         #endregion
 

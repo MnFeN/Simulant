@@ -148,7 +148,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(5.79, () =>
             {
                 for (var i = 0; i < 8; i++)
-                    Status(i, Statuses.过量光.Duration(600), 3);
+                    Status(i, Statuses.过量光.Duration(12), 3);
                 Tethers(110);
                 MoveAll(TowerOrBait, (9.9, 14.9), 17.15);
             }, "光之锁连线、换位与双塔");
@@ -188,15 +188,10 @@ namespace Simulant.Content.U7a.Presets
                 if (NeedsInvulnerability && FirstTank != Self)
                     Scene.Party[FirstTank].UseInvulnerability();
             }, "假坦克开启本职业无敌");
-            timeline.At(27.3, () =>
+            timeline.At(26.84, () =>
             {
                 foreach (var slot in Cycle)
-                {
                     Scene.Party[slot].CancelTether();
-                    ClearStatus(slot, Statuses.光之束缚);
-                }
-                for (var slot = 0; slot < 8; slot++)
-                    ClearStatus(slot, Statuses.过量光);
             }, "光之锁解除");
             timeline.At(27.78, () => ResolveDance(false), "真夜舞蹈最远死刑");
             timeline.At(31.02, () => ResolveDance(true), "真夜舞蹈最近死刑");
@@ -251,8 +246,9 @@ namespace Simulant.Content.U7a.Presets
                 {
                     RequiredPlayers = TowerPlayers,
                     Rule = members => members.Any(p => !Cycle.Contains(p.Slot)) ? "无连线玩家不应踩塔。" : null,
-                    Failed = result => ReportSelfMismatch(result, "双人塔", expected)
-                }.FromDummy(Scene));
+                    Failed = result => ReportSelfMismatch(result, "双人塔", expected),
+                    Visual = result => ResolveLight(result, Actions.侵蚀光)
+                });
             }
         }
 
@@ -262,8 +258,15 @@ namespace Simulant.Content.U7a.Presets
             {
                 var bait = Bait(Roles[target.Slot] + "引导的光之波动", Actions.光之波动_引导, Center, target);
                 bait.Rule = _ => Cycle.Contains(target.Slot) ? "连线玩家不应引导光之波动。" : null;
+                bait.Visual = result => ResolveLight(result, Actions.光之波动_引导);
                 Scene.Run(bait);
             }
+        }
+
+        private void ResolveLight(CheckResult result, ActionDef action)
+        {
+            var caster = Scene.NextDummy(result.Center, result.Heading);
+            GrantLightStacks(caster.Execute(action, heading: result.Heading, result: result));
         }
 
         private void ResolveDance(bool second)
@@ -276,7 +279,7 @@ namespace Simulant.Content.U7a.Presets
             var landing = JumpLanding(Scene.OracleP4, targetPosition);
             var heading = (float)Scene.OracleP4.Pos.HeadingTo(targetPosition);
             var actor = Scene.Party[target];
-            var repeated = second && actor.HasStatus(Statuses.暗属性耐性大幅降低) && !actor.JudgementInvulnerable;
+            var repeated = second && actor.HasStatus(Statuses.物理受伤加重) && !actor.JudgementInvulnerable;
             var action = second ? Actions.真夜舞蹈_最近 : Actions.真夜舞蹈_最远;
             var name = second ? "真夜舞蹈最近死刑" : "真夜舞蹈最远死刑";
             Scene.OracleP4.ActorMove(Scene.OracleP4.Pos3D, heading, 0);
@@ -299,7 +302,6 @@ namespace Simulant.Content.U7a.Presets
                 SimKnockback.Resolve(Scheduler, result.HitActors, KnockbackEffect.RadialFromRow(targetPosition, SpiritTakerKnockbackRow),
                     movementAt: Scheduler.ElapsedSeconds + 1.05, exclude: actor,
                     beforeMovement: () => Scene.OracleP4.ActorMove(new Vector3(landing, 0), heading, 0), name: "真夜舞蹈落点与击退");
-                Status(target, Statuses.暗属性耐性大幅降低.Duration(10).Delay(0));
             }
         }
 

@@ -1,3 +1,4 @@
+using Simulant.Content.U7a.StatusDefs;
 using Simulant.Simulation.Runtime;
 
 namespace Simulant.Content.U7a.ActionDefs
@@ -11,14 +12,19 @@ namespace Simulant.Content.U7a.ActionDefs
 
         internal static readonly ActionDef 光之波动_引导 = new ActionDef(40190, packetByHitCount: true)
         {
-            ConeAngle = 60
+            ConeAngle = 60,
+            HitStatus = Statuses.魔法受伤加重.Duration(2)
         };
 
         internal static readonly ActionDef 神圣之翼_左 = new ActionDef(40227, packetByHitCount: true).Lock(3.1);
         internal static readonly ActionDef 神圣之翼_右 = new ActionDef(40228, packetByHitCount: true).Lock(3.1);
         internal static readonly ActionDef 真夜舞蹈_读条 = new ActionDef(40283).Lock(0.2);
 
-        internal static readonly ActionDef 真夜舞蹈_最远 = new ActionDef(40284, packetByHitCount: true).Lock(3.3);
+        internal static readonly ActionDef 真夜舞蹈_最远 = new ActionDef(40284, packetByHitCount: true)
+        {
+            HitStatus = Statuses.物理受伤加重.Delay(1.15)
+        }.Lock(3.3);
+
         internal static readonly ActionDef 真夜舞蹈_最近 = new ActionDef(40285, packetByHitCount: true).Lock(2.8);
 
         // P4-2 时间结晶

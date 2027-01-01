@@ -20,13 +20,13 @@ namespace Simulant.Content.U7b.ActionDefs
         internal static readonly ActionDef 真假魔法_现身 = new ActionDef(50517).Lock(2.1);
 
         internal static readonly ActionDef 大十字 = new ActionDef(47892);
-        internal static readonly ActionDef 死亡爆弹 = new ActionDef(47893) { HitStatus = Statuses.伤害降低.Delay(0.62) };
+        internal static readonly ActionDef 死亡爆弹 = new ActionDef(47893) { HitStatus = Statuses.伤害降低.Delay(0.167) };
         internal static readonly ActionDef 死亡尖叫 = new ActionDef(47894);
         internal static readonly ActionDef 假死亡尖叫 = new ActionDef(47895);
-        internal static readonly ActionDef 死亡落雷_分散 = MagicHit(47896, 1.96f);
-        internal static readonly ActionDef 死亡落雷_分摊 = MagicHit(47897, 1.96f);
-        internal static readonly ActionDef 死亡波纹_分摊 = MagicHit(47898, 1.96f);
-        internal static readonly ActionDef 死亡波纹_分散 = MagicHit(47899, 1.96f);
+        internal static readonly ActionDef 死亡落雷_分散 = MagicHit(47896, 2);
+        internal static readonly ActionDef 死亡落雷_分摊 = MagicHit(47897, 2);
+        internal static readonly ActionDef 死亡波纹_分摊 = MagicHit(47898, 2);
+        internal static readonly ActionDef 死亡波纹_分散 = MagicHit(47899, 2);
         internal static readonly ActionDef 死亡波涛 = new ActionDef(47900);
         internal static readonly ActionDef 假死亡波涛 = new ActionDef(47901);
 
@@ -36,13 +36,13 @@ namespace Simulant.Content.U7b.ActionDefs
         internal static readonly ActionDef 海啸_伤害 = new ActionDef(47905);
         internal static readonly ActionDef 混沌之炎_钢铁 = Chaos(47906);
         internal static readonly ActionDef 混沌之炎_月环 = Chaos(47907);
-        internal static readonly ActionDef 混沌之水_月环 = Chaos(47908);
+        internal static readonly ActionDef 混沌之水_月环 = Chaos(47908, 0.0444);
         internal static readonly ActionDef 混沌之水_钢铁 = Chaos(47909);
 
-        private static ActionDef Chaos(uint id) => new ActionDef(id)
+        private static ActionDef Chaos(uint id, double interval = 0) => new ActionDef(id)
         {
             OmenDelay = 4,
-            HitStatus = Statuses.伤害降低.Delay(0.62)
+            HitStatus = Statuses.伤害降低.Delay(0.63, interval)
         };
 
         internal static readonly ActionDef 无之泛滥_真左紫 = new ActionDef(50066);
@@ -51,6 +51,6 @@ namespace Simulant.Content.U7b.ActionDefs
         internal static readonly ActionDef 无之泛滥_假左紫 = new ActionDef(50082);
         internal static readonly ActionDef 生者暗黑光 = new ActionDef(50068);
         internal static readonly ActionDef 死者暗黑光 = new ActionDef(50069);
-        internal static readonly ActionDef 生死之境 = new ActionDef(50070) { HitStatus = Statuses.伤害降低.Delay(0.62) };
+        internal static readonly ActionDef 生死之境 = new ActionDef(50070) { HitStatus = Statuses.伤害降低.Delay(0.167) };
     }
 }

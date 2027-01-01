@@ -6,17 +6,14 @@ namespace Simulant.Content.U7a.StatusDefs
     {
         internal static readonly StatusDef 死亡刻印 = new StatusDef(4372)
         {
-            Seconds = 600
+            Seconds = 180
         };
 
         internal static readonly StatusDef 魔法受伤加重 = new StatusDef(2941);
 
         internal static readonly StatusDef 眩晕 = new StatusDef(4163);
 
-        internal static readonly StatusDef 伤害降低 = new StatusDef(2911)
-        {
-            Seconds = 180
-        };
+        internal static readonly StatusDef 伤害降低 = new StatusDef(2911).Duration(180).Param(0xA6);
 
         internal static readonly StatusDef 过量光 = new StatusDef(2257)
         {

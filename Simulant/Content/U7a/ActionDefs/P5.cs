@@ -54,12 +54,12 @@ namespace Simulant.Content.U7a.ActionDefs
 
         internal static readonly ActionDef 光与暗的孤翼_远连线 = new ActionDef(39879, packetByHitCount: true)
         {
-            HitStatus = Statuses.魔法受伤加重.Duration(4).Delay(0.48)
+            HitStatus = Statuses.魔法受伤加重.Duration(4).Delay(0.63)
         };
 
         internal static readonly ActionDef 爆炸_塔 = new ActionDef(40320)
         {
-            HitStatus = Statuses.魔法受伤加重.Duration(7).Delay(0.60)
+            HitStatus = Statuses.魔法受伤加重.Duration(7).Delay(0.63, 0.0444)
         };
 
         internal static readonly ActionDef 大爆炸 = new ActionDef(40321);

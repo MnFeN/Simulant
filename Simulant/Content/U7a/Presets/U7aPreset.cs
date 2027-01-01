@@ -1,3 +1,4 @@
+using Simulant.Content.U7a.ActionDefs;
 using Simulant.Content.U7a.StatusDefs;
 using Simulant.Core.Environment;
 using Simulant.Game.FFCS.Client.Game.UI;
@@ -179,10 +180,23 @@ namespace Simulant.Content.U7a.Presets
         internal void ReportSelf(CheckResult result, MechanicError error, bool responsible, string hint = null)
             => Report(error.WithAttribution(responsible ? new[] { Self } : Array.Empty<int>(), hint), result);
 
-        protected void ApplyDamageDown(ActionResult result, SimActor source = null, double delay = 0)
+        /// <summary>过量光命中时立即叠层，随后逐人刷新倒计时，刷新时不再增加层数。</summary>
+        protected void GrantLightStacks(ActionResult result)
         {
-            foreach (var hit in result.Hits)
-                hit.Actor.RefreshStatus(Statuses.伤害降低.Delay(delay), 0xA6, source ?? result.Caster);
+            var light = result.Action.Id == Actions.光之波动_引导.Id ? Statuses.过量光.Duration(12) : Statuses.过量光;
+            var refresh = light.Delay(0.63, 0.0444);
+            for (var i = 0; i < result.Hits.Count; i++)
+            {
+                var player = result.Hits[i];
+                if (player.Actor.StatusStacks(light) >= 5)
+                    continue;
+                if (player.Actor.AdjustStatusStacks(light, 1, result.Caster) == 5)
+                {
+                    Scene.NextDummy(player.Position).Execute(Actions.过量光, player.Actor, 0);
+                    Report(MechanicError.Rule("过量光", new[] { player.Slot }, "过量光叠到五层，以该玩家为中心爆炸。"));
+                }
+                refresh.Apply(Scheduler, () => player.Actor.AdjustStatusStacks(light, 0), i);
+            }
         }
 
         protected void AttackTopEnmity(ActionDef action)

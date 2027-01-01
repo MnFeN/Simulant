@@ -11,7 +11,7 @@ namespace Simulant.Content.U7a.StatusDefs
 
         internal static readonly StatusDef 光之束缚 = new StatusDef(2255)
         {
-            Seconds = 14.6f
+            Seconds = 14
         };
 
         internal static readonly StatusDef 延迟咏唱黑暗暴风 = new StatusDef(2463)

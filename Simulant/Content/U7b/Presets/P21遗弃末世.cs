@@ -286,7 +286,8 @@ namespace Simulant.Content.U7b.Presets
             for (var slot = 0; slot < MemberCount; slot++)
             {
                 var soaked = _triggered[index].Contains(slot);
-                var stacks = Scene.Party[slot].AdjustStatusStacks(Statuses.咏唱危机, soaked ? -1 : 0, source: Scene.ForsakenCasters[0]);
+                var actor = Scene.Party[slot];
+                var stacks = soaked ? actor.AdjustStatusStacks(Statuses.咏唱危机, -1) : actor.StatusStacks(Statuses.咏唱危机);
                 remaining[slot] = Roles[slot] + ":" + stacks;
                 if (soaked)
                 {

@@ -6,6 +6,7 @@ using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Runtime;
 using Simulant.Utils;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using static Simulant.Utils.Maths;
@@ -112,22 +113,26 @@ namespace Simulant.Content.U7b.Mechanics
             var members = scene.Snapshot().InArea(action.Area, center, 0, target);
             var hit = scene.NextDummy(center).Execute(action, hits: members.Select(member => member.Actor));
             var cone = ActionArea.Cone(100, 90);
-            var wrong = members.Where(member => cone.Contains(center, member.Position, member.Actor.JudgementHeading) == isReal).ToArray();
-            if (wrong.Length == 0)
+            var slots = new List<int>();
+            for (var i = 0; i < members.Count; i++)
+            {
+                var member = members[i];
+                if (cone.Contains(center, member.Position, member.Actor.JudgementHeading) != isReal)
+                    continue;
+                // 正确处理凝视的队员也占用命中序号，转向不改变已经判定的名单。
+                slots.Add(member.Slot);
+                _preset.Scheduler.ScheduleRelativeToNode(0.49 + i * 0.0444, () => Petrify(member.Actor),
+                    "死亡尖叫石化", finishOnMechanicFailure: true);
+            }
+            if (slots.Count == 0)
                 return;
-
-            _preset.Scheduler.ScheduleRelativeToNode(0.57, Petrify, "死亡尖叫石化");
-            var slots = wrong.Select(member => member.Slot).ToArray();
             _preset.Report(MechanicError.Targeted($"第 {round + 1} 轮死亡尖叫", Array.Empty<int>(), slots, slot,
                 isReal ? "真眼需要背对。" : "假眼需要面对。").WithAttribution(slots));
 
-            void Petrify()
+            void Petrify(SimActor actor)
             {
-                foreach (var member in wrong)
-                {
-                    scene.EntityManager.SetMovementLockStatus(member.Actor, Statuses.石化.Id, Statuses.石化.Seconds, 0, hit.Caster);
-                    member.Actor.SetStatus(Statuses.伤害降低, source: hit.Caster);
-                }
+                scene.EntityManager.SetMovementLockStatus(actor, Statuses.石化.Id, Statuses.石化.Seconds, 0, hit.Caster);
+                actor.SetStatus(Statuses.伤害降低, source: hit.Caster);
             }
         }
 

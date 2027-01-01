@@ -6,6 +6,7 @@ using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using static Simulant.Utils.Maths;
@@ -135,16 +136,23 @@ namespace Simulant.Content.U7b.Presets
 
         private void WhiteHole(ActionResult hit)
         {
-            var injured = hit.Hits.Where(member => member.Actor.Entity.Hp < member.Actor.Entity.MaxHp).ToArray();
-            if (injured.Length == 0)
+            var slots = new List<int>();
+            for (var i = 0; i < hit.Hits.Count; i++)
+            {
+                var member = hit.Hits[i];
+                var actor = member.Actor;
+                if (actor.Entity.Hp >= actor.Entity.MaxHp)
+                    continue;
+
+                // 命中时检查血量，石化和伤害降低按完整受击顺序依次生效。
+                slots.Add(member.Slot);
+                var delay = 1 + 0.05 * i;
+                actor.SetStatus(Statuses.石化.Delay(delay), source: hit.Caster);
+                actor.SetStatus(Statuses.伤害降低.Delay(delay), source: hit.Caster);
+            }
+            if (slots.Count == 0)
                 return;
 
-            foreach (var member in injured)
-            {
-                Scene.EntityManager.SetMovementLockStatus(member.Actor, Statuses.石化.Id, Statuses.石化.Seconds, 0, Scene.ExdeathP3);
-                member.Actor.SetStatus(Statuses.伤害降低, source: Scene.ExdeathP3);
-            }
-            var slots = injured.Select(member => member.Slot).ToArray();
             Report(MechanicError.Rule("白洞", slots, "白洞结算时生命值未回满，石化 3 秒。").WithAttribution(slots));
         }
 

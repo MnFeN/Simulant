@@ -30,7 +30,7 @@ namespace Simulant.Content.U6b.ActionDefs
         internal static readonly ActionDef 波动炮_追击 = new ActionDef(31616)
         {
             OmenDelay = 4.3f,
-            HitStatus = Statuses.伤害降低
+            HitStatus = Statuses.伤害降低.Delay(0.625)
         };
     }
 }

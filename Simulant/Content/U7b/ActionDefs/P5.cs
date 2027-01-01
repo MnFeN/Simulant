@@ -42,8 +42,8 @@ namespace Simulant.Content.U7b.ActionDefs
         internal static readonly ActionDef 冰封 = new ActionDef(47940);
         internal static readonly ActionDef 暴雷 = new ActionDef(47941);
         internal static readonly ActionDef 三星_漏火塔 = new ActionDef(47942);
-        internal static readonly ActionDef 三星_漏冰塔 = new ActionDef(47943);
-        internal static readonly ActionDef 三星_漏雷塔 = new ActionDef(47944);
+        internal static readonly ActionDef 三星_漏冰塔 = new ActionDef(47943) { HitStatus = Statuses.伤害降低.Delay(0.67, 0.0444) };
+        internal static readonly ActionDef 三星_漏雷塔 = new ActionDef(47944) { HitStatus = Statuses.伤害降低.Delay(0.57) };
         internal static readonly ActionDef 二选一的灾祟_地震读条 = new ActionDef(49742).Lock(3.8);
         internal static readonly ActionDef 二选一的灾祟_龙卷读条 = new ActionDef(49743).Lock(3.8);
         internal static readonly ActionDef 地震 = new ActionDef(47946);

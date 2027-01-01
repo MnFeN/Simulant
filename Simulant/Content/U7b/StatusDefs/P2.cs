@@ -4,10 +4,7 @@ namespace Simulant.Content.U7b.StatusDefs
 {
     internal static partial class Statuses
     {
-        internal static readonly StatusDef 咏唱危机 = new StatusDef(5083)
-        {
-            Seconds = 30
-        };
+        internal static readonly StatusDef 咏唱危机 = new StatusDef(5083);
 
         internal static readonly StatusDef 咏唱危机_分摊 = new StatusDef(5084);
 

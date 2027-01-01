@@ -30,7 +30,9 @@ namespace Simulant.Content.U6b.Mechanics
         {
             var scene = preset.Scene;
             var name = $"第 {round} 次魔数";
-            scene.OmegaP6.Cast(Actions.魔数).OnHit(Resolve);
+            var action = Actions.魔数;
+            action.HitStatus = Statuses.魔数.OnExpire(Expire);
+            scene.OmegaP6.Cast(action).OnHit(Resolve);
 
             void Resolve(ActionResult result)
             {
@@ -38,12 +40,9 @@ namespace Simulant.Content.U6b.Mechanics
                     preset.Fail(MechanicError.Rule(name, result.Hits.Select(hit => hit.Slot), "伤害结算时坦克 LB3 未覆盖全队。"));
 
                 _holders.AddRange(result.HitActors);
-                var doom = Statuses.魔数.OnExpire(Expire);
-                foreach (var actor in result.HitActors)
-                    actor.SetStatus(doom, source: result.Caster);
             }
 
-            // 同刻到期的状态在第一个回调中就可能全部查不到。用本轮命中名单扣掉已解除者，只报告一次。
+            // 首名未解除者到期时，统一报告本轮仍持有魔数的队员。
             void Expire(SimActor holder)
             {
                 if (_holders.Count == 0)

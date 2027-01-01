@@ -101,7 +101,7 @@ namespace Simulant.Content.U7b.Presets
                 var dirN9BySlot = AssignTowers(rounds[round], doubleColors[round], statusBySlot, fireDebuffTowers[round], IdleClockwise);
                 AddRound(timeline, round, dirN9BySlot);
             }
-            timeline.At(27.1, RemoveTowers, "移除三星塔与练习用元素易伤");
+            timeline.At(27.1, RemoveTowers, "移除三星塔");
             return timeline;
         }
 
@@ -277,8 +277,8 @@ namespace Simulant.Content.U7b.Presets
                 else
                     actor.Execute(element.Hit, result: result);
                 // 各施法者的易伤独立计时，踩塔时保留其他来源的同名易伤。
-                foreach (var member in result.Participants)
-                    member.Actor.SetStatus(element.Status, source: actor);
+                for (var i = 0; i < result.Participants.Count; i++)
+                    result.Participants[i].Actor.SetStatus(element.Status.Delay(0.63 + i * 0.0444), source: actor);
             }
         }
 
@@ -286,9 +286,6 @@ namespace Simulant.Content.U7b.Presets
         {
             foreach (var tower in _towers)
                 Scene.RemoveEObj(tower);
-            foreach (var actor in Scene.Party)
-                foreach (var element in Elements.Values)
-                    actor.RemoveStatus(element.Status);
         }
     }
 

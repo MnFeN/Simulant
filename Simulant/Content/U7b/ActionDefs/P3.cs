@@ -23,7 +23,7 @@ namespace Simulant.Content.U7b.ActionDefs
         internal static readonly ActionDef 幻化 = new ActionDef(49878);
         internal static readonly ActionDef 经度聚爆 = new ActionDef(47869).Lock(6.1);
         internal static readonly ActionDef 纬度聚爆 = new ActionDef(47870).Lock(6.1);
-        internal static readonly ActionDef 聚爆_扇形判定 = new ActionDef(47871) { ConeAngle = 90, HitStatus = Statuses.伤害降低 };
+        internal static readonly ActionDef 聚爆_扇形判定 = new ActionDef(47871) { ConeAngle = 90, HitStatus = Statuses.伤害降低.Delay(0.47) };
         internal static readonly ActionDef 本影爆碎 = new ActionDef(47872).Lock(4.1);
         internal static readonly ActionDef 真空波 = new ActionDef(47891).Lock(3.1);
         internal static readonly ActionDef 究极冲击波_预演 = new ActionDef(47843);

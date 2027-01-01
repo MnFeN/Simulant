@@ -441,17 +441,24 @@ namespace Simulant.Content.U7a.Presets
             var hits = gaze.Hits;
             if (hits.Count == 0)
                 return;
-            var stun = Statuses.眩晕.Duration(10).Delay(0.237);
-            foreach (var player in hits)
-                player.Actor.RefreshStatus(stun, source: gaze.Caster);
-            ApplyDamageDown(gaze, delay: stun.DelaySeconds);
-            Scheduler.ScheduleRelativeToNode(stun.DelaySeconds, Stun, "闪光护甲眩晕期间暂停行动", finishOnMechanicFailure: true);
+            // 背对凝视的队员仍占用范围内的目标序号。
+            var targets = gaze.Snapshot.InArea(gaze.Area, gaze.Center, gaze.Heading);
+            for (var i = 0; i < targets.Count; i++)
+            {
+                var actor = targets[i].Actor;
+                if (!gaze.HitActors.Contains(actor))
+                    continue;
+                var delay = 0.2 + i * 0.0444;
+                Scheduler.ScheduleRelativeToNode(delay, () => Stun(actor), "闪光护甲眩晕", finishOnMechanicFailure: true);
+            }
             Report(MechanicError.Rule("闪光护甲", hits.Select(player => player.Slot), "结算时面朝了闪光护甲。"));
 
-            void Stun()
+            void Stun(SimActor actor)
             {
-                foreach (var player in hits)
-                    player.Actor.SuspendBehavior(stun.Seconds);
+                var stun = Statuses.眩晕.Duration(10);
+                actor.RefreshStatus(stun, source: gaze.Caster);
+                actor.RefreshStatus(Statuses.伤害降低, source: gaze.Caster);
+                actor.SuspendBehavior(stun.Seconds);
             }
         }
 

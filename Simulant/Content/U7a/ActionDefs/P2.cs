@@ -19,12 +19,12 @@ namespace Simulant.Content.U7a.ActionDefs
         internal static readonly ActionDef 光之海啸_扇形 = new ActionDef(40206, targetCapacity: 1)
         {
             ConeAngle = 30,
-            HitStatus = Statuses.魔法受伤加重.Duration(1.956f)
+            HitStatus = Statuses.魔法受伤加重.Duration(2)
         };
 
         internal static readonly ActionDef 冰石 = new ActionDef(40199)
         {
-            HitStatus = Statuses.魔法受伤加重.Duration(1.956f)
+            HitStatus = Statuses.魔法受伤加重.Duration(2)
         };
 
         internal static readonly ActionDef 跳跃_光 = new ActionDef(40175, targetCapacity: 8).Lock(1.1);
@@ -34,7 +34,7 @@ namespace Simulant.Content.U7a.ActionDefs
         internal static readonly ActionDef 天降一击 = new ActionDef(40207).Lock(3.1).Knockback(156);
         internal static readonly ActionDef 罪神圣_分摊 = new ActionDef(40209)
         {
-            HitStatus = Statuses.魔法受伤加重.Duration(0.956f)
+            HitStatus = Statuses.魔法受伤加重.Duration(1)
         };
 
         internal static readonly ActionDef 冰霜护甲 = new ActionDef(40184);
@@ -80,31 +80,32 @@ namespace Simulant.Content.U7a.ActionDefs
         internal static readonly ActionDef 强放逐_分散读条 = new ActionDef(40221).Lock(3.1);
         internal static readonly ActionDef 强放逐_分摊 = new ActionDef(40222)
         {
-            HitStatus = Statuses.魔法受伤加重.Duration(1.956f)
+            HitStatus = Statuses.魔法受伤加重.Duration(2)
         };
 
         internal static readonly ActionDef 分裂强放逐 = new ActionDef(40223)
         {
-            HitStatus = Statuses.魔法受伤加重.Duration(1.956f)
+            HitStatus = Statuses.魔法受伤加重.Duration(2)
         };
 
         // P2-3 光之失控
         internal static readonly ActionDef 光之失控 = new ActionDef(40212).Lock(3.1);
         internal static readonly ActionDef 光流侵蚀 = new ActionDef(40218)
         {
-            HitStatus = Statuses.魔法受伤加重.Duration(0.956f)
+            HitStatus = Statuses.魔法受伤加重.Duration(1)
         };
 
-        internal static readonly ActionDef 光之束缚 = new ActionDef(40215);
+        internal static readonly ActionDef 光之束缚 = new ActionDef(40215) { HitStatus = Statuses.伤害降低.Delay(0.63, 0.0444) };
         internal static readonly ActionDef 侵蚀光 = new ActionDef(40213);
-        internal static readonly ActionDef 曝露光 = new ActionDef(40214);
-        internal static readonly ActionDef 过量光 = new ActionDef(40216);
+        internal static readonly ActionDef 曝露光 = new ActionDef(40214) { HitStatus = Statuses.伤害降低.Delay(0.63, 0.0444) };
+        internal static readonly ActionDef 过量光 = new ActionDef(40216) { HitStatus = Statuses.伤害降低.Delay(0.63) };
         internal static readonly ActionDef 爆炸_光球 = new ActionDef(40219);
         internal static readonly ActionDef 光爆 = new ActionDef(40217);
         internal static readonly ActionDef 光之海啸_读条 = new ActionDef(40189).Lock(3.1);
         internal static readonly ActionDef 光之海啸_失控扇形 = new ActionDef(40188, targetCapacity: 1)
         {
-            ConeAngle = 30
+            ConeAngle = 30,
+            HitStatus = Statuses.魔法受伤加重.Duration(2)
         };
     }
 }

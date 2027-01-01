@@ -47,7 +47,7 @@ namespace Simulant.Content.U6b.ActionDefs
         internal static readonly ActionDef 欧米茄射手天箭 = new ActionDef(31539, packetByHitCount: true)
         {
             OmenDelay = 5,
-            HitStatus = Statuses.伤害降低
+            HitStatus = Statuses.伤害降低.Delay(2.8)
         }.Lock(5.1);
 
         internal static readonly ActionDef 欧米茄陨石流星_读条 = new ActionDef(31537).Lock(5.1);
@@ -65,7 +65,7 @@ namespace Simulant.Content.U6b.ActionDefs
         internal static readonly ActionDef 双子合体M = new ActionDef(31562, targetCapacity: 8).Lock(1.1);
         internal static readonly ActionDef 双子融合 = new ActionDef(31563).Lock(3.1);
         internal static readonly ActionDef 欧米茄登场 = new ActionDef(31564).Lock(3.1);
-        internal static readonly ActionDef 巨能爆散 = new ActionDef(31566, packetByHitCount: true) { HitStatus = Statuses.伤害降低 }.Lock(2.1);
+        internal static readonly ActionDef 巨能爆散 = new ActionDef(31566, packetByHitCount: true) { HitStatus = Statuses.伤害降低.Delay(0.8) }.Lock(2.1);
         internal static readonly ActionDef 狙击式波动炮 = Sniper(31571);
         internal static readonly ActionDef 狙击式大功率波动炮 = Sniper(31572);
 
