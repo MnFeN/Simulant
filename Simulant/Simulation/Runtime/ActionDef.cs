@@ -214,13 +214,29 @@ namespace Simulant.Simulation.Runtime
 
             var status = HitStatus.Value;
             var keepExisting = KeepExistingHitStatus;
-            status.Apply(caster.Manager.Scheduler, ApplyHits);
+            var scheduler = caster.Manager.Scheduler;
+            if (status.TargetInterval == 0)
+            {
+                status.Apply(scheduler, ApplyHits);
+                return;
+            }
+
+            for (var i = 0; i < hits.Count; i++)
+            {
+                var hit = hits[i];
+                status.Apply(scheduler, () => ApplyHit(hit), i);
+            }
 
             void ApplyHits()
             {
                 foreach (var hit in hits)
-                    if (!keepExisting || !hit.HasStatus(status))
-                        hit.RefreshStatusNow(status, null, caster);
+                    ApplyHit(hit);
+            }
+
+            void ApplyHit(SimActor hit)
+            {
+                if (!keepExisting || !hit.HasStatus(status))
+                    hit.RefreshStatusNow(status, null, caster);
             }
         }
     }

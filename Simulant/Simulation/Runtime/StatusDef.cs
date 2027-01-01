@@ -20,6 +20,7 @@ namespace Simulant.Simulation.Runtime
         public float Seconds { get; set; }
         /// <summary>从命中到状态实际生效的秒数。</summary>
         public double DelaySeconds { get; set; }
+        internal double TargetInterval { get; private set; }
         /// <summary>传毒类规则。</summary>
         internal TransferRule TransferRule { get; set; }
         internal Action<SimActor> ExpiryCallback { get; set; }
@@ -27,10 +28,11 @@ namespace Simulant.Simulation.Runtime
         internal Func<PlayerAbilityContext, PlayerAbilityResolution> IncomingAbility { get; private set; }
 
         /// <summary>按状态延迟施加效果，零延迟时在当前节点立即生效。</summary>
-        internal void Apply(SimScheduler scheduler, Action effect)
+        internal void Apply(SimScheduler scheduler, Action effect, int targetIndex = 0)
         {
-            if (DelaySeconds > 0)
-                scheduler.ScheduleRelativeToNode(DelaySeconds, effect, "施加状态", finishOnMechanicFailure: true);
+            var delay = DelaySeconds + targetIndex * TargetInterval;
+            if (delay > 0)
+                scheduler.ScheduleRelativeToNode(delay, effect, "施加状态", finishOnMechanicFailure: true);
             else
                 effect();
         }
@@ -50,10 +52,14 @@ namespace Simulant.Simulation.Runtime
             return copy;
         }
 
-        public StatusDef Delay(double seconds)
+        /// <summary>设置首名目标的生效延迟和相邻命中者的间隔，单位为秒。默认同时生效。</summary>
+        /// <param name="seconds">从命中到首人获得状态的时间，每人从各自生效时开始计时。</param>
+        /// <param name="interval">HitStatus 按本次命中顺序累加，单独给一人施加状态时只使用首人延迟。</param>
+        public StatusDef Delay(double seconds, double interval = 0)
         {
             var copy = this;
             copy.DelaySeconds = seconds;
+            copy.TargetInterval = interval;
             return copy;
         }
 
