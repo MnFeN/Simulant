@@ -61,7 +61,7 @@ namespace Simulant.Simulation.Runtime
             }
 
             List<Exception> errors = null;
-            TryCleanup(ClearMovementLocks);
+            TryCleanup(ClearStatusLocks);
             _behaviors?.Dispose();
             if (cancelCasts)
                 foreach (var actor in actors)

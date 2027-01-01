@@ -10,20 +10,30 @@ namespace Simulant.Simulation.Runtime
     public sealed partial class SimEntityManager
     {
         private readonly HashSet<SimActor> _movementLockedActors = new HashSet<SimActor>();
-        private SimScheduledAction _movementLockPoll;
-        private Character _movementLockPlayer;
-        private bool _originalMovementLock;
+        private SimScheduledAction _statusLockPoll;
+        private (Character Player, bool Original) _movementLock;
+        private (Character Player, bool Original) _actionLock;
+        private bool HasPlayerLocks => _movementLock.Player != null || _actionLock.Player != null;
 
-        private void RefreshMovementLocks()
+        private void RefreshStatusLocks()
         {
             var now = _scheduler?.ElapsedSeconds ?? 0;
             var locked = new HashSet<SimActor>();
+            Character actionPlayer = null;
 
             if (_acceptingEntities && !_isClearing)
                 foreach (var status in _statuses)
-                    if (status.LockMovement && now < status.ExpiresAt && status.Participant.IsActive &&
-                        status.TryGetParam(out _))
+                {
+                    var lockActions = status.LockActions && status.Actor.Identity.Slot == 0;
+                    if ((!status.LockMovement && !lockActions) || now >= status.ExpiresAt ||
+                        !status.Participant.IsActive || !status.TryGetParam(out _))
+                        continue;
+
+                    if (status.LockMovement)
                         locked.Add(status.Participant);
+                    if (lockActions)
+                        actionPlayer = status.Actor;
+                }
 
             foreach (var actor in _movementLockedActors)
                 if (!locked.Contains(actor))
@@ -38,60 +48,66 @@ namespace Simulant.Simulation.Runtime
                 _movement.StopVoluntary(actor);
             }
 
-            var player = locked.FirstOrDefault(actor => actor.Entity.Identity.Slot == 0)?.Entity;
+            var movementPlayer = locked.FirstOrDefault(actor => actor.Entity.Identity.Slot == 0)?.Entity;
+            SyncPlayerLocks(movementPlayer, actionPlayer);
 
-            if (_movementLockPlayer != null && player?.Identity != _movementLockPlayer.Identity)
-                RestorePlayerMovement();
-
-            if (player != null && _movementLockPlayer == null)
+            if (locked.Count == 0 && actionPlayer == null)
             {
-                if (Conditions.InstancePtr == IntPtr.Zero || Conditions.SetFuncPtr == IntPtr.Zero)
-                    throw new InvalidOperationException("本机移动限制函数尚未定位，请重新初始化。");
-
-                _originalMovementLock = Conditions.Instance().SufferingStatusAffliction.Get();
-                _movementLockPlayer = player;
-                Conditions.Instance().SetMovementLocked(true);
+                _statusLockPoll?.Cancel();
+                _statusLockPoll = null;
             }
-
-            if (locked.Count == 0)
-            {
-                _movementLockPoll?.Cancel();
-                _movementLockPoll = null;
-            }
-            else if (_movementLockPoll == null)
-                _movementLockPoll = _scheduler.ScheduleAfter(0.05, () =>
+            else if (_statusLockPoll == null)
+                _statusLockPoll = _scheduler.ScheduleAfter(0.05, () =>
                 {
                     lock (_gate)
                     {
-                        _movementLockPoll = null;
-                        RefreshMovementLocks();
+                        _statusLockPoll = null;
+                        RefreshStatusLocks();
                     }
-                }, "更新状态造成的移动限制");
+                }, "更新状态造成的移动与技能限制");
         }
 
-        private void RestorePlayerMovement()
+        // 状态图标不会改变客户端权限。条件 28 限制移动，条件 29 禁止常规技能请求，两者可独立生效。
+        private void SyncPlayerLocks(Character movementPlayer, Character actionPlayer)
         {
-            // 换图或退回标题后，客户端已重置 Conditions；不把旧玩家的限制恢复到新身份。
-            if (_movementLockPlayer.IsAlive)
-                Conditions.Instance().SetMovementLocked(_originalMovementLock);
+            Sync(ref _movementLock, movementPlayer, 28);
+            Sync(ref _actionLock, actionPlayer, 29);
 
-            _movementLockPlayer = null;
+            void Sync(ref (Character Player, bool Original) held, Character player, int index)
+            {
+                if (held.Player?.Identity == player?.Identity)
+                    return;
+
+                // 换图或退回标题后，客户端已重置 Conditions；不把旧玩家的限制恢复到新身份。
+                if (held.Player?.IsAlive == true)
+                    Conditions.Instance().Set(index, held.Original);
+                held = default;
+                if (player == null)
+                    return;
+
+                if (Conditions.InstancePtr == IntPtr.Zero || Conditions.SetFuncPtr == IntPtr.Zero)
+                    throw new InvalidOperationException("本机状态限制函数尚未定位，请重新初始化。");
+
+                var conditions = Conditions.Instance();
+                var original = index == 28 ? conditions.SufferingStatusAffliction.Get() : conditions.SufferingStatusAffliction2.Get();
+                held = (player, original);
+                conditions.Set(index, true);
+            }
         }
 
-        private void ClearMovementLocks()
+        private void ClearStatusLocks()
         {
             lock (_gate)
             {
-                _movementLockPoll?.Cancel();
-                _movementLockPoll = null;
+                _statusLockPoll?.Cancel();
+                _statusLockPoll = null;
 
                 foreach (var actor in _movementLockedActors)
                     actor.MovementLocked = false;
 
                 _movementLockedActors.Clear();
 
-                if (_movementLockPlayer != null)
-                    RestorePlayerMovement();
+                SyncPlayerLocks(null, null);
             }
         }
     }

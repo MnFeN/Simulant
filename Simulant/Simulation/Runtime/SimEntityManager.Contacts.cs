@@ -92,7 +92,7 @@ namespace Simulant.Simulation.Runtime
 
                         RemoveOwnedStatus(status);
                         if (status.LockMovement)
-                            RefreshMovementLocks();
+                            RefreshStatusLocks();
                         if (rule.Immunity is StatusDef immunity)
                             immunity.Apply(Scheduler, () => ApplyStatus(holder.Actor, immunity, immunity.ExtraParam, inheritSource: status));
                         break;

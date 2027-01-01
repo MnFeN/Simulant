@@ -85,7 +85,7 @@ namespace Simulant.Simulation.Runtime
             get
             {
                 lock (_gate)
-                    return _isClearing || _movementLockPlayer != null || _limitBreakPlayer != null || _owned.Count != 0 || _playerPet.HasValue || _networkSpawns.Count != 0 || _groundEffects.Count != 0 || _statuses.Count != 0 || _checks.Count != 0 || _names.Count != 0 || Tethers.Count != 0 ||
+                    return _isClearing || HasPlayerLocks || _limitBreakPlayer != null || _owned.Count != 0 || _playerPet.HasValue || _networkSpawns.Count != 0 || _groundEffects.Count != 0 || _statuses.Count != 0 || _checks.Count != 0 || _names.Count != 0 || Tethers.Count != 0 ||
                         _spawner.HasPendingCreationCleanup || _movement?.HasPendingCleanup == true ||
                         _partyService?.IsOwnedBy(this) == true || _combatPlayerToRestore != null || EnemyList?.HasPendingCleanup == true;
             }
@@ -122,7 +122,7 @@ namespace Simulant.Simulation.Runtime
                     if (EnemyList?.HasPendingCleanup == true)
                         throw new InvalidOperationException("上次模拟的敌对列表尚未恢复，请先重试清理。");
 
-                    if (_statuses.Count != 0 || _movementLockPlayer != null)
+                    if (_statuses.Count != 0 || HasPlayerLocks)
                         throw new InvalidOperationException("上次模拟的点名状态尚未清理，请先重试停止。");
 
                     if (_names.Count != 0)
@@ -639,7 +639,7 @@ namespace Simulant.Simulation.Runtime
 
             try
             {
-                TryCleanup(ClearMovementLocks);
+                TryCleanup(ClearStatusLocks);
                 var limitBreakCleared = TryCleanup(ClearLimitBreakGauge);
                 var groundEffectsCleared = ClearGroundEffects();
                 var playerPetCleared = TryCleanup(() => ClearPlayerPet());

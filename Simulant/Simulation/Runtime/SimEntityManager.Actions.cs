@@ -42,8 +42,9 @@ namespace Simulant.Simulation.Runtime
             /// <summary>施加时随本次施放保存的数值，状态事件经钩子参数读出。</summary>
             internal uint Value;
 
-            /// <summary>此状态有效时是否限制持有者主动移动。</summary>
+            /// <summary>状态限制的移动和技能使用分别按独立条件同步。</summary>
             internal bool LockMovement;
+            internal bool LockActions;
 
             /// <summary>此状态是否作为可被伤害直接击破的护盾处理。</summary>
             internal bool BreaksOnDamage;
@@ -539,6 +540,7 @@ namespace Simulant.Simulation.Runtime
                 actor.Entity.SetStatus(statusId, seconds, param, owned.SourceId);
 
                 owned.LockMovement = lockMovement || found && row.LockMovement;
+                owned.LockActions = found && row.LockActions;
                 owned.BreaksOnDamage = breaksOnDamage;
                 owned.Value = value;
                 if (periodicAmount != 0)
@@ -566,7 +568,7 @@ namespace Simulant.Simulation.Runtime
                     CombatLog.Status(true, statusId, seconds, param, owned.Source, actor.Entity);
                     owned.LoggedParam = param;
                 }
-                RefreshMovementLocks();
+                RefreshStatusLocks();
             }
         }
 
@@ -691,7 +693,7 @@ namespace Simulant.Simulation.Runtime
 
                 var actor = owned.Actor;
                 RemoveOwnedStatus(owned);
-                RefreshMovementLocks();
+                RefreshStatusLocks();
                 if (_acceptingEntities && actor.IsAlive)
                     RaiseStatusEvent(StatusEvent.Expired, owned);
             }
@@ -751,7 +753,7 @@ namespace Simulant.Simulation.Runtime
                 foreach (var owned in candidates)
                     if (!owned.TryGetParam(out _))
                         ForgetStatus(owned);
-                RefreshMovementLocks();
+                RefreshStatusLocks();
             }
         }
 
@@ -776,7 +778,7 @@ namespace Simulant.Simulation.Runtime
                     RemoveOwnedStatus(owned);
 
                 player.RemoveStatuses(statusIds);
-                RefreshMovementLocks();
+                RefreshStatusLocks();
             }
         }
 
@@ -816,7 +818,7 @@ namespace Simulant.Simulation.Runtime
                 if (owned != null && (stacks == 0 || source != null && source.Entity.Identity != owned.Source?.Identity))
                 {
                     RemoveOwnedStatus(owned);
-                    RefreshMovementLocks();
+                    RefreshStatusLocks();
                 }
                 if (stacks > 0)
                 {
@@ -845,7 +847,7 @@ namespace Simulant.Simulation.Runtime
                 if (stacks <= 1)
                 {
                     RemoveOwnedStatus(owned);
-                    RefreshMovementLocks();
+                    RefreshStatusLocks();
                 }
                 else
                     ApplyStatus(actor, owned.Definition, (ushort)(stacks - 1), inheritSource: owned,
@@ -891,7 +893,7 @@ namespace Simulant.Simulation.Runtime
                     }
                 }
 
-                RefreshMovementLocks();
+                RefreshStatusLocks();
 
                 if (errors != null)
                     throw new AggregateException("部分模拟点名清理失败，已保留实体与清理责任。", errors);
