@@ -138,7 +138,7 @@ namespace Simulant.Simulation.Runtime
         /// <summary>对实际命中者施加击退，按 Knockback 表选择径向或施法者面向。</summary>
         /// <remarks>
         /// 客户端应用 ActionEffect 的 0x1F 效果时，按 Knockback 表的 Direction 确定方向。<br />
-        /// 0 从效果来源指向受击者。<br />
+        /// 0 从技能结算时的施法者位置（ExecuteAt 使用指定落点）指向位移开始时的受击者位置，与命中名单无关。<br />
         /// 1 使用 DirectionArg 指定的绝对角度，单位为度。<br />
         /// 2 随机方向。<br />
         /// 3 沿效果来源的面向。<br />

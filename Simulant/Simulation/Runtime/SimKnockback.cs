@@ -87,7 +87,7 @@ namespace Simulant.Simulation.Runtime
             => hit.HitActors.Where(actor => actor.IsActive && (!_fromTarget || actor != hit.Target)
                 && (_ignoreImmunity || !actor.IsKnockbackImmune)).Distinct().ToArray();
 
-        internal void Apply(ActionResult hit, SimActor[] targets)
+        internal void Apply(ActionResult hit, SimActor[] targets, Vector3 source)
         {
             var afterMovement = hit.Action.KnockbackCallback;
             if (targets.Length == 0 && afterMovement == null)
@@ -107,10 +107,11 @@ namespace Simulant.Simulation.Runtime
 
             void Move()
             {
-                // 延迟期间施法者可能已转向，演出木人也可能已被下一招复用。
+                // 普通径向击退从结算时的施法源或指定落点向外推，命中范围的中心可能在受击者脚下。
+                // 以主目标为源的击退则在位移开始时读取主目标的位置。
                 var effect = movement.Direction == 3
                     ? KnockbackEffect.Directional(hit.Heading, movement.Distance, movement.Duration)
-                    : KnockbackEffect.Radial(_fromTarget ? hit.Target.Pos : hit.Center, movement.Distance, movement.Duration);
+                    : KnockbackEffect.Radial(_fromTarget ? hit.Target.Pos : new Vector2(source.X, source.Y), movement.Distance, movement.Duration);
                 SimKnockback.Resolve(scheduler, targets, effect, ignoreImmunity: true,
                     afterMovement: afterMovement, networkDestination: _networkDestination);
             }

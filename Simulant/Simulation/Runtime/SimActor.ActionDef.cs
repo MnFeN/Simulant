@@ -73,7 +73,7 @@ namespace Simulant.Simulation.Runtime
             CombatLog?.Ability(Entity, action.Id, target?.Entity, origin, facing, animationLock, hitTargets,
                 action.PacketCapacity(resolved.HasHitList),
                 knockback == null ? null : new[] { new ActionEffect { Type = 0x1F, Value = knockback.RowId } }, knockedBack);
-            knockback?.Apply(resolved, knockedBack);
+            knockback?.Apply(resolved, knockedBack, origin ?? Pos3D);
             action.ApplyHitStatus(this, resolved.HitActors);
             return resolved;
         }
