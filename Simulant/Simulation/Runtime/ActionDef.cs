@@ -80,7 +80,7 @@ namespace Simulant.Simulation.Runtime
         /// </remarks>
         public float AnimationLock { get; private set; }
 
-        /// <summary>读条期间是否暂停自动追击和转向。</summary>
+        /// <summary>读条期间及正常读完后的 0.4 秒内是否暂停自动追击和转向。</summary>
         /// <remarks>极个别技能咏唱时 Boss 依然跟随一仇旋转或移动，比如绝伊甸 P1 连锁爆印铭刻死刑点名。</remarks>
         public bool LockDuringCast { get; private set; }
 

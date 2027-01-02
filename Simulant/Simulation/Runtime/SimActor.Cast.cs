@@ -48,7 +48,7 @@ namespace Simulant.Simulation.Runtime
         private readonly object _castGate = new object();
         private volatile SimCast _cast;
 
-        // 自动读条从起读锁到实际结算，覆盖读条显示结束后的等待。外部读条仍按原生状态判断。
+        // 模拟读条按技能定义暂停追仇，外部读条按原生状态判断。
         internal bool CastLocksEnmity => _cast?.Action.LockDuringCast ?? Entity.CastingActionId != 0;
 
         private bool CanStartAction => Manager.CastsEnabled && IsActive;
@@ -131,7 +131,7 @@ namespace Simulant.Simulation.Runtime
                     if (automatic && extraCastTime > 0)
                         ScheduleEffect();
                     state.DisplayCompletion = scheduler.ScheduleAfter(duration + extraCastTime,
-                        () => FinishCastDisplay(state), "技能 " + actionId + " 读条显示结束");
+                        () => FinishCastDisplay(state, duration), "技能 " + actionId + " 读条显示结束");
                     if (automatic && extraCastTime == 0)
                         ScheduleEffect();
 
@@ -198,12 +198,16 @@ namespace Simulant.Simulation.Runtime
         /// <summary>技能表包含结算前的 0.3 秒间隔；显式传入的网络咏唱时长不再扣除。</summary>
         internal static float CastDuration(ushort cast100ms) => Math.Max(0, cast100ms / 10f - 0.3f);
 
-        private void FinishCastDisplay(SimCast state)
+        private void FinishCastDisplay(SimCast state, float duration)
         {
             lock (_castGate)
             {
                 if (_cast != state)
                     return;
+
+                // 正常读完后继续锁住追仇，覆盖独立结算前的空档。取消读条不经过这里。
+                if (duration > 0 && state.Action.LockDuringCast)
+                    BossBehaviorController?.SuspendBoss(this, 0.4);
 
                 state.DisplayCompletion = null;
                 if (state.EffectCompletion == null)
