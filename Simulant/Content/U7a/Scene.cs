@@ -142,7 +142,10 @@ namespace Simulant.Content.U7a
 
             // 为保持敌对列表的编号，按方位倒序生成沙漏，再按方位存放。
             for (var i = sand.Length - 1; i >= 0; i--)
-                specs.Add(Npcs.沙漏_P4.At(hourglass(i), πf));
+            {
+                var position = hourglass(i);
+                specs.Add(Npcs.沙漏_P4.At(position, (float)position.HeadingTo(Center)));
+            }
 
             var actors = EntityManager.PrepareNpcs(specs);
             ShivaP4 = actors[0];

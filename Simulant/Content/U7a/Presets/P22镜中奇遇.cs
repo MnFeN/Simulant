@@ -125,8 +125,13 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(17.237, () =>
             {
                 Scene.Run(AvoidFrom("镰踢月环", Actions.连锁反射镰形回旋踢_白镜, _mirrors[0]));
-                _mirrors[1].BeginCast(Actions.连锁反射镰形回旋踢_红镜);
-                _mirrors[2].BeginCast(Actions.连锁反射镰形回旋踢_红镜);
+                // 两面红镜朝向同一名队员。选人依据尚未确认，随机朝向只影响月环演出。
+                var target = Scene.Party[MovementRandom.Next(Scene.Party.Count)];
+                foreach (var mirror in _mirrors.Skip(1))
+                {
+                    var (_, heading) = mirror.FaceNetwork(target);
+                    mirror.BeginCast(Actions.连锁反射镰形回旋踢_红镜, heading: heading);
+                }
             }, "白镜月环与红镜读条");
             timeline.At(17.807, () => 光之海啸.Resolve(this, _mirrors[0].Pos, FarGroup), "白镜四道扇形");
             timeline.At(17.944, () => 光之海啸.Resolve(this, Scene.ShivaP2.Pos, NearGroup), "首领四道扇形");

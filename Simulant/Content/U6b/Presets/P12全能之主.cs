@@ -168,7 +168,8 @@ namespace Simulant.Content.U6b.Presets
         {
             // 同一轮八个圆同时取点，重合的落点仍分别结算。
             foreach (var member in Scene.Snapshot().Members)
-                Scene.NextDummy(member.Position).CastUntargeted(Actions.导弹命中P_黄圈, new Vector3(member.Position, 0))
+                Scene.NextDummy(member.Position)
+                    .CastUntargeted(Actions.导弹命中P_黄圈, new Vector3(member.Position, 0), castHeading: πf)
                     .OnHit(hit => CheckDamageDown($"第 {wave + 1} 轮 {Roles[member.Slot]} 脚下的导弹", hit));
         }
 

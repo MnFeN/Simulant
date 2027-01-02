@@ -26,7 +26,7 @@ namespace Simulant.Content.U7a.Mechanics
                 var position = new Vector3(point, 0);
                 var name = $"第 {wave + 1} 组光波第 {step + 1} 次";
                 timeline.At(first ? 0 : HitAt(step - 1), Cast, "光波预兆与读条");
-                timeline.At(HitAt(step), () => scene.Run(preset.AvoidGround(name, action, point, heading,
+                timeline.At(HitAt(step), () => scene.Run(preset.Avoid(name, action, point, heading,
                     severity: MechanicFailureSeverity.Warning)), name);
 
                 void Cast()
@@ -34,11 +34,11 @@ namespace Simulant.Content.U7a.Mechanics
                     if (first)
                     {
                         scene.ShivaP4.FaceNetwork(heading);
-                        scene.ShivaP4.CastUntargeted(Actions.光之巨浪_读条, position, heading);
+                        scene.ShivaP4.Cast(Actions.光之巨浪_读条, heading: heading, omenPosition: position);
                         scene.Party[preset.Self].Entity.PlayPositionVfx(2269, position);
                     }
 
-                    scene.NextDummy(point, heading).BeginCastUntargeted(action, position, heading);
+                    scene.NextDummy(point, heading).BeginCast(action, heading: heading, omenPosition: position);
                 }
             }
             return timeline;

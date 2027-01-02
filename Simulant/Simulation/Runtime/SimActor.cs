@@ -406,6 +406,15 @@ namespace Simulant.Simulation.Runtime
             _movement.MoveNetworkTo(this, target, speedParam, onArrived);
         }
 
+        /// <summary>面向目标当前的判定位置，返回本次转向用的目标坐标和角度，供同刻读条锁定。</summary>
+        public (Vector3 Position, float Heading) FaceNetwork(SimActor target)
+        {
+            var position = target.JudgementPosition3D;
+            var heading = (float)Pos.HeadingTo(new Vector2(position.X, position.Y));
+            FaceNetwork(heading);
+            return (position, heading);
+        }
+
         /// <summary>停止本会话的移动，再通过 ActorMove 在当前位置转向，同时更新模型与目标圈。</summary>
         public void FaceNetwork(float heading)
         {

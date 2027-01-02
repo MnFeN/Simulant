@@ -157,7 +157,7 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(54.74, () =>
             {
                 MoveAll(SimPosition.Ellipse(Center, 1), (55.8, 57), 58.2);
-                Scene.OracleP3.CastUntargeted(Actions.破盾一击_读条);
+                Scene.OracleP3.Cast(Actions.破盾一击_读条);
             }, "眩晕结束，破盾一击读条");
             timeline.At(58.15, ResolveShockwave, "破盾一击判定");
             timeline.At(59, Complete, "完成时间压缩练习");

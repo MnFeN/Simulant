@@ -13,7 +13,6 @@ using System.Threading;
 using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandler.Effect;
 using ActionRow = Lumina.Excel.Sheets.Action;
 using StatusRow = Lumina.Excel.Sheets.Status;
-using static Simulant.Utils.Maths;
 
 namespace Simulant.Simulation.Runtime
 {
@@ -45,21 +44,16 @@ namespace Simulant.Simulation.Runtime
                     Write(11, time, $"{members.Count}|{string.Join("|", members.Select(member => member.Id.ToString("X8", CultureInfo.InvariantCulture)))}");
             });
 
-        /// <summary>14 行使用施法者的位置与面向，107 行使用此时锁定的技能中心与方向。</summary>
+        /// <summary>14 行记录施法者当时的位置与面向，107 行直接使用 ActorCast 包的坐标和方向。</summary>
         internal void Cast(Character source, ActionRow action, Character target, float duration,
-            Vector3? castOrigin, float? castHeading)
+            Vector3 castOrigin, float castHeading)
         {
             Record(WriteCast);
 
             void WriteCast(DateTimeOffset time)
             {
-                var sourcePos = source.Pos3D;
-                var sourceHeading = source.Heading;
-                var origin = castOrigin ?? target?.Pos3D ?? sourcePos;
-                var heading = castHeading ?? (target == null || target == source
-                    ? sourceHeading : Direction(sourcePos, target.Pos3D, sourceHeading));
-                var packetPosition = PacketPosition(origin, heading, 3);
-                Write(20, time, $"{Actor(source.Id, source)}|{Skill(action.RowId, action)}|{Actor(target?.Id ?? NoTarget, target)}|{duration:F3}|{Position(sourcePos, sourceHeading)}");
+                var packetPosition = PacketPosition(castOrigin, castHeading, 3);
+                Write(20, time, $"{Actor(source.Id, source)}|{Skill(action.RowId, action)}|{Actor(target?.Id ?? NoTarget, target)}|{duration:F3}|{Position(source.Pos3D, source.Heading)}");
                 Write(263, time, $"{source.Id:X8}|{action.RowId:X4}|{packetPosition}");
             }
         }
@@ -355,9 +349,6 @@ namespace Simulant.Simulation.Runtime
 
         private static string Position(Vector3 point, float heading)
             => FormattableString.Invariant($"{point.X:0.00}|{point.Y:0.00}|{point.Z:0.00}|{heading:0.00}");
-
-        private static float Direction(Vector3 from, Vector3 to, float fallback)
-            => from.X == to.X && from.Y == to.Y ? fallback : (float)new Vector2(to.X - from.X, to.Y - from.Y).Heading();
 
         private static string PacketPosition(Vector3 position, float heading, int decimals)
         {

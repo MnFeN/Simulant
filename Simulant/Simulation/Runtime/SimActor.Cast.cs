@@ -56,18 +56,19 @@ namespace Simulant.Simulation.Runtime
 
         /// <summary>
         /// 读条结束后自动结算。省略 target 或传 null 时以自身为主目标，单体技能默认命中自身。
-        /// 指定 omenPosition 只改变落点，仍保留主目标。冲锋优先用该落点作为终点，否则跟随目标至结算。
+        /// heading 和 omenPosition 同时用于读条与自动结算。指定落点仍保留主目标，冲锋未指定落点时跟随目标至结算。
+        /// castHeading 和 castPosition 只覆盖读条包的方向和位置，不改变实体面向或结算取点。
         /// 无主目标时用 <see cref="CastUntargeted"/>。
         /// 通过返回值读取结果或登记命中回调。
         /// </summary>
         public SimCast Cast(ActionDef action, SimActor target = null, float? heading = null,
-            Vector3? omenPosition = null, float? omenDelay = null)
-            => StartCast(action, target ?? this, omenPosition, heading, true, omenDelay);
+            Vector3? omenPosition = null, float? omenDelay = null, float? castHeading = null, Vector3? castPosition = null)
+            => StartCast(action, target ?? this, omenPosition, heading, true, omenDelay, castHeading, castPosition);
 
-        /// <summary>无主目标读条，到期自动结算。单体技能无人命中，范围技能仍按落点筛选受击者。</summary>
+        /// <summary>无主目标读条，到期自动结算。单体技能无人命中，范围技能仍按落点筛选受击者。castHeading 和 castPosition 只覆盖读条。</summary>
         public SimCast CastUntargeted(ActionDef action, Vector3? omenPosition = null, float? heading = null,
-            float? omenDelay = null)
-            => StartCast(action, null, omenPosition, heading, true, omenDelay);
+            float? omenDelay = null, float? castHeading = null, Vector3? castPosition = null)
+            => StartCast(action, null, omenPosition, heading, true, omenDelay, castHeading, castPosition);
 
         /// <summary>只显示读条，省略 target 或传 null 时以自身为主目标。由独立时间轴节点另行结算。</summary>
         public void BeginCast(ActionDef action, SimActor target = null, float? heading = null,
@@ -80,7 +81,7 @@ namespace Simulant.Simulation.Runtime
             => StartCast(action, null, omenPosition, heading, false, omenDelay);
 
         private SimCast StartCast(ActionDef definition, SimActor target, Vector3? omenPosition, float? omenHeading,
-            bool automatic, float? omenDelay)
+            bool automatic, float? omenDelay, float? castHeading = null, Vector3? castPosition = null)
         {
             var state = new SimCast(definition, target)
             {
@@ -112,14 +113,14 @@ namespace Simulant.Simulation.Runtime
                 if (BossBehaviorController != null && definition.LockDuringCast)
                     _movement.StopEnmityPursuit(this);
 
-                // 读条显示起读时的路径。未指定落点时不把主目标的起读位置锁为结算终点。
+                // 读条包和 ACT 263 共用起读时的值，覆盖值不写回自动结算。
                 var charge = definition.IsCharge(action);
-                var targetPos = omenPosition ?? (charge && target != null ? target.Pos3D : Entity.Pos3D);
-                if (charge && !omenHeading.HasValue)
-                    omenHeading = (float)Pos.HeadingTo(new Vector2(targetPos.X, targetPos.Y));
-                var castHeading = omenHeading ?? Entity.Heading;
+                var position = castPosition ?? omenPosition ?? (charge && target != null ? target.Pos3D : Entity.Pos3D);
+                var heading = castHeading ?? omenHeading ?? (charge
+                    ? (float)Pos.HeadingTo(new Vector2(position.X, position.Y))
+                    : Entity.Heading);
                 Entity.ActorCast((ushort)actionId, ActionType.Action, omenDelay ?? definition.OmenDelay, actionId, duration,
-                    target?.Id ?? 0xE0000000u, castHeading, definition.Interruptible, targetPos);
+                    target?.Id ?? 0xE0000000u, heading, definition.Interruptible, position);
 
                 var scheduler = Manager.Scheduler;
                 state.EndsAt = scheduler.ElapsedSeconds + duration;
@@ -142,7 +143,7 @@ namespace Simulant.Simulation.Runtime
                         ScheduleEffect();
 
                     if (duration > 0)
-                        CombatLog?.Cast(Entity, action, target?.Entity, duration, omenPosition, omenHeading);
+                        CombatLog?.Cast(Entity, action, target?.Entity, duration, position, heading);
                 }
                 catch
                 {

@@ -59,7 +59,7 @@ namespace Simulant.Content.U5a.Presets
         {
             var boss = Scene.PrepareAlexander();
             var timeline = new SimTimeline();
-            timeline.At(0, () => boss.CastUntargeted(Actions.神圣大审判_读条), "神圣大审判读条");
+            timeline.At(0, () => boss.Cast(Actions.神圣大审判_读条), "神圣大审判读条");
             timeline.At(6.1, BuildFlares());
 
             var myself = Scene.Party[Self];
@@ -69,7 +69,8 @@ namespace Simulant.Content.U5a.Presets
             timeline.At(14.1, () =>
             {
                 boss.FollowTopEnmity = EnmityFollowMode.Disabled;
-                boss.Cast(Actions.株连, target: myself);
+                var (position, heading) = boss.FaceNetwork(myself);
+                boss.Cast(Actions.株连, myself, heading, castPosition: position);
             }, "株连分摊读条并锁定面向");
 
             timeline.At(20, Complete, "神圣大审判结束");
@@ -103,7 +104,7 @@ namespace Simulant.Content.U5a.Presets
                 timeline.At(showAt, () =>
                 {
                     foreach (var position in group)
-                        Scene.NextDummy(position).CastUntargeted(Actions.神圣大审判_预兆);
+                        Scene.NextDummy(position).Cast(Actions.神圣大审判_预兆);
                 }, name + "预兆");
                 timeline.At(showAt + 8, () => ResolveFlares(name, group), name + "爆炸");
             }
@@ -116,7 +117,7 @@ namespace Simulant.Content.U5a.Presets
             var hits = new List<int>();
             foreach (var position in positions)
             {
-                var flare = Scene.NextDummy(position).ExecuteUntargeted(Actions.神圣大审判_结算);
+                var flare = Scene.NextDummy(position).Execute(Actions.神圣大审判_结算);
                 hits.AddRange(flare.Hits.Select(member => member.Slot));
             }
 

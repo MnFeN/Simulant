@@ -128,8 +128,8 @@ namespace Simulant.Content.U7a.Presets
                 dark = dark.Duration(1);
                 light = light.Duration(1);
             }
-            Scene.OracleP4.Cast(dark);
-            Scene.ShivaP4.Cast(light);
+            Scene.OracleP4.Cast(dark, heading: 0);
+            Scene.ShivaP4.Cast(light, heading: πf);
             foreach (var slot in Waters)
                 Icon(slot, 62);
             MoveAll(InitialPosition, (2.5, 5.4), 5.8);
@@ -174,14 +174,15 @@ namespace Simulant.Content.U7a.Presets
             timeline.At(17.04, ResolveProteans, "四近点光之波动判定");
             timeline.At(17.15, () => MoveAll(Spread, 19.15, 20.55, true), "后退分散，避开北侧水晶");
             timeline.At(18.951, () => ShowDialogue(9, Scene.GaiaPhantom), "ShowDialogue 盖娅的幻影：诶？给我戴着吗？这不是你的……");
-            timeline.At(19.3, () => Scene.ShivaP4.BeginCastUntargeted(WingAction, new Vector3(WingOrigin, 0), πf), "希瓦神圣之翼半场刀");
+            timeline.At(19.3, () => Scene.ShivaP4.BeginCast(WingAction, heading: πf, omenPosition: new Vector3(WingOrigin, 0)), "希瓦神圣之翼半场刀");
             timeline.At(20.55, () =>
             {
                 var safeDistance = Scene.Crystal.HitboxRadius + Actions.黑暗狂水_分摊.Row.EffectRange;
                 MoveAll(slot => Stack(slot, Scene.Crystal.Pos, safeDistance), (22.3, 23.55), 24.3);
             }, "穿到安全半场，南北四人分摊");
-            timeline.At(22.35, () => Scene.OracleP4.CastUntargeted(Actions.真夜舞蹈_读条), "真夜舞蹈读条");
-            timeline.At(24.2, () => Scene.Run(AvoidGround("神圣之翼", WingAction, WingOrigin, πf, Scene.ShivaP4)), "半场刀判定");
+            timeline.At(22.35, () => Scene.OracleP4.Cast(Actions.真夜舞蹈_读条), "真夜舞蹈读条");
+            timeline.At(24.2, () => Scene.Run(AvoidArea("神圣之翼", WingAction, WingOrigin, πf, MechanicFailureSeverity.Fatal)
+                .From(Scene.ShivaP4, heading: πf)), "半场刀判定");
             timeline.At(24.35, () => MoveAll(FirstBait, (26, 27.25), 27.9), "指定坦克引导最远死刑");
             timeline.At(26.3, () =>
             {

@@ -275,19 +275,20 @@ namespace Simulant.Content.U6b.Mechanics
         internal static void SolarRay(U6bPreset preset, SimActor caster, ActionDef action, string name, int? expectedTank = null)
         {
             var target = caster.GetPartyEnmityOrder()[0];
+            var (position, heading) = caster.FaceNetwork(target);
             if (expectedTank.HasValue)
             {
-                caster.BeginCast(action, target);
-                CheckSolarRay(preset, caster, action, name, target, expectedTank.Value, 5);
+                caster.BeginCast(action, target, heading, position);
+                CheckSolarRay(preset, caster, action, name, target, expectedTank.Value, 5, heading);
             }
             else
-                caster.Cast(action, target).OnHit(hit => ResolveTwinRay(preset, hit, name));
+                caster.Cast(action, target, heading, castPosition: position).OnHit(hit => ResolveTwinRay(preset, hit, name));
             preset.Icon(preset.Scene.Party.IndexOf(target), 0x157);
         }
 
         /// <summary>P5 先检查本击前的易伤和无敌，再由首发给实际命中者施加 4 秒易伤。</summary>
         private static void CheckSolarRay(U6bPreset preset, SimActor boss, ActionDef action, string name,
-            SimActor target, int expected, double delay)
+            SimActor target, int expected, double delay, float? heading = null)
         {
             var slot = preset.Scene.Party.IndexOf(target);
             var check = new AreaCheck(name, action, centerSlot: slot)
@@ -296,7 +297,7 @@ namespace Simulant.Content.U6b.Mechanics
                 Rule = CheckHits,
                 Failed = result => preset.Report(result.DescribeBaitFailure(name, expected, slot), result)
             };
-            preset.Scene.Run(check.RequireSlots(expected).From(boss, target));
+            preset.Scene.Run(check.RequireSlots(expected).From(boss, target, heading));
 
             string CheckHits(IReadOnlyList<PartyMemberSnapshot> hits)
             {

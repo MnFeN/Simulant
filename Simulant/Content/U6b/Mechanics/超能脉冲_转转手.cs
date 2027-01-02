@@ -3,6 +3,7 @@ using Simulant.Simulation;
 using Simulant.Simulation.Checks;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
+using System.Numerics;
 using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U6b.Mechanics
@@ -17,7 +18,9 @@ namespace Simulant.Content.U6b.Mechanics
             var aim = arm.Pos.HeadingTo(target.Position);
             var heading = (float)aim;
             arm.ActorMove(arm.Pos3D, heading, 0);
-            arm.Cast(Actions.超能脉冲_转转手, heading: heading).OnHit(CheckFirstPulse);
+            // 读条起点在手臂后方 1 米，首发仍从手臂位置判定。
+            var castPosition = arm.Pos3D - new Vector3(UnitVector(heading), 0);
+            arm.Cast(Actions.超能脉冲_转转手, heading: heading, castPosition: castPosition).OnHit(CheckFirstPulse);
             preset.Scheduler.Play(new SimTimeline().Repeat(3.1, 0.575, 5, Rotate, "旋转超能脉冲"));
 
             void CheckFirstPulse(ActionResult hit)

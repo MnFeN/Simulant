@@ -31,7 +31,8 @@ namespace Simulant.Content.U6b.Presets
             timeline.At(42.15, ShowFemale, "欧米茄 F、尾部组和右臂出现");
             timeline.At(42.85, TrackArms, "二传超能脉冲连线");
             timeline.At(44.15, ShowRotation, "背环激光旋转提示");
-            timeline.At(51.25, () => _tail.BeginCast(Actions.背环激光, heading: (float)inward), "背环激光读条");
+            timeline.At(51.25, () => _tail.BeginCast(Actions.背环激光, heading: (float)inward,
+                omenPosition: new Vector3(LaserOrigin(inward), 0)), "背环激光读条");
             timeline.Repeat(54.25, 0.58, 14, RotateLaser, "背环激光");
             if (Sword)
                 timeline.At(55.5, EnterLane, "穿过背环激光躲避剑连击");
@@ -91,6 +92,9 @@ namespace Simulant.Content.U6b.Presets
             }
         }
 
+        // 激光长 50 米，以场中为中点，读条和每次判定都从后方 25 米处起算。
+        private static Vector2 LaserOrigin(double heading) => Center - Polar(25, heading);
+
         /// <summary>每 0.58 秒旋转 9°。激光沿中心线前后两侧同时命中，单次技能共用一份名单。</summary>
         private void RotateLaser(int index)
         {
@@ -98,8 +102,7 @@ namespace Simulant.Content.U6b.Presets
             if (index != 0)
                 _tail.ActorSetPos(new Vector3(Center, 0), heading);
             var action = index == 0 ? Actions.背环激光 : Actions.背环激光_旋转;
-            // 表中矩形长 50 米、宽 12 米。以场中为中点，起点退到场外。
-            var check = AvoidArea($"背环激光第 {index + 1} 次", action, Center - Polar(25, heading), heading,
+            var check = AvoidArea($"背环激光第 {index + 1} 次", action, LaserOrigin(heading), heading,
                 MechanicFailureSeverity.Warning);
             Scene.Run(check.From(_tail, heading: heading));
         }

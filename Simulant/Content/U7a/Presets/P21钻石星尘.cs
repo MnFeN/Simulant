@@ -278,8 +278,9 @@ namespace Simulant.Content.U7a.Presets
             var kick = Axe ? Actions.阔斧回旋踢 : Actions.镰形回旋踢;
             timeline.At(12.979, () =>
             {
-                _reflection.ActorMove(_reflection.Pos3D, πf, 90);
-                _reflection.BeginCast(kick, heading: πf);
+                var heading = Axe ? πf : 0;
+                _reflection.ActorMove(_reflection.Pos3D, heading, 90);
+                _reflection.BeginCast(kick, heading: heading);
                 _reflection.NpcYell((ushort)(Axe ? 18187 : 18188));
                 _reflection.PlayVoice(Axe ? 8205519u : 8205520u);
             }, "分身斧踢或镰踢读条与喊话");
@@ -373,10 +374,12 @@ namespace Simulant.Content.U7a.Presets
                 {
                     var dir8 = IcicleDirections[first + i];
                     var center = Center + PolarDir8(16, dir8);
-                    Scene.NextDummy(center, (float)(dir8 + 4).Dir8ToRad())
-                        .BeginCastUntargeted(Actions.冰柱冲击, new Vector3(center, 0));
+                    // 冰柱读条统一朝北，木人和结算演出各自朝向场中。
+                    var heading = (float)(dir8 + 4).Dir8ToRad();
+                    Scene.NextDummy(center, heading).BeginCastUntargeted(Actions.冰柱冲击, new Vector3(center, 0), -πf);
                     var hit = AvoidArea("冰柱冲击", Actions.冰柱冲击, center, 0, MechanicFailureSeverity.Warning);
-                    hit.Visual = result => Scene.NextDummy(center).ExecuteAt(Actions.冰柱冲击, Scene.Ground(center), result: result);
+                    hit.Visual = result => Scene.NextDummy(center, heading)
+                        .ExecuteAt(Actions.冰柱冲击, Scene.Ground(center), heading, result: result);
                     hit.ResolveAfter = hitAt - castAt;
                     Scene.Run(hit);
                 }

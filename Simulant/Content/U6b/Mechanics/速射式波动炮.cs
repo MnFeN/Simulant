@@ -22,7 +22,7 @@ namespace Simulant.Content.U6b.Mechanics
 
             void Start()
             {
-                scene.NextDummy(Center, πf).CastUntargeted(Actions.速射式波动炮, new Vector3(Center, 0), πf)
+                scene.NextDummy(Center).CastUntargeted(Actions.速射式波动炮, new Vector3(Center, 0), castHeading: πf)
                     .OnHit(hit => preset.CheckDamageDown(name + "内圈", hit));
             }
 

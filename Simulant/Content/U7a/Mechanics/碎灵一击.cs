@@ -20,7 +20,7 @@ namespace Simulant.Content.U7a.Mechanics
             var scene = preset.Scene;
             var source = preset.Boss;
             return new SimTimeline()
-                .At(0, () => source.CastUntargeted(Actions.碎灵一击_读条), "碎灵一击读条")
+                .At(0, () => source.Cast(Actions.碎灵一击_读条), "碎灵一击读条")
                 .At(HitAt, Strike, "碎灵一击锁定与跳跃");
 
             void Strike()

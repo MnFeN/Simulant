@@ -143,7 +143,7 @@ namespace Simulant.Content.U7a.Presets
             }, "回场并进入启示分散安全区");
             timeline.At(23.7, () =>
             {
-                Scene.OracleP3.CastUntargeted(Actions.暗炎喷发_读条);
+                Scene.OracleP3.Cast(Actions.暗炎喷发_读条);
                 for (var i = 0; i < 8; i++)
                     Icon(i, 139);
             }, "暗炎喷发八人分散读条");
@@ -155,7 +155,7 @@ namespace Simulant.Content.U7a.Presets
                     Move(slot, ReturnGate(slot), SpreadIndices[slot] >= 2 ? 30.2 : 29.65, 30.45, true);
             }, "分散后离开地火夹角");
             timeline.At(30.45, () => MoveAll(SecondStack, 33.4, 34.65, true), "沿安全方向按分摊组回中");
-            timeline.At(31.41, () => Scene.OracleP3.CastUntargeted(Actions.暗夜舞蹈_读条), "至黑之舞读条");
+            timeline.At(31.41, () => Scene.OracleP3.Cast(Actions.暗夜舞蹈_读条), "至黑之舞读条");
             timeline.At(34.55, () => Move(TankSlot, TankPosition, 36.35, 37.84, true), "分摊后坦克边出人群边转至 45° 贴边引导");
             timeline.At(36.81, BeginDance, "至黑之舞远点跳跃");
             timeline.At(39.599, Knockback, "至黑之舞击退演出与锁定");
@@ -226,7 +226,7 @@ namespace Simulant.Content.U7a.Presets
             for (var i = 0; i < 8; i++)
                 if (Orders[i] != 0)
                     Icon(i, 62);
-            Scene.OracleP3.CastUntargeted(Actions.黑暗狂水_读条);
+            Scene.OracleP3.Cast(Actions.黑暗狂水_读条);
             if (IsSingleGroup)
                 MoveAll(slot => Scene.Party[slot].Pos, 13.9, 15.65);
             else

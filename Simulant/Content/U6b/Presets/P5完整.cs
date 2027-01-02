@@ -211,7 +211,11 @@ namespace Simulant.Content.U6b.Presets
         {
             var boss = Scene.OmegaM;
             timeline.At(291.18, () => boss.BattleTalk(35820, 6000), "盲信对白");
-            timeline.At(291.25, () => boss.Cast(Actions.盲信_读条, heading: 0), "盲信读条");
+            timeline.At(291.25, () =>
+            {
+                boss.Cast(Actions.盲信_读条, heading: 0);
+                boss.ActorMove(boss.Pos3D, 0, 90);
+            }, "盲信读条并转向南");
             timeline.At(301.23, () => boss.SetTargetable(false), "欧米茄 F 不可选中");
             timeline.At(301.36, () => Scene.NextDummy(Center, 0).Cast(Actions.盲信).OnHit(KnockDown), "盲信击退");
         }
