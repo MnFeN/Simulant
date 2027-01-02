@@ -42,7 +42,7 @@ namespace Simulant.Simulation.Runtime
             PartySnapshot snapshot = null, CheckResult result = null, IEnumerable<SimActor> hits = null)
             => ResolveAction(action, null, null, heading, snapshot, result, hits);
 
-        /// <summary>无主目标，在指定落点结算，不移动施法者。默认单体技能无人命中，范围技能以该落点为中心判定。</summary>
+        /// <summary>无主目标，在指定落点结算，不移动施法者。冲锋矩形从施法者延伸至落点，其他范围以落点为原点。</summary>
         public ActionResult ExecuteAt(ActionDef action, Vector3 position, float heading = 0,
             PartySnapshot snapshot = null, CheckResult result = null, IEnumerable<SimActor> hits = null)
             => ResolveAction(action, null, position, heading, snapshot, result, hits);
@@ -52,6 +52,8 @@ namespace Simulant.Simulation.Runtime
         {
             var facing = heading ?? Heading;
             var resolved = new ActionResult(action, this, target, origin, facing, snapshot, result, hits);
+            if (result == null)
+                facing = resolved.Heading;
             var hitTargets = resolved.HitActors.Where(actor => actor?.IsActive == true)
                 .Select(actor => actor.Entity).Distinct().ToArray();
             var animationLock = action.AnimationLock;

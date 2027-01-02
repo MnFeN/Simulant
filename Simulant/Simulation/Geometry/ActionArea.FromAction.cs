@@ -14,6 +14,7 @@ namespace Simulant.Simulation.Geometry
         /// <summary>
         /// 从技能表创建范围。扇形完整张角和圆环内半径优先使用显式参数，缺省时只识别标准预兆命名。
         /// 原点由调用方提供。目标中心范围取目标位置，施法者起始的直线和扇形取施法者位置。
+        /// 冲锋矩形按表取宽度，结算时自动确定两端。独立使用时调用 Between(start, end)。
         /// </summary>
         public static ActionArea FromAction(uint actionId, float casterHitboxRadius = 0,
             float? coneAngleDegrees = null, float? innerRadius = null)
@@ -26,6 +27,9 @@ namespace Simulant.Simulation.Geometry
             // CastType 的范围和碰撞半径规则参考 BossMod 的 AbilityInfo。
             // https://github.com/awgil/ffxiv_bossmod/blob/6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0/BossMod/Replay/Analysis/AbilityInfo.cs
             var range = (float)action.EffectRange;
+            var side = ChargeSide(action.CastType);
+            if (side.HasValue)
+                return Charge(action.XAxisModifier, side.Value);
 
             switch (action.CastType)
             {
@@ -47,6 +51,21 @@ namespace Simulant.Simulation.Geometry
                     return Cone(range, ResolveConeAngle(actionId, action, coneAngleDegrees));
                 default:
                     throw new NotSupportedException($"技能 {actionId} 的 CastType={action.CastType} 尚无已确认的范围定义，请显式指定范围，或补充该类型的规则。");
+            }
+        }
+
+        internal static RectangleSide? ChargeSide(byte castType)
+        {
+            switch (castType)
+            {
+                case 8:
+                    return RectangleSide.Both;
+                case 16:
+                    return RectangleSide.Right;
+                case 17:
+                    return RectangleSide.Left;
+                default:
+                    return null;
             }
         }
 

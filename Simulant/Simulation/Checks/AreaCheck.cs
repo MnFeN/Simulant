@@ -46,6 +46,13 @@ namespace Simulant.Simulation.Checks
             CenterAtResolve = snapshot => snapshot.Get(centerSlot).Position;
         }
 
+        /// <summary>按给定的起终点锁定冲锋矩形，判定时再读取队员站位。</summary>
+        public AreaCheck(string name, ActionArea area, Vector2 start, Vector2 end)
+            : this(name, area, start)
+        {
+            (Area, Heading) = area.Between(start, end);
+        }
+
         public AreaCheck(string name, ActionDef action, Vector2 center = default)
             : this(name, action.Area, center)
         {
@@ -54,6 +61,13 @@ namespace Simulant.Simulation.Checks
 
         public AreaCheck(string name, ActionDef action, int centerSlot)
             : this(name, action.Area, centerSlot)
+        {
+            _action = action;
+        }
+
+        /// <summary>按技能表或显式范围确定冲锋宽度及左右侧。</summary>
+        public AreaCheck(string name, ActionDef action, Vector2 start, Vector2 end)
+            : this(name, action.Area, start, end)
         {
             _action = action;
         }
@@ -83,11 +97,11 @@ namespace Simulant.Simulation.Checks
             return this;
         }
 
-        /// <summary>由指定施法者播放本次范围判定的技能。</summary>
+        /// <summary>由指定施法者播放本次范围判定的技能。矩形默认沿判定方向播放。</summary>
         internal AreaCheck From(SimActor caster, SimActor target = null, float? heading = null)
         {
             var action = Action;
-            Visual = result => caster.Execute(action, target, heading, result: result);
+            Visual = result => caster.Execute(action, target, heading ?? (Area.IsRectangle ? result.Heading : (float?)null), result: result);
             return this;
         }
 
@@ -112,10 +126,10 @@ namespace Simulant.Simulation.Checks
         }
 
         /// <summary>在指定地面坐标结算，不移动施法者。</summary>
-        internal AreaCheck AtGround(SimActor caster, Vector3 position, float heading = 0)
+        internal AreaCheck AtGround(SimActor caster, Vector3 position, float? heading = null)
         {
             var action = Action;
-            Visual = result => caster.ExecuteAt(action, position, heading, result: result);
+            Visual = result => caster.ExecuteAt(action, position, heading ?? result.Heading, result: result);
             return this;
         }
 

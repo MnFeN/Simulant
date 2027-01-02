@@ -51,12 +51,24 @@ namespace Simulant.Simulation.Runtime
                 var mode = action.ResolveTargeting(caster, target);
                 Snapshot = snapshot ?? Capture(mode, caster, target);
                 Area = mode == ActionTargeting.Auto || mode == ActionTargeting.Gaze ? action.Area : default;
-                var anchor = Area.CenteredOnTarget || mode == ActionTargeting.Single ? target ?? caster : caster;
-                Center = origin.HasValue ? new Vector2(origin.Value.X, origin.Value.Y) : Snapshot.PositionOf(anchor);
-                Heading = facing;
+                if (Area.RequiresEndpoint)
+                {
+                    if (!origin.HasValue && (target == null || target == caster))
+                        throw new InvalidOperationException($"冲锋技能 {action.Id} 需要指定目标或落点。");
+
+                    Center = Snapshot.PositionOf(caster);
+                    var end = origin.HasValue ? new Vector2(origin.Value.X, origin.Value.Y) : Snapshot.PositionOf(target);
+                    (Area, Heading) = Area.Between(Center, end);
+                }
+                else
+                {
+                    var anchor = Area.CenteredOnTarget || mode == ActionTargeting.Single ? target ?? caster : caster;
+                    Center = origin.HasValue ? new Vector2(origin.Value.X, origin.Value.Y) : Snapshot.PositionOf(anchor);
+                    Heading = facing;
+                }
                 Hits = mode == ActionTargeting.Single
                     ? Array.AsReadOnly(Snapshot.Members.Where(member => member.Actor == target).ToArray())
-                    : ActionDef.SelectHits(Snapshot, Area, Center, facing, mode == ActionTargeting.Gaze ? target : null, mode);
+                    : ActionDef.SelectHits(Snapshot, Area, Center, Heading, mode == ActionTargeting.Gaze ? target : null, mode);
                 HasHitList = mode != ActionTargeting.Single && mode != ActionTargeting.None;
             }
 

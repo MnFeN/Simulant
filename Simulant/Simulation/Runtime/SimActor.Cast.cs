@@ -1,6 +1,7 @@
 using Simulant.Game.Data;
 using Simulant.Game.FFCS.Client.Game;
 using Simulant.Simulation.Timeline;
+using Simulant.Utils;
 using System;
 using System.Numerics;
 using ActionRow = Lumina.Excel.Sheets.Action;
@@ -55,7 +56,8 @@ namespace Simulant.Simulation.Runtime
 
         /// <summary>
         /// 读条结束后自动结算。省略 target 或传 null 时以自身为主目标，单体技能默认命中自身。
-        /// 指定 omenPosition 只改变落点，仍保留主目标。无主目标时用 <see cref="CastUntargeted"/>。
+        /// 指定 omenPosition 只改变落点，仍保留主目标。冲锋优先用该落点作为终点，否则跟随目标至结算。
+        /// 无主目标时用 <see cref="CastUntargeted"/>。
         /// 通过返回值读取结果或登记命中回调。
         /// </summary>
         public SimCast Cast(ActionDef action, SimActor target = null, float? heading = null,
@@ -110,7 +112,11 @@ namespace Simulant.Simulation.Runtime
                 if (BossBehaviorController != null && definition.LockDuringCast)
                     _movement.StopEnmityPursuit(this);
 
-                var targetPos = omenPosition ?? Entity.Pos3D;
+                // 读条显示起读时的路径。未指定落点时不把主目标的起读位置锁为结算终点。
+                var charge = definition.IsCharge(action);
+                var targetPos = omenPosition ?? (charge && target != null ? target.Pos3D : Entity.Pos3D);
+                if (charge && !omenHeading.HasValue)
+                    omenHeading = (float)Pos.HeadingTo(new Vector2(targetPos.X, targetPos.Y));
                 var castHeading = omenHeading ?? Entity.Heading;
                 Entity.ActorCast((ushort)actionId, ActionType.Action, omenDelay ?? definition.OmenDelay, actionId, duration,
                     target?.Id ?? 0xE0000000u, castHeading, definition.Interruptible, targetPos);

@@ -16,7 +16,8 @@ namespace Simulant.Simulation.Runtime
         /// <summary>
         /// 显式指定 <see cref="ActionDef.Area"/> 时按该范围判定，否则查技能表。
         /// <c>CastType = 1</c> 只命中主目标，可以命中自身，无主目标时无人命中。
-        /// <c>CastType &gt; 1</c> 且 <c>EffectRange &gt; 0</c> 时按范围筛选候选者，默认候选为小队成员，不额外排除施法者。
+        /// 冲锋矩形（8、16、17）按表中宽度和实际起终点判定，其余范围要求 <c>CastType &gt; 1</c> 且 <c>EffectRange &gt; 0</c>。
+        /// 范围判定默认候选为小队成员，不额外排除施法者。
         /// 其余技能仅在主目标存在且为其他实体时命中该目标。
         /// </summary>
         Auto,
@@ -119,12 +120,15 @@ namespace Simulant.Simulation.Runtime
         /// <summary>圆环的内半径（米），预兆名称无法解析时填写。</summary>
         public float? InnerRadius { get; set; }
 
-        /// <summary>判定范围。未指定时按技能表的 CastType、EffectRange 和上面两项计算。</summary>
+        /// <summary>判定范围。未指定时按技能表和上面两项计算，冲锋矩形在结算时确定长度和朝向。</summary>
         public ActionArea Area
         {
             get => _area ?? ActionArea.FromAction(Id, 0, ConeAngle, InnerRadius);
             set => _area = value;
         }
+
+        internal bool IsCharge(ActionRow row)
+            => _area?.RequiresEndpoint ?? (row.XAxisModifier > 0 && ActionArea.ChargeSide(row.CastType).HasValue);
 
         /// <summary>由施法者对每个实际命中者施加的状态。</summary>
         public StatusDef? HitStatus { get; set; }
@@ -200,7 +204,7 @@ namespace Simulant.Simulation.Runtime
             var row = Row;
             if (row.CastType == 1)
                 return ActionTargeting.Single;
-            if (row.CastType > 1 && row.EffectRange > 0)
+            if (row.CastType > 1 && row.EffectRange > 0 || IsCharge(row))
                 return ActionTargeting.Auto;
             return target == null || target == caster ? ActionTargeting.None : ActionTargeting.Single;
         }
