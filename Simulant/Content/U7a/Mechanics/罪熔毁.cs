@@ -1,6 +1,8 @@
 using Simulant.Content.U7a.ActionDefs;
 using Simulant.Content.U7a.Presets;
+using Simulant.Simulation.Checks;
 using Simulant.Simulation.Timeline;
+using System;
 using System.Numerics;
 using static Simulant.Utils.Maths;
 
@@ -14,12 +16,14 @@ namespace Simulant.Content.U7a.Mechanics
         internal static (int Target, float Heading) Fire(U7aPreset preset, int dir8, int spin)
         {
             var origin = Origin(dir8);
-            var target = preset.Scene.Snapshot().Nearest(origin).Value;
-            var first = preset.Bait("沙漏初始激光", Actions.罪熔毁_初始, origin, target);
+            var target = preset.Scene.Snapshot().Alive().Nearest(origin);
+            if (!target.HasValue)
+                preset.Fail(MechanicError.Rule("沙漏初始激光", Array.Empty<int>(), "没有存活的队员引导激光。"));
+            var first = preset.Bait("沙漏初始激光", Actions.罪熔毁_初始, origin, target.Value);
             preset.Scene.Run(first);
             var heading = first.Heading;
             preset.Scheduler.Play(new SimTimeline().Repeat(2.10, 1.067, 9, Rotate, "旋转激光判定"));
-            return (target.Slot, heading);
+            return (target.Value.Slot, heading);
 
             void Rotate(int step)
             {

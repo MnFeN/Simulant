@@ -140,7 +140,7 @@ namespace Simulant.Content.U7b.Presets
 
             void ResolveSecondHoly()
             {
-                var closest = Scene.Snapshot().Nearest(Scene.KefkaP5.Pos, 3).Select(member => member.Slot).ToArray();
+                var closest = Scene.Snapshot().Alive().Nearest(Scene.KefkaP5.Pos, 3).Select(member => member.Slot).ToArray();
                 Scene.Run(Targeted("癫狂交响曲／混沌核爆", Actions.混沌核爆_分摊, flare, Tanks));
                 foreach (var slot in closest)
                     Scene.Run(Targeted("癫狂交响曲／第二轮神圣", Actions.神圣, slot));

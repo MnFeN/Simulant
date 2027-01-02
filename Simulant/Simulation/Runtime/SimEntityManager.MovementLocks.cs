@@ -9,7 +9,7 @@ namespace Simulant.Simulation.Runtime
 {
     public sealed partial class SimEntityManager
     {
-        private readonly HashSet<SimActor> _movementLockedActors = new HashSet<SimActor>();
+        private readonly HashSet<SimActor> _statusLockedActors = new HashSet<SimActor>();
         private SimScheduledAction _statusLockPoll;
         private (Character Player, bool Original) _movementLock;
         private (Character Player, bool Original) _actionLock;
@@ -18,40 +18,48 @@ namespace Simulant.Simulation.Runtime
         private void RefreshStatusLocks()
         {
             var now = _scheduler?.ElapsedSeconds ?? 0;
-            var locked = new HashSet<SimActor>();
-            Character actionPlayer = null;
+            var locked = new Dictionary<SimActor, (bool Movement, bool Actions, ushort SlowPercent)>();
 
             if (_acceptingEntities && !_isClearing)
                 foreach (var status in _statuses)
                 {
-                    var lockActions = status.LockActions && status.Actor.Identity.Slot == 0;
-                    if ((!status.LockMovement && !lockActions) || now >= status.ExpiresAt ||
-                        !status.Participant.IsActive || !status.TryGetParam(out _))
+                    if ((!status.LockMovement && !status.LockActions && !status.SlowsMovement) || now >= status.ExpiresAt ||
+                        !status.Participant.IsActive || !status.TryGetParam(out var param))
                         continue;
 
-                    if (status.LockMovement)
-                        locked.Add(status.Participant);
-                    if (lockActions)
-                        actionPlayer = status.Actor;
+                    locked.TryGetValue(status.Participant, out var previous);
+                    var slow = status.SlowsMovement ? Math.Max(previous.SlowPercent, param) : previous.SlowPercent;
+                    locked[status.Participant] = (previous.Movement || status.LockMovement, previous.Actions || status.LockActions, slow);
                 }
 
-            foreach (var actor in _movementLockedActors)
-                if (!locked.Contains(actor))
+            foreach (var actor in _statusLockedActors)
+                if (!locked.ContainsKey(actor))
+                {
                     actor.MovementLocked = false;
+                    actor.ActionsLocked = false;
+                    actor.SlowPercent = 0;
+                }
 
-            _movementLockedActors.Clear();
+            _statusLockedActors.Clear();
 
-            foreach (var actor in locked)
+            foreach (var pair in locked)
             {
-                actor.MovementLocked = true;
-                _movementLockedActors.Add(actor);
-                _movement.StopVoluntary(actor);
+                var actor = pair.Key;
+                _statusLockedActors.Add(actor);
+                actor.MovementLocked = pair.Value.Movement;
+                actor.SlowPercent = pair.Value.SlowPercent;
+                if (actor.MovementLocked)
+                    _movement.StopVoluntary(actor);
+
+                if (pair.Value.Actions && !actor.ActionsLocked)
+                    actor.BehaviorController?.CancelOwnCast(actor);
+                actor.ActionsLocked = pair.Value.Actions;
             }
 
-            var movementPlayer = locked.FirstOrDefault(actor => actor.Entity.Identity.Slot == 0)?.Entity;
-            SyncPlayerLocks(movementPlayer, actionPlayer);
+            var player = _statusLockedActors.FirstOrDefault(actor => actor.Entity.Identity.Slot == 0);
+            SyncPlayerLocks(player?.MovementLocked == true ? player.Entity : null, player?.ActionsLocked == true ? player.Entity : null);
 
-            if (locked.Count == 0 && actionPlayer == null)
+            if (locked.Count == 0)
             {
                 _statusLockPoll?.Cancel();
                 _statusLockPoll = null;
@@ -102,10 +110,14 @@ namespace Simulant.Simulation.Runtime
                 _statusLockPoll?.Cancel();
                 _statusLockPoll = null;
 
-                foreach (var actor in _movementLockedActors)
+                foreach (var actor in _statusLockedActors)
+                {
                     actor.MovementLocked = false;
+                    actor.ActionsLocked = false;
+                    actor.SlowPercent = 0;
+                }
 
-                _movementLockedActors.Clear();
+                _statusLockedActors.Clear();
 
                 SyncPlayerLocks(null, null);
             }

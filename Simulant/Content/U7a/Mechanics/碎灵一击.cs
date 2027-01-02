@@ -27,10 +27,15 @@ namespace Simulant.Content.U7a.Mechanics
             {
                 var crystal = scene.Crystal;
                 var snapshot = scene.Snapshot();
-                var positions = Enumerable.Range(0, scene.Party.Count).Select(i => snapshot.Get(i).Position).ToArray();
-                var slot = SelectTarget(positions, preset.Self, Actions.碎灵一击_结算.Area,
-                    crystal?.Pos, crystal?.HitboxRadius ?? 0, preset.Random);
-                var target = snapshot.Get(slot);
+                var alive = snapshot.Alive().Members.ToArray();
+                if (alive.Length == 0)
+                    return;
+                var self = Array.FindIndex(alive, member => member.Slot == preset.Self);
+                var index = self < 0 ? preset.Random.Next(alive.Length) :
+                    SelectTarget(alive.Select(member => member.Position).ToArray(), self, Actions.碎灵一击_结算.Area,
+                        crystal?.Pos, crystal?.HitboxRadius ?? 0, preset.Random);
+                var target = alive[index];
+                var slot = target.Slot;
                 var center = target.Position;
                 float? heading = null;
                 if (jump)

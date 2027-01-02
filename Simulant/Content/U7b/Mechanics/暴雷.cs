@@ -26,7 +26,10 @@ namespace Simulant.Content.U7b.Mechanics
             void Hit(int number, int expected)
             {
                 var center = exdeath.Pos;
-                var target = scene.Snapshot().Nearest(center, 1)[0];
+                var nearest = scene.Snapshot().Alive().Nearest(center);
+                if (!nearest.HasValue)
+                    return;
+                var target = nearest.Value;
                 var label = $"{name}第 {number} 发";
                 var check = new AreaCheck(label, Actions.暴雷_死刑, centerSlot: target.Slot)
                 {

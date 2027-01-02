@@ -19,7 +19,7 @@ namespace Simulant.Content.U7a.Mechanics
             Action<ActionResult> onHit)
         {
             var scene = preset.Scene;
-            foreach (var target in scene.Snapshot().Nearest(source, expected.Length))
+            foreach (var target in scene.Snapshot().Alive().Nearest(source, expected.Length))
             {
                 var heading = (float)source.HeadingTo(target.Position);
                 var slots = expected.Contains(target.Slot) ? new[] { target.Slot } : Array.Empty<int>();

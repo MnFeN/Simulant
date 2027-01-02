@@ -67,13 +67,19 @@ namespace Simulant.Content.U6b.Presets
             }
         }
 
+        private SimActor NorthBlade => _bladeF.JudgementPosition.Y < Center.Y ? _bladeF : _bladeM;
+
         /// <summary>一人一根初始连线，移动时可以从目标端截走。北边交给 MT，南边交给 ST。</summary>
         private void LinkBlades()
         {
-            var order = Random.Shuffled(AllSlots);
-            var tankF = _bladeF.JudgementPosition.Y < Center.Y ? 0 : 1;
-            _blades[tankF] = OmegaMF.BladeDance(this, _bladeF, order[0], tankF, female: true);
-            _blades[1 - tankF] = OmegaMF.BladeDance(this, _bladeM, order[1], 1 - tankF, female: false);
+            var order = DrawLivingSlots(2);
+            var tankF = NorthBlade == _bladeF ? 0 : 1;
+            if (order.Length > 0)
+                _blades[tankF] = OmegaMF.BladeDance(this, _bladeF, order[0], tankF, female: true);
+            if (order.Length > 1)
+                _blades[1 - tankF] = OmegaMF.BladeDance(this, _bladeM, order[1], 1 - tankF, female: false);
+            else
+                Report(MechanicError.Rule("刀光剑舞", order, "存活队员不足两人，无法分别引导两根线。"));
         }
 
         private void ResolveShield(int bashed)

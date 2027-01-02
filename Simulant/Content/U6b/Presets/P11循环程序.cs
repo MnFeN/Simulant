@@ -108,7 +108,7 @@ namespace Simulant.Content.U6b.Presets
 
             void StartTethers()
             {
-                var holders = Random.Shuffled(AllSlots).Take(2).ToArray();
+                var holders = DrawLivingSlots(2);
                 ConnectTethers(holders);
                 var targets = holders.Select(slot => $"{Roles[slot]}（#{_number[slot] + 1}）");
                 _host.LogSim("[循环程序] 起始连线：" + string.Join("、", targets));
@@ -376,7 +376,7 @@ namespace Simulant.Content.U6b.Presets
             var startDir4 = Center.HeadingTo(from).RadToDir4();
             var lineDir4 = Center.HeadingTo(Position(holder)).RadToDir4();
             Vector2? via = null;
-            if (Mod(lineDir4 - startDir4, 4) == 2)
+            if (_tethers.Count > 1 && Mod(lineDir4 - startDir4, 4) == 2)
             {
                 // 对面接线时先从没有另一根线的一侧绕过场中，途经点只选一次。
                 var other = Holders.First(otherSlot => otherSlot != holder);
@@ -437,8 +437,9 @@ namespace Simulant.Content.U6b.Presets
             if (_number[slot] != LineNumber(_round) || Holders.Contains(slot))
                 return null;
             var lines = Holders.Where(holder => _number[holder] != _number[slot])
-                .OrderBy(holder => Mod(Center.HeadingTo(Position(holder)) - 1.Dir8ToRad(), π2));
-            return Rank(slot) == 0 ? lines.Last() : lines.First();
+                .OrderBy(holder => Mod(Center.HeadingTo(Position(holder)) - 1.Dir8ToRad(), π2))
+                .Select(holder => (int?)holder);
+            return Rank(slot) == 0 ? lines.LastOrDefault() : lines.FirstOrDefault();
         }
     }
 }

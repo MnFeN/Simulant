@@ -15,7 +15,7 @@ namespace Simulant.Content.U7b.Presets
 {
     internal abstract partial class U7bPreset
     {
-        protected int[] TrapTargets { get; private set; }
+        protected int[] TrapTargets { get; private set; } = Array.Empty<int>();
 
         protected void StartP1(int part, Func<SimTimeline> buildExercise)
         {
@@ -132,8 +132,11 @@ namespace Simulant.Content.U7b.Presets
 
         protected void ApplyTrap(float duration)
         {
-            foreach (var slot in new[] { Random.Next(4), Random.Next(4, 8) })
-                Scene.Party[slot].SetStatus(Statuses.连环环陷阱.Duration(duration), source: Scene.KefkaP1);
+            var alive = Scene.Snapshot().Alive().Members;
+            var th = PickTarget("连环环陷阱 TH", alive.Where(member => member.Slot < 4).ToArray());
+            var dps = PickTarget("连环环陷阱 DPS", alive.Where(member => member.Slot >= 4).ToArray());
+            foreach (var target in new[] { th, dps })
+                target.Actor.SetStatus(Statuses.连环环陷阱.Duration(duration), source: Scene.KefkaP1);
         }
 
         protected void ScheduleTrap(SimTimeline timeline, int round, double at)
@@ -208,8 +211,8 @@ namespace Simulant.Content.U7b.Presets
 
             void Transfer(CheckResult result)
             {
-                var next = result.Participants[Random.Next(result.Participants.Count)].Actor;
-                next.SetStatus(Statuses.连环环陷阱.Duration(round == 1 ? 68 : 49).Delay(0.63), source: Scene.KefkaP1);
+                var next = PickTarget($"第 {round} 次连环环陷阱传递", result.Participants.Where(member => member.IsAlive).ToArray());
+                next.Actor.SetStatus(Statuses.连环环陷阱.Duration(round == 1 ? 68 : 49).Delay(0.63), source: Scene.KefkaP1);
             }
         }
     }

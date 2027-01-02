@@ -143,7 +143,7 @@ namespace Simulant.Content.U6b.Mechanics
         internal static void Meteors(U6bPreset preset, SimActor caster)
         {
             var scene = preset.Scene;
-            var prey = preset.Random.Shuffled(AllSlots).Take(3).ToArray();
+            var prey = preset.DrawLivingSlots(3);
             foreach (var slot in prey)
             {
                 preset.Icon(slot, 0x15A);
@@ -172,30 +172,36 @@ namespace Simulant.Content.U6b.Mechanics
             caster.Cast(Actions.盾连击S);
             preset.Scheduler.ScheduleRelativeToNode(isP2 ? 5.05 : 5.1, Bash, "盾连击 S 单体");
 
-            int BashTarget(PartySnapshot party)
+            int? BashTarget(PartySnapshot party)
             {
+                var alive = party.Alive();
                 if (isP2)
                 {
                     var self = party.Get(preset.Self);
 
-                    // P2 盾连击：如果自己不是 T，则固定点名离自己最近的 T
+                    // P2 非坦克固定点名离自己最近的存活坦克。
                     if (self.Slot >= 2)
-                        return party.Members.Where(member => member.Slot < 2)
-                            .OrderBy(member => Vector2.DistanceSquared(self.Position, member.Position)).First().Slot;
-                    
-                    // 如果自己是 T 且自己周围有人，则必定点名自己
-                    if (party.AnyInArea(Actions.盾连击S_单体.Area, self.Position, exclude: self.Actor))
+                        return new PartySnapshot(alive.Members.Where(member => member.Slot < 2)).Nearest(self.Position)?.Slot;
+
+                    // 自身为坦克且周围有其他存活队员时，优先检验自身站位。
+                    if (self.IsAlive && alive.AnyInArea(Actions.盾连击S_单体.Area, self.Position, exclude: self.Actor))
                         return self.Slot;
                 }
 
-                var nearest = party.Nearest(caster.JudgementPosition, 2);
+                var nearest = alive.Nearest(caster.JudgementPosition, 2);
+                if (nearest.Count < 2)
+                    return nearest.Count == 0 ? (int?)null : nearest[0].Slot;
                 return pickBash == null ? nearest[preset.Random.Next(2)].Slot : pickBash(new[] { nearest[0].Slot, nearest[1].Slot });
             }
 
             void Bash()
             {
                 var party = scene.Snapshot();
-                var slot = BashTarget(party);
+                if (!(BashTarget(party) is int slot))
+                {
+                    preset.Report(MechanicError.Rule("盾连击 S", Array.Empty<int>(), "没有符合引导条件的存活队员。"));
+                    return;
+                }
                 var hit = ShieldHit(preset, caster, Actions.盾连击S_单体, party, slot);
                 // 协作程序 LB 分身突进后 3.2 秒分摊。德尔塔本体留在场中，盾击后 5.1 秒分摊。
                 if (isP2)
@@ -208,21 +214,26 @@ namespace Simulant.Content.U6b.Mechanics
                 onBash(slot);
             }
 
-            int StackTarget(PartySnapshot party, int bashed)
+            int? StackTarget(PartySnapshot party, int bashed)
             {
+                var alive = party.Alive();
                 if (!isP2)
-                    return party.Nearest(caster.JudgementPosition).Value.Slot;
-                if (bashed != preset.Self)
+                    return alive.Nearest(caster.JudgementPosition)?.Slot;
+                if (bashed != preset.Self && party.Get(preset.Self).IsAlive)
                     return preset.Self;
 
-                var self = party.Get(bashed);
-                return party.Nearest(self.Position, exclude: self.Actor).Value.Slot;
+                var target = party.Get(bashed);
+                return alive.Nearest(target.Position, exclude: target.Actor)?.Slot;
             }
 
             void Stack(int bashed)
             {
                 var party = scene.Snapshot();
-                var slot = StackTarget(party, bashed);
+                if (!(StackTarget(party, bashed) is int slot))
+                {
+                    preset.Report(MechanicError.Rule("能量投射", Array.Empty<int>(), "没有符合分摊条件的存活队员。"));
+                    return;
+                }
                 var hit = ShieldHit(preset, caster, Actions.能量投射, party, slot);
                 var expected = group.Where(member => member != bashed).ToArray();
                 scene.Run(new AreaCheck("能量投射", hit).RequireSlots(expected).ReportTo(preset, slot));

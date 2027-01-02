@@ -40,7 +40,7 @@ namespace Simulant.Simulation.Runtime
 
             var snapshot = PartySnapshot.Capture(Party);
             var lines = Tethers.Where(line => line.PickupEnd.HasValue).ToArray();
-            TransferStatuses(snapshot);
+            TransferStatuses(snapshot.Alive());
             foreach (var line in lines)
             {
                 if (!_mechanicUpdatesEnabled)
@@ -59,7 +59,7 @@ namespace Simulant.Simulation.Runtime
                 foreach (var status in _statuses.Where(s => s.Definition.TransferRule != null && s.ExpiresAt > now).ToArray())
                 {
                     var holder = snapshot.Members.FirstOrDefault(member => member.Actor == status.Participant);
-                    if (holder.Actor == null || holder.Actor.Entity.Hp == 0 || !status.TryGetParam(out var param))
+                    if (holder.Actor == null || !status.TryGetParam(out var param))
                         continue;
 
                     var definition = status.Definition;
@@ -80,7 +80,7 @@ namespace Simulant.Simulation.Runtime
                     foreach (var member in candidates)
                     {
                         var target = member.Actor;
-                        if (target.Entity.Hp == 0 || _statuses.Any(other => other.Participant == target && now < other.ExpiresAt &&
+                        if (_statuses.Any(other => other.Participant == target && now < other.ExpiresAt &&
                             (other.StatusId == status.StatusId || other.StatusId == rule.Immunity?.Id) && other.TryGetParam(out _)))
                             continue;
 
@@ -91,7 +91,7 @@ namespace Simulant.Simulation.Runtime
                             continue;
 
                         RemoveOwnedStatus(status);
-                        if (status.LockMovement)
+                        if (status.LockMovement || status.LockActions || status.SlowsMovement)
                             RefreshStatusLocks();
                         if (rule.Immunity is StatusDef immunity)
                             immunity.Apply(Scheduler, () => ApplyStatus(holder.Actor, immunity, immunity.ExtraParam, inheritSource: status));

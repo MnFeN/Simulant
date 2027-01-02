@@ -19,9 +19,17 @@ namespace Simulant.Simulation.Runtime
             public double Arrival, NotBefore, Latest, HoldUntil, StageAt;
             public bool Windowed, Immediate, StageFirst, Arrived, Running, ReturnToMelee, GapClose, GapCloseOnly;
             public byte Speed = RunSpeed;
+            public ushort SlowPercent;
             public Func<SimPosition> Follow;
             public double SampleFirst, SampleSecond, NorthHeading;
 
+            public MovePlan(SimActor actor)
+            {
+                SlowPercent = actor.SlowPercent;
+            }
+
+            // ActorMove 的跑速单位为 0.1 米/秒，零表示停止移动。
+            public byte EffectiveSpeed => (byte)Math.Max(1, Speed * (100 - SlowPercent) / 100);
             public bool ApproachingMelee => StageFirst && Point == 0;
 
             public void GoDirect()
@@ -47,7 +55,7 @@ namespace Simulant.Simulation.Runtime
                 if (_disposed || !_states.TryGetValue(actor, out var state) || !actor.IsActive)
                     throw new InvalidOperationException("只有本会话生成的有效网络假玩家可以接收机制跟随意图。");
 
-                var plan = new MovePlan
+                var plan = new MovePlan(actor)
                 {
                     Follow = destination,
                     SampleFirst = _movementRandom.NextDouble(),
@@ -63,7 +71,9 @@ namespace Simulant.Simulation.Runtime
                     _movement.StopVoluntary(actor);
 
                 SetSprintEffect(state, false);
-                CancelOwnCast(state);
+                if (!actor.MovementLocked)
+                    CancelOwnCast(state);
+
                 state.Move = plan;
                 state.Anchor = plan.Destination;
                 state.Initialized = true;
@@ -115,7 +125,7 @@ namespace Simulant.Simulation.Runtime
             // 目标会随玩家改变，尽力追赶即可；是否赶上由机制按实际位置判断。
             TrySprint(plan, position, now);
             CancelOwnCast(state);
-            _movement.FollowNetworkTo(state.Actor, plan.Destination, plan.Speed);
+            _movement.FollowNetworkTo(state.Actor, plan.Destination, plan.EffectiveSpeed);
             SetSprintEffect(state, plan.Speed > RunSpeed);
         }
 
@@ -147,7 +157,7 @@ namespace Simulant.Simulation.Runtime
                 var immediate = urgent || !state.Actor.BehaviorOptions.DelayArrival;
                 straight |= immediate;
                 var fraction = immediate ? 0 : _movementRandom.NextDouble();
-                var plan = new MovePlan
+                var plan = new MovePlan(actor)
                 {
                     Destination = destination,
                     Latest = arriveBy.Latest,
@@ -230,7 +240,7 @@ namespace Simulant.Simulation.Runtime
                 state.Initialized = true;
                 state.ManualMovement = false;
 
-                if (plan.Immediate)
+                if (plan.Immediate && !actor.MovementLocked)
                     CancelOwnCast(state);
 
                 QueueTick(plan.Immediate || returnNow || plan.StageFirst && plan.StageAt <= now);
@@ -261,7 +271,7 @@ namespace Simulant.Simulation.Runtime
         private static void PlanMeleeApproach(MovePlan plan, Vector2 position, Vector2 staging, bool outside, double now, double fraction)
         {
             var approach = Distance(position, staging);
-            var spare = plan.Latest - now - (approach + Distance(staging, plan.Destination)) / (RunSpeed / 10.0) - 0.5;
+            var spare = plan.Latest - now - (approach + Distance(staging, plan.Destination)) / (plan.EffectiveSpeed / 10.0) - 0.5;
             if (spare <= 0 || approach <= SimMovementController.NetworkArrivalTolerance)
                 return;
 
@@ -285,7 +295,7 @@ namespace Simulant.Simulation.Runtime
                 return;
 
             var destination = target.Position + Polar(radius, target.Position.HeadingTo(position));
-            var plan = new MovePlan
+            var plan = new MovePlan(state.Actor)
             {
                 Destination = destination,
                 Immediate = true,
@@ -336,6 +346,12 @@ namespace Simulant.Simulation.Runtime
                 }
 
                 return;
+            }
+
+            if (plan.SlowPercent != actor.SlowPercent)
+            {
+                plan.SlowPercent = actor.SlowPercent;
+                _movement.UpdateRunSpeed(actor, plan.EffectiveSpeed);
             }
 
             if (plan.Follow != null)
@@ -423,7 +439,7 @@ namespace Simulant.Simulation.Runtime
             {
                 var delta = next - position;
                 var length = delta.Length();
-                var step = Math.Min(length, (float)(6 * SlideSeconds));
+                var step = Math.Min(length, (float)(plan.EffectiveSpeed / 10.0 * SlideSeconds));
 
                 if (step < 0.1)
                     return;
@@ -437,10 +453,10 @@ namespace Simulant.Simulation.Runtime
             if (plan.HasWaypoints || plan.Running && plan.Points.Count - plan.Point > 1)
             {
                 plan.Route = new Queue<Vector2>(plan.Points.Skip(plan.Point));
-                _movement.MoveNetworkPath(actor, plan.Route, plan.Speed);
+                _movement.MoveNetworkPath(actor, plan.Route, plan.EffectiveSpeed);
             }
             else
-                _movement.FollowNetworkTo(actor, next, plan.Speed);
+                _movement.FollowNetworkTo(actor, next, plan.EffectiveSpeed);
             SetSprintEffect(state, plan.Speed > RunSpeed);
         }
 
@@ -517,7 +533,7 @@ namespace Simulant.Simulation.Runtime
                 origin = plan.Points[i];
             }
 
-            return distance / (plan.Speed / 10.0);
+            return distance / (plan.EffectiveSpeed / 10.0);
         }
 
         private static bool Finite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);

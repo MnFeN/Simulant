@@ -255,7 +255,7 @@ namespace Simulant.Content.U7a.Presets
 
         private void ResolveProteans()
         {
-            foreach (var target in Scene.Snapshot().Nearest(Center, 4))
+            foreach (var target in Scene.Snapshot().Alive().Nearest(Center, 4))
             {
                 var bait = Bait(Roles[target.Slot] + "引导的光之波动", Actions.光之波动_引导, Center, target);
                 bait.Rule = _ => Cycle.Contains(target.Slot) ? "连线玩家不应引导光之波动。" : null;
@@ -273,10 +273,13 @@ namespace Simulant.Content.U7a.Presets
         private void ResolveDance(bool second)
         {
             var snapshot = Scene.Snapshot();
-            var target = second ? snapshot.Nearest(Scene.OracleP4.Pos).Value.Slot :
-                snapshot.Members.OrderByDescending(p => Vector2.DistanceSquared(p.Position, Scene.OracleP4.Pos)).First().Slot;
+            var alive = snapshot.Alive();
+            var bait = second ? alive.Nearest(Scene.OracleP4.Pos) : alive.Farthest(Scene.OracleP4.Pos);
+            if (!bait.HasValue)
+                return;
+            var target = bait.Value.Slot;
             var expected = second ? SecondTank : FirstTank;
-            var targetPosition = snapshot.Get(target).Position;
+            var targetPosition = bait.Value.Position;
             var landing = JumpLanding(Scene.OracleP4, targetPosition);
             var heading = (float)Scene.OracleP4.Pos.HeadingTo(targetPosition);
             var actor = Scene.Party[target];

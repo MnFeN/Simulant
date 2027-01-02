@@ -138,7 +138,7 @@ namespace Simulant.Content.U7a.Presets
         /// <summary>直线开始读条时选取本侧最近队员，锁定挡枪者和余波朝向。</summary>
         private void CastBeams()
         {
-            var snapshot = Scene.Snapshot();
+            var snapshot = Scene.Snapshot().Alive();
             for (var side = 0; side < Beams.Length; side++)
             {
                 _beams[side] = SelectBeam(snapshot, side);

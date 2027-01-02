@@ -131,7 +131,8 @@ namespace Simulant.Content.U7a.Presets
             if (SimEntityManager.IsTankJob(Scene.Party[Self].Job))
                 return;
 
-            var tank = Scene.Party.FirstOrDefault(actor => actor.IsActive && actor.Entity.Hp != 0 && SimEntityManager.IsTankJob(actor.Job));
+            var tank = Scene.Snapshot().Alive().Members.Select(member => member.Actor)
+                .FirstOrDefault(actor => SimEntityManager.IsTankJob(actor.Job));
             if (tank != null)
                 Scene.EntityManager.UsePartyLimitBreak(tank, 3);
         }

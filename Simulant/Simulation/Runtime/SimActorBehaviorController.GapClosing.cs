@@ -14,12 +14,12 @@ namespace Simulant.Simulation.Runtime
 
             var action = state.Actions?.GapCloser;
             var target = ReadTarget(state.Target);
-            var targetReady = action != null && target.Targetable;
-            // 只有单独的突进意图会原地等复现的首领；普通机制走位仍按原方式回跑。
-            if (plan.GapCloseOnly && action != null && !targetReady && now < plan.HoldUntil)
+            var canGapClose = action != null && target.Targetable && !state.Actor.ActionsLocked;
+            // 单独的突进意图会等待首领复现或技能解禁，普通机制走位直接回跑。
+            if (plan.GapCloseOnly && action != null && !canGapClose && now < plan.HoldUntil)
                 return true;
             plan.GapClose = false;
-            if (!targetReady || plan.GapCloseOnly && now >= plan.HoldUntil)
+            if (!canGapClose || plan.GapCloseOnly && now >= plan.HoldUntil)
                 return false;
 
             var actor = state.Actor;

@@ -100,8 +100,10 @@ namespace Simulant.Content.U7b.Presets
             void Resolve(string name, ActionDef action, params int[] group)
             {
                 // 每个扇形从对应分摊组中选一个人瞄准，名单取扇形内所有队员。
-                var slot = group[Random.Next(group.Length)];
-                var check = new AreaCheck($"第 {round} 次耳光 · {name}", action, Center)
+                var label = $"第 {round} 次耳光 · {name}";
+                var candidates = Scene.Snapshot().Alive().Members.Where(member => group.Contains(member.Slot)).ToArray();
+                var slot = PickTarget(label, candidates).Slot;
+                var check = new AreaCheck(label, action, Center)
                 {
                     HeadingAtResolve = snapshot => (float)Center.HeadingTo(snapshot.Get(slot).Position)
                 };
@@ -112,7 +114,8 @@ namespace Simulant.Content.U7b.Presets
         private SimCast CastCommand()
         {
             // 起读时朝向一名队员，技能主目标仍是卡奥斯自身。
-            var heading = (float)Scene.ChaosP3.Pos.HeadingTo(Scene.Party[Random.Next(8)].JudgementPosition);
+            var target = PickTarget("诅咒敕令", Scene.Snapshot().Alive().Members);
+            var heading = (float)Scene.ChaosP3.Pos.HeadingTo(target.Position);
             Scene.ChaosP3.ActorSetPos(Scene.ChaosP3.Pos3D, heading);
             return Scene.ChaosP3.Cast(Actions.诅咒敕令, heading: heading)
                 .OnHit(hit => Scene.Run(new AreaCheck("诅咒敕令", hit).RequireSlots().ReportTo(this)));

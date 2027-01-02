@@ -129,7 +129,7 @@ namespace Simulant.Simulation.Runtime
             {
                 var replaceSource = end == TetherEnd.Source;
                 var anchor = replaceSource ? target : source;
-                foreach (var member in snapshot.Nearest(anchor, snapshot.Members.Count))
+                foreach (var member in snapshot.Alive().Nearest(anchor, snapshot.Members.Count))
                 {
                     var actor = member.Actor;
                     if (actor == Source || actor == Target || _taken?.Contains(actor) == true)

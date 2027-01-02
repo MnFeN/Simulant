@@ -173,7 +173,10 @@ namespace Simulant.Content.U7b.Presets
 
             // 混乱者向最近的同伴接近，路径和实际踩阵都按箭头圈判定。
             var start = actor.Pos;
-            var target = Scene.Snapshot().Nearest(start, actor).Value.Position;
+            var nearest = Scene.Snapshot().Alive().Nearest(start, actor);
+            if (!nearest.HasValue)
+                return;
+            var target = nearest.Value.Position;
             var heading = (float)start.HeadingTo(target);
             var direction = Polar(1, heading);
             var distance = Distance(start, target);

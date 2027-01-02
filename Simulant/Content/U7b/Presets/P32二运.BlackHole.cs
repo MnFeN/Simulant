@@ -75,9 +75,9 @@ namespace Simulant.Content.U7b.Presets
                 // 初始连线随生成包出现。只有第一、四轮中途才出线的洞另发连线事件。
                 if (hole < 3 && round.Numbers[0][hole] != 0)
                 {
-                    var target = Random.Next(8);
-                    round.Targets[hole] = target;
-                    spec.TetherTargetId = Scene.Party[target].Id;
+                    var target = PickTarget("黑洞连线", Scene.Snapshot().Alive().Members);
+                    round.Targets[hole] = target.Slot;
+                    spec.TetherTargetId = target.Actor.Id;
                     spec.TetherId = 0x54;
                 }
                 Scene.EntityManager.SpawnNetworkBNpc(spec, actor =>
@@ -133,9 +133,9 @@ namespace Simulant.Content.U7b.Presets
                 }
                 else if (round.Numbers[beat][hole] == 0)
                 {
-                    var target = Random.Next(8);
-                    round.Targets[hole] = target;
-                    EnablePickup(round, hole, actor.TetherTo(Scene.Party[target], 0x54));
+                    var target = PickTarget("黑洞连线", Scene.Snapshot().Alive().Members);
+                    round.Targets[hole] = target.Slot;
+                    EnablePickup(round, hole, actor.TetherTo(target.Actor, 0x54));
                 }
             }
             if (!last)

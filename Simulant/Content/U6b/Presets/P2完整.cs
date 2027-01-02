@@ -161,15 +161,19 @@ namespace Simulant.Content.U6b.Presets
         {
             var male = Scene.OmegaM2F;
             var female = Scene.OmegaF2M;
-            var malePosition = male.Pos;
-            var femalePosition = female.Pos;
-            var remaining = Scene.Snapshot().Members.ToList();
-            var maleHits = new SimActor[4];
-            var femaleHits = new SimActor[4];
-            for (var i = 0; i < 4; i++)
+            var party = Scene.Snapshot().Alive();
+            var maleOrder = party.Farthest(male.Pos, party.Members.Count);
+            var femaleOrder = party.Farthest(female.Pos, party.Members.Count);
+            var assigned = new HashSet<int>();
+            var maleHits = new List<SimActor>(4);
+            var femaleHits = new List<SimActor>(4);
+            for (var i = 0; i < party.Members.Count; i++)
             {
-                maleHits[i] = TakeFarthest(malePosition);
-                femaleHits[i] = TakeFarthest(femalePosition);
+                var order = i % 2 == 0 ? maleOrder : femaleOrder;
+                var hits = i % 2 == 0 ? maleHits : femaleHits;
+                var target = order.First(member => !assigned.Contains(member.Slot));
+                assigned.Add(target.Slot);
+                hits.Add(target.Actor);
             }
 
             // 防护程序没有施加者，按技能命中名单延迟生效，不在生效时重新选人。
@@ -177,13 +181,6 @@ namespace Simulant.Content.U6b.Presets
                 actor.SetStatus(Statuses.防护程序M.Delay(0.75));
             foreach (var actor in female.Execute(Actions.防御程序F, hits: femaleHits).HitActors)
                 actor.SetStatus(Statuses.防护程序F.Delay(0.75));
-
-            SimActor TakeFarthest(Vector2 center)
-            {
-                var target = remaining.OrderByDescending(member => Vector2.DistanceSquared(member.Position, center)).First();
-                remaining.Remove(target);
-                return target.Actor;
-            }
         }
 
         /// <summary>从一运落地计时。两具本体保留上天前的仇恨，各自追随当前一仇。</summary>

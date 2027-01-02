@@ -270,11 +270,14 @@ namespace Simulant.Content.U7a.Presets
         private void BeginDance()
         {
             var snapshot = Scene.Snapshot();
-            var target = snapshot.Members.OrderByDescending(p => Vector2.DistanceSquared(p.Position, Scene.OracleP3.Pos)).First().Slot;
-            var targetPosition = snapshot.Get(target).Position;
+            const string name = "至黑之舞死刑";
+            var bait = snapshot.Alive().Farthest(Scene.OracleP3.Pos);
+            if (!bait.HasValue)
+                Fail(MechanicError.Rule(name, Array.Empty<int>(), "没有存活的队员引导跳跃。"));
+            var target = bait.Value.Slot;
+            var targetPosition = bait.Value.Position;
             _dance = JumpLanding(Scene.OracleP3, targetPosition);
             _danceHeading = (float)Scene.OracleP3.Pos.HeadingTo(targetPosition);
-            const string name = "至黑之舞死刑";
             Scene.OracleP3.ActorMove(Scene.OracleP3.Pos3D, _danceHeading, 0);
             var buster = new AreaCheck(name, Actions.暗夜舞蹈_死刑, centerSlot: target)
             {

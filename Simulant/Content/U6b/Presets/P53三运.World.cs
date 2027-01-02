@@ -176,9 +176,11 @@ namespace Simulant.Content.U6b.Presets
         /// <summary>先随机连两名不同队员，禁止 1、2 须实际接线。两根线在结算前都能再次转移。</summary>
         private void ConnectLines()
         {
-            _lines = Random.Shuffled(AllSlots).Take(2)
+            _lines = DrawLivingSlots(2)
                 .Select(slot => Scene.Party[slot].TetherTo(_beetle, 89).AllowPickup(TetherEnd.Source))
                 .ToArray();
+            if (_lines.Length < 2)
+                return;
             FollowLine(2);
             FollowLine(3);
         }

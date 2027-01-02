@@ -145,6 +145,25 @@ namespace Simulant.Simulation.Runtime
         internal void FollowNetworkTo(SimActor actor, Vector2 target, byte speedParam)
             => StartNetworkMovement(actor, target, speedParam / 10f, speedParam, false, null, retarget: true);
 
+        /// <summary>途中变速从上次发出的位置接续，保留尚未经过的途经点。</summary>
+        internal void UpdateRunSpeed(SimActor actor, byte speedParam)
+        {
+            lock (_gate)
+            {
+                var index = Find(actor);
+                if (index < 0)
+                    return;
+
+                var movement = _moving[index];
+                if (movement.NetworkDestinationSent || movement.Knockback)
+                    return;
+                movement.SpeedParam = speedParam;
+                movement.Speed = speedParam / 10f;
+                if (movement.NetworkStarted)
+                    BeginNetworkLeg(movement, movement.NetworkLastSent, movement.NetworkLastSentAt);
+            }
+        }
+
         internal void PursueEnmity(SimActor actor, Vector2 target, byte speedParam, float heading)
             => StartNetworkMovement(actor, target, speedParam / 10f, speedParam, false, null,
                 retarget: true, enmityPursuit: true, fixedHeading: heading);

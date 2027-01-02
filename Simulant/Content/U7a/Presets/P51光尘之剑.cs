@@ -409,7 +409,7 @@ namespace Simulant.Content.U7a.Presets
         {
             if (IsSolo)
                 SetStackPositions();
-            var targets = SelectStackTargets(Scene.Snapshot());
+            var targets = SelectStackTargets(Scene.Snapshot().Alive());
             for (var side = 0; side < targets.Length; side++)
             {
                 var target = targets[side];

@@ -18,7 +18,7 @@ namespace Simulant.Content.U6b.Presets
         {
             for (var tank = 0; tank < 2; tank++)
             {
-                if (tank == Self)
+                if (tank == Self || _blades[tank] == null)
                     continue;
 
                 var actor = Scene.Party[tank];
@@ -41,7 +41,7 @@ namespace Simulant.Content.U6b.Presets
         /// <summary>射手天箭宽 10 米。沿场边寻找最靠近切点、离直线至少 6.1 米的位置，留出点位和坐标同步余量。</summary>
         private void MoveBlades()
         {
-            var side = _blades[0].Source.JudgementPosition.X > Center.X ? -1 : 1;
+            var side = NorthBlade.JudgementPosition.X > Center.X ? -1 : 1;
             var normal = Polar(1, _arrowHeading + π / 2);
             var archer = _archerM.JudgementPosition;
             for (var tank = 0; tank < 2; tank++)
@@ -59,7 +59,7 @@ namespace Simulant.Content.U6b.Presets
             var normal = Polar(1, _arrowHeading + π / 2);
             var distance = Vector2.Dot(Center - _archerM.JudgementPosition, normal);
             var offset = Math.Max(0, 6.15f - Math.Abs(distance)) * (distance < 0 ? -1 : 1);
-            var diagonal = Vector2.Normalize(_blades[0].Source.JudgementPosition - Center);
+            var diagonal = Vector2.Normalize(NorthBlade.JudgementPosition - Center);
             // 将矢量在对角线上的分量放大到七倍，再按法向距离换算实际位移。
             var direction = normal + 6 * Vector2.Dot(normal, diagonal) * diagonal;
             var point = Center + direction * (offset / Vector2.Dot(direction, normal));

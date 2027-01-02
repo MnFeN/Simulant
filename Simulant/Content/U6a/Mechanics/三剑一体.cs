@@ -3,6 +3,7 @@ using Simulant.Content.U6a.Presets;
 using Simulant.Content.U6a.StatusDefs;
 using Simulant.Simulation.Checks;
 using Simulant.Simulation.Timeline;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -47,8 +48,20 @@ namespace Simulant.Content.U6a.Mechanics
 
                 Vector2 ResolveCenter(PartySnapshot snapshot)
                 {
-                    target = index == 0 ? scene.EnmitySlots().First : index == 1 ? scene.EnmitySlots().Second
-                        : snapshot.Nearest(Center)?.Slot ?? expectedBait;
+                    if (index == 2)
+                    {
+                        var nearest = snapshot.Alive().Nearest(Center);
+                        if (!nearest.HasValue)
+                            preset.Fail(MechanicError.Rule(label, Array.Empty<int>(), "没有存活的队员引导最近一刀。"));
+                        target = nearest.Value.Slot;
+                    }
+                    else
+                    {
+                        var order = scene.ThordanP7.GetPartyEnmityOrder();
+                        if (order.Length <= index)
+                            preset.Fail(MechanicError.Rule(label, Array.Empty<int>(), $"仇恨列表中不足 {index + 1} 名存活队员。"));
+                        target = scene.Party.IndexOf(order[index]);
+                    }
                     check.RequireSlots(target);
                     return snapshot.Get(target).Position;
                 }

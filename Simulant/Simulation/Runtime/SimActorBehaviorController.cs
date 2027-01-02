@@ -186,6 +186,13 @@ namespace Simulant.Simulation.Runtime
                 }
         }
 
+        internal void CancelOwnCast(SimActor actor)
+        {
+            lock (_gate)
+                if (_states.TryGetValue(actor, out var state))
+                    CancelOwnCast(state);
+        }
+
         /// <summary>强制移动、回返或眩晕期间交出控制，避免自动走位把原生动作覆盖。</summary>
         internal void Suspend(SimActor actor, double seconds)
         {
@@ -234,13 +241,8 @@ namespace Simulant.Simulation.Runtime
                     if (!actor.IsActive)
                         continue;
 
-                    if (actor.MovementLocked)
-                    {
-                        if (state.Move != null)
-                            state.Move.Running = false;
-
-                        continue;
-                    }
+                    if (actor.MovementLocked && state.Move != null)
+                        state.Move.Running = false;
 
                     if (!CanResumeMovement(state, now))
                         continue;
@@ -264,7 +266,9 @@ namespace Simulant.Simulation.Runtime
                     if (!target.Targetable || !state.Actor.BehaviorOptions.AttackTarget)
                         CancelMeleeApproach(state, now);
 
-                    UpdateMovement(state, now);
+                    if (!actor.MovementLocked)
+                        UpdateMovement(state, now);
+
                     RefreshCombat(state, now, target);
 
                     if (!target.Active)
@@ -275,21 +279,26 @@ namespace Simulant.Simulation.Runtime
 
                     if (target.Targetable && state.Actor.BehaviorOptions.AttackTarget)
                     {
-                        UpdateMeleeReturn(state, now, target);
-
-                        if (now >= state.NextFacing && !actor.IsMoving)
+                        if (!actor.MovementLocked)
                         {
-                            var position = _movement.PositionAfterKnockback(actor);
-                            FaceDirection(actor, target.Position - position, RunSpeed, position);
-                            state.NextFacing = now + 0.5;
+                            UpdateMeleeReturn(state, now, target);
+
+                            if (now >= state.NextFacing && !actor.IsMoving)
+                            {
+                                var position = _movement.PositionAfterKnockback(actor);
+                                FaceDirection(actor, target.Position - position, RunSpeed, position);
+                                state.NextFacing = now + 0.5;
+                            }
                         }
 
-                        UpdateAction(state, now, target);
+                        if (!actor.ActionsLocked)
+                            UpdateAction(state, now, target);
                     }
                     else
                         CancelOwnCast(state);
 
-                    UpdateIdle(state, now, target);
+                    if (!actor.MovementLocked)
+                        UpdateIdle(state, now, target);
                 }
 
                 QueueTick();
@@ -355,7 +364,8 @@ namespace Simulant.Simulation.Runtime
                 return;
 
             var distance = Distance(actor.Pos, target.Position) - target.Radius;
-            var moving = actor.IsMoving || MustRun(state, now);
+            // 定身时保留走位计划，排队的路线不影响当前读条。
+            var moving = !actor.MovementLocked && (actor.IsMoving || MustRun(state, now));
             var step = actions.Loop[state.ActionIndex % actions.Loop.Length];
             var skill = actions.Caster && moving ? actions.MovingAction :
                 actions.Melee && distance > 3 ? actions.DistantAction : step;
@@ -370,7 +380,7 @@ namespace Simulant.Simulation.Runtime
 
             var castTime = skill.CastTimeOverride ?? SimActor.CastDuration(action.Cast100ms);
 
-            if (castTime > 0 && (moving || !CanWait(state, now, castTime + 0.3)))
+            if (castTime > 0 && (moving || !actor.MovementLocked && !CanWait(state, now, castTime + 0.3)))
             {
                 if (!actions.Caster)
                     return;
@@ -416,7 +426,7 @@ namespace Simulant.Simulation.Runtime
                 Distance(position, target.Position) > target.Radius + 2.8)
                 return;
 
-            var plan = new MovePlan
+            var plan = new MovePlan(state.Actor)
             {
                 Destination = position,
                 HoldUntil = now

@@ -62,15 +62,17 @@ namespace Simulant.Content.U7a.Mechanics
                 }
 
                 var snapshot = scene.Snapshot();
-                var nearest = snapshot.Nearest(position, 1, target)[0];
-                var facing = (float)position.HeadingTo(nearest.Position);
+                var nearest = snapshot.Alive().Nearest(position, target);
+                if (!nearest.HasValue)
+                    return;
+                var facing = (float)position.HeadingTo(nearest.Value.Position);
                 var check = preset.AssignedArea("火线四人分摊", Actions.罪烈焰, position, group, facing).FromDummy(scene);
                 scene.Run(snapshot, check);
             }
 
             void ResolveLightningCones()
             {
-                foreach (var member in scene.Snapshot().Nearest(position, 3, target))
+                foreach (var member in scene.Snapshot().Alive().Nearest(position, 3, target))
                 {
                     var facing = (float)position.HeadingTo(member.Position);
                     var expected = group.Contains(member.Slot) ? new[] { member.Slot } : Array.Empty<int>();

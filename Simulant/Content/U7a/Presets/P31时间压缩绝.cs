@@ -172,7 +172,10 @@ namespace Simulant.Content.U7a.Presets
 
         private void ResolveShockwave()
         {
-            var target = Random.Next(8);
+            var candidates = Scene.Snapshot().Alive().Members;
+            if (candidates.Count == 0)
+                return;
+            var target = candidates[Random.Next(candidates.Count)].Slot;
             var check = new AreaCheck("破盾一击八人分摊", Actions.破盾一击_结算, centerSlot: target)
             {
                 MinPlayers = 8,

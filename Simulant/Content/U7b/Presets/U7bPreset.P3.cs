@@ -109,7 +109,7 @@ namespace Simulant.Content.U7b.Presets
             var quota = new[] { 1, 1, 2 };
             var alpha = new List<int>(4);
             var beta = new List<int>(4);
-            foreach (var member in Scene.Snapshot().Nearest(Scene.ChaosP3.Pos, 8))
+            foreach (var member in Scene.Snapshot().Alive().Nearest(Scene.ChaosP3.Pos, 8))
             {
                 var slot = member.Slot;
                 var role = slot < 2 ? 0 : slot < 4 ? 1 : 2;

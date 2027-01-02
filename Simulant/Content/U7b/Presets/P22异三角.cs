@@ -200,9 +200,12 @@ namespace Simulant.Content.U7b.Presets
         {
             var snapshot = Scene.Snapshot();
             _mtBusterHeading = boss.Pos.HeadingTo(snapshot.Get(0).Position);
-            var players = snapshot.Nearest(boss.Pos, 8);
-            Hit("破坏之翼（最近）", players[0].Slot, MtNear ? 0 : 1);
-            Hit("破坏之翼（最远）", players[7].Slot, MtNear ? 1 : 0);
+            // 同一批取距离序列的两端，即使全员等距也由两名不同的队员引导。
+            var players = snapshot.Alive().Nearest(boss.Pos, 8);
+            if (players.Count > 0)
+                Hit("破坏之翼（最近）", players[0].Slot, MtNear ? 0 : 1);
+            if (players.Count > 1)
+                Hit("破坏之翼（最远）", players[players.Count - 1].Slot, MtNear ? 1 : 0);
 
             void Hit(string name, int target, int expected)
             {

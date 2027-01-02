@@ -7,12 +7,14 @@ using System.Numerics;
 
 namespace Simulant.Simulation.Checks
 {
-    /// <summary>某次判定中的角色位置。Slot 保留候选列表的原始下标，直接指定受击者时保留其小队槽位。</summary>
+    /// <summary>某次判定中的角色位置和存活状态。Slot 保留候选列表的原始下标，直接指定受击者时保留其小队槽位。</summary>
     public readonly struct PartyMemberSnapshot
     {
         public SimActor Actor { get; }
         public Vector2 Position { get; }
         public int Slot { get; }
+        /// <summary>采样时仍有生命值。离线判定中仅给出坐标的成员视为存活。</summary>
+        public bool IsAlive { get; }
 
         public PartyMemberSnapshot(SimActor actor, Vector2 position, int slot)
         {
@@ -23,6 +25,7 @@ namespace Simulant.Simulation.Checks
             Actor = actor;
             Position = position;
             Slot = slot;
+            IsAlive = actor == null || actor.Entity.Hp != 0;
         }
 
         internal static void ValidatePosition(Vector2 position)
@@ -54,6 +57,10 @@ namespace Simulant.Simulation.Checks
 
         public static PartySnapshot Capture(IEnumerable<SimActor> candidates)
             => Capture(candidates, null);
+
+        /// <summary>只保留采样时存活的成员，保持原有槽位和排列顺序。</summary>
+        public PartySnapshot Alive()
+            => Members.All(member => member.IsAlive) ? this : new PartySnapshot(Members.Where(member => member.IsAlive));
 
         /// <summary>指定受击名单时按传入顺序取点，保留小队槽位，队外实体的编号排在小队之后。</summary>
         internal static PartySnapshot Capture(IEnumerable<SimActor> candidates, List<SimActor> party)
@@ -114,20 +121,35 @@ namespace Simulant.Simulation.Checks
         }
 
         public PartyMemberSnapshot? Nearest(Vector2 center, SimActor exclude = null)
-        {
-            var nearest = Nearest(center, 1, exclude);
-            return nearest.Count == 0 ? (PartyMemberSnapshot?)null : nearest[0];
-        }
+            => ByDistance(center, exclude, farthest: false).Select(member => (PartyMemberSnapshot?)member).FirstOrDefault();
 
         public IReadOnlyList<PartyMemberSnapshot> Nearest(Vector2 center, int count, SimActor exclude = null)
+            => TakeByDistance(center, count, exclude, farthest: false);
+
+        /// <summary>选择最远一人。距离相同时优先原槽位较小者，无候选时返回空。</summary>
+        public PartyMemberSnapshot? Farthest(Vector2 center, SimActor exclude = null)
+            => ByDistance(center, exclude, farthest: true).Select(member => (PartyMemberSnapshot?)member).FirstOrDefault();
+
+        /// <summary>从远到近选择至多 count 名不同成员。距离相同时优先原槽位较小者。</summary>
+        public IReadOnlyList<PartyMemberSnapshot> Farthest(Vector2 center, int count, SimActor exclude = null)
+            => TakeByDistance(center, count, exclude, farthest: true);
+
+        private IReadOnlyList<PartyMemberSnapshot> TakeByDistance(Vector2 center, int count, SimActor exclude, bool farthest)
+        {
+            if (count < 0)
+                throw new ArgumentOutOfRangeException(nameof(count), "选取的成员数量不能为负数。");
+
+            return Array.AsReadOnly(ByDistance(center, exclude, farthest).Take(count).ToArray());
+        }
+
+        private IEnumerable<PartyMemberSnapshot> ByDistance(Vector2 center, SimActor exclude, bool farthest)
         {
             PartyMemberSnapshot.ValidatePosition(center);
-
-            if (count < 0)
-                throw new ArgumentOutOfRangeException(nameof(count), "最近成员数量不能为负数。");
-
-            return Array.AsReadOnly(Members.Where(member => !IsExcluded(member, exclude))
-                .OrderBy(member => Vector2.DistanceSquared(member.Position, center)).ThenBy(member => member.Slot).Take(count).ToArray());
+            var candidates = Members.Where(member => !IsExcluded(member, exclude));
+            var ordered = farthest
+                ? candidates.OrderByDescending(member => Vector2.DistanceSquared(member.Position, center))
+                : candidates.OrderBy(member => Vector2.DistanceSquared(member.Position, center));
+            return ordered.ThenBy(member => member.Slot);
         }
 
         private static bool IsExcluded(PartyMemberSnapshot member, SimActor exclude)

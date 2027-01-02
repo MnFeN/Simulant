@@ -14,7 +14,8 @@ namespace Simulant.Content.U6b.Mechanics
         internal static void Fire(SimPresetBase<Scene> preset, SimActor arm, int spin)
         {
             var scene = preset.Scene;
-            var target = scene.Snapshot().Nearest(arm.Pos).Value;
+            if (!(scene.Snapshot().Alive().Nearest(arm.Pos) is PartyMemberSnapshot target))
+                return;
             var aim = arm.Pos.HeadingTo(target.Position);
             var heading = (float)aim;
             arm.ActorMove(arm.Pos3D, heading, 0);

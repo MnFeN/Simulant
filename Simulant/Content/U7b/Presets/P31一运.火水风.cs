@@ -92,7 +92,7 @@ namespace Simulant.Content.U7b.Presets
         private void ResolveCircle(bool fire)
         {
             var center = Center + PolarDirN4(fire ? 14 : -14, _fireDirN4);
-            var targets = Scene.Snapshot().Nearest(center, 2);
+            var targets = Scene.Snapshot().Alive().Nearest(center, 2);
             if (!fire)
             {
                 var expected = AllSlots.Where(slot => _elements[slot] == Element.Fire).ToArray();
@@ -135,7 +135,8 @@ namespace Simulant.Content.U7b.Presets
 
         private void Jump()
         {
-            var farthest = Scene.Snapshot().Nearest(Scene.ChaosP3.Pos, 8).Last();
+            if (!(Scene.Snapshot().Alive().Farthest(Scene.ChaosP3.Pos) is PartyMemberSnapshot farthest))
+                return;
             if (farthest.Slot != 6)
                 Report(MechanicError.Bait("本影爆碎", new[] { 6 }, new[] { farthest.Slot }, 6, farthest.Slot,
                     reason: "由 D3 在水侧引导离卡奥斯最远的落点。"));

@@ -255,12 +255,11 @@ namespace Simulant.Content.U6b.Presets
             // 五轮都按判定时距欧米茄最远的两人引导。正北的两名坦克要用无敌同时承受两个扇形。
             var name = $"第 {round + 1} 轮扩散波动炮";
             var center = Scene.OmegaP1.Pos;
-            var targets = Scene.Snapshot().Members.OrderByDescending(member => Vector2.DistanceSquared(member.Position, center))
-                .Take(2).Select(member => member.Slot).ToArray();
+            var targets = Scene.Snapshot().Alive().Farthest(center, 2).Select(member => member.Slot).ToArray();
             foreach (var slot in targets)
                 Scene.Run(AimedAt(name, Actions.扩散波动炮P_扇形死刑, slot, Tanks));
 
-            if (targets.Any(slot => slot >= 2))
+            if (targets.Length < 2 || targets.Any(slot => slot >= 2))
                 Fail(MechanicError.Fixed(name, Tanks, targets, "应由两名坦克站在最远处引导。"));
             var exposed = Tanks.Where(slot => !Scene.Party[slot].JudgementInvulnerable).ToArray();
             if (exposed.Length > 0)

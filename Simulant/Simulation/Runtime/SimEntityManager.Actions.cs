@@ -45,6 +45,7 @@ namespace Simulant.Simulation.Runtime
             /// <summary>状态限制的移动和技能使用分别按独立条件同步。</summary>
             internal bool LockMovement;
             internal bool LockActions;
+            internal bool SlowsMovement;
 
             /// <summary>此状态是否作为可被伤害直接击破的护盾处理。</summary>
             internal bool BreaksOnDamage;
@@ -541,6 +542,8 @@ namespace Simulant.Simulation.Runtime
 
                 owned.LockMovement = lockMovement || found && row.LockMovement;
                 owned.LockActions = found && row.LockActions;
+                // 加重、空间牢狱等状态的参数为移动速度降低的百分比。
+                owned.SlowsMovement = found && row.ParamEffect == 1;
                 owned.BreaksOnDamage = breaksOnDamage;
                 owned.Value = value;
                 if (periodicAmount != 0)

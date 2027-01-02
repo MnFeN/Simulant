@@ -24,6 +24,8 @@ namespace Simulant.Simulation.Runtime
         internal SimActorBehaviorOptions BehaviorOptions { get; set; }
         internal SimActorBehaviorController BossBehaviorController { get; set; }
         internal bool MovementLocked { get; set; }
+        internal bool ActionsLocked { get; set; }
+        internal ushort SlowPercent { get; set; }
 
         internal SimActor(Character entity, SimEntityManager manager, SimMovementController movement)
         {

@@ -92,6 +92,14 @@ namespace Simulant.Content.U6b.Presets
         internal bool EqualGroups { get; set; }
         internal bool AutoMarkByPriority { get; set; }
 
+        /// <summary>点名时从存活队员中不重复抽取，人数不足时只返回实际目标。</summary>
+        internal int[] DrawLivingSlots(int count)
+        {
+            var slots = Scene.Snapshot().Alive().Members.Select(member => member.Slot).ToArray();
+            AssignmentRandom.Shuffle(slots, Random);
+            return slots.Take(count).ToArray();
+        }
+
         // 按 MT、ST、H1、H2、D1～D4 顺序记录名次，数值越小越优先。
         protected static ComboBoxOption<string> PriorityOption()
             => Choice(nameof(Priority), "同点名优先级", PrioHTDH,

@@ -20,10 +20,15 @@ namespace Simulant.Content.U6b.Mechanics
         private static void ResolveDive(U6bPreset preset)
         {
             var scene = preset.Scene;
-            var order = scene.Snapshot().Nearest(Center, 8);
-            scene.Run(CreateDive(order[7].Slot, false));
-            scene.Run(CreateDive(order[0].Slot, true));
-            scene.Run(CreateDive(order[1].Slot, true));
+            var party = scene.Snapshot().Alive();
+            var order = party.Nearest(Center, party.Members.Count);
+            // 同距时也从近序末尾取分摊，避免与两名近点引导者重复。
+            if (order.Count >= 3)
+                scene.Run(CreateDive(order[order.Count - 1].Slot, false));
+            else
+                preset.Report(MechanicError.Rule("宇宙龙炎", order.Select(member => member.Slot), "存活队员不足三人，无法分别引导两次死刑和分摊。"));
+            foreach (var target in order.Take(2))
+                scene.Run(CreateDive(target.Slot, true));
 
             AreaCheck CreateDive(int slot, bool tank)
             {

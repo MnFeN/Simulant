@@ -172,8 +172,8 @@ namespace Simulant.Content.U7a.Presets
                 Status(slot, Statuses.延迟咏唱_计时.Duration(37));
             }
 
-            foreach (var slot in Enumerable.Range(0, 8).OrderBy(_ => Random.Next()).Take(3))
-                Status(slot, Statuses.延迟咏唱寂灭.OnExpire(ResolveQuietus));
+            foreach (var member in Scene.Snapshot().Alive().Members.OrderBy(_ => Random.Next()).Take(3))
+                Status(member.Slot, Statuses.延迟咏唱寂灭.OnExpire(ResolveQuietus));
 
             MarkParty(BlueOrder.Select((slot, i) => (Scene.Party[slot], (MarkerType)i)).ToArray());
 
@@ -314,9 +314,8 @@ namespace Simulant.Content.U7a.Presets
         }
 
         private int? FindContact(Vector2 center, float radius, Func<int, bool> eligible)
-            => Enumerable.Range(0, Scene.Party.Count).Where(eligible)
-                .Select(slot => (Slot: slot, Position: Scene.Party[slot].JudgementPosition))
-                .Where(member => Distance(member.Position, center) <= radius)
+            => Scene.Snapshot().Alive().Members
+                .Where(member => eligible(member.Slot) && Distance(member.Position, center) <= radius)
                 .OrderBy(member => Vector2.DistanceSquared(member.Position, center))
                 .Select(member => (int?)member.Slot).FirstOrDefault();
 

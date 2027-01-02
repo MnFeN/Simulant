@@ -5,7 +5,6 @@ using Simulant.Simulation.Checks;
 using Simulant.Simulation.Runtime;
 using System.Collections.Generic;
 using System.Linq;
-using System.Numerics;
 using static Simulant.Simulation.SimPresetBase;
 
 namespace Simulant.Content.U6b.Mechanics
@@ -38,12 +37,20 @@ namespace Simulant.Content.U6b.Mechanics
 
             void Hit(int step, int from)
             {
-                // 只排除本跳起点。上一跳的来源仍可被引回，已有的易伤不会阻止选中。
+                // 存活者中只排除本跳起点。上一跳的来源仍可被引回，已有的易伤不会阻止选中。
                 var snapshot = scene.Snapshot();
                 var origin = snapshot.Get(from);
                 // 每跳的演出木人沿用上一名受击者当时的位置和面向。
                 var heading = origin.Actor.JudgementHeading;
-                var target = step == 0 ? holder : Select(snapshot, from, origin.Position, isNear);
+                var target = holder;
+                if (step != 0)
+                {
+                    var candidates = snapshot.Alive();
+                    var next = isNear ? candidates.Nearest(origin.Position, origin.Actor) : candidates.Farthest(origin.Position, origin.Actor);
+                    if (!next.HasValue)
+                        return;
+                    target = next.Value.Slot;
+                }
                 var action = step == 0 ? initial : bounce;
                 var label = $"{name}第 {step + 1} 次（来自 {Roles[from]}）";
                 var check = new AreaCheck(label, action, target)
@@ -68,12 +75,6 @@ namespace Simulant.Content.U6b.Mechanics
                     }
                 }
             }
-        }
-
-        private static int Select(PartySnapshot snapshot, int from, Vector2 origin, bool near)
-        {
-            var candidates = snapshot.Members.Where(member => member.Slot != from);
-            return candidates.OrderBy(member => Vector2.DistanceSquared(origin, member.Position) * (near ? 1 : -1)).First().Slot;
         }
 
         private static string CheckVulnerability(IReadOnlyList<PartyMemberSnapshot> hits)

@@ -19,11 +19,12 @@ namespace Simulant.Content.U6b.Mechanics
             void Resolve()
             {
                 // 两个目标可以是同一人，最远引导不排除一仇。
+                if (!(scene.Snapshot().Alive().Farthest(boss.Pos) is PartyMemberSnapshot farthest))
+                    return;
                 var first = scene.Party.IndexOf(boss.GetPartyEnmityOrder()[0]);
-                var farthest = scene.Snapshot().Nearest(boss.Pos, 8)[7].Slot;
                 var tank = first == 1 ? 1 : 0;
                 Hit("一仇普攻", first, tank);
-                Hit("最远普攻", farthest, 1 - tank);
+                Hit("最远普攻", farthest.Slot, 1 - tank);
             }
 
             void Hit(string name, int slot, int expected)

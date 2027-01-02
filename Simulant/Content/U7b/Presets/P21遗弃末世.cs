@@ -250,10 +250,11 @@ namespace Simulant.Content.U7b.Presets
             float AimFan(PartySnapshot snapshot)
             {
                 var center = snapshot.Get(source).Position;
-                var bait = snapshot.Nearest(center, Scene.Party[source])
-                    ?? throw new InvalidOperationException("扇形没有可引导的队员。");
-                baitSlot = bait.Slot;
-                return (float)center.HeadingTo(bait.Position);
+                var bait = snapshot.Alive().Nearest(center, Scene.Party[source]);
+                if (!bait.HasValue)
+                    Fail(MechanicError.Rule(name, Array.Empty<int>(), "扇形没有可引导的存活队员。"));
+                baitSlot = bait.Value.Slot;
+                return (float)center.HeadingTo(bait.Value.Position);
             }
 
             void ShowSpell(CheckResult result)
@@ -293,11 +294,13 @@ namespace Simulant.Content.U7b.Presets
 
         /// <summary>本体取最近者，三个分身依次取第二至第四近者，不按动作包先后重新选人。</summary>
         private void SelectJumpTargets()
-            => _jumpTargets = Scene.Snapshot().Nearest(Center, 4).Select(player => player.Slot).ToArray();
+            => _jumpTargets = Scene.Snapshot().Alive().Nearest(Center, 4).Select(player => player.Slot).ToArray();
 
         /// <summary>圆形伤害以锁定目标为中心，施法者沿场中心到目标的方向停在目标前四米。</summary>
         private void ResolveJump(ForsakenRound round, int source)
         {
+            if (source >= _jumpTargets.Length)
+                return;
             var target = _jumpTargets[source];
             var actor = Scene.ForsakenCasters[source];
             var action = source == 0
@@ -333,9 +336,12 @@ namespace Simulant.Content.U7b.Presets
 
         private void CastCleave(ForsakenRound round, int source, double resolveAfter)
         {
+            if (source >= _jumpTargets.Length)
+                return;
             var actor = Scene.ForsakenCasters[source];
             var origin = actor.Pos;
-            var target = Scene.Snapshot().Nearest(origin) ?? throw new InvalidOperationException("前后刀没有可引导的队员。");
+            if (!(Scene.Snapshot().Alive().Nearest(origin) is PartyMemberSnapshot target))
+                return;
             var facing = Vector2.DistanceSquared(origin, target.Position) < 0.0001f ? πf : (float)origin.HeadingTo(target.Position);
             var heading = round.FutureEnd ? facing : facing + πf;
             var action = round.FutureEnd ? Actions.消灭之脚_前方 : Actions.消灭之脚_后方;

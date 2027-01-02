@@ -333,16 +333,20 @@ namespace Simulant.Content.U7a.Presets
 
         private int FindTetherTarget(PartySnapshot snapshot, int wave, int cleaveTarget)
         {
-            var select = snapshot.Members.Where(member => member.Slot != cleaveTarget);
-            var order = Dark(wave) ? 1 : -1;
-            return select.OrderBy(member => order * Vector2.DistanceSquared(Center, member.Position)).First().Slot;
+            var alive = snapshot.Alive();
+            var exclude = Scene.Party[cleaveTarget];
+            var target = Dark(wave) ? alive.Nearest(Center, exclude) : alive.Farthest(Center, exclude);
+            return target?.Slot ?? -1;
         }
 
         private void ShowTether(int wave, int target)
         {
             if (_shownTether == target)
                 return;
-            Scene.Pandora.TetherTo(Scene.Party[target], Dark(wave) ? 1u : 2u);
+            if (target < 0)
+                Scene.Pandora.CancelTether();
+            else
+                Scene.Pandora.TetherTo(Scene.Party[target], Dark(wave) ? 1u : 2u);
             _shownTether = target;
         }
 
@@ -390,6 +394,8 @@ namespace Simulant.Content.U7a.Presets
         private void ResolveTether(int wave)
         {
             var (snapshot, actual) = _lockedTether;
+            if (actual < 0)
+                return;
             var expected = TankForWing(1 - wave);
             var dark = Dark(wave);
             var action = dark ? Actions.光与暗的孤翼_近连线 : Actions.光与暗的孤翼_远连线;

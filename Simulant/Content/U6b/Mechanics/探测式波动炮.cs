@@ -17,20 +17,19 @@ namespace Simulant.Content.U6b.Mechanics
         internal static void Scan(U6bPreset preset, SimActor source, Vector2 origin, float heading, bool right,
             int[] expected = null)
         {
-            var party = preset.Scene.Party;
-            var candidates = AllSlots.Where(slot => party[slot] != source).ToArray();
-            var inside = candidates.Where(slot =>
-                (party[slot].JudgementPosition - origin).Project(heading).Right * (right ? 1 : -1) > 0).ToArray();
+            var candidates = preset.Scene.Snapshot().Alive().Members.Where(member => member.Actor != source).ToArray();
+            var inside = candidates.Where(member =>
+                (member.Position - origin).Project(heading).Right * (right ? 1 : -1) > 0).Select(member => member.Slot).ToArray();
 
             // 不足两人时随机补足。超过两人时玩家屏幕只抽两人，本体屏幕可能打中该侧全体。
             // P3 已确认本体一侧三人时全场会判定九次，更多人的情况尚未确认。
             var selected = inside;
             if (inside.Length < 2)
             {
-                var outside = preset.Random.Shuffled(candidates.Except(inside).ToArray());
+                var outside = preset.Random.Shuffled(candidates.Select(member => member.Slot).Except(inside).ToArray());
                 selected = inside.Concat(outside.Take(2 - inside.Length)).ToArray();
             }
-            else if (inside.Length > 2 && party.Contains(source))
+            else if (inside.Length > 2 && preset.Scene.Party.Contains(source))
                 selected = preset.Random.Shuffled(inside).Take(2).ToArray();
 
             foreach (var target in selected)

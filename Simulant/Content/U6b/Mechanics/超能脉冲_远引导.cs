@@ -3,8 +3,6 @@ using Simulant.Simulation;
 using Simulant.Simulation.Checks;
 using Simulant.Simulation.Runtime;
 using System;
-using System.Linq;
-using System.Numerics;
 using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U6b.Mechanics
@@ -29,7 +27,11 @@ namespace Simulant.Content.U6b.Mechanics
 
             void Aim()
             {
-                var target = Farthest(preset.Scene.Snapshot(), arm.Pos);
+                if (!(preset.Scene.Snapshot().Alive().Farthest(arm.Pos) is PartyMemberSnapshot target))
+                {
+                    arm.CancelTether();
+                    return;
+                }
                 if (arm.GetTether()?.Target != target.Actor)
                     arm.TetherTo(target.Actor, 17);
                 var heading = (float)arm.Pos.HeadingTo(target.Position);
@@ -44,7 +46,8 @@ namespace Simulant.Content.U6b.Mechanics
             var scene = preset.Scene;
             arm.CancelTether();
             var party = scene.Snapshot();
-            var farthest = Farthest(party, arm.Pos);
+            if (!(party.Alive().Farthest(arm.Pos) is PartyMemberSnapshot farthest))
+                return;
             var heading = (float)arm.Pos.HeadingTo(farthest.Position);
             var check = new AreaCheck(name, Actions.超能脉冲, arm.Pos)
             {
@@ -53,8 +56,5 @@ namespace Simulant.Content.U6b.Mechanics
             };
             scene.Run(party, check.RequireSlots(expected).From(arm, heading: heading));
         }
-
-        private static PartyMemberSnapshot Farthest(PartySnapshot party, Vector2 center)
-            => party.Members.OrderByDescending(member => Vector2.DistanceSquared(member.Position, center)).First();
     }
 }
