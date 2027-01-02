@@ -66,6 +66,13 @@ namespace Simulant.Content.U7b.Presets
 
         protected override string FormatFailure(MechanicError error) => TimedFailure("异三角", error);
 
+        protected override void LoadSubPresetOptions(PresetConfiguration options)
+        {
+            Clockwise = options.Read(nameof(Clockwise), false);
+            MtNear = options.Read(nameof(MtNear), true);
+            Wing = Side.Random.ResolveRandom(Random);
+        }
+
         protected override void OnStart()
         {
             Scene.PrepareForsakenCasters(cloneCount: 0);
@@ -73,7 +80,7 @@ namespace Simulant.Content.U7b.Presets
             StartCombat(Scene.StartForsakenCombat, BeginExercise);
         }
 
-        private SimPosition InitialPosition(int slot)
+        internal SimPosition InitialPosition(int slot)
             => slot < 2
                 ? SimPosition.Ellipse(Scene.Center + new Vector2(0, -6), slot == 0 ? 1 : 1.5f)
                 : SimPosition.Ellipse(Scene.Center, Scene.ForsakenCasters[0].Entity.HitboxRadius);
@@ -87,10 +94,8 @@ namespace Simulant.Content.U7b.Presets
 
         private SimTimeline BuildExercise()
         {
-            var timeline = BuildMechanic();
+            var timeline = BuildMechanic(_ => Complete());
             timeline.At(0, () => MoveAll(InitialPosition, (1.5, 4.8), 6.2), "双 T 在北侧保持首领面向");
-            timeline.At(20.60, MoveForTwinArms, "双 T 沿 MT 死刑方向集合");
-            timeline.At(22.43, () => 终末双腕.Cast(this, Scene.ForsakenCasters[0], _ => Complete()), "终末双腕点名一仇");
             return timeline;
         }
 
@@ -104,7 +109,7 @@ namespace Simulant.Content.U7b.Presets
             MoveAll(slot => slot < 2 ? tanks : party, (20.6, 26.6), 27.6, straight: true);
         }
 
-        internal SimTimeline BuildMechanic()
+        internal SimTimeline BuildMechanic(Action<CheckResult> succeeded = null)
         {
             var boss = Scene.ForsakenCasters[0];
             var timeline = new SimTimeline();
@@ -143,7 +148,9 @@ namespace Simulant.Content.U7b.Presets
             }, "破坏之翼双翼");
             timeline.At(17, () => MoveAll(slot => routes[slot].End, (17, 19.5), 20.6, straight: true), "穿过首轮爆点，分开引导远近死刑");
             timeline.At(20.37, () => ResolveDoubleWing(boss), "破坏之翼远近死刑");
-            timeline.At(22.33, FoldWings, "收起双翼");
+            timeline.At(20.60, MoveForTwinArms, "双 T 沿 MT 死刑方向集合");
+            timeline.At(22.27, FoldWings, "收起双翼");
+            timeline.At(22.27, () => 终末双腕.Cast(this, boss, succeeded), "终末双腕点名一仇");
             return timeline;
 
             void AutoAttack() => boss.Execute(Actions.AutoAttack_通用, boss.GetPartyEnmityOrder()[0]);

@@ -54,5 +54,10 @@ namespace Simulant.Content.U7b.ActionDefs
         }.Lock(3.1);
         internal static readonly ActionDef 破坏之翼_双翼 = new ActionDef(50311).Lock(2.1);
         internal static readonly ActionDef 破坏之翼_远近 = MagicHit(47823, 1);
+
+        internal static readonly ActionDef 疼飕飕暴风 = new ActionDef(50167)
+        {
+            HitStatus = Statuses.击倒.Delay(0.8, 0.045)
+        }.Knockback(112, ignoreImmunity: true);
     }
 }

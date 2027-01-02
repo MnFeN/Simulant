@@ -39,7 +39,8 @@ namespace Simulant.Content.U7b.Mechanics
             {
                 triangle = scene.SpawnEObj(new EventObjectSpawnSpec
                 {
-                    Index = (byte)(dir6 ?? 6),
+                    // 完整阶段的主神像仍占用 0 号槽。
+                    Index = (byte)((dir6 ?? 6) + 1),
                     BaseId = isLeft ? 2015155u : 2015154u,
                     Pos = new Vector3(center, 0),
                     SharedTimelineState = 2

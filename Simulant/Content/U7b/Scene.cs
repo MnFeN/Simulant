@@ -150,12 +150,31 @@ namespace Simulant.Content.U7b
 
             ForsakenCasters = EntityManager.PrepareNpcs(specs);
             for (var i = 0; i < ForsakenCasters.Length; i++)
+                InitForsakenCaster(i, ForsakenCasters[i]);
+        }
+
+        internal void SpawnForsakenCasters()
+        {
+            ForsakenCasters = new SimActor[4];
+            for (var i = ForsakenCasters.Length - 1; i >= 0; i--)
             {
-                var actor = ForsakenCasters[i];
-                actor.Entity.Scale = Npcs.凯夫卡遗弃末世缩放;
-                if (i != 0)
-                    actor.Entity.DisableDraw();
+                var slot = i;
+                var caster = slot == 0 ? Npcs.遗弃末世_本体 : Npcs.遗弃末世_分身;
+                var spec = caster.At(Center, targetable: false);
+                spec.DisplayFlags = 0x6000B;
+                EntityManager.SpawnNetworkBNpc(spec, actor =>
+                {
+                    ForsakenCasters[slot] = actor;
+                    InitForsakenCaster(slot, actor);
+                });
             }
+        }
+
+        private static void InitForsakenCaster(int index, SimActor actor)
+        {
+            actor.Entity.Scale = Npcs.凯夫卡遗弃末世缩放;
+            if (index != 0)
+                actor.Entity.DisableDraw();
         }
     }
 }
