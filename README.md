@@ -32,8 +32,15 @@ Encounters run entirely on the client, with no need to set up or connect to a pr
 
 开发于 2026 年 2 月，仍处于开发阶段，欢迎合作。  
 
-<img width="2222" height="1170" alt="image" src="https://github.com/user-attachments/assets/87dc9104-2b5c-417f-8415-e783bc945b87" />
+| 副本 | 已支持阶段 |
+| :--- | :--- |
+| 绝亚历山大 | P4 神圣大审判 |
+| 绝龙诗 | P5 P7 |
+| 绝欧米茄 | P1-P6 |
+| 绝伊甸 | P2-P5 |
+| 绝妖星 | P1-P5 |
 
+<img width="2222" height="1170" alt="image" src="https://github.com/user-attachments/assets/87dc9104-2b5c-417f-8415-e783bc945b87" />
 
 ## 使用说明 · Instruction
 
