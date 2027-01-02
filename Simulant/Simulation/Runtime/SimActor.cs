@@ -26,6 +26,7 @@ namespace Simulant.Simulation.Runtime
         internal bool MovementLocked { get; set; }
         internal bool ActionsLocked { get; set; }
         internal ushort SlowPercent { get; set; }
+        internal SimScheduledAction HpUpdate { get; set; }
 
         internal SimActor(Character entity, SimEntityManager manager, SimMovementController movement)
         {
@@ -111,23 +112,34 @@ namespace Simulant.Simulation.Runtime
             => Manager.RemoveStatus(Entity, statusId, source?.Id);
 
         /// <summary>扣除已经判定的伤害，返回实际损失的生命值。</summary>
-        public uint TakeDamage(uint damage)
+        public uint TakeDamage(uint damage) => ChangeHp(-(long)damage);
+
+        /// <summary>恢复存活角色的生命值，返回实际恢复量。</summary>
+        public uint Heal(uint amount) => ChangeHp(amount);
+
+        /// <summary>按结算顺序增减当前血量，返回实际变化量的绝对值。</summary>
+        internal uint ChangeHp(long delta)
         {
             EnsureActive();
             var hp = Entity.Hp;
-            var lost = Math.Min(damage, hp);
-            if (lost == 0)
+            if (hp == 0)
                 return 0;
 
-            SetHp(hp - lost);
-            if (lost == hp)
+            var change = delta < 0 ? Math.Max(delta, -(long)hp) : Math.Min(delta, (long)Entity.MaxHp - hp);
+            if (change == 0)
+                return 0;
+
+            var next = (uint)(hp + change);
+            WriteHp(hp, next);
+            if (next == 0)
             {
+                HpUpdate?.Cancel();
                 StopCasting();
                 StopMoving();
                 ActorControl(ActorControlCategory.DeathAnimation);
             }
 
-            return lost;
+            return (uint)Math.Abs(change);
         }
 
         /// <summary>为已接受复活的模拟角色恢复血蓝并播放原生复活动画。</summary>
@@ -147,9 +159,15 @@ namespace Simulant.Simulation.Runtime
             return true;
         }
 
+        /// <summary>强制设定阶段血量，停止上一段模拟输出。</summary>
         internal void SetHp(uint hp)
         {
-            var previous = Entity.Hp;
+            HpUpdate?.Cancel();
+            WriteHp(Entity.Hp, hp);
+        }
+
+        private void WriteHp(uint previous, uint hp)
+        {
             Entity.SetNetworkVitals(hp);
             if (hp >= previous)
                 return;
@@ -462,6 +480,7 @@ namespace Simulant.Simulation.Runtime
         /// <summary>解除关联并停止本会话的读条、本地及网络移动；保留实体及直接 ActorMove 产生的移动。</summary>
         internal void Detach()
         {
+            HpUpdate?.Cancel();
             _judgementSample?.Cancel();
             BehaviorController?.Remove(this);
             BossBehaviorController?.RemoveBoss(this);

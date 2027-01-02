@@ -3,18 +3,21 @@ using System;
 
 namespace Simulant.Simulation.Runtime
 {
-    /// <summary>按会话时间播放实体的绝对血量，采样点之间做线性插值。</summary>
+    /// <summary>按会话时间线性插值模拟输出尚需扣除的血量。负值表示预设安排的额外输出。</summary>
     public sealed class SimHpTrack
     {
         private const double UpdateInterval = 0.2;
-        private readonly (double Seconds, uint Hp)[] _samples;
+        private readonly (double Seconds, long Hp)[] _samples;
 
-        public SimHpTrack(params (double Seconds, uint Hp)[] samples)
+        /// <summary>留给机制扣除的初始血量，播放开始时与曲线值相加。</summary>
+        public uint MechanicHp { get; set; }
+
+        public SimHpTrack(params (double Seconds, long Hp)[] samples)
         {
             if (samples == null || samples.Length == 0)
                 throw new ArgumentException("血量时间轴至少需要一个采样点。", nameof(samples));
 
-            _samples = ((double Seconds, uint Hp)[])samples.Clone();
+            _samples = ((double Seconds, long Hp)[])samples.Clone();
             for (var index = 0; index < _samples.Length; index++)
             {
                 var time = _samples[index].Seconds;
@@ -24,8 +27,8 @@ namespace Simulant.Simulation.Runtime
             }
         }
 
-        /// <summary>超出采样区间时取对应端点的血量。</summary>
-        public uint HpAt(double seconds)
+        /// <summary>只返回曲线分量，超出采样区间时取对应端点的值。</summary>
+        public long HpAt(double seconds)
         {
             if (seconds <= _samples[0].Seconds)
                 return _samples[0].Hp;
@@ -38,7 +41,7 @@ namespace Simulant.Simulation.Runtime
 
                 var previous = _samples[index - 1];
                 var fraction = (seconds - previous.Seconds) / (next.Seconds - previous.Seconds);
-                return (uint)Math.Round(previous.Hp + ((double)next.Hp - previous.Hp) * fraction);
+                return (long)Math.Round(previous.Hp + ((double)next.Hp - previous.Hp) * fraction);
             }
 
             return _samples[_samples.Length - 1].Hp;
@@ -48,7 +51,7 @@ namespace Simulant.Simulation.Runtime
         public void Play(SimActor actor, double startSeconds)
             => Play(actor, actor?.Manager.Scheduler, startSeconds);
 
-        /// <summary>实体就绪后从指定的会话时间开始播放，采样点结束后保留最后值。</summary>
+        /// <summary>首帧设定初始血量，之后只应用曲线差值，保留机制伤害和治疗。末点后停止输出。</summary>
         public void Play(SimActor actor, SimScheduler scheduler, double startSeconds)
         {
             if (actor == null)
@@ -58,7 +61,11 @@ namespace Simulant.Simulation.Runtime
             SimTimeline.ValidateSeconds(startSeconds, nameof(startSeconds));
 
             var end = startSeconds + _samples[_samples.Length - 1].Seconds;
-            scheduler.Schedule(startSeconds, Update, "开始回放实体血量");
+            long? previous = null;
+            if (scheduler.IsSchedulerThread && startSeconds <= scheduler.ElapsedSeconds)
+                Update();
+            else
+                scheduler.Schedule(startSeconds, Update, "开始回放实体血量");
 
             void Update()
             {
@@ -67,11 +74,22 @@ namespace Simulant.Simulation.Runtime
 
                 var now = scheduler.ElapsedSeconds;
                 var hp = HpAt(now - startSeconds);
-                if (actor.Entity.Hp != hp)
-                    actor.SetHp(hp);
+                long delta;
+                if (!previous.HasValue)
+                {
+                    // 新阶段接管血量，旧曲线尚未执行的末次更新不能再扣一次。
+                    actor.HpUpdate?.Cancel();
+                    delta = hp + MechanicHp - actor.Entity.Hp;
+                }
+                else
+                    delta = hp - previous.Value;
 
-                if (now < end)
-                    scheduler.Schedule(Math.Min(end, now + UpdateInterval), Update, "插值更新实体血量");
+                previous = hp;
+                if (delta != 0)
+                    actor.ChangeHp(delta);
+
+                if (now < end && actor.Entity.Hp != 0)
+                    actor.HpUpdate = scheduler.Schedule(Math.Min(end, now + UpdateInterval), Update, "插值更新实体血量");
             }
         }
     }
