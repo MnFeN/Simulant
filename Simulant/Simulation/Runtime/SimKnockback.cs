@@ -4,6 +4,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandler.Effect;
+using Attract = Lumina.Excel.Sheets.Attract;
+using static Simulant.Utils.Maths;
 
 namespace Simulant.Simulation.Runtime
 {
@@ -65,68 +68,153 @@ namespace Simulant.Simulation.Runtime
         }
     }
 
-    /// <summary>技能附带的击退。命中时锁定名单和免疫，ACT 记录和延迟位移共用这份名单。</summary>
-    internal sealed class KnockbackRule
+    /// <summary>命中时锁定位移名单和免疫，ACT 记录和延迟位移共用这份名单。</summary>
+    internal abstract class ForcedMovementRule
     {
-        internal ushort RowId { get; }
-        private readonly double? _delay;
-        private readonly bool _fromTarget;
+        internal ActionEffect Effect { get; }
+        internal ushort RowId => Effect.Value;
+        protected double? Delay { get; }
+        protected bool FromTarget { get; }
         private readonly bool _ignoreImmunity;
+
+        protected ForcedMovementRule(byte type, ushort rowId, double? delay, bool ignoreImmunity, bool fromTarget = false)
+        {
+            if (delay.HasValue)
+                SimTimeline.ValidateSeconds(delay.Value, nameof(delay));
+            Effect = new ActionEffect { Type = type, Value = rowId };
+            Delay = delay;
+            FromTarget = fromTarget;
+            _ignoreImmunity = ignoreImmunity;
+        }
+
+        internal bool CanMove(SimActor actor)
+            => actor.IsActive && (_ignoreImmunity || !actor.IsKnockbackImmune);
+
+        internal SimActor[] SelectTargets(ActionResult hit)
+            => hit.HitActors.Where(actor => (!FromTarget || actor != hit.Target) && CanMove(actor)).Distinct().ToArray();
+
+        internal abstract void Apply(ActionResult hit, SimActor[] targets, Vector3? origin);
+
+        protected void Schedule(SimActor caster, uint actionId, Func<bool> tryMove, string name, Action afterMovement)
+        {
+            var scheduler = caster.Manager.Scheduler;
+            var delay = Delay ?? GetDelay(caster, actionId);
+            if (delay > 0)
+                scheduler.ScheduleRelativeToNode(delay, StartMovement, $"技能 {actionId} {name}", finishOnMechanicFailure: true);
+            else
+                StartMovement();
+
+            void StartMovement()
+            {
+                if (tryMove() && !scheduler.IsDrainingFailure)
+                    afterMovement?.Invoke();
+            }
+        }
+
+        private static double GetDelay(SimActor source, uint actionId)
+        {
+            var data = GameDataService.Instance;
+            var caster = source.Entity.Native;
+            var delay = data.GetActionEffectTiming(actionId, caster.ModelContainer.ModelCharaId)?.FirstTargetDelay;
+            // 欧米茄 M 切换为 F 后仍以原本的 BNpcBase 登记能量放出，两种形态的演出起点一致。
+            if (!delay.HasValue && data.GetSheet<Lumina.Excel.Sheets.BNpcBase>().TryGetRow(caster.BaseId, out var npc))
+                delay = data.GetActionEffectTiming(actionId, (int)npc.ModelChara.RowId)?.FirstTargetDelay;
+            return delay ?? throw new InvalidOperationException($"无法从技能 {actionId} 的演出读取位移延迟，请显式指定 delay。");
+        }
+    }
+
+    internal sealed class KnockbackRule : ForcedMovementRule
+    {
         private readonly Vector2? _networkDestination;
 
-        internal KnockbackRule(ushort rowId, double? delay, bool fromTarget, bool ignoreImmunity, Vector2? networkDestination)
+        internal KnockbackRule(ushort rowId, double? delay, bool ignoreImmunity, bool fromTarget, Vector2? networkDestination)
+            : base(0x1F, rowId, delay, ignoreImmunity, fromTarget)
         {
-            RowId = rowId;
-            _delay = delay;
-            _fromTarget = fromTarget;
-            _ignoreImmunity = ignoreImmunity;
             _networkDestination = networkDestination;
         }
 
-        internal SimActor[] SelectTargets(ActionResult hit)
-            => hit.HitActors.Where(actor => actor.IsActive && (!_fromTarget || actor != hit.Target)
-                && (_ignoreImmunity || !actor.IsKnockbackImmune)).Distinct().ToArray();
-
-        internal void Apply(ActionResult hit, SimActor[] targets, Vector3 source)
+        internal override void Apply(ActionResult hit, SimActor[] targets, Vector3? origin)
         {
-            var afterMovement = hit.Action.KnockbackCallback;
-            if (targets.Length == 0 && afterMovement == null)
-                return;
-
             var movement = KnockbackEffect.ReadMovement(RowId);
             // 这里用手填延迟模拟 0xE1 的到达时刻，按主目标和受击者当时的位置还原各自的方向。
-            if (movement.Direction == 6 && (!_delay.HasValue || !_fromTarget || hit.Target == null))
+            if (movement.Direction == 6 && (!Delay.HasValue || !FromTarget || hit.Target == null))
                 throw new InvalidOperationException($"技能 {hit.Action.Id} 的 Knockback 行 {RowId} 需要指定延迟并以主目标为击退中心。");
 
+            var source = origin ?? hit.Caster.Pos3D;
             var scheduler = hit.Caster.Manager.Scheduler;
-            var delay = _delay ?? GetDelay(hit);
-            if (delay > 0)
-                scheduler.ScheduleRelativeToNode(delay, Move, $"技能 {hit.Action.Id} 击退", finishOnMechanicFailure: true);
-            else
-                Move();
+            Schedule(hit.Caster, hit.Action.Id, TryMove, "击退", hit.Action.ForcedMovementCallback);
 
-            void Move()
+            bool TryMove()
             {
                 // 普通径向击退从结算时的施法源或指定落点向外推，命中范围的中心可能在受击者脚下。
                 // 以主目标为源的击退则在位移开始时读取主目标的位置。
                 var effect = movement.Direction == 3
                     ? KnockbackEffect.Directional(hit.Heading, movement.Distance, movement.Duration)
-                    : KnockbackEffect.Radial(_fromTarget ? hit.Target.Pos : new Vector2(source.X, source.Y), movement.Distance, movement.Duration);
-                SimKnockback.Resolve(scheduler, targets, effect, ignoreImmunity: true,
-                    afterMovement: afterMovement, networkDestination: _networkDestination);
+                    : KnockbackEffect.Radial(FromTarget ? hit.Target.Pos : new Vector2(source.X, source.Y), movement.Distance, movement.Duration);
+                SimKnockback.Resolve(scheduler, targets, effect, ignoreImmunity: true, networkDestination: _networkDestination);
+                return true;
+            }
+        }
+    }
+
+    internal sealed class AttractRule : ForcedMovementRule
+    {
+        internal AttractRule(ushort rowId, double? delay, bool ignoreImmunity = false)
+            : base(0x20, rowId, delay, ignoreImmunity)
+        {
+        }
+
+        internal override void Apply(ActionResult hit, SimActor[] targets, Vector3? origin)
+            => Apply(hit.Caster, hit.Action.Id, targets, hit.Action.ForcedMovementCallback);
+
+        internal void Apply(SimActor caster, uint actionId, SimActor[] targets, Action afterMovement = null)
+        {
+            if (!GameDataService.Instance.GetSheet<Attract>().TryGetRow(RowId, out var row))
+                throw new InvalidOperationException($"吸引效果引用的 Attract 行 {RowId} 不存在。");
+            if (row.Direction == 6)
+                return;
+            if (row.Speed == 0)
+                throw new InvalidOperationException($"Attract 行 {RowId} 的吸引速度为零。");
+            if (row.Direction != 0 && row.Direction != 3 && row.Direction != 4 && row.Direction != 5)
+                throw new InvalidOperationException($"不支持 Attract 行 {RowId} 的吸引方向 {row.Direction}。");
+
+            Schedule(caster, actionId, TryMove, "吸引", afterMovement);
+
+            bool TryMove()
+            {
+                if (!caster.IsActive)
+                    return false;
+                foreach (var target in targets)
+                    Pull(caster, target, row);
+                return true;
             }
         }
 
-        private static double GetDelay(ActionResult hit)
+        private static void Pull(SimActor source, SimActor target, Attract row)
         {
-            var data = GameDataService.Instance;
-            var caster = hit.Caster.Entity.Native;
-            var actionId = hit.Action.Id;
-            var delay = data.GetActionEffectTiming(actionId, caster.ModelContainer.ModelCharaId)?.FirstTargetDelay;
-            // 欧米茄 M 切换为 F 后仍以原本的 BNpcBase 登记能量放出，两种形态的演出起点一致。
-            if (!delay.HasValue && data.GetSheet<Lumina.Excel.Sheets.BNpcBase>().TryGetRow(caster.BaseId, out var npc))
-                delay = data.GetActionEffectTiming(actionId, (int)npc.ModelChara.RowId)?.FirstTargetDelay;
-            return delay ?? throw new InvalidOperationException($"无法从技能 {actionId} 的演出读取击退延迟，请在 Knockback 中指定 delay。");
+            if (!target.IsActive)
+                return;
+
+            var delta = source.Pos - target.Pos;
+            double heading;
+            float distance;
+            if (row.Direction == 0)
+            {
+                heading = delta.Heading();
+                distance = delta.Length();
+                if (row.UseDistanceBetweenHitboxes)
+                    distance -= source.Entity.HitboxRadius + target.Entity.HitboxRadius;
+            }
+            else
+            {
+                var offset = row.Direction == 3 ? π : row.Direction == 4 ? π / 2 : -π / 2;
+                heading = NormalizeRad(source.Heading + offset);
+                distance = Vector2.Dot(delta, UnitVector(heading));
+            }
+
+            distance = Math.Min(distance - row.MinRemainingDistance, row.MaxDistance);
+            if (distance > 0)
+                target.ApplyKnockback((float)heading, null, distance, distance / row.Speed);
         }
     }
 

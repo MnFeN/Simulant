@@ -253,7 +253,7 @@ namespace Simulant.Content.U7a.Presets
         {
             var slot = Scene.Party.IndexOf(holder);
             var shared = RedSide[slot] == -NorthSlowSide;
-            var action = shared ? Actions.黑暗暴风.OnKnockback(ApproachStack) : Actions.黑暗暴风;
+            var action = shared ? Actions.黑暗暴风.OnForcedMovement(ApproachStack) : Actions.黑暗暴风;
             Scene.Run(Targeted("黑暗暴风击退", action, slot, shared ? WaterGroup : new[] { slot }));
 
             // 借风的三人须先完成击退方向判定，再从落点规划去土分摊的路线。

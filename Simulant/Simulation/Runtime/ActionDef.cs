@@ -132,8 +132,9 @@ namespace Simulant.Simulation.Runtime
         /// <summary>已有同编号状态时保留其来源和剩余时间。</summary>
         public bool KeepExistingHitStatus { get; set; }
 
-        internal KnockbackRule HitKnockback { get; private set; }
-        internal Action KnockbackCallback { get; private set; }
+        internal ForcedMovementRule HitMovement { get; private set; }
+        internal KnockbackRule HitKnockback => HitMovement as KnockbackRule;
+        internal Action ForcedMovementCallback { get; private set; }
 
         /// <summary>对实际命中者施加击退，按 Knockback 表选择径向或施法者面向。</summary>
         /// <remarks>
@@ -151,24 +152,39 @@ namespace Simulant.Simulation.Runtime
         /// </remarks>
         /// <param name="rowId">0x1F 效果的 Value，指向 Knockback 表的行号。</param>
         /// <param name="delay">从结算到开始位移的秒数。省略时读取施法者的技能演出，显式传 0 立即击退。</param>
-        /// <param name="fromTarget">开启后仅击退被波及者，以位移开始时主目标的位置为中心。类型 6 须开启并指定延迟。</param>
         /// <param name="ignoreImmunity">无视命中时的防击退状态。</param>
+        /// <param name="fromTarget">开启后仅击退被波及者，以位移开始时主目标的位置为中心。类型 6 须开启并指定延迟。</param>
         /// <param name="networkDestination">指定后，假队友直接击退至此点。本机始终由客户端处理碰撞。</param>
-        public ActionDef Knockback(ushort rowId, double? delay = null, bool fromTarget = false,
-            bool ignoreImmunity = false, Vector2? networkDestination = null)
+        public ActionDef Knockback(ushort rowId, double? delay = null, bool ignoreImmunity = false,
+            bool fromTarget = false, Vector2? networkDestination = null)
         {
-            if (delay.HasValue)
-                SimTimeline.ValidateSeconds(delay.Value, nameof(delay));
             var copy = this;
-            copy.HitKnockback = new KnockbackRule(rowId, delay, fromTarget, ignoreImmunity, networkDestination);
+            copy.HitMovement = new KnockbackRule(rowId, delay, ignoreImmunity, fromTarget, networkDestination);
             return copy;
         }
 
-        /// <summary>本次击退开始后回调一次，可在此安排队员落地后的走位。</summary>
-        public ActionDef OnKnockback(Action callback)
+        /// <summary>对实际命中者施加吸引，位移开始时读取施法者和受击者的实际位置。</summary>
+        /// <remarks>
+        /// Attract 方向 0 朝施法者吸引，按表决定是否扣除双方目标圈半径。
+        /// 方向 3、4、5 分别沿施法者的后、左、右方向吸引，距离取该轴上的投影。
+        /// 方向 6 的 0x20 只记录效果，不直接位移。与 Knockback 共用一个位移配置，后设置的生效。
+        /// </remarks>
+        /// <param name="rowId">0x20 效果的 Value，指向 Attract 表的行号。</param>
+        /// <param name="delay">从结算到开始位移的秒数。省略时读取施法者的技能演出，显式传 0 立即吸引。</param>
+        /// <param name="ignoreImmunity">无视命中时的防击退状态。</param>
+        public ActionDef Attract(ushort rowId, double? delay = null, bool ignoreImmunity = false)
         {
             var copy = this;
-            copy.KnockbackCallback = callback;
+            copy.HitMovement = new AttractRule(rowId, delay, ignoreImmunity);
+            return copy;
+        }
+
+        /// <summary>击退或吸引开始时，发出本批位移指令后回调一次，可在此安排落地后的走位。</summary>
+        /// <remarks>全员免疫时仍在位移节点回调。机制失败收尾时跳过回调。</remarks>
+        public ActionDef OnForcedMovement(Action callback)
+        {
+            var copy = this;
+            copy.ForcedMovementCallback = callback;
             return copy;
         }
 

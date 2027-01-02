@@ -385,7 +385,7 @@ namespace Simulant.Content.U7a.Presets
 
         private void HeavenlyStrike()
         {
-            Scene.ShivaP2.Execute(Actions.天降一击.OnKnockback(DodgeFlowers), heading: 0);
+            Scene.ShivaP2.Execute(Actions.天降一击.OnForcedMovement(DodgeFlowers), heading: 0);
 
             // 强制移动开始后排队，队友实际落地就能向场边躲冰花。
             void DodgeFlowers()

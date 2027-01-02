@@ -8,7 +8,7 @@ namespace Simulant.Content.U7b.ActionDefs
         internal static readonly ActionDef 众神之像 = new ActionDef(48370).Lock(2.1);
         internal static readonly ActionDef 呼啦啦爆炎_分散 = MagicHit(47778, 1);
         internal static readonly ActionDef 呼啦啦爆炎_分摊 = MagicHit(47779, 1);
-        internal static readonly ActionDef 连环环陷阱 = MagicHit(47783, 1).Knockback(240, 0.633, fromTarget: true, ignoreImmunity: true);
+        internal static readonly ActionDef 连环环陷阱 = MagicHit(47783, 1).Knockback(240, 0.633, ignoreImmunity: true, fromTarget: true);
 
         internal static readonly ActionDef 恶狠狠毁荡 = new ActionDef(50179) { ConeAngle = 120 }.Lock(3.1);
         internal static readonly ActionDef 恶狠狠毁荡_二段 = new ActionDef(50401) { ConeAngle = 120 }.Lock(3.1);

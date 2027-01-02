@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Threading;
-using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandler.Effect;
 
 namespace Simulant.Simulation.Runtime
 {
@@ -67,13 +66,13 @@ namespace Simulant.Simulation.Runtime
                 Entity.ExecuteActionEffectAt(action.Id, origin.Value, facing, animationLock, hitTargets);
             }
 
-            // 原生演出只传命中名单。击退由公共位移流程执行，避免本机再消费一次 0x1F。
-            var knockback = action.HitKnockback;
-            var knockedBack = knockback?.SelectTargets(resolved);
+            // 原生演出只传命中名单，避免本机再消费一次 0x1F 击退或 0x20 吸引。
+            var movement = action.HitMovement;
+            var affected = movement?.SelectTargets(resolved);
             CombatLog?.Ability(Entity, action.Id, target?.Entity, origin, facing, animationLock, hitTargets,
-                action.PacketCapacity(resolved.HasHitList),
-                knockback == null ? null : new[] { new ActionEffect { Type = 0x1F, Value = knockback.RowId } }, knockedBack);
-            knockback?.Apply(resolved, knockedBack, origin ?? Pos3D);
+                action.PacketCapacity(resolved.HasHitList), movement == null ? null : new[] { movement.Effect }, affected);
+            if (movement != null && (affected.Length != 0 || action.ForcedMovementCallback != null))
+                movement.Apply(resolved, affected, origin);
             action.ApplyHitStatus(this, resolved.HitActors);
             return resolved;
         }

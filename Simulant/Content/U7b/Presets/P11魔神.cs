@@ -193,7 +193,7 @@ namespace Simulant.Content.U7b.Presets
         private void KnockAway(int slot, int thDirN4)
         {
             var target = Scene.Party[slot];
-            var action = Actions.波动弹.OnKnockback(() => Move(slot, FirePosition(slot, thDirN4),
+            var action = Actions.波动弹.OnForcedMovement(() => Move(slot, FirePosition(slot, thDirN4),
                 (10.1, 10.65), 12.1, straight: true));
             Scene.StatuesP1[slot].Execute(action, target);
         }

@@ -1,14 +1,12 @@
 using Simulant.Core;
 using Simulant.Core.Entity;
 using Simulant.Game;
-using Simulant.Game.Data;
 using Simulant.Game.FFCS.Client.Game;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using ActionEffect = Simulant.Game.FFCS.Client.Game.Character.ActionEffectHandler.Effect;
 using static Simulant.Simulation.Runtime.PlayerActions.PlayerActionRules;
-using static Simulant.Utils.Maths;
 
 namespace Simulant.Simulation.Runtime.PlayerActions
 {
@@ -71,8 +69,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             真北 = 1250
         }
 
-        // 营救的吸引效果类型为 0x20，Value 为 Attract 表行号。
-        private const ushort 营救AttractId = 72;
+        private static readonly AttractRule 营救吸引 = new AttractRule(72, 0.5);
 
         private static readonly IReadOnlyDictionary<(ActionId, StatusId), StatusDelayInfo> ActionStatusDelays =
             new Dictionary<(ActionId, StatusId), StatusDelayInfo>
@@ -106,11 +103,7 @@ namespace Simulant.Simulation.Runtime.PlayerActions
             main.ActionId = (uint)action;
             var result = BuildAction(main, action);
             if (result == true)
-            {
                 Entities.ResolveActionEffects(packets, JobActionsBase.For(player.Job));
-                if (action == ActionId.营救)
-                    PullToPlayer(player, main.AnimationTarget);
-            }
             return result.HasValue;
         }
 
@@ -234,11 +227,14 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                         player.RejectActionResult(request, 572);
                         return false;
                     }
-                    main.EffectsFor(target).Add(new ActionEffect
+                    var rescuer = FindEncounterActor(player);
+                    var ally = FindEncounterActor(target);
+                    var effects = main.EffectsFor(target);
+                    if (rescuer != null && ally != null && 营救吸引.CanMove(ally))
                     {
-                        Type = 0x20,
-                        Value = 营救AttractId
-                    });
+                        effects.Add(营救吸引.Effect);
+                        main.AfterResolution = _ => 营救吸引.Apply(rescuer, main.ActionId, new[] { ally });
+                    }
                     break;
                 case ActionId.挑衅:
                     UseEnmityAction(player, request, is挑衅: true);
@@ -301,31 +297,6 @@ namespace Simulant.Simulation.Runtime.PlayerActions
                         result.DamagedTargets.Any(damaged => damaged.Identity == holder.Identity))
                         RemoveStatus(holder, status, player);
                     break;
-            }
-        }
-
-        private static void PullToPlayer(Character player, Character target)
-        {
-            var actor = FindEncounterActor(target);
-            if (actor == null)
-                return;
-
-            // 营救结算后延迟启动目标的吸引位移。
-            actor.Manager.Scheduler.ScheduleAfter(0.5, ApplyPull, "营救移动");
-
-            void ApplyPull()
-            {
-                if (!actor.IsActive || actor.IsKnockbackImmune)
-                    return;
-
-                var row = GameDataService.Instance.GetSheet<Lumina.Excel.Sheets.Attract>().GetRow(营救AttractId);
-                var delta = player.Pos - target.Pos;
-                var distance = delta.Length() - row.MinRemainingDistance;
-                if (row.UseDistanceBetweenHitboxes)
-                    distance -= player.HitboxRadius + target.HitboxRadius;
-                distance = Math.Min(distance, row.MaxDistance);
-                if (distance > 0)
-                    actor.ApplyKnockback((float)delta.Heading(), null, distance, distance / row.Speed);
             }
         }
 

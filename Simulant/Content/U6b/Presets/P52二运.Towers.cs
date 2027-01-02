@@ -81,7 +81,7 @@ namespace Simulant.Content.U6b.Presets
 
         private void Knockback()
         {
-            Scene.OmegaM.Execute(Actions.能量放出.OnKnockback(ApproachTowers));
+            Scene.OmegaM.Execute(Actions.能量放出.OnForcedMovement(ApproachTowers));
 
             void ApproachTowers()
             {
