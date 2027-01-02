@@ -5,7 +5,9 @@ namespace Simulant.Content.U6a.ActionDefs
 {
     internal static partial class Actions
     {
+        /// <summary>阿尔菲诺在龙眼阶段的第一击，双龙转场时也用此动作攻击左眼。</summary>
         internal static readonly ActionDef 阿尔菲诺_龙眼 = new ActionDef(25584);
+        /// <summary>双龙转入龙威骑神时的范围伤害，命中附带出血。挡枪阶段另用枪实体的两种冲击波。</summary>
         internal static readonly ActionDef 冲击波 = new ActionDef(29156)
         {
             HitStatus = Statuses.出血

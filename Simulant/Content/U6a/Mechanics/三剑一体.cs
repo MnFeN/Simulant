@@ -14,7 +14,7 @@ namespace Simulant.Content.U6a.Mechanics
     internal static class 三剑一体
     {
         /// <summary>一刀由一次起手和依次结算的一仇暗刀、二仇光刀、最近引导组成。</summary>
-        internal static SimTimeline Build(U6aPreset preset, string name, double hit, int number, int expectedBait,
+        internal static SimTimeline Build(P7Preset preset, string name, double hit, int number, int expectedBait,
             (Vector2 Point, float Heading)? baitOrigin = null)
         {
             var timeline = new SimTimeline();
@@ -23,7 +23,7 @@ namespace Simulant.Content.U6a.Mechanics
             return timeline;
         }
 
-        private static void ResolveTrinity(U6aPreset preset, string name, int expectedBait,
+        private static void ResolveTrinity(P7Preset preset, string name, int expectedBait,
             (Vector2 Point, float Heading)? baitOrigin)
         {
             var scene = preset.Scene;

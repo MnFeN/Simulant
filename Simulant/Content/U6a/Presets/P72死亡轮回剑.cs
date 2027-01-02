@@ -15,7 +15,7 @@ using static Simulant.Utils.Maths;
 namespace Simulant.Content.U6a.Presets
 {
     [PhaseSelectionOrder(7.2)]
-    internal sealed class P72死亡轮回剑 : U6aPreset
+    internal sealed class P72死亡轮回剑 : P7Preset
     {
         public override string Name => "P7-2 死亡轮回剑（三塔）";
         public override string Author => "阿洛";

@@ -13,7 +13,7 @@ using static Simulant.Utils.Maths;
 namespace Simulant.Content.U6a.Presets
 {
     [PhaseSelectionOrder(7.3)]
-    internal sealed class P73十亿核爆剑 : U6aPreset
+    internal sealed class P73十亿核爆剑 : P7Preset
     {
         private const int TankHp = 100000;
         private const int NonTankHp = 65000;

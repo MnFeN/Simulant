@@ -49,6 +49,7 @@ namespace Simulant.Content.U6a.EntityDefs
             Targetable = false
         };
 
+        /// <summary>骑神再临阶段的托尔丹，双龙结束后吸收龙眼时也使用这一形态。</summary>
         internal static readonly EntityDef 骑神托尔丹_转场 = new EntityDef(12611, 3632, 90)
         {
             MaxHp = 5821796,

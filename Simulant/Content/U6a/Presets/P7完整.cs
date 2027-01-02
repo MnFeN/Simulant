@@ -18,7 +18,7 @@ using static Simulant.Utils.Maths;
 namespace Simulant.Content.U6a.Presets
 {
     [PhaseSelectionOrder(7.9)]
-    internal sealed class P7完整 : U6aPreset
+    internal sealed class P7完整 : P7Preset
     {
         public override string Name => "P7 完整阶段";
         public override string Author => "阿洛";

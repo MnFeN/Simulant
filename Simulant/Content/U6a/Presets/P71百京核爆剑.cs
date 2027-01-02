@@ -13,7 +13,7 @@ using static Simulant.Utils.Maths;
 namespace Simulant.Content.U6a.Presets
 {
     [PhaseSelectionOrder(7.1)]
-    internal sealed class P71百京核爆剑 : U6aPreset
+    internal sealed class P71百京核爆剑 : P7Preset
     {
         public override string Name => "P7-1 百京核爆剑（地火）";
         public override string Author => "阿洛";

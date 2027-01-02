@@ -7,7 +7,7 @@ namespace Simulant.Content.U6a.Mechanics
 {
     internal static class 阿斯卡隆冰焰
     {
-        internal static SimTimeline Build(U6aPreset preset, double hit, bool ice, float heading, string name)
+        internal static SimTimeline Build(P7Preset preset, double hit, bool ice, float heading, string name)
         {
             var scene = preset.Scene;
             var timeline = new SimTimeline();
