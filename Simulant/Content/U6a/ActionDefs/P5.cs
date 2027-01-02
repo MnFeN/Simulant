@@ -38,11 +38,11 @@ namespace Simulant.Content.U6a.ActionDefs
             HitStatus = Statuses.魔法受伤加重.Duration(12)
         };
 
-        /// <summary>触发后在旋风中心结算半径 8 米的伤害，触发者与被波及者的击退分开处理。</summary>
+        /// <summary>触发后在旋风中心结算半径 8 米的伤害，触发者致死，只有被波及的队员受到击退。</summary>
         internal static readonly ActionDef 旋风 = new ActionDef(27532, packetByHitCount: true)
         {
             Area = ActionArea.Circle(8)
-        };
+        }.Knockback(111, fromTarget: true);
         internal static readonly ActionDef 阿斯卡隆之仁_揭示起手 = new ActionDef(25546);
         /// <summary>八个木人分别以自身朝向瞬发扇形，命中附加物理受伤加重。</summary>
         internal static readonly ActionDef 阿斯卡隆之仁_揭示扇形 = new ActionDef(25547, packetByHitCount: true)

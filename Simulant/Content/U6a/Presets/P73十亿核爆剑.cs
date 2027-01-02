@@ -1,7 +1,9 @@
 using Simulant.Content.U6a.ActionDefs;
 using Simulant.Content.U6a.Mechanics;
+using Simulant.Core;
 using Simulant.Core.Environment;
 using Simulant.Simulation;
+using Simulant.Simulation.Checks;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
 using System;
@@ -13,11 +15,12 @@ using static Simulant.Utils.Maths;
 namespace Simulant.Content.U6a.Presets
 {
     [PhaseSelectionOrder(7.3)]
-    internal sealed class P73十亿核爆剑 : P7Preset
+    internal sealed class P73十亿核爆剑 : U6aPreset
     {
         private const int TankHp = 100000;
         private const int NonTankHp = 65000;
 
+        public override PhaseData Phase => Scene.P7;
         public override string Name => "P7-3 十亿核爆剑（核爆）";
         public override string Author => "阿洛";
         public override DateTime LastUpdated => new DateTime(2026, 12, 21);
@@ -25,10 +28,14 @@ namespace Simulant.Content.U6a.Presets
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             Role8Option(),
-            BaitPairOption(Role8.H1)
+            BaitPairOption(nameof(FirstBait), Role8.H1)
         };
 
+        public Role8 FirstBait { get; set; }
+
         protected override int HelperCount => 4;
+
+        protected override void OnStart() => StartP7();
 
         protected override SimTimeline BuildExercise()
         {
@@ -41,33 +48,37 @@ namespace Simulant.Content.U6a.Presets
         internal SimTimeline BuildMechanic(int group, double firstHit)
         {
             var occurrence = group / 3 + 1;
+            // 本轮读条开始时按实际朝向填入左前、右前、后方三剑，两刀共用这些起点。
+            var swordOrigins = new (Vector2 Point, float Heading)[3];
             var timeline = new SimTimeline();
-            timeline.At(0, () => Play(BuildFlares(occurrence, firstHit)), $"第 {occurrence} 轮十亿核爆剑");
-            timeline.At(firstHit - TrinityLead, BuildTrinity(group));
+            timeline.At(0, () => Play(BuildFlares(occurrence, firstHit, swordOrigins)), $"第 {occurrence} 轮十亿核爆剑");
+            timeline.At(firstHit - TrinityLead, BuildTrinity(group, FirstBait, swordOrigins));
             return timeline;
         }
 
-        private SimTimeline BuildFlares(int occurrence, double firstHit)
+        private SimTimeline BuildFlares(int occurrence, double firstHit, (Vector2 Point, float Heading)[] swordOrigins)
         {
-            var heading = Scene.ThordanP7.Heading;
+            var heading = Scene.龙威骑神托尔丹.Heading;
             var timeline = new SimTimeline();
             var ice = Random.Next(2) == 0;
             var turn = Random.Next(2) == 0 ? -1 : 1;
             var directions = P7SwordDirections(UnitVector(heading));
-            SwordOrigins = directions.Select(direction => (Center + direction * 14, 0f)).ToArray();
+            for (var i = 0; i < directions.Length; i++)
+                swordOrigins[i] = (Center + directions[i] * 14, 0f);
+
             var first = Random.Next(directions.Length);
             var name = $"第 {occurrence} 轮十亿核爆剑";
             var (maxHp, minimumRatio) = Self < 2 ? (TankHp, 0.45) : (NonTankHp, 1.0);
             var actions = new[] { Actions.十亿核爆剑_第一击, Actions.十亿核爆剑_第二击, Actions.十亿核爆剑_第三击 };
             var prepareTrinity = firstHit - TrinityLead;
-            timeline.At(0, () => Scene.ThordanP7.Cast(Actions.十亿核爆剑_读条, heading: heading), name + "本体读条");
+            timeline.At(0, () => Scene.龙威骑神托尔丹.Cast(Actions.十亿核爆剑_读条, heading: heading), name + "本体读条");
             timeline.At(0, 阿斯卡隆冰焰.Build(this, 9.12, ice, heading, name));
             for (var i = 0; i < 3; i++)
             {
                 var round = i;
                 var sword = Mod(first + round * turn, directions.Length);
                 var direction = directions[sword];
-                var impact = SwordOrigins[sword].Point;
+                var impact = swordOrigins[sword].Point;
                 var cast = actions[round];
                 var hit = 8.99 + round * 4;
                 var moveStart = round == 0 ? 0.95 : hit - (round == 1 ? 3.7 : 3.85);
@@ -99,9 +110,21 @@ namespace Simulant.Content.U6a.Presets
             {
                 var firstTank = Scene.EnmitySlots().First;
                 var opposite = Scene.Party[firstTank].Pos.HeadingTo(Center).RadToDir4().Dir4ToRad();
-                Move(firstTank, OutsideHitbox(Scene.ThordanP7.Entity.HitboxRadius, opposite),
+                Move(firstTank, OutsideHitbox(Scene.龙威骑神托尔丹.Entity.HitboxRadius, opposite),
                     prepareTrinity - 0.12, prepareTrinity, urgent: true);
             }
+        }
+
+        internal void ReportFlareDamage(string name, int damage, int maxHp)
+        {
+            var message = $"{name}：自身承伤 {damage}（{100.0 * damage / maxHp:0.###}%）";
+            var limit = Self < 2 ? 100 : 120;
+            if (damage > maxHp * limit / 100)
+            {
+                RecordMistake(MechanicError.Rule(name, new[] { Self }, $"自身承伤超过最大血量的 {limit}%。"));
+                message += " 伤害过高<se.11>";
+            }
+            GameChat.SendEcho(message);
         }
     }
 }

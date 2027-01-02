@@ -14,17 +14,18 @@ namespace Simulant.Content.U6a.Mechanics
     internal static class 三剑一体
     {
         /// <summary>一刀由一次起手和依次结算的一仇暗刀、二仇光刀、最近引导组成。</summary>
-        internal static SimTimeline Build(P7Preset preset, string name, double hit, int number, int expectedBait,
-            (Vector2 Point, float Heading)? baitOrigin = null)
+        internal static SimTimeline Build(U6aPreset preset, string name, double hit, int number, int expectedBait,
+            (Vector2 Point, float Heading)[] swordOrigins, (Vector2 Point, float Heading)? baitOrigin = null)
         {
             var timeline = new SimTimeline();
-            timeline.At(hit - 1.07, () => preset.Scene.ThordanP7.Execute(Actions.三剑一体_起手), name + "起手");
-            timeline.At(hit, () => ResolveTrinity(preset, $"{name}／第 {number} 刀", expectedBait, baitOrigin), name + "结算");
+            timeline.At(hit - 1.07, () => preset.Scene.龙威骑神托尔丹.Execute(Actions.三剑一体_起手), name + "起手");
+            timeline.At(hit, () => ResolveTrinity(preset, $"{name}／第 {number} 刀", expectedBait, swordOrigins, baitOrigin),
+                name + "结算");
             return timeline;
         }
 
-        private static void ResolveTrinity(P7Preset preset, string name, int expectedBait,
-            (Vector2 Point, float Heading)? baitOrigin)
+        private static void ResolveTrinity(U6aPreset preset, string name, int expectedBait,
+            (Vector2 Point, float Heading)[] swordOrigins, (Vector2 Point, float Heading)? baitOrigin)
         {
             var scene = preset.Scene;
             var actions = new[] { Actions.三剑一体_一仇暗刀, Actions.三剑一体_二仇光刀, Actions.三剑一体_最近引导 };
@@ -57,7 +58,7 @@ namespace Simulant.Content.U6a.Mechanics
                     }
                     else
                     {
-                        var order = scene.ThordanP7.GetPartyEnmityOrder();
+                        var order = scene.龙威骑神托尔丹.GetPartyEnmityOrder();
                         if (order.Length <= index)
                             preset.Fail(MechanicError.Rule(label, Array.Empty<int>(), $"仇恨列表中不足 {index + 1} 名存活队员。"));
                         target = scene.Party.IndexOf(order[index]);
@@ -83,7 +84,7 @@ namespace Simulant.Content.U6a.Mechanics
                 void PlayHit(CheckResult result)
                 {
                     // 暗刀、光刀和最近引导默认依次从后、右、左三剑的位置发出。
-                    var (point, heading) = index == 2 && baitOrigin.HasValue ? baitOrigin.Value : preset.SwordOrigins[2 - index];
+                    var (point, heading) = index == 2 && baitOrigin.HasValue ? baitOrigin.Value : swordOrigins[2 - index];
                     var actor = scene.NextDummy(point, heading);
                     actor.Execute(actions[index], scene.Party[target], result: result);
                     foreach (var hit in result.Participants)

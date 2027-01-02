@@ -13,8 +13,9 @@ using static Simulant.Utils.Maths;
 namespace Simulant.Content.U6a.Presets
 {
     [PhaseSelectionOrder(7.1)]
-    internal sealed class P71百京核爆剑 : P7Preset
+    internal sealed class P71百京核爆剑 : U6aPreset
     {
+        public override PhaseData Phase => Scene.P7;
         public override string Name => "P7-1 百京核爆剑（地火）";
         public override string Author => "阿洛";
         public override DateTime LastUpdated => new DateTime(2026, 12, 21);
@@ -22,11 +23,15 @@ namespace Simulant.Content.U6a.Presets
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
             Role8Option(),
-            BaitPairOption(Role8.D1)
+            BaitPairOption(nameof(FirstBait), Role8.D1)
         };
+
+        public Role8 FirstBait { get; set; }
 
         // 九路地火和三剑一体首刀的三个施法者可能同时占用。
         protected override int HelperCount => 12;
+
+        protected override void OnStart() => StartP7();
 
         protected override SimTimeline BuildExercise()
         {
@@ -95,7 +100,7 @@ namespace Simulant.Content.U6a.Presets
         private void MoveInside(Vector2 front, double fourthWave)
         {
             var (first, second) = Scene.EnmitySlots();
-            var bait = FirstBaitSlot;
+            var bait = (int)FirstBait - 1;
             foreach (var slot in AllSlots)
             {
                 double heading;
@@ -117,19 +122,19 @@ namespace Simulant.Content.U6a.Presets
 
         internal SimTimeline BuildMechanic(int group, double firstHit)
         {
-            var heading = Scene.ThordanP7.Heading;
+            var heading = Scene.龙威骑神托尔丹.Heading;
             var front = UnitVector(heading);
             var timeline = new SimTimeline();
             var ice = Random.Next(2) == 0;
             var fireDir8 = Enumerable.Range(0, 3).Select(_ => Random.Next(8)).ToArray();
             var volleys = Blasts(front, fireDir8);
             // 第四波的三路左转地火都在场中 32 米内，取这三个落点作为接刀演出的代表位置。
-            SwordOrigins = volleys[3].Take(3).ToArray();
+            var swordOrigins = volleys[3].Take(3).ToArray();
             var routes = Routes(front, fireDir8[2], ice);
             var name = $"第 {group / 3 + 1} 轮百京核爆剑";
             timeline.At(0, () =>
             {
-                Scene.ThordanP7.Cast(Actions.百京核爆剑_读条, heading: heading);
+                Scene.龙威骑神托尔丹.Cast(Actions.百京核爆剑_读条, heading: heading);
                 foreach (var blast in volleys[0])
                     Scene.NextDummy(blast.Point, blast.Heading).BeginCast(Actions.百京核爆剑_初始地火);
             }, name + "本体与三向地火读条");
@@ -151,7 +156,8 @@ namespace Simulant.Content.U6a.Presets
             // 同刻先结算地火，再按当前仇恨移动。
             timeline.At(HitAt(2), () => MoveInside(front, HitAt(3)), name + "双坦和近战进入目标圈");
             // 第一刀的最近引导从场中发出，沿用读条时的朝向。除双坦和接刀者外，只有近战重新就位。
-            timeline.At(HitAt(3), BuildTrinity(group, firstHit - HitAt(3), (Center, heading), moveOutside: IsMelee));
+            timeline.At(HitAt(3), BuildTrinity(group, FirstBait, swordOrigins, firstHit - HitAt(3),
+                (Center, heading), moveOutside: IsMelee));
             return timeline;
 
             double HitAt(int beat) => beat == 0 ? 6.90 : 6.94 + beat * 1.87;

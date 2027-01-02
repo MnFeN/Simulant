@@ -15,8 +15,9 @@ using static Simulant.Utils.Maths;
 namespace Simulant.Content.U6a.Presets
 {
     [PhaseSelectionOrder(7.2)]
-    internal sealed class P72死亡轮回剑 : P7Preset
+    internal sealed class P72死亡轮回剑 : U6aPreset
     {
+        public override PhaseData Phase => Scene.P7;
         public override string Name => "P7-2 死亡轮回剑（三塔）";
         public override string Author => "阿洛";
         public override DateTime LastUpdated => new DateTime(2026, 12, 21);
@@ -29,15 +30,18 @@ namespace Simulant.Content.U6a.Presets
                 (BackTower.Shared, "3/3/2"),
                 (BackTower.MT, "1/1/6（MT 背后无敌）"),
                 (BackTower.ST, "1/1/6（ST 背后无敌）")),
-            BaitPairOption(Role8.D3)
+            BaitPairOption(nameof(FirstBait), Role8.D3)
         };
 
+        public Role8 FirstBait { get; set; }
         public BackTower TowerMode { get; set; }
 
         protected override int HelperCount => 6;
 
         // 托尔丹在读条前 0.1 秒举剑。
         internal const double RaiseLead = 0.1;
+
+        protected override void OnStart() => StartP7();
 
         protected override SimTimeline BuildExercise()
         {
@@ -50,21 +54,25 @@ namespace Simulant.Content.U6a.Presets
         internal SimTimeline BuildMechanic(int group, double firstHit)
         {
             var occurrence = group / 3 + 1;
+            // 本轮读条开始时按实际朝向填入左前、右前、后方三剑，两刀共用这些起点。
+            var swordOrigins = new (Vector2 Point, float Heading)[3];
             var timeline = new SimTimeline();
-            timeline.At(0, () => Scene.ThordanP7.SetModelState(Npcs.托尔丹举剑), $"第 {occurrence} 轮死亡轮回剑举剑");
-            timeline.At(RaiseLead, () => Play(BuildTowers(occurrence)), $"第 {occurrence} 轮死亡轮回剑");
-            timeline.At(RaiseLead + firstHit - TrinityLead, BuildTrinity(group));
+            timeline.At(0, () => Scene.龙威骑神托尔丹.SetModelState(Npcs.托尔丹举剑), $"第 {occurrence} 轮死亡轮回剑举剑");
+            timeline.At(RaiseLead, () => Play(BuildTowers(occurrence, swordOrigins)), $"第 {occurrence} 轮死亡轮回剑");
+            timeline.At(RaiseLead + firstHit - TrinityLead, BuildTrinity(group, FirstBait, swordOrigins));
             return timeline;
         }
 
-        private SimTimeline BuildTowers(int occurrence)
+        private SimTimeline BuildTowers(int occurrence, (Vector2 Point, float Heading)[] swordOrigins)
         {
-            var heading = Scene.ThordanP7.Heading;
+            var heading = Scene.龙威骑神托尔丹.Heading;
             var timeline = new SimTimeline();
             var ice = Random.Next(2) == 0;
             var directions = P7SwordDirections(UnitVector(heading));
             var centers = directions.Select(SwordCenter).ToArray();
-            SwordOrigins = centers.Select(point => (point, 0f)).ToArray();
+            for (var i = 0; i < centers.Length; i++)
+                swordOrigins[i] = (centers[i], 0f);
+
             var soloTank = TowerMode == BackTower.Shared ? (int?)null : TowerMode == BackTower.MT ? 0 : 1;
             var assignments = soloTank.HasValue ? new[]
             {
@@ -80,8 +88,8 @@ namespace Simulant.Content.U6a.Presets
             timeline.At(0, () =>
             {
                 // 连续挥剑期间不随换坦转向，三塔末击后仍受本体最后一击的动画锁限制。
-                Scene.ThordanP7.SuspendBehavior(HitAt(count - 1));
-                Scene.ThordanP7.Cast(Actions.死亡轮回剑_读条, heading: heading);
+                Scene.龙威骑神托尔丹.SuspendBehavior(HitAt(count - 1));
+                Scene.龙威骑神托尔丹.Cast(Actions.死亡轮回剑_读条, heading: heading);
                 for (var i = 0; i < centers.Length; i++)
                     Scene.NextDummy(centers[i]).BeginCast(casts[i]);
             }, name + "本体与三塔读条");
@@ -98,14 +106,14 @@ namespace Simulant.Content.U6a.Presets
                 timeline.At(6.2, () => Scene.Party[soloTank.Value].UseInvulnerability(), name + "单踩后塔的假坦开无敌");
             timeline.At(6.67, () => ResolveTowers(name, centers, assignments, casts), name + "三塔首次结算");
             timeline.At(0, 阿斯卡隆冰焰.Build(this, 6.79, ice, heading, name));
-            timeline.At(HitAt(count - 1) - 0.85, () => Scene.ThordanP7.SetModelState(Npcs.龙威骑神托尔丹.ModelState),
+            timeline.At(HitAt(count - 1) - 0.85, () => Scene.龙威骑神托尔丹.SetModelState(Npcs.龙威骑神托尔丹.ModelState),
                 name + "末击前恢复姿态");
             var followups = new[] { Actions.死亡轮回剑_左右塔连击, Actions.死亡轮回剑_左右塔连击, Actions.死亡轮回剑_后塔连击 };
             for (var i = 1; i < count; i++)
             {
                 var pulse = i;
                 var swing = pulse == count - 1 ? Actions.死亡轮回剑_最后一击 : Actions.死亡轮回剑_挥剑;
-                timeline.At(HitAt(pulse) - 0.80, () => Scene.ThordanP7.Execute(swing, heading: heading), name + "连续挥剑");
+                timeline.At(HitAt(pulse) - 0.80, () => Scene.龙威骑神托尔丹.Execute(swing, heading: heading), name + "连续挥剑");
                 timeline.At(HitAt(pulse), () => ResolveTowers($"{name}／第 {pulse + 1} 击", centers, assignments,
                     followups), name + "连续分摊");
             }

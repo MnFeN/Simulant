@@ -1,8 +1,5 @@
 using Simulant.Content.U6a.ActionDefs;
 using Simulant.Content.U6a.Mechanics;
-using Simulant.Core;
-using Simulant.Core.Environment;
-using Simulant.Simulation.Checks;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Options;
 using Simulant.Simulation.Runtime;
@@ -14,44 +11,33 @@ using static Simulant.Utils.Maths;
 
 namespace Simulant.Content.U6a.Presets
 {
-    /// <summary>为龙威骑神练习准备小队和首领，开战后启动本段时间轴并处理结算反馈。</summary>
-    internal abstract class P7Preset : U6aPreset
+    internal abstract partial class U6aPreset
     {
-        public sealed override PhaseData Phase => Scene.P7;
-
-        protected static ComboBoxOption<Role8> BaitPairOption(Role8 first)
-            => Choice(nameof(FirstBait), "本轮接刀", first,
+        protected static ComboBoxOption<Role8> BaitPairOption(string propertyName, Role8 first)
+            => Choice(propertyName, "本轮接刀", first,
                 (Role8.H1, "H1-H2"),
                 (Role8.D1, "D1-D2"),
                 (Role8.D3, "D3-D4"));
 
-        private static readonly Vector2 North = new Vector2(0, -1);
-
-        // 按本轮左前、右前、后方三剑的顺序记录演出起点和朝向。
-        internal (Vector2 Point, float Heading)[] SwordOrigins { get; set; }
-
-        public Role8 FirstBait { get; set; }
-        protected int FirstBaitSlot => (int)FirstBait - 1;
-
-        protected virtual (int MT, int ST) InitialTankEnmity => (100, 92);
-
-        protected override void OnStart()
+        /// <summary>三段单练从场中随机正向开场，由 MT 持有一仇。</summary>
+        protected void StartP7()
         {
             var front = Random.Next(4).Dir4ToRad();
             Scene.PrepareThordan(Center, (float)front);
-            PreparePhase(front);
+            PrepareP7(front, (100, 92));
         }
 
-        protected void PreparePhase(double front, Action transition = null)
+        /// <summary>龙威骑神只转向一仇，完整阶段在开战后接入转场演出。</summary>
+        protected void PrepareP7(double front, (int MT, int ST) tanks, Action transition = null)
         {
-            Scene.ThordanP7.FollowTopEnmity = EnmityFollowMode.FacingOnly;
-            var radius = Scene.ThordanP7.Entity.HitboxRadius;
+            Scene.龙威骑神托尔丹.FollowTopEnmity = EnmityFollowMode.FacingOnly;
+            var radius = Scene.龙威骑神托尔丹.Entity.HitboxRadius;
             PositionParty(slot => InitialPosition(slot, front, radius), Center);
             StartCombat(Begin);
 
             void Begin()
             {
-                Scene.StartThordanCombat(InitialTankEnmity);
+                Scene.StartThordanCombat(tanks);
                 BeginTimeline(StartDelay);
                 transition?.Invoke();
                 PlayFromOrigin(BuildExercise());
@@ -65,7 +51,7 @@ namespace Simulant.Content.U6a.Presets
         /// <summary>在目标圈内侧或外侧 0.1 至 1 米的扇环内站位。</summary>
         internal SimPosition SwordSector(Vector2 direction, bool inside, double halfAngle)
         {
-            var radius = Scene.ThordanP7.Entity.HitboxRadius + (inside ? -0.55f : 0.55f);
+            var radius = Scene.龙威骑神托尔丹.Entity.HitboxRadius + (inside ? -0.55f : 0.55f);
             return SimPosition.AnnularSector(Center, radius, direction.Heading(), 0.45f, halfAngle);
         }
 
@@ -109,29 +95,30 @@ namespace Simulant.Content.U6a.Presets
         protected const double TrinityInterval = 4.05;
 
         /// <summary>按本轮接刀顺序安排站位和交换引导，双坦在每次就位时读取当前仇恨。</summary>
-        protected SimTimeline BuildTrinity(int group, double firstHit = TrinityLead,
+        protected SimTimeline BuildTrinity(int group, Role8 firstRole, (Vector2 Point, float Heading)[] swordOrigins,
+            double firstHit = TrinityLead,
             (Vector2 Point, float Heading)? firstBaitOrigin = null, Func<int, bool> moveOutside = null)
         {
             var timeline = new SimTimeline();
-            var firstBait = FirstBaitSlot;
+            var firstBait = (int)firstRole - 1;
             var secondBait = firstBait + 1;
             (int First, int Second) tanks = default;
             var name = $"第 {group + 1} 组三剑一体";
             Vector2 front = default;
             timeline.At(0, PositionBaits, name + "准备首刀引导");
             timeline.At(firstHit + 0.12, ExchangeBaits, name + "交换第二刀引导");
-            timeline.At(0, 三剑一体.Build(this, name, firstHit, 1, firstBait, firstBaitOrigin));
-            timeline.At(0, 三剑一体.Build(this, name, firstHit + TrinityInterval, 2, secondBait));
+            timeline.At(0, 三剑一体.Build(this, name, firstHit, 1, firstBait, swordOrigins, firstBaitOrigin));
+            timeline.At(0, 三剑一体.Build(this, name, firstHit + TrinityInterval, 2, secondBait, swordOrigins));
             return timeline;
 
             SimPosition Bait() => SimPosition.Ellipse(Center - 2 * front, 2);
 
-            SimPosition Outside(int slot) => OutsideHitbox(Scene.ThordanP7.Entity.HitboxRadius,
+            SimPosition Outside(int slot) => OutsideHitbox(Scene.龙威骑神托尔丹.Entity.HitboxRadius,
                 PartyHeading(front, Scene.Party[slot].Pos, IsMelee(slot)));
 
             void PositionBaits()
             {
-                front = UnitVector(firstBaitOrigin?.Heading ?? Scene.ThordanP7.Heading);
+                front = UnitVector(firstBaitOrigin?.Heading ?? Scene.龙威骑神托尔丹.Heading);
                 tanks = Scene.EnmitySlots();
                 PositionTanks(firstHit - 0.12);
                 // 地火第四拍后距首刀只剩约 2.6 秒，接刀者和近战立即转移。
@@ -163,29 +150,17 @@ namespace Simulant.Content.U6a.Presets
 
             void PositionTanks(double arrive)
             {
-                var radius = Scene.ThordanP7.Entity.HitboxRadius;
+                var radius = Scene.龙威骑神托尔丹.Entity.HitboxRadius;
                 var second = OffTankPosition(front, Scene.Party[tanks.Second].Pos, radius, MovementRandom);
                 Move(tanks.First, OutsideHitbox(radius, front.Heading()), arrive, firstHit + 4.18, urgent: true);
                 Move(tanks.Second, second, arrive, firstHit + 4.18, urgent: true);
             }
         }
 
-        internal void ReportFlareDamage(string name, int damage, int maxHp)
-        {
-            var message = $"{name}：自身承伤 {damage}（{100.0 * damage / maxHp:0.###}%）";
-            var limit = Self < 2 ? 100 : 120;
-            if (damage > maxHp * limit / 100)
-            {
-                RecordMistake(MechanicError.Rule(name, new[] { Self }, $"自身承伤超过最大血量的 {limit}%。"));
-                message += " 伤害过高<se.11>";
-            }
-            GameChat.SendEcho(message);
-        }
-
         /// <summary>以首领正面为相对北，依次取左前、右前、后方三剑的单位方向。</summary>
         protected static Vector2[] P7SwordDirections(Vector2 front)
         {
-            var rotation = North.RelAngleTo(front);
+            var rotation = new Vector2(0, -1).RelAngleTo(front);
             Vector2 Direction(int dirN3) => PolarDirN3(1, dirN3).Rotate(rotation);
             return new[] { Direction(0), Direction(2), Direction(1) };
         }

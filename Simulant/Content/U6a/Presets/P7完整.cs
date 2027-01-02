@@ -18,8 +18,9 @@ using static Simulant.Utils.Maths;
 namespace Simulant.Content.U6a.Presets
 {
     [PhaseSelectionOrder(7.9)]
-    internal sealed class P7完整 : P7Preset
+    internal sealed class P7完整 : U6aPreset
     {
+        public override PhaseData Phase => Scene.P7;
         public override string Name => "P7 完整阶段";
         public override string Author => "阿洛";
         public override DateTime LastUpdated => new DateTime(2026, 12, 21);
@@ -57,7 +58,6 @@ namespace Simulant.Content.U6a.Presets
 
         private static readonly Vector2 InitialBossPosition = Center + new Vector2(0, -12);
 
-        protected override (int MT, int ST) InitialTankEnmity => (99, 100);
         protected override double StartDelay => SkipTransition ? base.StartDelay : 26.690;
         protected override int HelperCount => 12;
 
@@ -68,11 +68,13 @@ namespace Simulant.Content.U6a.Presets
 
         protected override void OnStart()
         {
-            var previous = Scene.PrepareThordanTransition(InitialBossPosition);
+            Scene.PrepareThordanTransition(InitialBossPosition);
             if (!SkipTransition)
+            {
                 SetEnvironment(Scene.P6);
-            var eyes = SkipTransition ? default : Scene.PrepareDragonEyes();
-            PreparePhase(π, BeginTransition);
+                Scene.PrepareDragonEyes();
+            }
+            PrepareP7(π, (99, 100), BeginTransition);
 
             void BeginTransition()
             {
@@ -80,62 +82,62 @@ namespace Simulant.Content.U6a.Presets
                 {
                     // 在旧形态第 725 帧和新形态第 738 帧的斩击特效之前接入。
                     var startFrame = (float)((Elapsed - TransitionStart) * 30);
-                    Scene.ThordanP7.PlayTimelineFromFrame(ThordanP7Timeline, startFrame);
-                    previous.PlayTimelineFromFrame(PreviousThordanTimeline, startFrame);
+                    Scene.龙威骑神托尔丹.PlayTimelineFromFrame(ThordanP7Timeline, startFrame);
+                    Scene.骑神托尔丹.PlayTimelineFromFrame(PreviousThordanTimeline, startFrame);
                 }
                 else
                 {
                     MoveAll(slot => Scene.Party[slot].Pos, Elapsed, 0, urgent: true);
-                    PlayTransition(previous, eyes.Alphinaud, eyes.Estinien, eyes.LeftEye, eyes.RightEye);
+                    PlayTransition();
                 }
                 ScheduleAtOrNow(-1.166, () => SetBgm(1), "异史终结前音乐停止");
-                ScheduleAtOrNow(6.192, previous.Despawn, "骑神托尔丹退场");
+                ScheduleAtOrNow(6.192, Scene.骑神托尔丹.Despawn, "骑神托尔丹退场");
             }
         }
 
-        private void PlayTransition(SimActor previous, SimActor alphinaud, SimActor estinien, SimActor leftEye, SimActor rightEye)
+        private void PlayTransition()
         {
-            leftEye.TetherTo(estinien, 0xB2);
-            rightEye.TetherTo(estinien, 0xB3);
-            alphinaud.BeginCast(Actions.阿尔菲诺_龙眼, target: leftEye, omenPosition: leftEye.Pos3D);
+            Scene.邪龙左眼.TetherTo(Scene.埃斯蒂尼安, 0xB2);
+            Scene.邪龙右眼.TetherTo(Scene.埃斯蒂尼安, 0xB3);
+            Scene.阿尔菲诺.BeginCast(Actions.阿尔菲诺_龙眼, target: Scene.邪龙左眼, omenPosition: Scene.邪龙左眼.Pos3D);
             ScheduleAtOrNow(TransitionStart, () =>
             {
                 // 双人动作由客户端同时起播，不额外生成两条单人动作日志。
-                Scene.ThordanP7.Entity.PlayBlendTimeline(ThordanP7Timeline);
-                previous.Entity.PlayBlendTimeline(PreviousThordanTimeline);
-                alphinaud.Execute(Actions.阿尔菲诺_龙眼, leftEye);
+                Scene.龙威骑神托尔丹.Entity.PlayBlendTimeline(ThordanP7Timeline);
+                Scene.骑神托尔丹.Entity.PlayBlendTimeline(PreviousThordanTimeline);
+                Scene.阿尔菲诺.Execute(Actions.阿尔菲诺_龙眼, Scene.邪龙左眼);
             }, "骑神托尔丹开始转场");
-            ScheduleAtOrNow(-22.418, () => alphinaud.FaceNetwork(-157.6f.Deg()), "阿尔菲诺转身");
-            ScheduleAtOrNow(-22.136, () => alphinaud.FaceNetwork(-138.8f.Deg()), "阿尔菲诺面向骑神");
-            ScheduleAtOrNow(-21.635, () => previous.BattleTalk(0x7F67, 4000), "BattleTalk 骑神托尔丹：哈哈哈哈！见证吧！畏惧吧！获得了所有龙眼的永恒之神将降临于此！");
-            ScheduleAtOrNow(-19.616, () => alphinaud.NpcYell(0x3513), "NpcYell 阿尔菲诺：那是……教皇托尔丹！难道他打算吸收所有的龙眼？！");
-            ScheduleAtOrNow(-19.432, () => alphinaud.PlayTimeline(0x296A), "阿尔菲诺转场动作");
+            ScheduleAtOrNow(-22.418, () => Scene.阿尔菲诺.FaceNetwork(-157.6f.Deg()), "阿尔菲诺转身");
+            ScheduleAtOrNow(-22.136, () => Scene.阿尔菲诺.FaceNetwork(-138.8f.Deg()), "阿尔菲诺面向骑神");
+            ScheduleAtOrNow(-21.635, () => Scene.骑神托尔丹.BattleTalk(0x7F67, 4000), "BattleTalk 骑神托尔丹：哈哈哈哈！见证吧！畏惧吧！获得了所有龙眼的永恒之神将降临于此！");
+            ScheduleAtOrNow(-19.616, () => Scene.阿尔菲诺.NpcYell(0x3513), "NpcYell 阿尔菲诺：那是……教皇托尔丹！难道他打算吸收所有的龙眼？！");
+            ScheduleAtOrNow(-19.432, () => Scene.阿尔菲诺.PlayTimeline(0x296A), "阿尔菲诺转场动作");
             ScheduleAtOrNow(-15.828, () =>
             {
                 SetWeather(Scene.P6转场.Weather, 3);
-                alphinaud.SetModelState(Npcs.阿尔菲诺受冲击);
-                estinien.SetModelState(Npcs.埃斯蒂尼安受冲击);
+                Scene.阿尔菲诺.SetModelState(Npcs.阿尔菲诺受冲击);
+                Scene.埃斯蒂尼安.SetModelState(Npcs.埃斯蒂尼安受冲击);
             }, "冲击波前切换转场天气");
             ScheduleAtOrNow(-15.729, () =>
             {
                 Scene.NextDummy(InitialBossPosition).Execute(Actions.冲击波);
-                estinien.PlayTimeline(0x290C);
-                alphinaud.PlayTimeline(0x22FC);
+                Scene.埃斯蒂尼安.PlayTimeline(0x290C);
+                Scene.阿尔菲诺.PlayTimeline(0x22FC);
             }, "冲击波");
-            AbsorbEyes(previous, leftEye, rightEye);
-            ScheduleAtOrNow(-14.261, () => alphinaud.NpcYell(0x3517), "NpcYell 阿尔菲诺：这样人类与龙族的融合之路就……");
+            AbsorbEyes();
+            ScheduleAtOrNow(-14.261, () => Scene.阿尔菲诺.NpcYell(0x3517), "NpcYell 阿尔菲诺：这样人类与龙族的融合之路就……");
             ScheduleAtOrNow(-12.179, () =>
             {
-                alphinaud.Entity.PlayBlendTimeline(0x1E42);
-                estinien.Entity.PlayBlendTimeline(0x1E39);
+                Scene.阿尔菲诺.Entity.PlayBlendTimeline(0x1E42);
+                Scene.埃斯蒂尼安.Entity.PlayBlendTimeline(0x1E39);
             }, "阿尔菲诺与埃斯蒂尼安转场动作");
-            ScheduleAtOrNow(-10.146, () => alphinaud.NpcYell(0x351D), "NpcYell 阿尔菲诺：得赶快将埃斯蒂尼安阁下送到安全的地方！");
+            ScheduleAtOrNow(-10.146, () => Scene.阿尔菲诺.NpcYell(0x351D), "NpcYell 阿尔菲诺：得赶快将埃斯蒂尼安阁下送到安全的地方！");
             ScheduleAtOrNow(0.932, () => SetWeather(Phase.Weather, 0), "切换至 P7 天气");
-            ScheduleAtOrNow(2.168, alphinaud.Despawn, "阿尔菲诺退场");
-            ScheduleAtOrNow(2.168, estinien.Despawn, "埃斯蒂尼安退场");
+            ScheduleAtOrNow(2.168, Scene.阿尔菲诺.Despawn, "阿尔菲诺退场");
+            ScheduleAtOrNow(2.168, Scene.埃斯蒂尼安.Despawn, "埃斯蒂尼安退场");
         }
 
-        private void AbsorbEyes(SimActor previous, SimActor leftEye, SimActor rightEye)
+        private void AbsorbEyes()
         {
             ScheduleAtOrNow(-15.462, () =>
             {
@@ -144,20 +146,20 @@ namespace Simulant.Content.U6a.Presets
                 Scene.EntityManager.SpawnNetworkBNpc(Npcs.龙眼_转场.At(new Vector2(105, 120.5f), πf),
                     eye => Absorb(eye, Actions.龙眼吸收_第一颗, πf, -13.729, -10.329, -9.028));
             }, "场南龙眼出现");
-            ScheduleAtOrNow(-15.012, () => leftEye.FaceNetwork(-64.4f.Deg()), "邪龙左眼转身");
-            ScheduleAtOrNow(-15.012, () => rightEye.FaceNetwork(64.1f.Deg()), "邪龙右眼转身");
-            ScheduleAtOrNow(-14.095, () => leftEye.FaceNetwork(-96.8f.Deg()), "邪龙左眼转向骑神");
-            ScheduleAtOrNow(-14.012, () => leftEye.CancelTether(), "邪龙左眼断线");
-            ScheduleAtOrNow(-13.828, () => rightEye.FaceNetwork(127.5f.Deg()), "邪龙右眼转向骑神");
-            ScheduleAtOrNow(-13.729, () => rightEye.CancelTether(), "邪龙右眼断线");
-            ScheduleAtOrNow(-13.729, () => leftEye.FaceNetwork(-140.2f.Deg()), "邪龙左眼面向骑神");
-            ScheduleAtOrNow(-13.545, () => rightEye.FaceNetwork(140.2f.Deg()), "邪龙右眼面向骑神");
-            Absorb(leftEye, Actions.邪龙之眼吸收, -140.2f.Deg(), -13.929, -10.945, -9.862);
-            Absorb(rightEye, Actions.邪龙之眼吸收, 140.2f.Deg(), -13.729, -10.713, -9.411);
+            ScheduleAtOrNow(-15.012, () => Scene.邪龙左眼.FaceNetwork(-64.4f.Deg()), "邪龙左眼转身");
+            ScheduleAtOrNow(-15.012, () => Scene.邪龙右眼.FaceNetwork(64.1f.Deg()), "邪龙右眼转身");
+            ScheduleAtOrNow(-14.095, () => Scene.邪龙左眼.FaceNetwork(-96.8f.Deg()), "邪龙左眼转向骑神");
+            ScheduleAtOrNow(-14.012, () => Scene.邪龙左眼.CancelTether(), "邪龙左眼断线");
+            ScheduleAtOrNow(-13.828, () => Scene.邪龙右眼.FaceNetwork(127.5f.Deg()), "邪龙右眼转向骑神");
+            ScheduleAtOrNow(-13.729, () => Scene.邪龙右眼.CancelTether(), "邪龙右眼断线");
+            ScheduleAtOrNow(-13.729, () => Scene.邪龙左眼.FaceNetwork(-140.2f.Deg()), "邪龙左眼面向骑神");
+            ScheduleAtOrNow(-13.545, () => Scene.邪龙右眼.FaceNetwork(140.2f.Deg()), "邪龙右眼面向骑神");
+            Absorb(Scene.邪龙左眼, Actions.邪龙之眼吸收, -140.2f.Deg(), -13.929, -10.945, -9.862);
+            Absorb(Scene.邪龙右眼, Actions.邪龙之眼吸收, 140.2f.Deg(), -13.729, -10.713, -9.411);
 
             void Absorb(SimActor eye, ActionDef action, float heading, double hit, double fade, double exit)
             {
-                ScheduleAtOrNow(hit, () => eye.Execute(action, previous, heading), "骑神吸收龙眼");
+                ScheduleAtOrNow(hit, () => eye.Execute(action, Scene.骑神托尔丹, heading), "骑神吸收龙眼");
                 ScheduleAtOrNow(fade, () => eye.ActorControl(ActorControlCategory.ActorVisualControl, eye.Id, 1, 0, 100), "龙眼淡出");
                 ScheduleAtOrNow(exit, eye.Despawn, "龙眼退场");
             }
@@ -176,22 +178,22 @@ namespace Simulant.Content.U6a.Presets
         {
             var timeline = new SimTimeline();
             if (!PlayEnrage)
-                timeline.At(0, () => HpTrack.Play(Scene.ThordanP7, Origin), "开始回放本体血量");
+                timeline.At(0, () => HpTrack.Play(Scene.龙威骑神托尔丹, Origin), "开始回放本体血量");
 
             timeline.At(0, () => Scene.NextDummy(InitialBossPosition).Execute(Actions.异史终结), "异史终结");
             // 0x11DD 在第 820 帧隐去本体，第 860 帧继续播放碎屏特效。回中时保留动作自身的显隐。
-            timeline.At(4.939, () => Scene.ThordanP7.ActorSetPos(new Vector3(Center, 0), 0), "龙威骑神托尔丹回中");
+            timeline.At(4.939, () => Scene.龙威骑神托尔丹.ActorSetPos(new Vector3(Center, 0), 0), "龙威骑神托尔丹回中");
             timeline.At(5.991, () => Scene.EntityManager.BattleTalk(0x118E, 0x7F72, 5000, style: 7), "BattleTalk 异国的诗人：以邪龙与圣龙的生命为祭品，新的永恒之神降临了。高呼其名吧——龙威骑神托尔丹！");
             const double targetableAt = 8.992;
-            timeline.At(targetableAt, () => Scene.ThordanP7.SetTargetable(true), "龙威骑神托尔丹可选中");
-            timeline.At(9.074, () => Scene.ThordanP7.PlayTimeline(0x1E43), "阶段开场演出");
+            timeline.At(targetableAt, () => Scene.龙威骑神托尔丹.SetTargetable(true), "龙威骑神托尔丹可选中");
+            timeline.At(9.074, () => Scene.龙威骑神托尔丹.PlayTimeline(0x1E43), "阶段开场演出");
             if (PlayerSlot != Role8.MT)
-                timeline.At(targetableAt + 1, () => Scene.MT.Provoke(Scene.ThordanP7), "开场 MT 挑衅");
+                timeline.At(targetableAt + 1, () => Scene.MT.Provoke(Scene.龙威骑神托尔丹), "开场 MT 挑衅");
             timeline.At(12.059, () => SetBgm(Phase.BGM), "切换至 P7 战斗音乐");
-            timeline.At(13.208, () => Scene.ThordanP7.BattleTalk(0x7F69, 4000), "BattleTalk 龙威骑神托尔丹：吞噬龙眼的圣剑啊！用你悲叹的光辉，烧尽光之使徒！");
-            timeline.At(34.321, () => Scene.ThordanP7.BattleTalk(0x7F6A, 4000), "BattleTalk 龙威骑神托尔丹：吞噬龙眼的圣剑啊！用你怨念的光辉，将光之使徒打入死亡深渊！");
-            timeline.At(58.865, () => Scene.ThordanP7.BattleTalk(0x7F6B, 4000), "BattleTalk 龙威骑神托尔丹：吞噬龙眼的圣剑啊！用你悔恨的光辉，将光之使徒连同大地一起化为焦土！");
-            timeline.At(219.727, () => Scene.ThordanP7.BattleTalk(0x7F6C, 4000), "BattleTalk 龙威骑神托尔丹：该结束了！所有的龙眼啊，带来永恒的死亡吧！");
+            timeline.At(13.208, () => Scene.龙威骑神托尔丹.BattleTalk(0x7F69, 4000), "BattleTalk 龙威骑神托尔丹：吞噬龙眼的圣剑啊！用你悲叹的光辉，烧尽光之使徒！");
+            timeline.At(34.321, () => Scene.龙威骑神托尔丹.BattleTalk(0x7F6A, 4000), "BattleTalk 龙威骑神托尔丹：吞噬龙眼的圣剑啊！用你怨念的光辉，将光之使徒打入死亡深渊！");
+            timeline.At(58.865, () => Scene.龙威骑神托尔丹.BattleTalk(0x7F6B, 4000), "BattleTalk 龙威骑神托尔丹：吞噬龙眼的圣剑啊！用你悔恨的光辉，将光之使徒连同大地一起化为焦土！");
+            timeline.At(219.727, () => Scene.龙威骑神托尔丹.BattleTalk(0x7F6C, 4000), "BattleTalk 龙威骑神托尔丹：该结束了！所有的龙眼啊，带来永恒的死亡吧！");
 
             var baits = BaitOrder == TrinityOrder.HealersMeleeRanged ? new[] { Role8.H1, Role8.D1, Role8.D3 }
                 : BaitOrder == TrinityOrder.MeleeRanged ? new[] { Role8.D1, Role8.D3 }
@@ -201,7 +203,7 @@ namespace Simulant.Content.U6a.Presets
             const double enrage = 219.828;
             timeline.At(0, () =>
             {
-                var north = OutsideHitbox(Scene.ThordanP7.Entity.HitboxRadius, π);
+                var north = OutsideHitbox(Scene.龙威骑神托尔丹.Entity.HitboxRadius, π);
                 MoveAll(slot => slot < 2 ? north : Scene.Party[slot].Pos, 0, starts[0], urgent: true);
             }, "保持地火起始站位");
             for (var i = 0; i < starts.Length; i++)
@@ -219,7 +221,7 @@ namespace Simulant.Content.U6a.Presets
                     var order = Scene.EnmitySlots();
                     nextTank = order.Second;
                     var heading = Center.HeadingTo(Scene.Party[order.First].Pos).RadToDir4().Dir4ToRad();
-                    Move(order.First, OutsideHitbox(Scene.ThordanP7.Entity.HitboxRadius, heading),
+                    Move(order.First, OutsideHitbox(Scene.龙威骑神托尔丹.Entity.HitboxRadius, heading),
                         nextCast - 0.12, nextCast, urgent: true);
                 }
 
@@ -227,7 +229,7 @@ namespace Simulant.Content.U6a.Presets
                 {
                     // 等下一轮读条锁定正面，再由上一组的二仇挑衅。已经换过仇恨时保持现状。
                     if (nextTank < 2 && nextTank != Self && Scene.EnmitySlots().Second == nextTank)
-                        Scene.Party[nextTank].Provoke(Scene.ThordanP7);
+                        Scene.Party[nextTank].Provoke(Scene.龙威骑神托尔丹);
                 }
 
                 // 各组的三剑一体沿用本轮剑位，剑位在对应读条开始时按托尔丹的实际朝向确定。
@@ -258,28 +260,28 @@ namespace Simulant.Content.U6a.Presets
             timeline.At(enrage, () => Play(BuildEnrage()), "无尽顿悟剑");
             if (PlayEnrage)
                 return timeline;
-            timeline.At(222.722, () => Scene.DefeatBoss(Scene.ThordanP7), "击败龙威骑神托尔丹");
+            timeline.At(222.722, () => Scene.DefeatBoss(Scene.龙威骑神托尔丹), "击败龙威骑神托尔丹");
             timeline.At(222.775, Scene.LogDutyComplete, "记录过本");
             timeline.At(222.821, () => SetEnvironment(Scene.Complete, 2), "切换至过本场景");
             const double completeAt = 224;
             timeline.At(completeAt, Complete, "完成练习");
             timeline.At(completeAt + 1, () => Scene.Party[Self].ShowItemGain(TotemItemId, 1), "获得龙诗图腾");
-            timeline.At(230.807, () => Scene.ThordanP7.ActorControl(ActorControlCategory.DeadFadeOut), "龙威骑神托尔丹死亡淡出");
-            timeline.At(232.343, () => Scene.ThordanP7.Despawn(), "回收龙威骑神托尔丹");
+            timeline.At(230.807, () => Scene.龙威骑神托尔丹.ActorControl(ActorControlCategory.DeadFadeOut), "龙威骑神托尔丹死亡淡出");
+            timeline.At(232.343, () => Scene.龙威骑神托尔丹.Despawn(), "回收龙威骑神托尔丹");
             return timeline;
         }
 
         private SimTimeline BuildEnrage()
         {
             var timeline = new SimTimeline();
-            var heading = Scene.ThordanP7.Heading;
+            var heading = Scene.龙威骑神托尔丹.Heading;
             var directions = P7SwordDirections(UnitVector(heading));
             var centers = directions.Select(SwordCenter).ToArray();
             var actions = new[] { Actions.无尽顿悟剑_左塔, Actions.无尽顿悟剑_右塔, Actions.无尽顿悟剑_后塔 };
             var spent = new HashSet<SimActor>();
             timeline.At(0, () =>
             {
-                Scene.ThordanP7.Cast(Actions.无尽顿悟剑_读条, heading: heading);
+                Scene.龙威骑神托尔丹.Cast(Actions.无尽顿悟剑_读条, heading: heading);
                 for (var i = 0; i < 3; i++)
                     Scene.NextDummy(centers[i]).Cast(actions[i]).OnHit(RecordSpent);
             }, "无尽顿悟剑读条");
@@ -308,7 +310,7 @@ namespace Simulant.Content.U6a.Presets
                 var timing = pulses[pulse];
                 var final = pulse == pulses.Length - 1;
                 var empty = new List<int>();
-                timeline.At(timing.Swing, () => Scene.ThordanP7.Execute(Actions.无尽顿悟剑_挥剑, heading: heading), "无尽顿悟剑挥剑");
+                timeline.At(timing.Swing, () => Scene.龙威骑神托尔丹.Execute(Actions.无尽顿悟剑_挥剑, heading: heading), "无尽顿悟剑挥剑");
                 timeline.At(timing.Hit, () =>
                 {
                     for (var i = 0; i < centers.Length; i++)
