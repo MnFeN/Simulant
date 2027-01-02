@@ -69,9 +69,23 @@ namespace Simulant.Content.U7b.Presets
 
         protected override int HelperCount => 12;
         protected override string FormatFailure(MechanicError error) => TimedFailure("女神", error);
+        protected override void LoadSubPresetOptions(PresetConfiguration options)
+        {
+            Clockwise = options.Read(nameof(Clockwise), false);
+            FixedFire = options.Read(nameof(FixedFire), true);
+            SelfArrow = Arrow.Random.ResolveRandom(Random);
+            SelfTether = Tether.Random.ResolveRandom(Random);
+            Gaze = Eye.Random.ResolveRandom(Random);
+            Fire = FirePattern.Random.ResolveRandom(Random);
+        }
+
         protected override void OnStart() => StartP1(3, BuildExercise);
 
-        private SimTimeline BuildExercise() => BuildMechanic().At(40.55, Complete, "雷火结束");
+        private SimTimeline BuildExercise()
+        {
+            ApplyTrap(21.11f);
+            return BuildMechanic().At(40.55, Complete, "雷火结束");
+        }
 
         private bool Confused(int slot) => (slot / 4 == Self / 4) == (SelfTether == Tether.Confusion);
 
@@ -118,7 +132,7 @@ namespace Simulant.Content.U7b.Presets
                 "躲避雷条并准备散摊");
             timeline.At(39.12, () => FaceEye(PlaceStatue(8, eyeIndex)), "按神像转向");
             timeline.At(39.69, () => StatueState(eyeIndex, 0x200), "女神之眼消失");
-            timeline.At(39.77, () => ResolveEye(Statues[8]), "女神之眼判定");
+            timeline.At(39.77, () => ResolveEye(Scene.StatuesP1[8]), "女神之眼判定");
             return timeline;
         }
 
@@ -166,7 +180,7 @@ namespace Simulant.Content.U7b.Presets
 
         private void ResolveTether(int slot)
         {
-            var caster = Statues[slot];
+            var caster = Scene.StatuesP1[slot];
             var target = Scene.Party[slot];
             if (Confused(slot))
             {

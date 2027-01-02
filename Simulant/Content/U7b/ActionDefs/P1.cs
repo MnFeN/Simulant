@@ -10,6 +10,11 @@ namespace Simulant.Content.U7b.ActionDefs
         internal static readonly ActionDef 呼啦啦爆炎_分摊 = MagicHit(47779, 1);
         internal static readonly ActionDef 连环环陷阱 = MagicHit(47783, 1).Knockback(240, 0.633, fromTarget: true, ignoreImmunity: true);
 
+        internal static readonly ActionDef 恶狠狠毁荡 = new ActionDef(50179) { ConeAngle = 120 }.Lock(3.1);
+        internal static readonly ActionDef 恶狠狠毁荡_二段 = new ActionDef(50401) { ConeAngle = 120 }.Lock(3.1);
+        internal static readonly ActionDef 制裁之光_P1 = new ActionDef(50722).Lock(3.1);
+        internal static readonly ActionDef 超驱动 = new ActionDef(49739).Lock(2.1);
+
         // 魔神
         internal static readonly ActionDef 连环环陷阱_读条 = new ActionDef(47782).Lock(3.1);
         internal static readonly ActionDef 波动炮 = MagicHit(47784, 4);
@@ -24,8 +29,6 @@ namespace Simulant.Content.U7b.ActionDefs
         internal static readonly ActionDef 岩石弹 = new ActionDef(47792);
         internal static readonly ActionDef 重力波 = new ActionDef(47793) { ConeAngle = 180, HitStatus = Statuses.伤害降低.Delay(0.63) };
         internal static readonly ActionDef 扑杀的神气 = new ActionDef(47794) { ConeAngle = 180, HitStatus = Statuses.伤害降低.Delay(0.63) };
-        internal static readonly ActionDef 恶狠狠毁荡 = new ActionDef(50179) { ConeAngle = 120 }.Lock(3.1);
-        internal static readonly ActionDef 恶狠狠毁荡_追击 = new ActionDef(50401) { ConeAngle = 120 }.Lock(3.1);
 
         // 女神
         internal static readonly ActionDef 唰啦啦传送_读条 = new ActionDef(47801).Lock(3.1);

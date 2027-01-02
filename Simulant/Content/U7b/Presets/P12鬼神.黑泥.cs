@@ -17,7 +17,7 @@ namespace Simulant.Content.U7b.Presets
 
         private void DropMud(int round, int slot)
         {
-            var hit = Statues[slot].Execute(Actions.重力弹, Scene.Party[slot]);
+            var hit = Scene.StatuesP1[slot].Execute(Actions.重力弹, Scene.Party[slot]);
             var expected = AllSlots.Where(other => Side(other) == Side(slot)).ToArray();
             var check = new AreaCheck($"第 {round} 轮重力弹", hit) { FailureSeverity = MechanicFailureSeverity.Warning };
             Scene.Run(check.RequireSlots(expected).ReportTo(this, slot));
@@ -63,7 +63,7 @@ namespace Simulant.Content.U7b.Presets
 
         private void DropRock(int round, int slot)
         {
-            var hit = Statues[slot].Execute(Actions.岩石弹, Scene.Party[slot]);
+            var hit = Scene.StatuesP1[slot].Execute(Actions.岩石弹, Scene.Party[slot]);
             Scene.Run(new AreaCheck($"第 {round} 轮岩石弹", hit).RequireSlots(slot).ReportTo(this, slot));
 
             // 岩石弹和黑泥半径各 5 米。每压到一块黑泥，就在岩石弹落点触发一次全屏重力爆发。

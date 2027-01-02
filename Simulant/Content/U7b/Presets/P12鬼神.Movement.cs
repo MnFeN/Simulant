@@ -15,15 +15,15 @@ namespace Simulant.Content.U7b.Presets
             return slot % 2 == 0 ? -1 : 1;
         }
 
-        private void AddMovement(SimTimeline timeline, bool mainDiag)
+        private void AddMovement(SimTimeline timeline, bool mainDiag, int cleaveTank, int hyperdriveTank)
         {
             var northX = mainDiag ? 1.5f : -1.5f;
             timeline.At(0, () => MoveAll(slot => SimPosition.Ellipse(Center + new Vector2(0, 8 * Side(slot)), 2),
                 (3, 4.9), 5.2), "南北预分组");
             timeline.At(5.2, () => MoveAll(slot => SimPosition.Ellipse(Center + new Vector2(-northX, 18.5f) * Side(slot), 1),
                 (8.4, 9.8), 10.31, straight: true), "躲冰，贴边放第一轮黑泥");
-            timeline.At(14.3, () => MoveAll(slot => SimPosition.Ellipse(Center + new Vector2(0, slot == 1 ? -6 : 5), 1.5f),
-                (17.5, 19.5), 24.05, straight: true), "ST 在北引导毁荡，其他人去南");
+            timeline.At(14.3, () => MoveAll(slot => SimPosition.Ellipse(Center + new Vector2(0, slot == cleaveTank ? -6 : 5), 1.5f),
+                (17.5, 19.5), 24.05, straight: true), "一仇在北引导毁荡，其他人去南");
             timeline.At(24.05, () => MoveAll(SecondMudPosition, (26.8, 27.7), 28.65, straight: true), "南北放第二轮黑泥");
 
             // 毒在外，三名组员在毒与场中之间。两组相向击退后，原持毒者留在各自半场。
@@ -32,7 +32,7 @@ namespace Simulant.Content.U7b.Presets
                 (42.8, 43.4), 44.4, straight: true), "踩内圈黑泥");
             timeline.At(44.4, () => MoveAll(slot => SimPosition.Ellipse(Center + new Vector2(-northX, 17.5f) * LandingSide(slot), 1),
                 (45.3, 46.1), 48.1, straight: true), "踩外圈黑泥");
-            timeline.At(48.1, () => MoveAll(slot => SimPosition.Ellipse(Center + new Vector2(0, slot == 0 ? -6 : 0), 2),
+            timeline.At(48.1, () => MoveAll(slot => SimPosition.Ellipse(Center + new Vector2(0, slot == hyperdriveTank ? -6 : 0), 2),
                 (49.5, 49.9), 49.9), "黑泥结束，回到场中");
 
             int LandingSide(int slot) => (slot < 4) == TrapTargets.Contains(slot) ? -1 : 1;

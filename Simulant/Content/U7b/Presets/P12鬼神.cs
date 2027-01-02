@@ -3,7 +3,6 @@ using Simulant.Core.Environment;
 using Simulant.Simulation;
 using Simulant.Simulation.Checks;
 using Simulant.Simulation.Options;
-using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
 using System;
 using System.Collections.Generic;
@@ -45,28 +44,39 @@ namespace Simulant.Content.U7b.Presets
         protected override int HelperCount => 12;
         protected override string FormatFailure(MechanicError error) => TimedFailure("鬼神", error);
 
+        protected override void LoadSubPresetOptions(PresetConfiguration options)
+        {
+            SwapTankSides = options.Read(nameof(SwapTankSides), false);
+            FirstLink = Link.Random.ResolveRandom(Random);
+            SecondLink = Link.Random.ResolveRandom(Random);
+        }
+
         protected override void OnStart() => StartP1(2, BuildExercise);
 
-        private SimTimeline BuildExercise() => BuildMechanic().At(49.90, Complete, "鬼神结束");
+        private SimTimeline BuildExercise()
+        {
+            ApplyTrap(40.85f);
+            return BuildMechanic(1, 0).At(49.90, Complete, "鬼神结束");
+        }
 
-        internal SimTimeline BuildMechanic()
+        internal SimTimeline BuildMechanic(int cleaveTank, int hyperdriveTank)
         {
             var timeline = new SimTimeline();
             var mainDiag = Random.Next(2) == 0;
-            P1AutoAttacks(timeline, 3.68, 12.77, 20.81, 23.82, 29.88, 32.93, 35.94, 38.91, 41.99, 46.99);
+            P1AutoAttacks(timeline, 3.68, 12.77, 23.82, 29.88, 32.93, 35.94, 38.91, 41.99, 46.99);
             LightStatues(timeline, 3.83, 36.49, 16, 4);
             timeline.At(0, () => ShowDialogue(2, Scene.KefkaP1), "鬼神对白");
             timeline.At(0, () => Scene.KefkaP1.Cast(Actions.众神之像), "众神之像");
             CastMagic(timeline, 5.12, mainDiag);
             AddLinks(1, FirstLink, 3.83, 10.23, 14.21);
             AddLinks(2, SecondLink, 20.15, 28.57, 32.62);
-            AddCleave(timeline);
+            AddCleave(timeline, 14.95, 20.81, cleaveTank, hyperdriveTank);
             AddHalf(1, 18.91, 23.98);
             AddHalf(2, 32.01, 37.09);
             timeline.At(ArmAt, ArmMud, "黑泥变色");
             ScheduleTrap(timeline, 2, 40.93);
             timeline.At(MudDeadline, CheckMud, "检查剩余黑泥");
-            AddMovement(timeline, mainDiag);
+            AddMovement(timeline, mainDiag, cleaveTank, hyperdriveTank);
             return timeline;
 
             void AddLinks(int round, Link link, double at, double mudAt, double rockAt)
@@ -94,40 +104,8 @@ namespace Simulant.Content.U7b.Presets
                 timeline.At(at, () => StatueState(index, 0x80), "半场刀提示");
                 timeline.At(hitAt - 0.08, () => StatueState(index, 0x200), "半场刀神像复原");
                 timeline.At(hitAt, () => Scene.Run(Avoid(west ? "重力波" : "扑杀的神气", action, Center,
-                    heading, Statues[8], MechanicFailureSeverity.Warning)), "半场刀");
+                    heading, Scene.StatuesP1[8], MechanicFailureSeverity.Warning)), "半场刀");
                 timeline.At(round == 1 ? 20.20 : 32.75, () => DodgeHalf(round, west, hitAt), "向安全半场移动");
-            }
-        }
-
-        private void AddCleave(SimTimeline timeline)
-        {
-            var boss = Scene.KefkaP1;
-            var target = 0;
-            timeline.At(14.95, () =>
-            {
-                target = Scene.Party.IndexOf(boss.GetPartyEnmityOrder()[0]);
-                Icon(target, 0xDA);
-                boss.BeginCast(Actions.恶狠狠毁荡, Scene.Party[target]);
-            }, "恶狠狠毁荡锁定一仇");
-            if (Self != 0)
-                timeline.At(17.9, () => Scene.Party[0].Provoke(boss), "MT 挑衅");
-            timeline.At(20.08, () => Hit(Actions.恶狠狠毁荡, "恶狠狠毁荡"), "恶狠狠毁荡");
-            timeline.At(20.81, () =>
-            {
-                var tank = Scene.Party.IndexOf(boss.GetPartyEnmityOrder()[0]);
-                if (tank == target)
-                    Report(MechanicError.Rule("恶狠狠毁荡换 T", new[] { tank }, "首击后的普攻仍命中原目标。"));
-            }, "检查首击后是否换仇");
-            timeline.At(23.19, () => Hit(Actions.恶狠狠毁荡_追击, "恶狠狠毁荡追击"), "恶狠狠毁荡追击");
-
-            // 两击均朝起读时的一仇，第二击随原目标转向，不跟随换仇。
-            void Hit(ActionDef action, string name)
-            {
-                var snapshot = Scene.Snapshot();
-                var heading = (float)boss.Pos.HeadingTo(snapshot.Get(target).Position);
-                boss.FaceNetwork(heading);
-                var hit = boss.Execute(action, heading: heading, snapshot: snapshot);
-                Scene.Run(new AreaCheck(name, hit).RequireSlots(target).ReportTo(this, target));
             }
         }
     }

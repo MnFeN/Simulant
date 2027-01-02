@@ -5,6 +5,7 @@ using Simulant.Core;
 using Simulant.Game;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using static Simulant.Utils.Maths;
@@ -82,7 +83,17 @@ namespace Simulant.Content.U7b
         {
         }
 
-        internal SimActor KefkaP1 { get; set; }
+        internal SimActor KefkaP1 { get; private set; }
+        internal SimActor[] StatuesP1 { get; private set; }
+        internal Dictionary<int, EventObject> StatuePartsP1 { get; private set; }
+
+        internal void PrepareP1(Vector2 position, float heading)
+        {
+            KefkaP1 = SpawnEnemy(Npcs.凯夫卡_众神之像, position, heading);
+            StatuesP1 = EntityManager.PrepareNpcs(Enumerable.Range(0, 9)
+                .Select(_ => Npcs.众神之像.At(Center)).ToArray());
+            StatuePartsP1 = StatueObjects.Parts.ToDictionary(spec => (int)spec.Index, SpawnEObj);
+        }
 
         internal SimActor KefkaP3 { get; private set; }
         internal SimActor ChaosP3 { get; private set; }

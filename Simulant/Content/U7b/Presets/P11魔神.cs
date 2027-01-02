@@ -49,6 +49,13 @@ namespace Simulant.Content.U7b.Presets
         // 冰火最多四个冰扇形、八个火圈。冰雷读条期间另有两发传毒。
         protected override int HelperCount => 12;
         protected override string FormatFailure(MechanicError error) => TimedFailure("魔神", error);
+        protected override void LoadSubPresetOptions(PresetConfiguration options)
+        {
+            GroupByKnockback = options.Read(nameof(GroupByKnockback), false);
+            SelfTether = Tether.Random.ResolveRandom(Random);
+            Fire = FirePattern.Random.ResolveRandom(Random);
+        }
+
         protected override void OnStart() => StartP1(1, BuildExercise);
 
         private SimTimeline BuildExercise()
@@ -175,7 +182,7 @@ namespace Simulant.Content.U7b.Presets
                 else
                 {
                     // 远程从散摊位反推，超出场地时贴边，落地再补走。
-                    start = destination.Pos - Vector2.Normalize(destination.Pos - Statues[slot].Pos) * distance;
+                    start = destination.Pos - Vector2.Normalize(destination.Pos - Scene.StatuesP1[slot].Pos) * distance;
                     if (Distance(Center, start) > 19.9f - radius)
                         start = Center + Vector2.Normalize(start - Center) * (19.9f - radius);
                 }
@@ -188,7 +195,7 @@ namespace Simulant.Content.U7b.Presets
             var target = Scene.Party[slot];
             var action = Actions.波动弹.OnKnockback(() => Move(slot, FirePosition(slot, thDirN4),
                 (10.1, 10.65), 12.1, straight: true));
-            Statues[slot].Execute(action, target);
+            Scene.StatuesP1[slot].Execute(action, target);
         }
 
         private void FireCannons()
@@ -203,7 +210,7 @@ namespace Simulant.Content.U7b.Presets
                 var target = targets[i];
                 var soaker = soakers[i].Slot;
                 var number = i + 1;
-                var caster = Statues[target.Slot];
+                var caster = Scene.StatuesP1[target.Slot];
                 var heading = (float)new Vector2(origin.X, origin.Y).HeadingTo(target.Position);
                 caster.ActorSetPos(origin, heading);
                 var hit = caster.Execute(Actions.波动炮, heading: heading);
